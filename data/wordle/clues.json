@@ -4828,5 +4828,250 @@
     "c": "Everything added together",
     "t": "Math",
     "tj": "算数"
+  },
+  "べんかい": {
+    "t": "Excuses",
+    "tj": "言い訳",
+    "c": "What you offer when you're caught and desperately need to account for yourself"
+  },
+  "らいじよう": {
+    "t": "Events",
+    "tj": "催し物",
+    "c": "What the greeter thanks you for at an expo"
+  },
+  "てぶくろ": {
+    "t": "Clothes",
+    "tj": "衣服",
+    "c": "Ten little tunnels, or one big one if you're a mitten"
+  },
+  "しゆつぱん": {
+    "t": "Books",
+    "tj": "読み物",
+    "c": "The leap from manuscript to bookshop"
+  },
+  "ちよしや": {
+    "t": "Books",
+    "tj": "読み物",
+    "c": "The name on the spine who did the writing"
+  },
+  "ぜんせかい": {
+    "t": "Geography",
+    "tj": "地理",
+    "c": "Everywhere on the map, all at once"
+  },
+  "わくせい": {
+    "t": "Astronomy",
+    "tj": "天文",
+    "c": "It circles a star; Jupiter is the biggest in our neighborhood"
+  },
+  "めいちゆう": {
+    "t": "Archery & aim",
+    "tj": "的当て",
+    "c": "When the arrow ends up exactly where you wanted"
+  },
+  "どうこう": {
+    "t": "News & analysis",
+    "tj": "時事解説",
+    "c": "What market watchers keep an eye on to see which way things lean"
+  },
+  "うでぢから": {
+    "t": "Strength",
+    "tj": "体の強さ",
+    "c": "What decides an arm-wrestling match"
+  },
+  "こうえん": {
+    "t": "Around town",
+    "tj": "街の中",
+    "c": "Swings, benches and pigeons live here"
+  },
+  "もんどう": {
+    "t": "Conversation",
+    "tj": "会話",
+    "c": "A volley of asking and replying, famously riddling in Zen"
+  },
+  "ぜんねんど": {
+    "t": "Business calendar",
+    "tj": "会計の暦",
+    "c": "What this April-to-March period gets compared against"
+  },
+  "にゆうだん": {
+    "t": "Teams & troupes",
+    "tj": "チーム",
+    "c": "A rookie's big signing day"
+  },
+  "げきだん": {
+    "t": "Theater",
+    "tj": "舞台",
+    "c": "A band of players who share the stage"
+  },
+  "ぜつきよう": {
+    "t": "Loud voices",
+    "tj": "大きな声",
+    "c": "What fills the air on a roller coaster"
+  },
+  "おかしい": {
+    "t": "Reactions",
+    "tj": "感じ方",
+    "c": "Could mean hilarious, could mean something's fishy"
+  },
+  "とうじつ": {
+    "t": "Scheduling",
+    "tj": "予定",
+    "c": "Tickets sold at the door are for this"
+  },
+  "さいりよう": {
+    "t": "Decision making",
+    "tj": "判断",
+    "c": "Freedom to make the call as you see fit"
+  },
+  "どんぶり": {
+    "t": "Tableware & meals",
+    "tj": "食器と食事",
+    "c": "Deep home for katsu or beef over rice"
+  },
+  "すいじゆん": {
+    "t": "Measurement",
+    "tj": "測りの目安",
+    "c": "The bar that quality is measured against"
+  },
+  "だいなし": {
+    "t": "Bad outcomes",
+    "tj": "残念な結果",
+    "c": "Your sandcastle after the wave"
+  },
+  "まんなか": {
+    "t": "Position",
+    "tj": "位置",
+    "c": "The bullseye spot, equally far from both ends"
+  },
+  "ちよくせつ": {
+    "t": "Communication style",
+    "tj": "伝え方",
+    "c": "No go-between, straight to the source"
+  },
+  "げんさん": {
+    "t": "Trade labels",
+    "tj": "商品の表示",
+    "c": "Where a crop or breed first came from"
+  },
+  "りようじつ": {
+    "t": "Calendar",
+    "tj": "暦",
+    "c": "Saturday and Sunday, taken as a pair"
+  },
+  "ふしんにん": {
+    "t": "Politics",
+    "tj": "政治",
+    "c": "The vote that can topple a cabinet"
+  },
+  "しんじや": {
+    "t": "Religion & fandom",
+    "tj": "宗教やファン",
+    "c": "A devoted follower of a faith, or of a gadget brand"
+  },
+  "おそくとも": {
+    "t": "Deadlines",
+    "tj": "締め切り",
+    "c": "\"By Friday,\" with no wiggle room beyond"
+  },
+  "ただしい": {
+    "t": "Judging answers",
+    "tj": "答え合わせ",
+    "c": "What earns the red circle on a Japanese test"
+  },
+  "きやぷてん": {
+    "t": "Sports roles",
+    "tj": "スポーツの役目",
+    "c": "Wears the armband, or commands the ship"
+  },
+  "げつまつ": {
+    "t": "Calendar",
+    "tj": "暦",
+    "c": "When bills come due and paydays often land"
+  },
+  "くつじよく": {
+    "t": "Feelings",
+    "tj": "気持ち",
+    "c": "The sting of being made to look small in public"
+  },
+  "みおくり": {
+    "t": "Goodbyes",
+    "tj": "別れ",
+    "c": "Waving from the platform, or passing on a pitch"
+  },
+  "しゆりよく": {
+    "t": "Teams & armies",
+    "tj": "組織の戦い",
+    "c": "The core you rely on most to win"
+  },
+  "こめんと": {
+    "t": "Online life",
+    "tj": "ネット生活",
+    "c": "What appears under the video, kind or otherwise"
+  },
+  "そつけない": {
+    "t": "Attitude",
+    "tj": "態度",
+    "c": "Like a one-word reply to your long message"
+  },
+  "かならず": {
+    "t": "Certainty",
+    "tj": "確かさ",
+    "c": "No exceptions, every single time"
+  },
+  "きようどう": {
+    "t": "Teamwork",
+    "tj": "助け合い",
+    "c": "Shared laundry rooms and joint research run on this"
+  },
+  "まんいち": {
+    "t": "Precautions",
+    "tj": "備え",
+    "c": "The one-in-a-huge-number case you insure against"
+  },
+  "じようせつ": {
+    "t": "Museums & committees",
+    "tj": "展示や委員会",
+    "c": "The opposite of a limited-time pop-up"
+  },
+  "こないだ": {
+    "t": "Recent past",
+    "tj": "少し前",
+    "c": "Casual way to point back a few days"
+  },
+  "それなのに": {
+    "t": "Linking words",
+    "tj": "つなぎの言葉",
+    "c": "\"I studied all night, and yet...\""
+  },
+  "はちみつ": {
+    "t": "Sweet foods",
+    "tj": "甘い食べ物",
+    "c": "Golden hoard made by a buzzing workforce"
+  },
+  "きゆうみん": {
+    "t": "Nature's pauses",
+    "tj": "自然の中の一服",
+    "c": "A seed biding its time through winter"
+  },
+  "なるべく": {
+    "t": "Requests",
+    "tj": "お願い",
+    "c": "\"As far as you're able,\" softening an ask"
+  },
+  "てんすう": {
+    "t": "School tests",
+    "tj": "学校の試験",
+    "c": "The red number at the top of your exam"
+  },
+  "しやくめい": {
+    "t": "Apologies & statements",
+    "tj": "会見の弁",
+    "c": "A politician's attempt to clear things up"
+  },
+  "かんねん": {
+    "t": "Philosophy",
+    "tj": "哲学",
+    "c": "A notion in the mind, or giving up and facing the music"
   }
 }
