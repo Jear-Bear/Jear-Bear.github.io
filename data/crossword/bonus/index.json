@@ -87,6 +87,21 @@
       "size": "daily",
       "theme": "Nature",
       "made": "2026-11-30"
+    },
+    {
+      "id": "bonus-013",
+      "level": "intermediate",
+      "size": "daily",
+      "shape": "tetris",
+      "theme": "Time",
+      "made": "2026-12-07"
+    },
+    {
+      "id": "bonus-014",
+      "level": "beginner",
+      "size": "daily",
+      "theme": "Colors & shapes",
+      "made": "2026-12-07"
     }
   ],
   "about": "Crossword+ bonus puzzles. Each file is sealed (encrypted) for the sponsor Worker; this list has no clues or answers."

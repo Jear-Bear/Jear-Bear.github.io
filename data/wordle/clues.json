@@ -5073,5 +5073,240 @@
     "t": "Philosophy",
     "tj": "哲学",
     "c": "A notion in the mind, or giving up and facing the music"
+  },
+  "いじめる": {
+    "c": "To pick on someone weaker, which no kind person does",
+    "t": "Bad behavior",
+    "tj": "いけないこと"
+  },
+  "いちにち": {
+    "c": "From one sunrise to the next",
+    "t": "Time spans",
+    "tj": "期間"
+  },
+  "いつでも": {
+    "c": "Whenever you like, no booking needed",
+    "t": "Always and anytime",
+    "tj": "いつも"
+  },
+  "えんきよく": {
+    "c": "Saying someone passed away, or answering a bit difficult, to avoid a blunt word",
+    "t": "Ways of speaking",
+    "tj": "話し方"
+  },
+  "かくじゆう": {
+    "c": "Making a program or budget bigger and better",
+    "t": "Growth",
+    "tj": "ふやすこと"
+  },
+  "かんさつ": {
+    "c": "Watching closely, like keeping a diary of a morning glory",
+    "t": "Science skills",
+    "tj": "理科"
+  },
+  "かんしや": {
+    "c": "Warm feeling behind a deep bow and a thank-you note",
+    "t": "Gratitude",
+    "tj": "お礼"
+  },
+  "くちずさむ": {
+    "c": "To hum a tune under your breath",
+    "t": "Singing",
+    "tj": "歌"
+  },
+  "けんとう": {
+    "c": "A rough idea, as in having none at all",
+    "t": "Guessing",
+    "tj": "あて"
+  },
+  "けんやく": {
+    "c": "Skipping the fancy coffee to save for a rainy day",
+    "t": "Saving money",
+    "tj": "やりくり"
+  },
+  "げんてい": {
+    "c": "Sold only this season, only here, only today",
+    "t": "Limits",
+    "tj": "範囲"
+  },
+  "こうじゆつ": {
+    "c": "Dictating aloud to a scribe or a recorder",
+    "t": "Telling",
+    "tj": "語ること"
+  },
+  "こんしゆう": {
+    "c": "The Monday-to-Sunday stretch you are living in right now",
+    "t": "Time spans",
+    "tj": "期間"
+  },
+  "さんちよう": {
+    "c": "Where climbers get the view after a long hike",
+    "t": "Mountains",
+    "tj": "標高が高い所"
+  },
+  "ざんねん": {
+    "c": "What you feel when your team loses by one point, or the shop runs out of your snack",
+    "t": "Feelings",
+    "tj": "気持ち"
+  },
+  "ししゆつ": {
+    "c": "The column in a household ledger for what leaves your wallet",
+    "t": "Money going out",
+    "tj": "お金"
+  },
+  "したくする": {
+    "c": "Get your things in order before heading out the door",
+    "t": "Getting ready",
+    "tj": "準備"
+  },
+  "しつれい": {
+    "c": "What you say when you bump into someone or walk in without knocking",
+    "t": "Politeness",
+    "tj": "マナー"
+  },
+  "しようねん": {
+    "c": "A boy in a school cap, and the star of shonen manga",
+    "t": "Young people",
+    "tj": "若者"
+  },
+  "しんたい": {
+    "c": "All of you from head to toe, in formal speech",
+    "t": "The human body",
+    "tj": "からだ"
+  },
+  "じえいたい": {
+    "c": "Japan's defense force, born of the postwar constitution",
+    "t": "Organizations",
+    "tj": "組織"
+  },
+  "じじよう": {
+    "c": "The reasons behind it, the long story you promise to explain later",
+    "t": "Backstory",
+    "tj": "わけ"
+  },
+  "じつたい": {
+    "c": "What is really going on behind the official story",
+    "t": "The truth of things",
+    "tj": "本当のところ"
+  },
+  "じゆうなん": {
+    "c": "Like a gymnast who can touch her toes, or a plan that can adapt",
+    "t": "Bendy things",
+    "tj": "曲がること"
+  },
+  "じゆもく": {
+    "c": "Oaks and cedars, all together",
+    "t": "Plants",
+    "tj": "植物"
+  },
+  "すいじよう": {
+    "c": "Where a boat floats, or a water-ski glides",
+    "t": "On the water",
+    "tj": "川や海の面"
+  },
+  "すすめる": {
+    "c": "To push a project ahead, or move a pawn forward",
+    "t": "Moving forward",
+    "tj": "前へ"
+  },
+  "せかいてき": {
+    "c": "Known from Tokyo to Timbuktu",
+    "t": "Scope",
+    "tj": "広がり"
+  },
+  "せつけい": {
+    "c": "Drawing up plans before a house or gadget gets built",
+    "t": "Blueprints",
+    "tj": "図面"
+  },
+  "せんたくき": {
+    "c": "Spins your dirty socks round and round",
+    "t": "Home appliances",
+    "tj": "家電"
+  },
+  "たいしやく": {
+    "c": "A ledger's two sides: what you owe and what you're owed",
+    "t": "Borrowing and lending",
+    "tj": "お金のやりとり"
+  },
+  "たいせい": {
+    "c": "How an organization or government is set up to run",
+    "t": "Systems",
+    "tj": "しくみ"
+  },
+  "ちゆうぜん": {
+    "c": "A grounder up the middle that falls just short of the outfielders",
+    "t": "Baseball",
+    "tj": "球場"
+  },
+  "ていひよう": {
+    "c": "The standing everyone agrees a good restaurant has earned",
+    "t": "Reputation",
+    "tj": "世間の声"
+  },
+  "でんたつ": {
+    "c": "Relaying a message from one person to the next",
+    "t": "Passing it on",
+    "tj": "知らせ"
+  },
+  "なおさら": {
+    "c": "Even more so: if that is true, then this is true all the more",
+    "t": "Degree words",
+    "tj": "程度のことば"
+  },
+  "にんめい": {
+    "c": "Being officially picked by the boss or the prime minister for a post",
+    "t": "Jobs and titles",
+    "tj": "役職"
+  },
+  "はいりぐち": {
+    "c": "Where you step in, the opposite of the exit",
+    "t": "Doors and gates",
+    "tj": "ドアや門"
+  },
+  "ひようよみ": {
+    "c": "Counting heads before the ballots are even counted",
+    "t": "Elections",
+    "tj": "選挙"
+  },
+  "ふかめる": {
+    "c": "To take friendship or knowledge further down",
+    "t": "Going deeper",
+    "tj": "もっと奥へ"
+  },
+  "ほしよう": {
+    "c": "What the card in the TV box offers if it breaks",
+    "t": "Promises",
+    "tj": "約束"
+  },
+  "まにあう": {
+    "c": "To catch the last train or finish before the bell",
+    "t": "Deadlines",
+    "tj": "しめきり"
+  },
+  "やたいぼね": {
+    "c": "The main support that holds up a shop, a company or a family",
+    "t": "Foundations",
+    "tj": "もとになるもの"
+  },
+  "ゆうじよう": {
+    "c": "Something shared with your best buddies",
+    "t": "Bonds",
+    "tj": "きずな"
+  },
+  "ようほう": {
+    "c": "The how-to-use notes folded inside a medicine box",
+    "t": "Instructions",
+    "tj": "説明書"
+  },
+  "りようりつ": {
+    "c": "Handling work and family both, instead of choosing one",
+    "t": "Balancing act",
+    "tj": "バランス"
+  },
+  "りんしよう": {
+    "c": "At the hospital bedside, as in trials or training",
+    "t": "Medicine",
+    "tj": "医療"
   }
 }
