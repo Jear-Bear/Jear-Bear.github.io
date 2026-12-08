@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-07T23:03:35.752Z",
+  "generatedAt": "2026-12-08T21:28:02.869Z",
   "generatedBy": "sponsor-stats-action",
   "channel": {
     "id": "UCSIxTP9PCM2kcTszONRxZ1w",
@@ -11,39 +11,39 @@
   "analyticsWindow": {
     "lagDays": 3,
     "last28": {
-      "start": "2026-11-07",
-      "end": "2026-12-04"
+      "start": "2026-11-08",
+      "end": "2026-12-05"
     },
     "last90": {
-      "start": "2026-09-06",
-      "end": "2026-12-04"
+      "start": "2026-09-07",
+      "end": "2026-12-05"
     }
   },
   "metrics": {
     "subscribers": {
-      "value": 14168,
+      "value": 14188,
       "unit": "count",
       "label": "Subscribers",
       "period": {
         "start": null,
-        "end": "2026-12-04",
-        "display": "As of Dec 4, 2026"
+        "end": "2026-12-05",
+        "display": "As of Dec 5, 2026"
       },
       "source": "youtube-analytics-api",
-      "asOf": "2026-12-07",
+      "asOf": "2026-12-08",
       "exact": true
     },
     "totalViews": {
-      "value": 1846981,
+      "value": 1852080,
       "unit": "count",
       "label": "Total channel views",
       "period": {
         "start": null,
-        "end": "2026-12-07",
-        "display": "All time · as of Dec 7, 2026"
+        "end": "2026-12-08",
+        "display": "All time · as of Dec 8, 2026"
       },
       "source": "youtube-data-api",
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-08"
     },
     "videoCount": {
       "value": 403,
@@ -51,53 +51,53 @@
       "label": "Public videos",
       "period": {
         "start": null,
-        "end": "2026-12-07",
-        "display": "As of Dec 7, 2026"
+        "end": "2026-12-08",
+        "display": "As of Dec 8, 2026"
       },
       "source": "youtube-data-api",
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-08"
     },
     "viewsAllFormats": {
-      "value": 67387,
+      "value": 70925,
       "unit": "count",
       "label": "Views, all formats",
       "period": {
-        "start": "2026-11-07",
-        "end": "2026-12-04",
-        "display": "Nov 7–Dec 4, 2026"
+        "start": "2026-11-08",
+        "end": "2026-12-05",
+        "display": "Nov 8–Dec 5, 2026"
       },
       "source": "youtube-analytics-api",
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-08"
     },
     "watchTimeHours": {
-      "value": 1888,
+      "value": 1973,
       "unit": "hours",
       "label": "Watch time",
       "period": {
-        "start": "2026-11-07",
-        "end": "2026-12-04",
-        "display": "Nov 7–Dec 4, 2026"
+        "start": "2026-11-08",
+        "end": "2026-12-05",
+        "display": "Nov 8–Dec 5, 2026"
       },
       "source": "youtube-analytics-api",
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-08"
     },
     "subscribersGained": {
-      "value": 363,
+      "value": 380,
       "unit": "count",
       "label": "Subscribers gained",
       "period": {
-        "start": "2026-11-07",
-        "end": "2026-12-04",
-        "display": "Nov 7–Dec 4, 2026"
+        "start": "2026-11-08",
+        "end": "2026-12-05",
+        "display": "Nov 8–Dec 5, 2026"
       },
       "source": "youtube-analytics-api",
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-08"
     },
     "topCountries": {
       "value": [
         {
           "code": "US",
-          "share": 0.415
+          "share": 0.417
         },
         {
           "code": "JP",
@@ -105,15 +105,15 @@
         },
         {
           "code": "GB",
-          "share": 0.058
+          "share": 0.056
         },
         {
           "code": "CA",
-          "share": 0.054
+          "share": 0.053
         },
         {
           "code": "IN",
-          "share": 0.053
+          "share": 0.052
         },
         {
           "code": "DE",
@@ -125,78 +125,77 @@
         },
         {
           "code": "AU",
-          "share": 0.038
+          "share": 0.037
         },
         {
           "code": "ID",
-          "share": 0.027
+          "share": 0.026
         },
         {
           "code": "PH",
-          "share": 0.024
+          "share": 0.023
         }
       ],
       "unit": "share-list",
       "label": "Views by country",
       "period": {
-        "start": "2026-11-07",
-        "end": "2026-12-04",
-        "display": "Nov 7–Dec 4, 2026"
+        "start": "2026-11-08",
+        "end": "2026-12-05",
+        "display": "Nov 8–Dec 5, 2026"
       },
       "source": "youtube-analytics-api",
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-08"
     },
     "englishSpeakingShare": {
-      "value": 0.565,
+      "value": 0.563,
       "unit": "percent",
       "label": "Views from the US, UK, Canada & Australia",
       "period": {
-        "start": "2026-11-07",
-        "end": "2026-12-04",
-        "display": "Nov 7–Dec 4, 2026"
+        "start": "2026-11-08",
+        "end": "2026-12-05",
+        "display": "Nov 8–Dec 5, 2026"
       },
       "source": "youtube-analytics-api",
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-08"
     },
     "longFormViews": {
-      "value": 61950,
+      "value": 64632,
       "unit": "count",
       "label": "Long-form views",
       "period": {
-        "start": "2026-11-07",
-        "end": "2026-12-04",
-        "display": "Nov 7–Dec 4, 2026"
+        "start": "2026-11-08",
+        "end": "2026-12-05",
+        "display": "Nov 8–Dec 5, 2026"
       },
       "source": "youtube-analytics-api",
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-08"
     },
     "shortsViews": {
-      "value": 5283,
+      "value": 5321,
       "unit": "count",
       "label": "Shorts views",
       "period": {
-        "start": "2026-11-07",
-        "end": "2026-12-04",
-        "display": "Nov 7–Dec 4, 2026"
+        "start": "2026-11-08",
+        "end": "2026-12-05",
+        "display": "Nov 8–Dec 5, 2026"
       },
       "source": "youtube-analytics-api",
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-08"
     },
     "liveViews": {
-      "value": 154,
+      "value": 972,
       "unit": "count",
       "label": "Live views",
       "period": {
-        "start": "2026-11-07",
-        "end": "2026-12-04",
-        "display": "Nov 7–Dec 4, 2026"
+        "start": "2026-11-08",
+        "end": "2026-12-05",
+        "display": "Nov 8–Dec 5, 2026"
       },
       "source": "youtube-analytics-api",
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-08"
     },
     "dailyViews": {
       "value": [
-        2455,
         1957,
         1817,
         1626,
@@ -284,18 +283,19 @@
         2576,
         5243,
         3306,
-        4524,
-        4543
+        4521,
+        4538,
+        4595
       ],
       "unit": "daily-series",
       "label": "Daily views",
       "period": {
-        "start": "2026-09-06",
-        "end": "2026-12-04",
-        "display": "Sep 6–Dec 4, 2026"
+        "start": "2026-09-07",
+        "end": "2026-12-05",
+        "display": "Sep 7–Dec 5, 2026"
       },
       "source": "youtube-analytics-api",
-      "asOf": "2026-12-07"
+      "asOf": "2026-12-08"
     }
   },
   "recentUploads": [
@@ -313,16 +313,16 @@
       "publishedAt": "2026-08-28T12:30:05Z",
       "metrics": {
         "views": {
-          "value": 22536,
+          "value": 22544,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2026-08-28",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
           "value": 456,
@@ -330,11 +330,11 @@
           "label": "Likes",
           "period": {
             "start": "2026-08-28",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 99,
@@ -342,27 +342,26 @@
           "label": "Comments",
           "period": {
             "start": "2026-08-28",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "recentViews": {
-          "value": 3571,
+          "value": 2822,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "dailyViews": {
           "value": [
-            759,
             503,
             341,
             167,
@@ -451,17 +450,18 @@
             18,
             20,
             11,
-            7
+            7,
+            10
           ],
           "unit": "daily-series",
           "label": "Daily views",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -471,28 +471,28 @@
       "publishedAt": "2025-04-18T14:01:10Z",
       "metrics": {
         "views": {
-          "value": 76316,
+          "value": 76528,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2025-04-18",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 2814,
+          "value": 2815,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2025-04-18",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 286,
@@ -500,27 +500,26 @@
           "label": "Comments",
           "period": {
             "start": "2025-04-18",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "recentViews": {
-          "value": 16818,
+          "value": 16747,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "dailyViews": {
           "value": [
-            265,
             252,
             277,
             219,
@@ -608,18 +607,19 @@
             130,
             169,
             171,
-            156,
-            210
+            154,
+            209,
+            197
           ],
           "unit": "daily-series",
           "label": "Daily views",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -629,28 +629,28 @@
       "publishedAt": "2025-08-29T14:00:29Z",
       "metrics": {
         "views": {
-          "value": 24787,
+          "value": 24871,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2025-08-29",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 819,
+          "value": 820,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2025-08-29",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 84,
@@ -658,27 +658,26 @@
           "label": "Comments",
           "period": {
             "start": "2025-08-29",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "recentViews": {
-          "value": 6064,
+          "value": 6073,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "dailyViews": {
           "value": [
-            77,
             93,
             94,
             108,
@@ -766,18 +765,19 @@
             72,
             72,
             74,
-            74,
-            64
+            77,
+            65,
+            82
           ],
           "unit": "daily-series",
           "label": "Daily views",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -787,28 +787,28 @@
       "publishedAt": "2025-10-17T13:30:41Z",
       "metrics": {
         "views": {
-          "value": 68919,
+          "value": 69097,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2025-10-17",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 3891,
+          "value": 3896,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2025-10-17",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 311,
@@ -816,27 +816,26 @@
           "label": "Comments",
           "period": {
             "start": "2025-10-17",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "recentViews": {
-          "value": 12706,
+          "value": 12709,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "dailyViews": {
           "value": [
-            188,
             154,
             177,
             208,
@@ -925,17 +924,18 @@
             207,
             145,
             253,
-            279
+            280,
+            190
           ],
           "unit": "daily-series",
           "label": "Daily views",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -945,28 +945,28 @@
       "publishedAt": "2025-03-30T14:00:30Z",
       "metrics": {
         "views": {
-          "value": 54787,
+          "value": 54889,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2025-03-30",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 2571,
+          "value": 2573,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2025-03-30",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 208,
@@ -974,27 +974,26 @@
           "label": "Comments",
           "period": {
             "start": "2025-03-30",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "recentViews": {
-          "value": 11212,
+          "value": 11193,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "dailyViews": {
           "value": [
-            177,
             165,
             164,
             160,
@@ -1083,17 +1082,18 @@
             131,
             97,
             118,
-            132
+            132,
+            158
           ],
           "unit": "daily-series",
           "label": "Daily views",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -1103,28 +1103,28 @@
       "publishedAt": "2026-01-31T14:00:48Z",
       "metrics": {
         "views": {
-          "value": 22452,
+          "value": 22581,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2026-01-31",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 1006,
+          "value": 1010,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2026-01-31",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 123,
@@ -1132,27 +1132,26 @@
           "label": "Comments",
           "period": {
             "start": "2026-01-31",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "recentViews": {
-          "value": 6864,
+          "value": 6911,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "dailyViews": {
           "value": [
-            49,
             74,
             71,
             68,
@@ -1241,17 +1240,18 @@
             93,
             94,
             83,
-            107
+            106,
+            97
           ],
           "unit": "daily-series",
           "label": "Daily views",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -1261,16 +1261,16 @@
       "publishedAt": "2025-09-19T14:01:21Z",
       "metrics": {
         "views": {
-          "value": 33074,
+          "value": 33083,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2025-09-19",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
           "value": 2086,
@@ -1278,11 +1278,11 @@
           "label": "Likes",
           "period": {
             "start": "2025-09-19",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 238,
@@ -1290,27 +1290,26 @@
           "label": "Comments",
           "period": {
             "start": "2025-09-19",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "recentViews": {
-          "value": 743,
+          "value": 738,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "dailyViews": {
           "value": [
-            17,
             8,
             7,
             5,
@@ -1399,17 +1398,18 @@
             13,
             8,
             5,
+            12,
             11
           ],
           "unit": "daily-series",
           "label": "Daily views",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -1419,28 +1419,28 @@
       "publishedAt": "2026-09-18T13:30:36Z",
       "metrics": {
         "views": {
-          "value": 14216,
+          "value": 14247,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2026-09-18",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 267,
+          "value": 268,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2026-09-18",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 47,
@@ -1448,23 +1448,23 @@
           "label": "Comments",
           "period": {
             "start": "2026-09-18",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "recentViews": {
-          "value": 14173,
+          "value": 14185,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "dailyViews": {
           "value": [
@@ -1545,17 +1545,18 @@
             19,
             16,
             30,
-            17
+            17,
+            12
           ],
           "unit": "daily-series",
           "label": "Daily views",
           "period": {
             "start": "2026-09-18",
-            "end": "2026-12-04",
-            "display": "Sep 18–Dec 4, 2026"
+            "end": "2026-12-05",
+            "display": "Sep 18–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -1565,28 +1566,28 @@
       "publishedAt": "2025-11-21T13:30:20Z",
       "metrics": {
         "views": {
-          "value": 62554,
+          "value": 62624,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2025-11-21",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 2645,
+          "value": 2646,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2025-11-21",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 352,
@@ -1594,27 +1595,26 @@
           "label": "Comments",
           "period": {
             "start": "2025-11-21",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "recentViews": {
-          "value": 4889,
+          "value": 4822,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "dailyViews": {
           "value": [
-            127,
             95,
             98,
             111,
@@ -1703,17 +1703,18 @@
             36,
             42,
             63,
-            76
+            76,
+            60
           ],
           "unit": "daily-series",
           "label": "Daily views",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -1723,16 +1724,16 @@
       "publishedAt": "2026-07-10T13:00:30Z",
       "metrics": {
         "views": {
-          "value": 2129,
+          "value": 2139,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2026-07-10",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
           "value": 62,
@@ -1740,11 +1741,11 @@
           "label": "Likes",
           "period": {
             "start": "2026-07-10",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 35,
@@ -1752,27 +1753,26 @@
           "label": "Comments",
           "period": {
             "start": "2026-07-10",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "recentViews": {
-          "value": 984,
+          "value": 993,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "dailyViews": {
           "value": [
-            10,
             25,
             16,
             20,
@@ -1861,17 +1861,18 @@
             16,
             12,
             12,
-            11
+            11,
+            19
           ],
           "unit": "daily-series",
           "label": "Daily views",
           "period": {
-            "start": "2026-09-06",
-            "end": "2026-12-04",
-            "display": "Sep 6–Dec 4, 2026"
+            "start": "2026-09-07",
+            "end": "2026-12-05",
+            "display": "Sep 7–Dec 5, 2026"
           },
           "source": "youtube-analytics-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -1881,40 +1882,40 @@
       "publishedAt": "2026-12-07T16:37:42Z",
       "metrics": {
         "views": {
-          "value": 2453,
+          "value": 3160,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2026-12-07",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 41,
+          "value": 48,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2026-12-07",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
-          "value": 12,
+          "value": 13,
           "unit": "count",
           "label": "Comments",
           "period": {
             "start": "2026-12-07",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -1929,11 +1930,11 @@
           "label": "Views",
           "period": {
             "start": "2026-12-07",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
           "value": 0,
@@ -1941,11 +1942,11 @@
           "label": "Likes",
           "period": {
             "start": "2026-12-07",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 0,
@@ -1953,11 +1954,11 @@
           "label": "Comments",
           "period": {
             "start": "2026-12-07",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -1967,28 +1968,28 @@
       "publishedAt": "2026-12-06T18:22:35Z",
       "metrics": {
         "views": {
-          "value": 1938,
+          "value": 2031,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2026-12-06",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 37,
+          "value": 36,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2026-12-06",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 6,
@@ -1996,11 +1997,11 @@
           "label": "Comments",
           "period": {
             "start": "2026-12-06",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -2010,28 +2011,28 @@
       "publishedAt": "2026-12-01T14:00:10Z",
       "metrics": {
         "views": {
-          "value": 5269,
+          "value": 5364,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2026-12-01",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 91,
+          "value": 94,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2026-12-01",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 9,
@@ -2039,11 +2040,11 @@
           "label": "Comments",
           "period": {
             "start": "2026-12-01",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -2053,28 +2054,28 @@
       "publishedAt": "2026-11-27T14:00:32Z",
       "metrics": {
         "views": {
-          "value": 11635,
+          "value": 11726,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2026-11-27",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 215,
+          "value": 220,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2026-11-27",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 43,
@@ -2082,11 +2083,11 @@
           "label": "Comments",
           "period": {
             "start": "2026-11-27",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     },
@@ -2096,28 +2097,28 @@
       "publishedAt": "2026-11-20T14:00:09Z",
       "metrics": {
         "views": {
-          "value": 10632,
+          "value": 10694,
           "unit": "count",
           "label": "Views",
           "period": {
             "start": "2026-11-20",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "likes": {
-          "value": 241,
+          "value": 243,
           "unit": "count",
           "label": "Likes",
           "period": {
             "start": "2026-11-20",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         },
         "comments": {
           "value": 31,
@@ -2125,11 +2126,11 @@
           "label": "Comments",
           "period": {
             "start": "2026-11-20",
-            "end": "2026-12-07",
-            "display": "All time · as of Dec 7, 2026"
+            "end": "2026-12-08",
+            "display": "All time · as of Dec 8, 2026"
           },
           "source": "youtube-data-api",
-          "asOf": "2026-12-07"
+          "asOf": "2026-12-08"
         }
       }
     }
