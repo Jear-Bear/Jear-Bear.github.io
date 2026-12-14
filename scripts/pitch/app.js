@@ -34,7 +34,12 @@ let take = null;          // your last take for this clip: { url, peaks }
 let takeRec = null;       // MediaRecorder handle while recording
 const waveCache = new Map(); // clip id → target peaks
 const KIND_LABEL = Object.fromEntries(KINDS);
-const allClips = () => CLIPS;
+// Real recordings only: words nobody has recorded yet (guide tones) stay out.
+const REAL = CLIPS.filter((c) => c.audio);
+const allClips = () => REAL;
+// Minimal pairs need at least two recorded members of the same pair.
+const PAIR_COUNTS = REAL.reduce((m, c) => { if (c.pair) m[c.pair] = (m[c.pair] || 0) + 1; return m; }, {});
+const hasPair = (c) => c.pair && PAIR_COUNTS[c.pair] >= 2;
 
 // derive target contour + drop for a clip
 function prep(clip) {
@@ -92,7 +97,7 @@ function buildPool() {
   if (mode === 'mine') return store.userClips.slice();
   let p = allClips();
   if (mode === 'shadow') p = p.filter((c) => c.type === 'sentence');
-  if (mode === 'pairs') p = p.filter((c) => c.pair);
+  if (mode === 'pairs') p = p.filter(hasPair);
   if (mode === 'repeat') {
     if (s.type !== 'all') p = p.filter((c) => c.type === s.type);
   }
@@ -189,8 +194,6 @@ function loadClip() {
     $('pm-credit').append(`Recording: ${current.credit.author} · `, a);
   } else if (current.source === 'dub') {
     $('pm-credit').textContent = current.sourceLabel || '';
-  } else if (current.source !== 'you' && current.type !== 'free') {
-    $('pm-credit').textContent = 'Guide tone: no one has recorded this word yet';
   }
   $('pm-progress').textContent = `${session.dialogue ? 'Line ' : ''}${(idx % pool.length) + 1} / ${pool.length}`;
   $('pm-verdict').innerHTML = '';
@@ -489,7 +492,7 @@ async function restoreClipAudio() {
 }
 
 function renderCredits() {
-  const rec = CLIPS.filter((c) => c.credit);
+  const rec = REAL.filter((c) => c.credit);
   const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   $('pm-credits-sum').textContent = `Recording credits (${rec.length} clips)`;
   $('pm-credits-list').innerHTML = rec.map((c) =>
@@ -983,7 +986,7 @@ async function captureYouTube() {
 const AGE_OF = { teens: ['teens'], twenties: ['twenties'], thirties: ['thirties'], forties: ['forties'], older: ['fifties', 'sixties', 'seventies', 'eighties', 'nineties'] };
 function roulettePool() {
   const st = store.settings;
-  let p = CLIPS.filter((c) => c.audio);
+  let p = REAL.slice();
   if (st.dubUnit === 'word') p = p.filter((c) => c.type === 'word');
   else p = p.filter((c) => c.type === 'sentence');
   if (st.dubG !== 'any') p = p.filter((c) => c.speaker && c.speaker.gender === st.dubG);
@@ -991,11 +994,11 @@ function roulettePool() {
   return p;
 }
 function renderRouletteNote() {
-  const withMeta = CLIPS.some((c) => c.speaker && (c.speaker.gender || c.speaker.age));
+  const withMeta = REAL.some((c) => c.speaker && (c.speaker.gender || c.speaker.age));
   const n = roulettePool().length;
   $('pm-roulette-note').textContent = withMeta
     ? `${n} clip${n === 1 ? '' : 's'} match.`
-    : `Draws from the checked library: ${CLIPS.filter((c) => c.audio && c.type === 'word').length} words and ${CLIPS.filter((c) => c.audio && c.type === 'sentence').length} short phrases by native speakers. Voice and age filters work once clips carry speaker details.`;
+    : `Draws from the checked library: ${REAL.filter((c) => c.type === 'word').length} words and ${REAL.filter((c) => c.type === 'sentence').length} short phrases by native speakers. Voice and age filters work once clips carry speaker details.`;
 }
 function spin() {
   const st = store.settings;
@@ -1008,6 +1011,10 @@ function spin() {
 $('pm-spin').addEventListener('click', spin);
 
 // ------------------------------------------------------------ wiring
+if (!REAL.some(hasPair)) {
+  document.querySelector('[data-mode="pairs"]').hidden = true;
+  if (mode === 'pairs') { mode = 'repeat'; store.settings.lastMode = mode; }
+}
 restoreClipAudio();
 renderCredits();
 renderKinds();

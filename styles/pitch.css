@@ -246,3 +246,4 @@ body.pm-focus main, body.pm-focus .container.pm { margin: 0; padding: 0; max-wid
 #pm-review.pm-summing .pm-word, #pm-review.pm-summing .pm-staff-wrap, #pm-review.pm-summing .pm-wave-wrap,
 #pm-review.pm-summing .pm-verdict, #pm-review.pm-summing .pm-transport, #pm-review.pm-summing .pm-hint { display: none; }
 #pm-review.pm-summing .pm-summary { margin-top: 8px; max-height: 100%; overflow-y: auto; }
+.pm-mode[hidden] { display: none; }
