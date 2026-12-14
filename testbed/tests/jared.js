@@ -6,9 +6,7 @@ var dragTargetX = 0;
 var dragTargetY = 0;
 var dragGrabOffsetX = 0;       // NEW: where in the jelly the user grabbed (world-relative to centroid)
 var dragGrabOffsetY = 0;       // NEW
-var DRAG_RADIUS = 0.6;         // NEW: how far the "grab" influence extends, in world units
-var DRAG_STRENGTH = 45.0;
-var DRAG_DAMPING = 0.7;
+var DRAG_RADIUS = 0.8;         // grab spot's influence; the jelly itself is 0.6 across from center
 var wasDragging = false;
 
 var clickX = 0.0;
@@ -50,45 +48,37 @@ window.onload = function() {
     updateMeshPositions(); // This can be a custom function to re-calculate mesh positions based on LiquidFun
 };
 
-// Returns the jelly group at the given world coordinates, or null if none.
-// Uses each group's particle bounding box as the hit area.
+// Returns the jelly group under the given world point, or null if none.
+// A hit means the point is close to one of the jelly's own particles, so
+// clicking the water around or above a jelly doesn't pick it up.
+var GRAB_REACH = 0.2;          // world units from the nearest jelly particle (~3.5 particle radii)
+
 function findJellyAtPoint(worldX, worldY) {
+    var positions = particleSystem.GetPositionBuffer();
+    var best = null, bestDistSq = GRAB_REACH * GRAB_REACH;
     for (var i = jellies.length - 1; i >= 0; i--) {
         var group = jellies[i];
         if (!group) continue;
-
-        // Get the group's particle position buffer
         var particleCount = group.GetParticleCount();
         if (particleCount === 0) continue;
-
         var firstParticle = group.GetBufferIndex();
-        var positions = particleSystem.GetPositionBuffer();
-
-        // Compute bounding box of this group's particles
-        var minX = Infinity, maxX = -Infinity;
-        var minY = Infinity, maxY = -Infinity;
         for (var j = 0; j < particleCount; j++) {
             var idx = firstParticle + j;
-            var px = positions[idx * 2];
-            var py = positions[idx * 2 + 1];
-            if (px < minX) minX = px;
-            if (px > maxX) maxX = px;
-            if (py < minY) minY = py;
-            if (py > maxY) maxY = py;
-        }
-
-        // Small margin to make grabbing easier
-        var margin = 0.15;
-        if (worldX >= minX - margin && worldX <= maxX + margin &&
-            worldY >= minY - margin && worldY <= maxY + margin) {
-            return group;
+            var dx = positions[idx * 2] - worldX;
+            var dy = positions[idx * 2 + 1] - worldY;
+            var d = dx * dx + dy * dy;
+            if (d < bestDistSq) { bestDistSq = d; best = group; }
         }
     }
-    return null;
+    return best;
 }
 
-// Called every physics step while a jelly is being dragged.
-// Applies velocity to each particle so the group follows the cursor.
+// Called every frame while a jelly is held. The whole jelly is steered so
+// the spot you grabbed follows the cursor: particles near that spot follow
+// tightly, the rest more loosely, so it still wobbles like a jelly.
+var DRAG_FOLLOW_TIME = 0.1;    // seconds to close the gap to the cursor
+var DRAG_MAX_SPEED = 30;       // world units/s, keeps fast flicks from tearing it apart
+
 function updateJellyDrag() {
     if (!draggedJelly) return;
 
@@ -102,7 +92,7 @@ function updateJellyDrag() {
     var positions = particleSystem.GetPositionBuffer();
     var velocities = particleSystem.GetVelocityBuffer();
 
-    // Compute current centroid of the dragged group
+    // Current centroid; the grab point rides along with it
     var centerX = 0, centerY = 0;
     for (var j = 0; j < particleCount; j++) {
         var idx = firstParticle + j;
@@ -111,48 +101,28 @@ function updateJellyDrag() {
     }
     centerX /= particleCount;
     centerY /= particleCount;
-
-    // Where the "grab point" is right now, in world coordinates.
-    // The grab point sits at the original offset (from centroid) — so as
-    // the jelly translates, the grab point moves with the centroid.
     var grabX = centerX + dragGrabOffsetX;
     var grabY = centerY + dragGrabOffsetY;
 
-    // Vector from grab point to cursor target
-    var pullX = dragTargetX - grabX;
-    var pullY = dragTargetY - grabY;
+    // Velocity that would bring the grab point to the cursor in DRAG_FOLLOW_TIME
+    var wantVx = (dragTargetX - grabX) / DRAG_FOLLOW_TIME;
+    var wantVy = (dragTargetY - grabY) / DRAG_FOLLOW_TIME;
+    var speed = Math.sqrt(wantVx * wantVx + wantVy * wantVy);
+    if (speed > DRAG_MAX_SPEED) {
+        wantVx *= DRAG_MAX_SPEED / speed;
+        wantVy *= DRAG_MAX_SPEED / speed;
+    }
 
-    // For each particle, weight the pull by how close it is to the grab point.
-    // Particles right at the grab point get full pull; far particles get
-    // little to none. The jelly's internal elasticity handles the rest.
     var radiusSq = DRAG_RADIUS * DRAG_RADIUS;
-
     for (var j = 0; j < particleCount; j++) {
         var idx = firstParticle + j;
-        var px = positions[idx * 2];
-        var py = positions[idx * 2 + 1];
-
-        // Distance from this particle to the grab point
-        var dx = px - grabX;
-        var dy = py - grabY;
-        var distSq = dx * dx + dy * dy;
-
-        // Smooth falloff: 1.0 at grab point, 0.0 at DRAG_RADIUS, smooth in between.
-        // Using (1 - dist²/radius²) gives a nice quadratic falloff.
-        var weight = 0;
-        if (distSq < radiusSq) {
-            weight = 1.0 - (distSq / radiusSq);
-            weight = weight * weight;  // square for sharper falloff (optional)
-        }
-
-        if (weight > 0) {
-            var oldVx = velocities[idx * 2];
-            var oldVy = velocities[idx * 2 + 1];
-            velocities[idx * 2]     = oldVx * DRAG_DAMPING + pullX * DRAG_STRENGTH * 0.1 * weight;
-            velocities[idx * 2 + 1] = oldVy * DRAG_DAMPING + pullY * DRAG_STRENGTH * 0.1 * weight;
-        }
-        // Particles outside the radius get no direct force — they follow
-        // through the jelly's internal elastic bonds.
+        var dx = positions[idx * 2] - grabX;
+        var dy = positions[idx * 2 + 1] - grabY;
+        var near = Math.max(0, 1 - (dx * dx + dy * dy) / radiusSq);
+        // 0.25 for the far side of the jelly, up to 0.6 right at the grab point
+        var blend = 0.25 + 0.35 * near;
+        velocities[idx * 2]     += (wantVx - velocities[idx * 2]) * blend;
+        velocities[idx * 2 + 1] += (wantVy - velocities[idx * 2 + 1]) * blend;
     }
 }
 
