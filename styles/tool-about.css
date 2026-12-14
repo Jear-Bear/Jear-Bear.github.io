@@ -1,0 +1,20 @@
+/* "About this trainer" sections under each tool: real written content
+   for readers (and for Google, which can't see what the tool draws). */
+.tool-about {
+  margin-top: clamp(56px, 9vh, 112px);
+  padding-top: clamp(32px, 5vh, 56px);
+  border-top: 1px solid var(--rule);
+}
+.tool-about .prose { max-width: var(--measure); }
+.tool-about .prose p { margin-bottom: 1em; }
+.tool-about .prose p:last-child { margin-bottom: 0; }
+.tool-about .prose strong { color: var(--ink); font-weight: 500; }
+
+/* Staging only: spots Jared fills in with his own words before this goes live */
+.draft-slot {
+  background: #fff1a8;
+  color: #4a3b00;
+  padding: 0.15em 0.4em;
+  border-radius: 3px;
+  font-style: italic;
+}

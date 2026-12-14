@@ -603,16 +603,16 @@ function TestParticles() {
 		    switch(i)
 		    {
 			case 0:
-			    window.location.href = "about_me.html";
+			    window.location.href = "about/";
 			    break;
 			case 1:
 			    window.location.href = "guide/";
 			    break;
 			case 2:
-			    window.location.href = "projects.html";
+			    window.location.href = "projects/";
 			    break;
 			case 3:
-			    window.location.href = "contact.html";
+			    window.location.href = "contact/";
 			    break;
 		    }
 		    
