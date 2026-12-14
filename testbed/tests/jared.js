@@ -178,14 +178,14 @@ function initBabylon() {
 		const pentagon4 = createPentagon("pentagon4", instagram, babylonScene);
 
 	if (aspect_ratio >= 0.9 && aspect_ratio <= 1) {
-		text.src = "images/text_compressed.png?v=2";
+		text.src = "images/text_compressed" + (window.TOY_DARK ? "_dark" : "") + ".png?v=2";
 		text_width = 2;
 	} 
 	else if (aspect_ratio > 1) {
-		text.src = "images/text.png?v=2";
+		text.src = "images/text" + (window.TOY_DARK ? "_dark" : "") + ".png?v=2";
 	} 
 	else {
-		text.src = "images/text_super_compressed.png?v=2";
+		text.src = "images/text_super_compressed" + (window.TOY_DARK ? "_dark" : "") + ".png?v=2";
 		text_width = 1;
 	}
 	

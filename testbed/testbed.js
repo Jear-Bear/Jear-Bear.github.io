@@ -55,7 +55,7 @@ function createSlider() {
     label.style.left = '180px'; // Adjust position to be next to the slider
     label.style.zIndex = 1000;
     label.style.fontSize = '16px'; // Set font size for readability
-    label.style.color = '#333'; // Set a color that contrasts with the background
+    label.style.color = window.TOY_DARK ? '#c8bfb0' : '#333'; // Set a color that contrasts with the background
 
     // Append the slider and label to the body
     document.body.appendChild(slider);
@@ -102,7 +102,7 @@ function updateGravity(grav) {
 function initTestbed() {
     camera = new THREE.PerspectiveCamera(70, (windowWidth * (windowWidth/1386)) / (windowHeight * (windowHeight/818)), 1, 1000);
     threeRenderer = new THREE.WebGLRenderer();
-    threeRenderer.setClearColor(0xf2f2f2);
+    threeRenderer.setClearColor(window.TOY_DARK ? 0x171512 : 0xf2f2f2);
     threeRenderer.setSize(windowWidth, windowHeight);
     camera.position.x = 0;
     camera.position.y = 0;
