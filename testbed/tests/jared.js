@@ -286,6 +286,11 @@ function createTexturedPlane(name, textureSrc, scene, engine) {
     material.opacityTexture = texture; // Use the same texture for opacity
     material.diffuseTexture.hasAlpha = true; // Ensure the texture has an alpha channel
     material.alpha = 1; // Fully opaque; adjust if you want transparency
+    if (window.TOY_DARK) {
+        // Light text in dark mode: show it at full brightness, not dimmed by the scene light
+        material.disableLighting = true;
+        material.emissiveColor = new BABYLON.Color3(1, 1, 1);
+    }
     material.backFaceCulling = false; // Disable back face culling to see both sides
 
     // Set the sampling mode for the texture to improve sharpness
