@@ -44,6 +44,29 @@ export function pitchTrack(an, from = 0, to = an.duration, hop = 0.01) {
   return out;
 }
 
+// Octave slips: pitch detectors sometimes report half (or double) the real
+// pitch for a few frames. Fold anything more than ~0.6 octave from the
+// local median back by whole octaves.
+export function fixOctaves(track) {
+  const v = track.filter((s) => s.hz > 0);
+  if (v.length < 5) return track;
+  const out = track.map((s) => ({ ...s }));
+  const logs = out.map((s) => (s.hz > 0 ? Math.log2(s.hz) : null));
+  const win = 25; // ~0.5 s either side at 20 ms hops
+  for (let i = 0; i < out.length; i++) {
+    if (logs[i] == null) continue;
+    const near = [];
+    for (let k = Math.max(0, i - win); k <= Math.min(out.length - 1, i + win); k++) if (logs[k] != null) near.push(logs[k]);
+    near.sort((a, b) => a - b);
+    const med = near[Math.floor(near.length / 2)];
+    let l = logs[i];
+    while (l < med - 0.6) l += 1;
+    while (l > med + 0.6) l -= 1;
+    out[i].hz = 2 ** l;
+  }
+  return out;
+}
+
 // Loudness per 10 ms frame (RMS), for finding pauses.
 function energy(an, from, to) {
   const { data, sr } = an;
@@ -95,7 +118,7 @@ export function trimSilence(an, from, to) {
 // Normalized target contour (100 points) for a span: the same shape the
 // trainer compares your voice against.
 export function contourOf(an, from, to) {
-  const norm = normalizeTrace(pitchTrack(an, from, to));
+  const norm = normalizeTrace(fixOctaves(pitchTrack(an, from, to)));
   return norm.points.length > 2 ? resample(norm.points, 100) : [];
 }
 

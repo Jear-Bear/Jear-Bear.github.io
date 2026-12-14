@@ -6,7 +6,7 @@ import {
 } from './engine/contour.js?v=4';
 import { alignedScore, ALIGN_PASS as PASS, ALIGN_GREAT as GREAT } from './engine/scoring.js?v=6';
 import * as Store from './store.js?v=3';
-import * as Dub from './dub.js?v=1';
+import * as Dub from './dub.js?v=2';
 
 const PM_VERSION = 3;
 console.info(`[Pitch Mirror] v${PM_VERSION}`);
@@ -782,7 +782,7 @@ function selectionChanged() {
   // speaker's pitch over the selection (kept short so it stays quick)
   const key = `${a.toFixed(2)}-${b.toFixed(2)}`;
   if (ed.overlayFor !== key) {
-    ed.overlay = b - a <= 60 ? Dub.pitchTrack(ed.an, a, b, 0.02) : [];
+    ed.overlay = b - a <= 60 ? Dub.fixOctaves(Dub.pitchTrack(ed.an, a, b, 0.02)) : [];
     ed.overlayFor = key;
   }
   renderLines();
