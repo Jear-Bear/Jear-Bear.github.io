@@ -102,6 +102,21 @@
       "size": "daily",
       "theme": "Colors & shapes",
       "made": "2026-12-07"
+    },
+    {
+      "id": "bonus-015",
+      "level": "advanced",
+      "size": "daily",
+      "shape": "snake",
+      "theme": "On the move",
+      "made": "2026-12-14"
+    },
+    {
+      "id": "bonus-016",
+      "level": "mixed",
+      "size": "daily",
+      "theme": "Myths & legends",
+      "made": "2026-12-14"
     }
   ],
   "about": "Crossword+ bonus puzzles. Each file is sealed (encrypted) for the sponsor Worker; this list has no clues or answers."

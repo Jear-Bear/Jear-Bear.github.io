@@ -5308,5 +5308,230 @@
     "c": "At the hospital bedside, as in trials or training",
     "t": "Medicine",
     "tj": "医療"
+  },
+  "こくゆう": {
+    "t": "Government property",
+    "tj": "政府の持ち物",
+    "c": "When the whole nation is, on paper, the landlord"
+  },
+  "こんかい": {
+    "t": "Time references",
+    "tj": "時を指す言葉",
+    "c": "Not last round, not the next one"
+  },
+  "どきどき": {
+    "t": "Sound of a heartbeat",
+    "tj": "胸の擬音語",
+    "c": "What your chest does right before asking your crush out"
+  },
+  "しらんかお": {
+    "t": "Acting innocent",
+    "tj": "とぼけた態度",
+    "c": "The face a cat wears beside a freshly broken vase"
+  },
+  "しよくん": {
+    "t": "Ways to address a crowd",
+    "tj": "大勢への呼びかけ",
+    "c": "How a general or headmaster might open a rousing speech"
+  },
+  "すばしこい": {
+    "t": "Speed and agility",
+    "tj": "動きの素早さ",
+    "c": "Like a squirrel you will never, ever catch"
+  },
+  "うれしい": {
+    "t": "Good feelings",
+    "tj": "よい気持ち",
+    "c": "How you feel when a package shows up a day early"
+  },
+  "しようかい": {
+    "t": "Meeting new people",
+    "tj": "初対面の場面",
+    "c": "The bit where a mutual friend says who's who"
+  },
+  "えんげい": {
+    "t": "Green-thumb hobbies",
+    "tj": "緑の趣味",
+    "c": "Pruning, potting and fussing over seedlings"
+  },
+  "しゆんとう": {
+    "t": "Pay negotiations",
+    "tj": "賃金交渉",
+    "c": "Each year, unions bloom into action alongside the cherry trees"
+  },
+  "ていたく": {
+    "t": "Grand buildings",
+    "tj": "立派な建物",
+    "c": "Where the butler answers the door and the driveway has a fountain"
+  },
+  "ばいおりん": {
+    "t": "String instruments",
+    "tj": "弦楽器",
+    "c": "Tucked under the chin, played with a bow"
+  },
+  "できもの": {
+    "t": "Skin troubles",
+    "tj": "肌の悩み",
+    "c": "An unwelcome bump that shows up right before picture day"
+  },
+  "ねつたいや": {
+    "t": "Summer weather",
+    "tj": "夏の天気",
+    "c": "When the thermometer refuses to drop and the fan runs till dawn"
+  },
+  "おいしい": {
+    "t": "Mealtime praise",
+    "tj": "食事のほめ言葉",
+    "c": "What you say with your cheeks full and your eyes shut"
+  },
+  "おくじよう": {
+    "t": "Parts of a building",
+    "tj": "建物の部分",
+    "c": "Anime students' favorite lunch spot, up past the last stairs"
+  },
+  "じやぐち": {
+    "t": "Plumbing fixtures",
+    "tj": "水回りの器具",
+    "c": "Twist it and the water flows"
+  },
+  "ほうちゆう": {
+    "t": "Diplomatic trips",
+    "tj": "外交の旅",
+    "c": "A leader's itinerary with a stop in Beijing"
+  },
+  "きゆうに": {
+    "t": "How things happen",
+    "tj": "物事の起こり方",
+    "c": "Without any warning, like a summer downpour"
+  },
+  "まちあわせ": {
+    "t": "Making plans",
+    "tj": "約束の場面",
+    "c": "\"Hachiko statue at six\" is a classic one"
+  },
+  "いりよく": {
+    "t": "Strength and force",
+    "tj": "強さのすごみ",
+    "c": "What a typhoon or a special move gets measured by"
+  },
+  "きようめい": {
+    "t": "Sound and vibration",
+    "tj": "音と振動",
+    "c": "One tuning fork hums, and its twin joins in"
+  },
+  "おみくじ": {
+    "t": "Shrine visits",
+    "tj": "神社の風習",
+    "c": "Shake the box, draw a stick, learn your luck"
+  },
+  "ふあんてい": {
+    "t": "Lack of balance",
+    "tj": "ぐらつき",
+    "c": "Like a wobbly stool or mountain weather"
+  },
+  "じよゆう": {
+    "t": "Show business",
+    "tj": "芸能の仕事",
+    "c": "She might take home a trophy for her leading role"
+  },
+  "しようもう": {
+    "t": "Using things up",
+    "tj": "使い減らすこと",
+    "c": "What batteries and nerves both suffer over a long day"
+  },
+  "ほんにん": {
+    "t": "Identity",
+    "tj": "身元の話",
+    "c": "Not a stand-in, not a proxy: the genuine article"
+  },
+  "やすつぽい": {
+    "t": "Judging quality",
+    "tj": "品定め",
+    "c": "Like a trophy made of shiny plastic"
+  },
+  "こーひー": {
+    "t": "Morning drinks",
+    "tj": "朝の飲み物",
+    "c": "Brewed from roasted beans and blamed for late nights"
+  },
+  "じつりよく": {
+    "t": "Skill and talent",
+    "tj": "腕前",
+    "c": "What shows when luck can't carry you"
+  },
+  "みおろす": {
+    "t": "Ways of looking",
+    "tj": "視線の向け方",
+    "c": "Gaze from the tower at the ant-sized cars"
+  },
+  "ちよつけい": {
+    "t": "Circle measurements",
+    "tj": "円の寸法",
+    "c": "Straight across the middle of the pizza, crust to crust"
+  },
+  "へいほう": {
+    "t": "Math and measurement",
+    "tj": "数学と単位",
+    "c": "A number times itself, or the word before meters of floor space"
+  },
+  "まえうり": {
+    "t": "Getting tickets",
+    "tj": "切符の買い方",
+    "c": "Snag your seat before the doors ever open, often cheaper"
+  },
+  "せんきよう": {
+    "t": "Faith and travel",
+    "tj": "信仰と旅",
+    "c": "Spreading a creed in faraway lands"
+  },
+  "ここのつ": {
+    "t": "Numbers and counting",
+    "tj": "数の数え方",
+    "c": "How many lives some say a cat has"
+  },
+  "まつさお": {
+    "t": "Vivid colors",
+    "tj": "鮮やかな色",
+    "c": "The shade of a cloudless sky, or a face after very bad news"
+  },
+  "じようにん": {
+    "t": "Official positions",
+    "tj": "役職の区分",
+    "c": "Like the permanent seats at a certain world council"
+  },
+  "さいせい": {
+    "t": "Second chances",
+    "tj": "よみがえり",
+    "c": "The triangle button, or a lizard regrowing its tail"
+  },
+  "なんきよく": {
+    "t": "Places on the globe",
+    "tj": "地球上の場所",
+    "c": "Penguins rule this icy bottom of the world"
+  },
+  "あべこべ": {
+    "t": "Things gone backwards",
+    "tj": "順序の乱れ",
+    "c": "Shirt inside out and shoes on the wrong feet"
+  },
+  "つめたい": {
+    "t": "Temperature",
+    "tj": "温度の感覚",
+    "c": "Like an ice pop, or a reply of just \"k.\""
+  },
+  "ゆうしゆう": {
+    "t": "High praise",
+    "tj": "高い評価",
+    "c": "The kind of student who tops every chart"
+  },
+  "しきりに": {
+    "t": "How often",
+    "tj": "回数の多さ",
+    "c": "Again and again, like a dog glancing at the treat jar"
+  },
+  "こんざつ": {
+    "t": "Crowds and traffic",
+    "tj": "人ごみと交通",
+    "c": "Golden Week trains are famous for it"
   }
 }
