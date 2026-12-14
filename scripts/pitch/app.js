@@ -5,9 +5,10 @@ import {
   moraPattern, dropIndex, synthContour, normalizeTrace, resample,
 } from './engine/contour.js?v=4';
 import { shapeScore, PASS, GREAT } from './engine/scoring.js?v=5';
-import * as Store from './store.js?v=2';
+import * as Store from './store.js?v=3';
+import * as Dub from './dub.js?v=1';
 
-const PM_VERSION = 2;
+const PM_VERSION = 3;
 console.info(`[Pitch Mirror] v${PM_VERSION}`);
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +29,10 @@ let rafId = 0;
 let liveSamples = [];     // {t, hz}
 let player = null;        // current target <audio>
 let recStart = 0;
+let session = { dialogue: false, results: [], from: 'dashboard' };
+let take = null;          // your last take for this clip: { url, peaks }
+let takeRec = null;       // MediaRecorder handle while recording
+const waveCache = new Map(); // clip id → target peaks
 const KIND_LABEL = Object.fromEntries(KINDS);
 const allClips = () => CLIPS;
 
@@ -44,7 +49,7 @@ function prep(clip) {
 
 // ------------------------------------------------------------ views
 function show(view) {
-  for (const v of ['pm-dashboard', 'pm-review', 'pm-permission']) $(v).hidden = v !== view;
+  for (const v of ['pm-dashboard', 'pm-review', 'pm-permission', 'pm-editor']) $(v).hidden = v !== view;
   document.body.classList.toggle('pm-focus', view === 'pm-review');
   if (view === 'pm-review') { window.scrollTo(0, 0); lockScroll(); } else unlockScroll();
 }
@@ -75,6 +80,10 @@ function applyFilterActive() {
   });
   document.querySelectorAll('.pm-mode').forEach((m) => m.classList.toggle('is-active', m.dataset.mode === mode));
   $('pm-clips-section').hidden = mode !== 'mine';
+  $('pm-dub-section').hidden = mode !== 'dub';
+  $('pm-start').parentElement.hidden = mode === 'dub';
+  document.querySelector('.pm-filters').hidden = mode === 'dub';
+  renderDubPanel();
 }
 
 function buildPool() {
@@ -133,6 +142,8 @@ function renderClipList() {
 
 // ------------------------------------------------------------ session
 async function startSession() {
+  if (mode === 'dub') { if (store.settings.dubSrc === 'roulette') spin(); return; }
+  session = { dialogue: false, results: [], from: 'dashboard' };
   pool = buildPool();
   if (!pool.length) {
     toast(mode === 'mine' ? 'Add a clip first — see "Your clips" below.' : 'No clips match those filters.');
@@ -155,6 +166,7 @@ async function grantMic() {
     micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     audio(); // unlock AudioContext within the user gesture
     if (pendingStart) { pendingStart = false; idx = 0; setModeLabel(); show('pm-review'); loadClip(); }
+    else show($('pm-review').dataset.back || 'pm-dashboard');
   } catch {
     toast('Microphone access denied — you can still play targets, but not record.', 'kt-toast-error');
     show('pm-dashboard');
@@ -175,17 +187,28 @@ function loadClip() {
     const a = document.createElement('a');
     a.href = current.credit.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = current.credit.license;
     $('pm-credit').append(`Recording: ${current.credit.author} · `, a);
+  } else if (current.source === 'dub') {
+    $('pm-credit').textContent = current.sourceLabel || '';
   } else if (current.source !== 'you' && current.type !== 'free') {
     $('pm-credit').textContent = 'Guide tone: no one has recorded this word yet';
   }
-  $('pm-progress').textContent = `${(idx % pool.length) + 1} / ${pool.length}`;
+  $('pm-progress').textContent = `${session.dialogue ? 'Line ' : ''}${(idx % pool.length) + 1} / ${pool.length}`;
   $('pm-verdict').innerHTML = '';
+  $('pm-summary').hidden = true;
+  $('pm-review').classList.remove('pm-summing');
   liveSamples = [];
+  take = null;
+  $('pm-mine').hidden = true;
+  loadTargetWave(current);
   drawStaff();
   if (current.type !== 'free') setTimeout(playTarget, 250);
 }
 
-function nextClip() { idx++; loadClip(); }
+function nextClip() {
+  if (recording) stopRecord();
+  if (session.dialogue && idx >= pool.length - 1) { showSummary(); return; }
+  idx++; loadClip();
+}
 
 // ------------------------------------------------------------ target playback
 function playTarget() {
@@ -195,7 +218,7 @@ function playTarget() {
     if (player) player.pause();
     player = new Audio(current.audio);
     player.play().catch(() => toast('Couldn’t play that recording.', 'kt-toast-error'));
-    return;
+    return player;
   }
   // synthetic: glide a tone through the normalized contour
   const ac = audio();
@@ -232,10 +255,17 @@ async function toggleRecord() {
   const analyser = ac.createAnalyser();
   analyser.fftSize = 2048;
   src.connect(analyser);
+  const talkOver = store.settings.talkOver && current.audio && current.type !== 'free';
   if (player) player.pause();
+  let along = null;
+  if (talkOver) along = playTarget();
+  try { takeRec = Dub.recordStream(micStream); } catch { takeRec = null; }
   const buf = new Float32Array(analyser.fftSize);
   recStart = performance.now();
-  const maxMs = current.type === 'free' ? 15000 : Math.max(4000, (current.moras.length || 4) * 900);
+  const dur = (current.duration || 0) * 1000;
+  const maxMs = current.type === 'free' ? 15000
+    : talkOver && dur ? dur + 1500
+    : Math.max(4000, dur ? dur * 2 + 1500 : (current.moras.length || 4) * 900);
   let lastVoiced = 0, voicedCount = 0;
 
   const loop = () => {
@@ -249,7 +279,8 @@ async function toggleRecord() {
     drawStaff();
     // stop on its own once you've said something and gone quiet for a moment
     const quiet = voicedCount > 8 && now - lastVoiced > 700;
-    if (now - recStart > maxMs || (quiet && current.type !== 'free')) { stopRecord(); return; }
+    const targetPlaying = along && !along.paused && !along.ended;
+    if (now - recStart > maxMs || (quiet && current.type !== 'free' && !targetPlaying)) { stopRecord(); return; }
     rafId = requestAnimationFrame(loop);
   };
   rafId = requestAnimationFrame(loop);
@@ -260,6 +291,7 @@ function stopRecord() {
   cancelAnimationFrame(rafId);
   $('pm-rec-label').textContent = 'Record';
   $('pm-record').classList.remove('is-recording');
+  if (takeRec) { const r = takeRec; takeRec = null; r.stop().then(keepTake).catch(() => {}); }
   if (current.type === 'free') { drawStaff(true); return; }
   score();
 }
@@ -279,6 +311,7 @@ function score() {
     : shapeScore(norm.points, current.target);
   const pass = c >= PASS;
   Store.recordAttempt(store, current.id, pass, c);
+  if (session.results) session.results[idx % pool.length] = Math.max(session.results[idx % pool.length] || 0, c);
   const tip = c >= GREAT ? 'really close'
     : pass ? 'close — keep shadowing it'
     : current.type === 'word' && current.pattern.kind ? `listen again: ${TIP[current.pattern.kind]}`
@@ -463,6 +496,517 @@ function renderCredits() {
     `<li><a href="${esc(c.credit.url)}" target="_blank" rel="noopener" lang="ja">${esc(c.text)}</a> · ${esc(c.credit.author)} · ${esc(c.credit.license)}</li>`).join('');
 }
 
+// ------------------------------------------------------------ takes + waveform strip
+function endSession() {
+  if (recording) stopRecord();
+  $('pm-review').classList.remove('pm-summing');
+  if (player) player.pause();
+  show(session.from === 'editor' ? 'pm-editor' : 'pm-dashboard');
+  if (session.from === 'editor') requestAnimationFrame(drawEditor);
+}
+
+async function keepTake(blob) {
+  if (!blob || !blob.size) return;
+  const clip = current;
+  const url = URL.createObjectURL(blob);
+  let p = null;
+  try {
+    const decoded = await audio().decodeAudioData(await blob.arrayBuffer());
+    const an = await Dub.analysisCopy(decoded);
+    const t = Dub.trimSilence(an, 0, an.duration);
+    p = Dub.normPeaks(Dub.peaks(an, t.start, t.end, 300));
+  } catch { /* still playable, just no waveform */ }
+  if (clip !== current) { URL.revokeObjectURL(url); return; }
+  if (take && take.url) URL.revokeObjectURL(take.url);
+  take = { url, peaks: p };
+  $('pm-mine').hidden = false;
+  drawWave();
+}
+
+function playMine() {
+  if (!take) return;
+  if (player) player.pause();
+  player = new Audio(take.url);
+  player.play().catch(() => {});
+}
+
+async function loadTargetWave(clip) {
+  $('pm-wave-wrap').hidden = !(clip.audio || clip.wave);
+  if (clip.wave || !clip.audio) { drawWave(); return; }
+  if (waveCache.has(clip.id)) { clip.wave = waveCache.get(clip.id); drawWave(); return; }
+  try {
+    const res = await fetch(clip.audio);
+    const decoded = await audio().decodeAudioData(await res.arrayBuffer());
+    const an = await Dub.analysisCopy(decoded);
+    const t = Dub.trimSilence(an, 0, an.duration);
+    clip.wave = Dub.normPeaks(Dub.peaks(an, t.start, t.end, 300));
+    clip.duration = clip.duration || decoded.duration;
+    waveCache.set(clip.id, clip.wave);
+  } catch { /* no waveform for this one */ }
+  if (clip === current) drawWave();
+}
+
+function drawWave() {
+  const wrap = $('pm-wave-wrap');
+  if (!current || wrap.hidden) return;
+  const cvw = $('pm-wave');
+  const dpr = window.devicePixelRatio || 1;
+  const w = wrap.clientWidth, h = cvw.clientHeight || 96;
+  cvw.width = w * dpr; cvw.height = h * dpr;
+  const ctx = cvw.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const padX = 22, mid = h / 2;
+  ctx.fillStyle = cssVar('--border', '#e5e3dd');
+  ctx.fillRect(padX, mid, w - padX * 2, 1);
+  if (current.wave) Dub.drawPeaks(ctx, current.wave, padX, 4, w - padX * 2, mid - 6, cssVar('--page-color', '#8b7bd8'), 'up');
+  if (take && take.peaks) Dub.drawPeaks(ctx, take.peaks, padX, mid + 2, w - padX * 2, mid - 6, cssVar('--ink', '#1c1c22'), 'down');
+}
+
+function showSummary() {
+  if (player) player.pause();
+  const r = session.results;
+  const done = pool.map((c, i) => ({ c, s: r[i] }));
+  const scored = done.filter((d) => typeof d.s === 'number');
+  const avg = scored.length ? Math.round(scored.reduce((a, d) => a + d.s, 0) / scored.length) : 0;
+  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  $('pm-summary').innerHTML = `
+    <p class="eyebrow">dialogue done</p>
+    <p class="pm-sum-avg"><strong>${scored.length ? avg : '—'}</strong> average shape match · ${scored.length} of ${pool.length} lines recorded</p>
+    <ol class="pm-sum-lines">${done.map((d, i) => `<li><span lang="ja">${esc(d.c.text || 'Line ' + (i + 1))}</span>
+      <span class="pm-sum-score ${typeof d.s !== 'number' ? '' : d.s >= PASS ? 'ok' : 'miss'}">${typeof d.s === 'number' ? d.s : 'skipped'}</span>
+      <button class="btn-link" data-line="${i}">Redo</button></li>`).join('')}</ol>
+    <div class="kt-summary-actions">
+      <button class="btn btn-primary" id="pm-sum-again">Run it again</button>
+      <button class="btn-link" id="pm-sum-back">Done</button>
+    </div>`;
+  $('pm-summary').hidden = false;
+  $('pm-review').classList.add('pm-summing');
+  $('pm-summary').querySelectorAll('[data-line]').forEach((b) => b.addEventListener('click', () => { idx = +b.dataset.line; loadClip(); }));
+  $('pm-sum-again').addEventListener('click', () => { session.results = []; idx = 0; loadClip(); });
+  $('pm-sum-back').addEventListener('click', endSession);
+}
+
+// Start practice on a ready-made list (dub lines, roulette).
+function practice(list, { dialogue = false, from = 'dashboard', label = '' } = {}) {
+  if (!list.length) { toast('Nothing to practice yet.'); return; }
+  pool = list;
+  idx = 0;
+  session = { dialogue, results: [], from };
+  $('pm-mode-label').textContent = label || 'Dub a clip';
+  $('pm-review').dataset.back = from === 'editor' ? 'pm-editor' : 'pm-dashboard';
+  if (!micStream) { pendingStart = true; show('pm-permission'); return; }
+  show('pm-review');
+  loadClip();
+}
+
+// ------------------------------------------------------------ dub panel
+const UNIT_NOTE = {
+  word: 'Pick a single word. Short clips work best.',
+  phrase: 'Pick a short phrase, a few words long.',
+  sentence: 'Longer clips are split into lines at the pauses, and each line is practiced on its own.',
+  dialogue: 'Every line in order, one at a time, then a score for each.',
+};
+const UNIT_LABEL = { word: 'Word', phrase: 'Phrase', sentence: 'Sentence', dialogue: 'Dialogue' };
+
+function renderDubPanel() {
+  const st = store.settings;
+  st.dubSrc = st.dubSrc || 'upload';
+  st.dubUnit = st.dubUnit || 'sentence';
+  st.dubG = st.dubG || 'any';
+  st.dubAge = st.dubAge || 'any';
+  document.querySelectorAll('#pm-src-group .pm-chip').forEach((c) => c.classList.toggle('is-active', c.dataset.src === st.dubSrc));
+  document.querySelectorAll('#pm-unit-group .pm-chip').forEach((c) => c.classList.toggle('is-active', c.dataset.unit === st.dubUnit));
+  document.querySelectorAll('#pm-g-group .pm-chip').forEach((c) => c.classList.toggle('is-active', c.dataset.g === st.dubG));
+  document.querySelectorAll('#pm-age-group .pm-chip').forEach((c) => c.classList.toggle('is-active', c.dataset.age === st.dubAge));
+  document.querySelectorAll('.pm-src-panel').forEach((p) => { p.hidden = p.dataset.panel !== st.dubSrc; });
+  $('pm-unit-note').textContent = st.dubSrc === 'roulette' && st.dubUnit === 'dialogue'
+    ? 'Roulette strings four short phrases together, in order.'
+    : UNIT_NOTE[st.dubUnit];
+  $('pm-talkover').checked = !!st.talkOver;
+  renderRouletteNote();
+}
+
+document.getElementById('pm-dub-section').addEventListener('click', (e) => {
+  const c = e.target.closest('.pm-chip');
+  if (!c || c.closest('.pm-yt-marks')) return;
+  const st = store.settings;
+  if (c.dataset.src) st.dubSrc = c.dataset.src;
+  else if (c.dataset.unit) st.dubUnit = c.dataset.unit;
+  else if (c.dataset.g) st.dubG = c.dataset.g;
+  else if (c.dataset.age) st.dubAge = c.dataset.age;
+  else return;
+  Store.save(store);
+  renderDubPanel();
+});
+$('pm-talkover').addEventListener('change', (e) => { store.settings.talkOver = e.target.checked; Store.save(store); });
+
+// ------------------------------------------------------------ media → editor
+const ed = { buffer: null, an: null, name: '', sel: null, lines: [], overlay: [], overlayFor: '', playing: null, playStart: 0 };
+
+async function openMedia(buffer, name) {
+  const an = await Dub.analysisCopy(buffer);
+  Object.assign(ed, { buffer, an, name, lines: [], overlay: [], overlayFor: '' });
+  const d = buffer.duration;
+  ed.sel = d <= 60 ? { a: 0, b: d } : { a: 0, b: Math.min(d, 20) };
+  if (d > 60) toast('Long file: drag to pick the part you want (up to 60 seconds).');
+  $('pm-ed-unit').textContent = UNIT_LABEL[store.settings.dubUnit];
+  $('pm-ed-len').textContent = Dub.fmtTime(d);
+  $('pm-ed-text').value = '';
+  $('pm-ed-help').textContent = store.settings.dubUnit === 'word' || store.settings.dubUnit === 'phrase'
+    ? 'Drag across the waveform around the word or phrase. The line on top is the speaker’s pitch.'
+    : 'Drag across the waveform to choose a part; it’s split into lines at the pauses. The line on top is the speaker’s pitch.';
+  show('pm-editor');
+  selectionChanged();
+}
+
+async function handleMediaFile(file) {
+  if (!file) return;
+  toast('Reading the audio…');
+  try {
+    const buffer = await Dub.decodeFile(file, audio());
+    await openMedia(buffer, file.name.replace(/\.[^.]+$/, ''));
+  } catch (err) {
+    toast(err.message || 'Couldn’t read that file.', 'kt-toast-error');
+  }
+}
+
+function selectionChanged() {
+  const { a, b } = ed.sel;
+  const unit = store.settings.dubUnit;
+  if (b - a < 0.15) { ed.lines = []; }
+  else if (unit === 'word' || unit === 'phrase') {
+    const t = Dub.trimSilence(ed.an, a, b);
+    ed.lines = [t];
+  } else {
+    ed.lines = Dub.splitByPauses(ed.an, a, b);
+    if (!ed.lines.length) ed.lines = [Dub.trimSilence(ed.an, a, b)];
+  }
+  // speaker's pitch over the selection (kept short so it stays quick)
+  const key = `${a.toFixed(2)}-${b.toFixed(2)}`;
+  if (ed.overlayFor !== key) {
+    ed.overlay = b - a <= 60 ? Dub.pitchTrack(ed.an, a, b, 0.02) : [];
+    ed.overlayFor = key;
+  }
+  renderLines();
+  drawEditor();
+}
+
+function renderLines() {
+  const { a, b } = ed.sel;
+  $('pm-ed-sel').textContent = `Selection ${Dub.fmtTime(a)} – ${Dub.fmtTime(b)} (${(b - a).toFixed(1)} s)`;
+  const tooLong = b - a > 60;
+  $('pm-ed-go').disabled = tooLong || !ed.lines.length;
+  $('pm-ed-save').disabled = tooLong || !ed.lines.length;
+  $('pm-ed-split').hidden = store.settings.dubUnit === 'word' || store.settings.dubUnit === 'phrase';
+  const list = $('pm-ed-lines');
+  if (tooLong) { list.innerHTML = '<li class="pm-empty">That’s more than 60 seconds. Pick a shorter part.</li>'; return; }
+  list.innerHTML = ed.lines.map((l, i) => `<li class="pm-line">
+      <span class="pm-line-n">${i + 1}</span>
+      <span class="pm-line-t">${Dub.fmtTime(l.start)} – ${Dub.fmtTime(l.end)}</span>
+      <button class="btn-link" data-play="${i}">Play</button>
+      ${ed.lines.length > 1 ? `<button class="btn-link kt-danger" data-drop="${i}">Remove</button>` : ''}
+    </li>`).join('') || '<li class="pm-empty">No speech found in that part.</li>';
+}
+
+$('pm-ed-lines').addEventListener('click', (e) => {
+  const p = e.target.closest('[data-play]'), d = e.target.closest('[data-drop]');
+  if (p) { const l = ed.lines[+p.dataset.play]; playSpan(l.start, l.end); }
+  if (d) { ed.lines.splice(+d.dataset.drop, 1); renderLines(); drawEditor(); }
+});
+
+function playSpan(a, b) {
+  if (ed.playing) { try { ed.playing.stop(); } catch {} }
+  const ac = audio();
+  if (ac.state === 'suspended') ac.resume();
+  const src = ac.createBufferSource();
+  src.buffer = ed.buffer;
+  src.connect(ac.destination);
+  src.start(0, a, Math.max(0.05, b - a));
+  ed.playing = src; ed.playFrom = a; ed.playStart = ac.currentTime; ed.playEnd = b;
+  src.onended = () => { if (ed.playing === src) { ed.playing = null; drawEditor(); } };
+  const tick = () => { if (ed.playing === src) { drawEditor(); requestAnimationFrame(tick); } };
+  requestAnimationFrame(tick);
+}
+
+// editor canvas: waveform, selection, lines, pitch on top, playhead
+const ecv = $('pm-ed-canvas');
+function edGeom() {
+  const wrap = ecv.parentElement;
+  const dpr = window.devicePixelRatio || 1;
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  return { w, h, dpr, padX: 10, waveTop: h * 0.42, waveH: h * 0.56 };
+}
+function drawEditor() {
+  if (!ed.buffer) return;
+  const { w, h, dpr, padX, waveTop, waveH } = edGeom();
+  ecv.width = w * dpr; ecv.height = h * dpr;
+  ecv.style.width = w + 'px'; ecv.style.height = h + 'px';
+  const ctx = ecv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const d = ed.buffer.duration, gw = w - padX * 2;
+  const X = (t) => padX + (t / d) * gw;
+  const accent = cssVar('--page-color', '#8b7bd8'), ink = cssVar('--ink', '#1c1c22'), muted = cssVar('--muted', '#8a8a92');
+
+  // selection band
+  ctx.fillStyle = accent + '1f';
+  ctx.fillRect(X(ed.sel.a), 0, Math.max(1, X(ed.sel.b) - X(ed.sel.a)), h);
+  // lines
+  ed.lines.forEach((l, i) => {
+    ctx.fillStyle = accent + '33';
+    ctx.fillRect(X(l.start), waveTop, Math.max(1, X(l.end) - X(l.start)), waveH);
+    ctx.fillStyle = accent;
+    ctx.font = '600 11px "Zen Kaku Gothic New", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(String(i + 1), X(l.start) + 3, waveTop + 12);
+  });
+  // waveform
+  const cols = Math.max(50, Math.floor(gw / 2));
+  if (!ed.peaksAll || ed.peaksAll.length !== cols * 2) ed.peaksAll = Dub.normPeaks(Dub.peaks(ed.an, 0, d, cols));
+  Dub.drawPeaks(ctx, ed.peaksAll, padX, waveTop, gw, waveH, muted);
+  // pitch over the selection
+  const voiced = ed.overlay.filter((s) => s.hz > 0);
+  if (voiced.length > 2) {
+    const logs = voiced.map((s) => Math.log2(s.hz)).sort((a, b) => a - b);
+    const lo = logs[Math.floor(logs.length * 0.05)], hi = logs[Math.floor(logs.length * 0.95)];
+    const span = Math.max(0.3, hi - lo);
+    const Y = (hz) => 8 + (1 - Math.max(0, Math.min(1, (Math.log2(hz) - lo) / span))) * (waveTop - 18);
+    ctx.fillStyle = ink;
+    for (const s of voiced) ctx.fillRect(X(s.t) - 1, Y(s.hz) - 1, 2.2, 2.2);
+  }
+  // selection edges
+  ctx.fillStyle = accent;
+  ctx.fillRect(X(ed.sel.a) - 1, 0, 2, h);
+  ctx.fillRect(X(ed.sel.b) - 1, 0, 2, h);
+  // playhead
+  if (ed.playing) {
+    const t = ed.playFrom + (audio().currentTime - ed.playStart);
+    if (t <= ed.playEnd) { ctx.fillStyle = ink; ctx.fillRect(X(t), 0, 1.5, h); }
+  }
+}
+
+// drag to select
+let drag = null;
+ecv.addEventListener('pointerdown', (e) => {
+  if (!ed.buffer) return;
+  const { padX, w } = edGeom();
+  const r = ecv.getBoundingClientRect();
+  const t = Math.max(0, Math.min(1, (e.clientX - r.left - padX) / (w - padX * 2))) * ed.buffer.duration;
+  // grab an edge if close to one
+  const px = (tt) => padX + (tt / ed.buffer.duration) * (w - padX * 2);
+  const near = (tt) => Math.abs(px(tt) - (e.clientX - r.left)) < 8;
+  drag = near(ed.sel.a) ? { edge: 'a' } : near(ed.sel.b) ? { edge: 'b' } : { from: t, x: e.clientX };
+  if (!drag.edge) ed.sel = { a: t, b: t };
+  ecv.setPointerCapture(e.pointerId);
+});
+ecv.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const { padX, w } = edGeom();
+  const r = ecv.getBoundingClientRect();
+  const t = Math.max(0, Math.min(1, (e.clientX - r.left - padX) / (w - padX * 2))) * ed.buffer.duration;
+  if (drag.edge === 'a') ed.sel.a = Math.min(t, ed.sel.b - 0.05);
+  else if (drag.edge === 'b') ed.sel.b = Math.max(t, ed.sel.a + 0.05);
+  else ed.sel = { a: Math.min(drag.from, t), b: Math.max(drag.from, t) };
+  ed.lines = [];
+  renderLines();
+  drawEditor();
+});
+ecv.addEventListener('pointerup', (e) => {
+  if (!drag) return;
+  const clicked = !drag.edge && Math.abs(e.clientX - drag.x) < 4;
+  drag = null;
+  if (clicked) {
+    // a click on a line selects that line; elsewhere keeps the old selection whole
+    const t = ed.sel.a;
+    const hit = ed.lines.find((l) => t >= l.start && t <= l.end) || Dub.splitByPauses(ed.an, Math.max(0, t - 6), Math.min(ed.buffer.duration, t + 6)).find((l) => t >= l.start && t <= l.end);
+    ed.sel = hit ? { a: hit.start, b: hit.end } : { a: 0, b: Math.min(ed.buffer.duration, 60) };
+  }
+  selectionChanged();
+});
+
+$('pm-ed-play').addEventListener('click', () => playSpan(ed.sel.a, ed.sel.b));
+$('pm-ed-all').addEventListener('click', () => { ed.sel = { a: 0, b: Math.min(ed.buffer.duration, 60) }; selectionChanged(); });
+$('pm-ed-split').addEventListener('click', () => {
+  ed.lines = Dub.splitByPauses(ed.an, ed.sel.a, ed.sel.b, { minGap: 0.3 });
+  if (!ed.lines.length) ed.lines = [Dub.trimSilence(ed.an, ed.sel.a, ed.sel.b)];
+  renderLines(); drawEditor();
+  toast(`${ed.lines.length} line${ed.lines.length === 1 ? '' : 's'}`);
+});
+$('pm-ed-back').addEventListener('click', () => { if (ed.playing) try { ed.playing.stop(); } catch {} show('pm-dashboard'); });
+
+// lines → practice clips
+function linesToClips() {
+  const ac = audio();
+  const texts = splitText($('pm-ed-text').value, ed.lines.length);
+  const stamp = Date.now();
+  return ed.lines.map((l, i) => {
+    const cut = Dub.slice(ac, ed.buffer, l.start, l.end);
+    const blob = Dub.wavBlob(cut);
+    return {
+      id: `dub-${stamp}-${i}`, text: texts[i] || (ed.lines.length > 1 ? `Line ${i + 1}` : (ed.name || 'Your clip')),
+      reading: '', moras: [], type: 'sentence', pattern: {}, source: 'dub', unit: store.settings.dubUnit,
+      audio: URL.createObjectURL(blob), blob, duration: l.end - l.start,
+      contour: Dub.contourOf(ed.an, l.start, l.end),
+      wave: Dub.normPeaks(Dub.peaks(ed.an, l.start, l.end, 300)),
+      sourceLabel: `${ed.name ? ed.name + ' · ' : ''}${Dub.fmtTime(l.start)}–${Dub.fmtTime(l.end)}`,
+    };
+  });
+}
+// one text per line: split on 。！？ / line breaks when the counts line up
+function splitText(text, n) {
+  const t = String(text || '').trim();
+  if (!t) return [];
+  if (n === 1) return [t];
+  const parts = t.split(/(?<=[。！？!?])\s*|\n+/).map((x) => x.trim()).filter(Boolean);
+  return parts.length === n ? parts : [];
+}
+
+$('pm-ed-go').addEventListener('click', () => {
+  if (ed.playing) try { ed.playing.stop(); } catch {}
+  const clips = linesToClips();
+  practice(clips, { dialogue: store.settings.dubUnit === 'dialogue', from: 'editor', label: UNIT_LABEL[store.settings.dubUnit] });
+});
+$('pm-ed-save').addEventListener('click', async () => {
+  const clips = linesToClips();
+  for (const c of clips) {
+    const { blob, ...meta } = c;
+    meta.id = 'user-' + c.id.slice(4);
+    meta.source = 'you';
+    store.userClips.push(meta);
+    await Store.putAudio(meta.id, blob);
+  }
+  Store.save(store, { now: true });
+  renderClipList(); renderStats();
+  toast(`Saved ${clips.length} clip${clips.length === 1 ? '' : 's'} to Your clips.`);
+});
+
+// upload
+$('pm-media').addEventListener('change', (e) => { handleMediaFile(e.target.files[0]); e.target.value = ''; });
+const drop = $('pm-drop');
+['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('is-over'); }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('is-over'); }));
+drop.addEventListener('drop', (e) => handleMediaFile(e.dataTransfer.files[0]));
+
+// ------------------------------------------------------------ YouTube
+const yt = { player: null, id: '', start: 0, end: null, title: '' };
+$('pm-yt-load').addEventListener('click', loadYouTube);
+$('pm-yt-url').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadYouTube(); });
+
+async function loadYouTube() {
+  const raw = $('pm-yt-url').value;
+  const id = Dub.youtubeId(raw);
+  if (!id) { toast('That doesn’t look like a YouTube link.', 'kt-toast-error'); return; }
+  const start = Dub.youtubeStart(raw);
+  Object.assign(yt, { id, start, end: null });
+  $('pm-yt').hidden = false;
+  $('pm-yt-start-t').textContent = Dub.fmtTime(start);
+  $('pm-yt-end-t').textContent = '—';
+  if (!Dub.canCaptureTab()) toast('Grabbing YouTube audio needs desktop Chrome or Edge. You can still watch here.', 'kt-toast-error');
+  try {
+    const YT = await Dub.loadYouTubeApi();
+    if (yt.player) { yt.player.cueVideoById({ videoId: id, startSeconds: start }); return; }
+    yt.player = new YT.Player('pm-yt-player', {
+      host: 'https://www.youtube-nocookie.com',
+      videoId: id,
+      playerVars: { start: Math.floor(start), rel: 0, playsinline: 1, modestbranding: 1 },
+      events: { onReady: (ev) => { try { yt.title = ev.target.getVideoData().title || ''; } catch {} } },
+    });
+  } catch (err) {
+    toast(err.message, 'kt-toast-error');
+  }
+}
+$('pm-yt-start').addEventListener('click', () => {
+  if (!yt.player || !yt.player.getCurrentTime) return;
+  yt.start = yt.player.getCurrentTime();
+  if (yt.end != null && yt.end <= yt.start) yt.end = null;
+  $('pm-yt-start-t').textContent = Dub.fmtTime(yt.start);
+  $('pm-yt-end-t').textContent = yt.end != null ? Dub.fmtTime(yt.end) : '—';
+});
+$('pm-yt-end').addEventListener('click', () => {
+  if (!yt.player || !yt.player.getCurrentTime) return;
+  const t = yt.player.getCurrentTime();
+  if (t <= yt.start + 0.3) { toast('The end has to come after the start.'); return; }
+  yt.end = Math.min(t, yt.start + 60);
+  if (t > yt.start + 60) toast('Capped at 60 seconds.');
+  $('pm-yt-end-t').textContent = Dub.fmtTime(yt.end);
+});
+$('pm-yt-capture').addEventListener('click', captureYouTube);
+
+async function captureYouTube() {
+  if (!yt.player || !yt.player.seekTo) { toast('Load a video first.'); return; }
+  if (!Dub.canCaptureTab()) { toast('Grabbing YouTube audio needs desktop Chrome or Edge.', 'kt-toast-error'); return; }
+  if (yt.end == null) { toast('Set an end point first (play to it and press “Set end”).'); return; }
+  let stream;
+  try { stream = await Dub.requestTabAudio(); } catch (err) {
+    toast(err.name === 'NotAllowedError' ? 'Sharing was cancelled.' : (err.message || 'Couldn’t share the tab’s sound.'), 'kt-toast-error');
+    return;
+  }
+  const btn = $('pm-yt-capture');
+  btn.disabled = true; btn.textContent = 'Grabbing…';
+  const finish = () => { btn.disabled = false; btn.textContent = 'Grab this part'; stream.getTracks().forEach((t) => t.stop()); };
+  try {
+    const p = yt.player;
+    p.seekTo(yt.start, true);
+    p.playVideo();
+    // start recording once it's actually playing
+    const t0 = performance.now();
+    while (p.getPlayerState() !== 1) {
+      if (performance.now() - t0 > 15000) throw new Error('The video didn’t start playing.');
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const rec = Dub.recordStream(stream);
+    let last = p.getCurrentTime(), stall = performance.now();
+    while (p.getCurrentTime() < yt.end) {
+      await new Promise((r) => setTimeout(r, 40));
+      const now = p.getCurrentTime();
+      if (now !== last) { last = now; stall = performance.now(); }
+      else if (performance.now() - stall > 8000) break;
+      if (p.getPlayerState() === 0) break; // ended
+    }
+    p.pauseVideo();
+    const blob = await rec.stop();
+    finish();
+    const buffer = await audio().decodeAudioData(await blob.arrayBuffer());
+    let peak = 0;
+    const ch = buffer.getChannelData(0);
+    for (let i = 0; i < ch.length; i += 64) peak = Math.max(peak, Math.abs(ch[i]));
+    if (peak < 0.005) { toast('The capture came out silent. Make sure “Share tab audio” is on and the video isn’t muted.', 'kt-toast-error'); return; }
+    await openMedia(buffer, yt.title || 'YouTube clip');
+  } catch (err) {
+    finish();
+    toast(err.message || 'Couldn’t grab that part.', 'kt-toast-error');
+  }
+}
+
+// ------------------------------------------------------------ roulette
+const AGE_OF = { teens: ['teens'], twenties: ['twenties'], thirties: ['thirties'], forties: ['forties'], older: ['fifties', 'sixties', 'seventies', 'eighties', 'nineties'] };
+function roulettePool() {
+  const st = store.settings;
+  let p = CLIPS.filter((c) => c.audio);
+  if (st.dubUnit === 'word') p = p.filter((c) => c.type === 'word');
+  else p = p.filter((c) => c.type === 'sentence');
+  if (st.dubG !== 'any') p = p.filter((c) => c.speaker && c.speaker.gender === st.dubG);
+  if (st.dubAge !== 'any') p = p.filter((c) => c.speaker && AGE_OF[st.dubAge].includes(c.speaker.age));
+  return p;
+}
+function renderRouletteNote() {
+  const withMeta = CLIPS.some((c) => c.speaker && (c.speaker.gender || c.speaker.age));
+  const n = roulettePool().length;
+  $('pm-roulette-note').textContent = withMeta
+    ? `${n} clip${n === 1 ? '' : 's'} match.`
+    : `Draws from the checked library: ${CLIPS.filter((c) => c.audio && c.type === 'word').length} words and ${CLIPS.filter((c) => c.audio && c.type === 'sentence').length} short phrases by native speakers. Voice and age filters work once clips carry speaker details.`;
+}
+function spin() {
+  const st = store.settings;
+  const p = roulettePool();
+  if (!p.length) { toast('No clips match those voice filters yet.'); return; }
+  for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+  const dialogue = st.dubUnit === 'dialogue';
+  practice(dialogue ? p.slice(0, 4) : p.slice(0, 10), { dialogue, from: 'dashboard', label: `Roulette · ${UNIT_LABEL[st.dubUnit]}` });
+}
+$('pm-spin').addEventListener('click', spin);
+
 // ------------------------------------------------------------ wiring
 restoreClipAudio();
 renderCredits();
@@ -491,10 +1035,11 @@ document.querySelector('.pm-modes').addEventListener('click', (e) => {
 $('pm-start').addEventListener('click', startSession);
 $('pm-grant').addEventListener('click', grantMic);
 $('pm-perm-cancel').addEventListener('click', () => { pendingStart = false; show('pm-dashboard'); });
-$('pm-end').addEventListener('click', () => { if (recording) stopRecord(); show('pm-dashboard'); });
+$('pm-end').addEventListener('click', endSession);
 $('pm-play').addEventListener('click', playTarget);
 $('pm-record').addEventListener('click', toggleRecord);
 $('pm-next').addEventListener('click', nextClip);
+$('pm-mine').addEventListener('click', playMine);
 
 $('pm-add-clip').addEventListener('click', () => $('pm-file').click());
 $('pm-file').addEventListener('change', (e) => { if (e.target.files[0]) addUserClip(e.target.files[0]); e.target.value = ''; });
@@ -508,14 +1053,18 @@ $('pm-reset').addEventListener('click', () => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if ($('pm-review').hidden) return;
+  if ($('pm-review').hidden || e.target.closest('input, textarea')) return;
   if (e.code === 'Space') { e.preventDefault(); playTarget(); }
   else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); toggleRecord(); }
   else if (e.key === 'n' || e.key === 'N') { nextClip(); }
-  else if (e.key === 'Escape') { if (recording) stopRecord(); show('pm-dashboard'); }
+  else if (e.key === 'm' || e.key === 'M') { playMine(); }
+  else if (e.key === 'Escape') endSession();
 });
 
-window.addEventListener('resize', () => { if (!$('pm-review').hidden) drawStaff(true); });
+window.addEventListener('resize', () => {
+  if (!$('pm-review').hidden) { drawStaff(true); drawWave(); }
+  if (!$('pm-editor').hidden) drawEditor();
+});
 // some browsers populate voices async
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
 

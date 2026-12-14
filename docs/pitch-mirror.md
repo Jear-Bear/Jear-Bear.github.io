@@ -14,6 +14,31 @@ the mic is analyzed frame by frame and nothing is uploaded.
 - `scripts/pitch/data/clips.js`: the clip library. **Generated**, don't edit.
 - `scripts/pitch/build/`: the scripts that build the library.
 
+## Dub a clip
+
+The "Dub a clip" mode (`scripts/pitch/dub.js` plus the editor in `app.js`):
+
+- **Upload media**: any audio or video file the browser can decode (the audio
+  track of mp4/webm/mov works too). Stays on the device.
+- **YouTube link**: the embed plays in the page; you set a start and end (max
+  60 s) and **Grab this part** asks the browser to share this tab's sound
+  (`getDisplayMedia`), records that span while it plays once, and opens it in
+  the editor. Pages can't read a YouTube embed's audio any other way, and
+  downloading it on a server would break YouTube's terms. Desktop Chrome/Edge.
+- **Roulette**: random clips from the library above. Gender/age filters use an
+  optional `speaker: { gender, age }` on each clip (Common Voice-style values:
+  `female`/`male`, `teens`, `twenties`… `nineties`); clips without it only
+  show under "Any".
+- **Editor**: waveform with the speaker's pitch on top; drag to select (or grab
+  an edge). Word/Phrase trims the selection to the speech; Sentence/Dialogue
+  split it into lines at pauses (≥0.45 s; "Split at pauses" uses 0.3 s).
+  Analysis runs on a 16 kHz mono copy so a 60-second selection stays quick.
+- **Practice**: each line becomes a clip (WAV slice, contour, waveform). Your
+  take is recorded too (MediaRecorder) for "Mine" and the theirs/yours waveform
+  strip. "Talk over it" records while the clip plays (headphones). Dialogue runs
+  the lines in order and ends with a per-line summary. "Save to Your clips"
+  keeps the lines in IndexedDB like other user clips.
+
 ## How it scores
 
 Every attempt gets a **shape match** from 0 to 100: the correlation between
