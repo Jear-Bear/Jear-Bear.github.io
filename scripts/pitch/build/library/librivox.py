@@ -13,6 +13,8 @@ Env: OUT, BUDGET_MIN (default 25), WHISPER_MODEL (default "small"),
 """
 import json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 
+import numpy as np
+
 from faster_whisper import WhisperModel
 
 OUT = os.environ.get("OUT", "out")
@@ -112,7 +114,12 @@ for it in items:
         src = os.path.join(TMP, "chapter.mp3")
         try:
             download(f"https://archive.org/download/{ident}/{urllib.parse.quote(name)}", src)
-            segs, info = model.transcribe(src, language="ja", beam_size=2, vad_filter=True,
+            # decode with ffmpeg (16 kHz mono float) instead of faster-whisper's
+            # PyAV path, which breaks on newer PyAV releases
+            pcm = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", src, "-ac", "1", "-ar", "16000",
+                                  "-f", "f32le", "-"], check=True, capture_output=True).stdout
+            audio = np.frombuffer(pcm, dtype=np.float32)
+            segs, info = model.transcribe(audio, language="ja", beam_size=2, vad_filter=True,
                                           word_timestamps=True, condition_on_previous_text=False)
             spans = sentences(list(segs))
         except Exception as e:
