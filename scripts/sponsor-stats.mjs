@@ -171,13 +171,15 @@ function durationSeconds(iso) {
 
 // The homepage shows the newest public long-form video first. The uploads
 // playlist only lists public videos to an API key; anything 3 minutes or
-// shorter is treated as a Short, and live or upcoming streams are skipped.
+// shorter is treated as a Short, and livestreams (live, upcoming, or past
+// broadcasts kept as videos) are skipped.
 async function fetchLatestLongform(uploadsPlaylist) {
   const ids = await fetchRecentUploads(uploadsPlaylist, LATEST_SCAN);
-  const body = await dataApi('videos (latest)', 'videos', { part: 'snippet,contentDetails,status', id: ids.join(',') });
+  const body = await dataApi('videos (latest)', 'videos', { part: 'snippet,contentDetails,status,liveStreamingDetails', id: ids.join(',') });
   const v = (body.items || [])
     .filter((x) => x.status.privacyStatus === 'public'
       && x.snippet.liveBroadcastContent === 'none'
+      && !x.liveStreamingDetails
       && durationSeconds(x.contentDetails.duration) > SHORT_MAX_SECONDS)
     .sort((a, b) => String(b.snippet.publishedAt).localeCompare(String(a.snippet.publishedAt)))[0];
   if (!v) return null;

@@ -446,13 +446,21 @@
                 <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Videos / <span lang="ja">動画</span></span></p>
                 <h2 class="sec-title">Watch and hang out.</h2>
                 <ul class="vids" id="vids">
+                    <li class="vid is-latest" data-id="TUi1RZNP63g">
+                        <button class="vid-play" type="button" aria-label="Play: How Did the 2026 JLPT N1 Go?">
+                            <img src="https://i.ytimg.com/vi/TUi1RZNP63g/hqdefault.jpg" alt="" loading="lazy" width="480" height="360">
+                            <span class="vid-btn" aria-hidden="true"></span>
+                        </button>
+                        <span class="vid-kicker">Latest video</span>
+                        <a class="vid-title" href="https://www.youtube.com/watch?v=TUi1RZNP63g" target="_blank" rel="noopener">How Did the 2026 JLPT N1 Go?</a>
+                    </li>
                     <li class="vid" data-id="c3cJdRWkbdQ">
                         <button class="vid-play" type="button" aria-label="Play: How to Keep Conversations Going in Japanese">
                             <img src="https://i.ytimg.com/vi/c3cJdRWkbdQ/hqdefault.jpg" alt="" loading="lazy" width="480" height="360">
                             <span class="vid-btn" aria-hidden="true"></span>
                         </button>
                         <a class="vid-title" href="https://www.youtube.com/watch?v=c3cJdRWkbdQ" target="_blank" rel="noopener">How to Keep Conversations Going in Japanese</a>
-                        <p class="vid-note"><span class="draft-slot">[Why this one’s worth watching, in one line.]</span></p>
+                        <p class="vid-note">Six habits that keep a Japanese conversation from dying at hello, from aizuchi and parroting to bridging, then all of them at once in VRChat.</p>
                     </li>
                     <li class="vid" data-id="8Iv1WBM2vek">
                         <button class="vid-play" type="button" aria-label="Play: My Favorite Manga at Every Japanese Level (Beginner → Advanced)">
@@ -460,7 +468,7 @@
                             <span class="vid-btn" aria-hidden="true"></span>
                         </button>
                         <a class="vid-title" href="https://www.youtube.com/watch?v=8Iv1WBM2vek" target="_blank" rel="noopener">My Favorite Manga at Every Japanese Level (Beginner → Advanced)</a>
-                        <p class="vid-note"><span class="draft-slot">[Why this one’s worth watching, in one line.]</span></p>
+                        <p class="vid-note">A reading list from Yotsubato! to Hunter x Hunter, sorted by level, and why some “beginner-friendly” shonen really aren’t.</p>
                     </li>
                 </ul>
                 <div class="prose">
@@ -543,10 +551,13 @@
                 .then(function (d) {
                     var v = d && d.latestVideo;
                     if (!v || !/^[\w-]{11}$/.test(v.id)) return;
+                    var current = list.querySelector('.is-latest');
+                    if (current && current.getAttribute('data-id') === v.id) return;
+                    if (current) current.remove();
                     var dupe = list.querySelector('[data-id="' + v.id + '"]');
                     if (dupe) dupe.remove();
                     var li = document.createElement('li');
-                    li.className = 'vid';
+                    li.className = 'vid is-latest';
                     li.setAttribute('data-id', v.id);
                     li.innerHTML =
                         '<button class="vid-play" type="button" aria-label="Play: ' + esc(v.title) + '">' +
