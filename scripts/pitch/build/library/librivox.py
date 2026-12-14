@@ -11,7 +11,7 @@ already done are listed in OUT/librivox-done.txt. Stops after BUDGET_MIN.
 Env: OUT, BUDGET_MIN (default 25), WHISPER_MODEL (default "small"),
      PER_CHAPTER (default 30), PER_BOOK (default 200), SKIP_ITEMS (comma list).
 """
-import json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import hashlib, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 
 import numpy as np
 
@@ -21,7 +21,7 @@ OUT = os.environ.get("OUT", "out")
 BUDGET = float(os.environ.get("BUDGET_MIN", "25")) * 60
 MODEL = os.environ.get("WHISPER_MODEL", "small")
 PER_CHAPTER = int(os.environ.get("PER_CHAPTER", "30"))
-PER_BOOK = int(os.environ.get("PER_BOOK", "200"))
+PER_BOOK = int(os.environ.get("PER_BOOK", "80"))
 SKIP = {s.strip() for s in os.environ.get("SKIP_ITEMS", "").split(",") if s.strip()}
 UA = "JaredDesuSite/1.0 (https://jareddesu.com; jared@jareddesu.com) pitch-mirror-library"
 t0 = time.time()
@@ -31,6 +31,22 @@ TMP = os.path.join(OUT, "tmp"); os.makedirs(TMP, exist_ok=True)
 LIST = os.path.join(OUT, "clips.jsonl")
 DONE = os.path.join(OUT, "librivox-done.txt")
 done = set(open(DONE).read().split()) if os.path.exists(DONE) else set()
+
+# Clips from the first build used ids that could collide between chapters
+# (same file-name ending), so their audio and text may not match. Drop them
+# and redo those chapters with the new ids ("lv" + hash).
+if os.path.exists(LIST):
+    lines = [l for l in open(LIST, encoding="utf-8") if l.strip()]
+    old = [json.loads(l) for l in lines if json.loads(l).get("src") == "librivox" and not json.loads(l)["id"].startswith("lv")]
+    if old:
+        keep = [l for l in lines if not (json.loads(l).get("src") == "librivox" and not json.loads(l)["id"].startswith("lv"))]
+        open(LIST, "w", encoding="utf-8").writelines(keep)
+        for c in old:
+            try: os.remove(os.path.join(OUT, "raw", c["id"] + ".mp3"))
+            except OSError: pass
+        done = set(); open(DONE, "w").close()
+        print(f"dropped {len(old)} clips with old ids; redoing their chapters", flush=True)
+
 per_book = {}
 if os.path.exists(LIST):
     for line in open(LIST, encoding="utf-8"):
@@ -92,6 +108,7 @@ def sentences(segments):
 out = open(LIST, "a", encoding="utf-8")
 donef = open(DONE, "a")
 added = 0
+books = []
 for it in items:
     ident = it["identifier"]
     if per_book.get(ident, 0) >= PER_BOOK:
@@ -105,7 +122,16 @@ for it in items:
     author = it.get("creator") or ""
     if isinstance(author, list):
         author = ", ".join(author)
-    for name in files:
+    books.append((ident, files, title, author))
+# one chapter from each book in turn, so every run hears many readers
+queue = []
+for k in range(max((len(b[1]) for b in books), default=0)):
+    for ident, files, title, author in books:
+        if k < len(files):
+            queue.append((ident, files[k], title, author))
+print(f"chapters queued: {len(queue)} from {len(books)} books", flush=True)
+for ident, name, title, author in queue:
+    if True:
         key = f"{ident}/{name}"
         if key in done or per_book.get(ident, 0) >= PER_BOOK:
             continue
@@ -138,7 +164,7 @@ for it in items:
                 continue
             if min(w.probability for w in words) < 0.25:
                 continue
-            cid = "l" + re.sub(r"[^a-z0-9]", "", (ident + name).lower())[-14:] + f"{n:03d}"
+            cid = "lv" + hashlib.sha1(key.encode()).hexdigest()[:10] + f"{n:03d}"
             dst = os.path.join(OUT, "raw", f"{cid}.mp3")
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{max(0, start - 0.12):.2f}",
                             "-to", f"{end + 0.18:.2f}", "-i", src, "-ac", "1", "-ar", "22050", "-b:a", "40k", dst],

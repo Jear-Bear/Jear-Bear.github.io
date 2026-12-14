@@ -16,7 +16,7 @@ on:
         default: small
       budget_min:
         description: Minutes for LibriVox transcription this run
-        default: '25'
+        default: '40'
 
 permissions:
   contents: write   # only to push the pitch-library-build branch
@@ -53,7 +53,7 @@ jobs:
       - name: LibriVox + Whisper
         run: python scripts/pitch/build/library/librivox.py
         env:
-          BUDGET_MIN: ${{ inputs.budget_min || '25' }}
+          BUDGET_MIN: ${{ inputs.budget_min || '40' }}
           WHISPER_MODEL: ${{ inputs.whisper_model || 'small' }}
       - name: Pitch, voice and index
         if: always()
