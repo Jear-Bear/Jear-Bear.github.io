@@ -38,9 +38,29 @@ const KIND_LABEL = Object.fromEntries(KINDS);
 // Real recordings only: words nobody has recorded yet (guide tones) stay out.
 const REAL = CLIPS.filter((c) => c.audio);
 const allClips = () => REAL;
-// Minimal pairs need at least two recorded members of the same pair.
-const PAIR_COUNTS = REAL.reduce((m, c) => { if (c.pair) m[c.pair] = (m[c.pair] || 0) + 1; return m; }, {});
+// Minimal pairs need at least two recorded members of the same pair. Real
+// recordings count, and so do the VOICEVOX ones (lib/pairs.json, made by
+// scripts/pitch/build/voicevox-pairs.mjs, labelled synthetic on the card).
+let PAIRS = [];
+let PAIR_COUNTS = {};
+function countPairs() {
+  PAIR_COUNTS = {};
+  const words = new Map();
+  for (const c of REAL.concat(PAIRS)) if (c.pair) { const k = c.pair + '|' + c.text.replace(/が$/, ''); words.set(k, c.pair); }
+  for (const pair of words.values()) PAIR_COUNTS[pair] = (PAIR_COUNTS[pair] || 0) + 1;
+}
+countPairs();
 const hasPair = (c) => c.pair && PAIR_COUNTS[c.pair] >= 2;
+const pairsReady = fetch('lib/pairs.json', { cache: 'no-cache' })
+  .then((r) => (r.ok ? r.json() : { clips: [] }))
+  .then((d) => {
+    PAIRS = (d.clips || []).map((c) => ({ ...c, audio: `lib/vv/${c.id}.mp3`, synthetic: true }));
+    countPairs();
+    const btn = document.querySelector('[data-mode="pairs"]');
+    if (btn) btn.hidden = !REAL.concat(PAIRS).some(hasPair);
+    renderStats();
+  })
+  .catch(() => {});
 
 // The bigger sentence library (Tatoeba + LibriVox), built by
 // scripts/pitch/build/library/ and loaded on demand.
@@ -113,7 +133,7 @@ function buildPool() {
   if (mode === 'mine') return store.userClips.slice();
   let p = allClips();
   if (mode === 'shadow') p = p.filter((c) => c.type === 'sentence').concat(LIB);
-  if (mode === 'pairs') p = p.filter(hasPair);
+  if (mode === 'pairs') p = p.concat(PAIRS).filter(hasPair);
   if (mode === 'repeat') {
     if (s.type !== 'all') p = p.filter((c) => c.type === s.type);
   }
@@ -207,7 +227,7 @@ function loadClip() {
   if (current.credit) {
     const a = document.createElement('a');
     a.href = current.credit.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = current.credit.license;
-    $('pm-credit').append(`Recording: ${current.credit.author} · `, a);
+    $('pm-credit').append(current.synthetic ? `Synthetic voice: ${current.credit.author} · ` : `Recording: ${current.credit.author} · `, a);
   } else if (current.source === 'dub') {
     $('pm-credit').textContent = current.sourceLabel || '';
   }
