@@ -312,8 +312,6 @@
     .vid-play:hover .vid-btn { background: #c4302b; }
     .vid-title { display: block; margin-top: 12px; font-weight: 500; color: var(--ink); line-height: 1.55; }
     .vid-title:hover { color: var(--page-ink); }
-    .vid-kicker { display: block; font-size: 12px; letter-spacing: 0.08em; color: var(--page-ink); margin-top: 12px; }
-    .vid-kicker + .vid-title { margin-top: 2px; }
     .vid-note { font-size: 13px; color: var(--muted); margin-top: 4px; }
 </style>
 <script src="liquidfun.js"></script>
@@ -451,8 +449,8 @@
                             <img src="https://i.ytimg.com/vi/TUi1RZNP63g/hqdefault.jpg" alt="" loading="lazy" width="480" height="360">
                             <span class="vid-btn" aria-hidden="true"></span>
                         </button>
-                        <span class="vid-kicker">Latest video</span>
                         <a class="vid-title" href="https://www.youtube.com/watch?v=TUi1RZNP63g" target="_blank" rel="noopener">How Did the 2026 JLPT N1 Go?</a>
+                        <p class="vid-note">Latest video · Dec 12, 2026</p>
                     </li>
                     <li class="vid" data-id="c3cJdRWkbdQ">
                         <button class="vid-play" type="button" aria-label="Play: How to Keep Conversations Going in Japanese">
@@ -532,6 +530,11 @@
         // (scripts/sponsor-stats.mjs) records it in stats.public.json.
         (function () {
             var list = document.getElementById('vids');
+            function when(iso) {
+                var d = new Date(iso);
+                if (isNaN(d)) return '';
+                return ' · ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' });
+            }
             function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML.replace(/"/g, '&quot;'); }
             function play(li) {
                 var id = li.getAttribute('data-id');
@@ -563,8 +566,8 @@
                         '<button class="vid-play" type="button" aria-label="Play: ' + esc(v.title) + '">' +
                         '<img src="https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg" alt="" width="480" height="360">' +
                         '<span class="vid-btn" aria-hidden="true"></span></button>' +
-                        '<span class="vid-kicker">Latest video</span>' +
-                        '<a class="vid-title" href="https://www.youtube.com/watch?v=' + v.id + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>';
+                        '<a class="vid-title" href="https://www.youtube.com/watch?v=' + v.id + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>' +
+                        '<p class="vid-note">Latest video' + when(v.publishedAt) + '</p>';
                     list.insertBefore(li, list.firstChild);
                 })
                 .catch(function () {});
