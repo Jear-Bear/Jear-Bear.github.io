@@ -178,14 +178,14 @@ function initBabylon() {
 		const pentagon4 = createPentagon("pentagon4", instagram, babylonScene);
 
 	if (aspect_ratio >= 0.9 && aspect_ratio <= 1) {
-		text.src = "images/text_compressed.png?v=2";
+		text.src = "images/text_compressed" + (window.TOY_DARK ? "_dark" : "") + ".png?v=2";
 		text_width = 2;
 	} 
 	else if (aspect_ratio > 1) {
-		text.src = "images/text.png?v=2";
+		text.src = "images/text" + (window.TOY_DARK ? "_dark" : "") + ".png?v=2";
 	} 
 	else {
-		text.src = "images/text_super_compressed.png?v=2";
+		text.src = "images/text_super_compressed" + (window.TOY_DARK ? "_dark" : "") + ".png?v=2";
 		text_width = 1;
 	}
 	
@@ -286,6 +286,11 @@ function createTexturedPlane(name, textureSrc, scene, engine) {
     material.opacityTexture = texture; // Use the same texture for opacity
     material.diffuseTexture.hasAlpha = true; // Ensure the texture has an alpha channel
     material.alpha = 1; // Fully opaque; adjust if you want transparency
+    if (window.TOY_DARK) {
+        // Light text in dark mode: show it at full brightness, not dimmed by the scene light
+        material.disableLighting = true;
+        material.emissiveColor = new BABYLON.Color3(1, 1, 1);
+    }
     material.backFaceCulling = false; // Disable back face culling to see both sides
 
     // Set the sampling mode for the texture to improve sharpness
@@ -448,6 +453,9 @@ function TestParticles() {
 	
 	//__________
 	createLine(text_width);
+	// The letters' collision shapes sit under the "Hi, I'm Jared." picture and
+	// don't quite match it; keep them in the physics, but don't draw their outlines
+	ground.fixtures.forEach(function (f) { f.hideOutline = true; });
 
 	var shape1 = new b2PolygonShape();
 	var vertices = shape1.vertices;
@@ -552,6 +560,8 @@ function TestParticles() {
 	body1.CreateFixtureFromShape(pentagon, 0.5); // 0.5 is the density
 	body2.CreateFixtureFromShape(pentagon, 0.5); // 0.5 is the density
 	body3.CreateFixtureFromShape(pentagon, 0.5); // 0.5 is the density
+	// The pentagons are drawn as pictures (Babylon), so no outlines under them either
+	[body, body1, body2, body3].forEach(function (b) { b.fixtures.forEach(function (f) { f.hideOutline = true; }); });
 	
 	// Capture mouse click events and send coordinates to your JS file
 	document.addEventListener('click', function(event) {

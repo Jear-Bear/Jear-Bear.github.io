@@ -39,6 +39,7 @@ Renderer.prototype.draw = function() {
     var transform = body.GetTransform();
     for (var j = 0; j < maxFixtures; j++) {
       var fixture = body.fixtures[j];
+      if (fixture.hideOutline) continue;   // shapes covered by a picture (letters, pentagons)
       fixture.shape.draw(transform);
     }
   }
@@ -158,14 +159,15 @@ b2EdgeShape.prototype.draw = function(transform) {
 b2PolygonShape.prototype.draw = function(transform) {
   var zPosition = renderer.currentVertex * 3;
 
-  renderer.transformVerticesAndInsert(this.vertices, transform, 0, 0, 0);
+  var ink = window.TOY_DARK ? [0.925, 0.898, 0.847] : [0, 0, 0];
+  renderer.transformVerticesAndInsert(this.vertices, transform, ink[0], ink[1], ink[2]);
 
   // create a loop
   var positions = renderer.positions;
   var last = (renderer.currentVertex - 1) * 3;
   renderer.insertLine(positions[last], positions[last + 1],
                       positions[zPosition], positions[zPosition + 1],
-                      0, 0, 0);
+                      ink[0], ink[1], ink[2]);
 };
 
 function drawParticleSystem(system) {
