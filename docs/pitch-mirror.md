@@ -86,3 +86,41 @@ Commons title to the skip list in `make-clips.mjs`.
    `node scripts/pitch/build/make-clips.mjs /tmp/pitch-build`. That picks the
    clips, regenerates `clips.js` and copies the MP3s into `tools/pitch/audio/`.
    Bump the `?v=` numbers in `index.html` and the `app.js` imports.
+
+## Sentence library (roulette and shadowing)
+
+`tools/pitch/lib/index.json` + `tools/pitch/lib/a/*.mp3`, built by the
+**Pitch Mirror library** workflow (`.github/workflows/pitch-library.yml`):
+
+1. `scripts/pitch/build/library/tatoeba.mjs`: Japanese sentences with audio
+   from Tatoeba, only recordings their contributors licensed CC BY, CC BY-SA or
+   CC0 (no NC/ND, nothing unlicensed). At most 400 per voice so one speaker
+   can't dominate. Each clip keeps contributor, license and attribution URL; the
+   page shows them while you practice.
+2. `scripts/pitch/build/library/librivox.py`: Japanese LibriVox readings
+   (public domain), transcribed with faster-whisper (`small` by default), cut
+   into single sentences of 1.2–8 s. Kept only when Whisper is confident (no
+   low-probability words, no likely hallucinations or silence). To skip a
+   reader or book, add its archive.org identifier to `SKIP_ITEMS`.
+3. `scripts/pitch/build/library/finalize.mjs`: runs the page's pitch detector
+   on every clip, drops unreadable ones, and labels unit (phrase ≤ 7 characters,
+   else sentence) and voice (lower/higher, from the measured median pitch:
+   a measurement, not a gender guess).
+
+Runs resume where the last stopped and push to the throwaway branch
+`pitch-library-build`. Start one with Actions → Pitch Mirror library → Run
+workflow, or by pushing to the `pitch-library-run` branch. Then copy the
+branch's `lib/` folder into `tools/pitch/lib/`.
+
+## Random YouTube videos
+
+`data/pitch/youtube-pool.json`: embeddable Japanese videos (ID, title, channel,
+length; no audio), refreshed weekly by **Pitch Mirror YouTube pool**
+(`scripts/pitch/build/youtube-pool.mjs`, uses `YT_API_KEY`). "Random Japanese
+video" loads one at a random point; you grab a line with the tab-audio capture.
+
+## Whisper in the browser
+
+"Fill in text" in the clip editor runs Whisper (`onnx-community/whisper-base`,
+via transformers.js from jsDelivr) on each line in the browser. The model
+downloads once from Hugging Face and is cached; the audio stays on the page.

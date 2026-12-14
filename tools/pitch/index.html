@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="../../styles/base.css?v=4">
-  <link rel="stylesheet" href="../../styles/pitch.css?v=5">
+  <link rel="stylesheet" href="../../styles/pitch.css?v=6">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
 </head>
@@ -154,6 +154,7 @@
             <div class="pm-import">
               <input type="url" id="pm-yt-url" class="pm-text-input" placeholder="Paste a YouTube link (a t= start time works too)">
               <button class="btn btn-primary" id="pm-yt-load">Load video</button>
+              <button class="btn-link" id="pm-yt-random">Random Japanese video</button>
             </div>
             <div class="pm-yt" id="pm-yt" hidden>
               <div class="pm-yt-frame"><div id="pm-yt-player"></div></div>
@@ -175,18 +176,10 @@
           <div class="pm-src-panel" data-panel="roulette" hidden>
             <div class="pm-dub-row">
               <span class="pm-dub-label">Voice</span>
-              <div class="pm-filter-group" role="group" aria-label="Speaker" id="pm-g-group">
+              <div class="pm-filter-group" role="group" aria-label="Voice" id="pm-g-group">
                 <button class="pm-chip is-active" data-g="any">Any</button>
-                <button class="pm-chip" data-g="female">Female</button>
-                <button class="pm-chip" data-g="male">Male</button>
-              </div>
-              <div class="pm-filter-group" role="group" aria-label="Age" id="pm-age-group">
-                <button class="pm-chip is-active" data-age="any">Any age</button>
-                <button class="pm-chip" data-age="teens">Teens</button>
-                <button class="pm-chip" data-age="twenties">20s</button>
-                <button class="pm-chip" data-age="thirties">30s</button>
-                <button class="pm-chip" data-age="forties">40s</button>
-                <button class="pm-chip" data-age="older">50+</button>
+                <button class="pm-chip" data-g="lower">Lower voice</button>
+                <button class="pm-chip" data-g="higher">Higher voice</button>
               </div>
             </div>
             <p class="pm-copy pm-small" id="pm-roulette-note"></p>
@@ -239,6 +232,12 @@
             on Wikimedia Commons. Every one was checked against the
             <a href="https://github.com/mifunetoshiro/kanjium" target="_blank" rel="noopener">Kanjium</a>
             accent dictionary (CC BY-SA 4.0), and only recordings whose pitch drop matched made it in.
+            Roulette and Shadowing also draw on a larger sentence library: recordings from
+            <a href="https://tatoeba.org/" target="_blank" rel="noopener">Tatoeba</a> contributors who
+            shared them under CC BY or CC0 (each clip shows its speaker and license while you practice),
+            and sentences cut from Japanese <a href="https://librivox.org/" target="_blank" rel="noopener">LibriVox</a>
+            readings (public domain), transcribed with Whisper. “Lower” and “higher” voice come from each
+            clip's measured pitch.
           </p>
           <details class="pm-credits">
             <summary id="pm-credits-sum">Recording credits</summary>
@@ -307,6 +306,7 @@
           <button class="pm-tbtn" id="pm-ed-play"><span class="pm-tbtn-ico">▶</span> Play selection</button>
           <button class="pm-tbtn" id="pm-ed-all">Select all</button>
           <button class="pm-tbtn" id="pm-ed-split">Split at pauses</button>
+          <button class="pm-tbtn" id="pm-ed-whisper" title="Runs Whisper in your browser; downloads the model once (~80 MB)">Fill in text</button>
         </div>
         <ol class="pm-lines" id="pm-ed-lines"></ol>
         <div class="pm-import">
@@ -375,6 +375,6 @@
   </footer>
 
   <script src="../../scripts/site.js?v=3"></script>
-  <script type="module" src="../../scripts/pitch/app.js?v=4"></script>
+  <script type="module" src="../../scripts/pitch/app.js?v=5"></script>
 </body>
 </html>

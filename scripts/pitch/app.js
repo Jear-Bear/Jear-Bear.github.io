@@ -41,6 +41,21 @@ const allClips = () => REAL;
 const PAIR_COUNTS = REAL.reduce((m, c) => { if (c.pair) m[c.pair] = (m[c.pair] || 0) + 1; return m; }, {});
 const hasPair = (c) => c.pair && PAIR_COUNTS[c.pair] >= 2;
 
+// The bigger sentence library (Tatoeba + LibriVox), built by
+// scripts/pitch/build/library/ and loaded on demand.
+let LIB = [];
+const libReady = fetch('lib/index.json', { cache: 'no-cache' })
+  .then((r) => (r.ok ? r.json() : { clips: [] }))
+  .then((d) => {
+    LIB = (d.clips || []).map((c) => ({
+      id: `lib-${c.id}`, text: c.text, reading: '', moras: [], type: 'sentence', unit: c.unit, pattern: {},
+      audio: `lib/a/${c.id}.mp3`, contour: c.contour, duration: c.dur, voice: c.voice, voiceId: c.voiceId,
+      credit: c.credit && { author: c.credit.author, license: c.credit.license, url: c.credit.url },
+    }));
+    renderRouletteNote();
+  })
+  .catch(() => {});
+
 // derive target contour + drop for a clip
 function prep(clip) {
   const n = clip.moras.length;
@@ -96,7 +111,7 @@ function buildPool() {
   if (mode === 'free') return [{ id: 'free', text: '—', reading: '', moras: [], type: 'free', pattern: {} }];
   if (mode === 'mine') return store.userClips.slice();
   let p = allClips();
-  if (mode === 'shadow') p = p.filter((c) => c.type === 'sentence');
+  if (mode === 'shadow') p = p.filter((c) => c.type === 'sentence').concat(LIB);
   if (mode === 'pairs') p = p.filter(hasPair);
   if (mode === 'repeat') {
     if (s.type !== 'all') p = p.filter((c) => c.type === s.type);
@@ -616,12 +631,10 @@ function renderDubPanel() {
   const st = store.settings;
   st.dubSrc = st.dubSrc || 'upload';
   st.dubUnit = st.dubUnit || 'sentence';
-  st.dubG = st.dubG || 'any';
-  st.dubAge = st.dubAge || 'any';
+  if (!['any', 'lower', 'higher'].includes(st.dubG)) st.dubG = 'any';
   document.querySelectorAll('#pm-src-group .pm-chip').forEach((c) => c.classList.toggle('is-active', c.dataset.src === st.dubSrc));
   document.querySelectorAll('#pm-unit-group .pm-chip').forEach((c) => c.classList.toggle('is-active', c.dataset.unit === st.dubUnit));
   document.querySelectorAll('#pm-g-group .pm-chip').forEach((c) => c.classList.toggle('is-active', c.dataset.g === st.dubG));
-  document.querySelectorAll('#pm-age-group .pm-chip').forEach((c) => c.classList.toggle('is-active', c.dataset.age === st.dubAge));
   document.querySelectorAll('.pm-src-panel').forEach((p) => { p.hidden = p.dataset.panel !== st.dubSrc; });
   $('pm-unit-note').textContent = st.dubSrc === 'roulette' && st.dubUnit === 'dialogue'
     ? 'Roulette strings four short phrases together, in order.'
@@ -637,7 +650,6 @@ document.getElementById('pm-dub-section').addEventListener('click', (e) => {
   if (c.dataset.src) st.dubSrc = c.dataset.src;
   else if (c.dataset.unit) st.dubUnit = c.dataset.unit;
   else if (c.dataset.g) st.dubG = c.dataset.g;
-  else if (c.dataset.age) st.dubAge = c.dataset.age;
   else return;
   Store.save(store);
   renderDubPanel();
@@ -676,6 +688,7 @@ async function handleMediaFile(file) {
 
 function selectionChanged() {
   const { a, b } = ed.sel;
+  ed.lineTexts = [];
   const unit = store.settings.dubUnit;
   if (b - a < 0.15) { ed.lines = []; }
   else if (unit === 'word' || unit === 'phrase') {
@@ -706,7 +719,7 @@ function renderLines() {
   if (tooLong) { list.innerHTML = '<li class="pm-empty">That’s more than 60 seconds. Pick a shorter part.</li>'; return; }
   list.innerHTML = ed.lines.map((l, i) => `<li class="pm-line">
       <span class="pm-line-n">${i + 1}</span>
-      <span class="pm-line-t">${Dub.fmtTime(l.start)} – ${Dub.fmtTime(l.end)}</span>
+      <span class="pm-line-t">${Dub.fmtTime(l.start)} – ${Dub.fmtTime(l.end)}${ed.lineTexts && ed.lineTexts[i] ? ` <span class="pm-line-say" lang="ja">${ed.lineTexts[i].replace(/[&<>"]/g, '')}</span>` : ''}</span>
       <button class="btn-link" data-play="${i}">Play</button>
       ${ed.lines.length > 1 ? `<button class="btn-link kt-danger" data-drop="${i}">Remove</button>` : ''}
     </li>`).join('') || '<li class="pm-empty">No speech found in that part.</li>';
@@ -715,7 +728,7 @@ function renderLines() {
 $('pm-ed-lines').addEventListener('click', (e) => {
   const p = e.target.closest('[data-play]'), d = e.target.closest('[data-drop]');
   if (p) { const l = ed.lines[+p.dataset.play]; playSpan(l.start, l.end); }
-  if (d) { ed.lines.splice(+d.dataset.drop, 1); renderLines(); drawEditor(); }
+  if (d) { ed.lines.splice(+d.dataset.drop, 1); if (ed.lineTexts) ed.lineTexts.splice(+d.dataset.drop, 1); renderLines(); drawEditor(); }
 });
 
 function playSpan(a, b) {
@@ -838,6 +851,47 @@ $('pm-ed-split').addEventListener('click', () => {
 });
 $('pm-ed-back').addEventListener('click', () => { if (ed.playing) try { ed.playing.stop(); } catch {} show('pm-dashboard'); });
 
+// Whisper in the browser: fills in each line's text. The model downloads once
+// (then the browser caches it); the audio never leaves the page.
+let asr = null;
+async function whisper() {
+  if (!asr) {
+    const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
+    env.allowLocalModels = false;
+    const gpu = !!navigator.gpu;
+    asr = await pipeline('automatic-speech-recognition', 'onnx-community/whisper-base', {
+      device: gpu ? 'webgpu' : 'wasm',
+      dtype: gpu ? { encoder_model: 'fp32', decoder_model_merged: 'q4' } : 'q8',
+    });
+  }
+  return asr;
+}
+$('pm-ed-whisper').addEventListener('click', async () => {
+  if (!ed.lines.length) return;
+  const btn = $('pm-ed-whisper');
+  btn.disabled = true;
+  btn.textContent = asr ? 'Listening…' : 'Loading Whisper…';
+  try {
+    const model = await whisper();
+    btn.textContent = 'Listening…';
+    ed.lineTexts = [];
+    for (let i = 0; i < ed.lines.length; i++) {
+      const l = ed.lines[i];
+      const data = ed.an.data.slice(Math.floor(l.start * 16000), Math.ceil(l.end * 16000));
+      const r = await model(data, { language: 'japanese', task: 'transcribe' });
+      ed.lineTexts[i] = String(r.text || '').replace(/\s+/g, '').trim();
+      renderLines();
+    }
+    $('pm-ed-text').value = ed.lineTexts.join('');
+    toast('Text filled in. Check it before you practice: Whisper can mishear.');
+  } catch (err) {
+    toast('Whisper couldn’t run here: ' + (err.message || err), 'kt-toast-error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Fill in text';
+  }
+});
+
 // lines → practice clips
 function linesToClips() {
   const ac = audio();
@@ -847,7 +901,7 @@ function linesToClips() {
     const cut = Dub.slice(ac, ed.buffer, l.start, l.end);
     const blob = Dub.wavBlob(cut);
     return {
-      id: `dub-${stamp}-${i}`, text: texts[i] || (ed.lines.length > 1 ? `Line ${i + 1}` : (ed.name || 'Your clip')),
+      id: `dub-${stamp}-${i}`, text: (ed.lineTexts && ed.lineTexts[i]) || texts[i] || (ed.lines.length > 1 ? `Line ${i + 1}` : (ed.name || 'Your clip')),
       reading: '', moras: [], type: 'sentence', pattern: {}, source: 'dub', unit: store.settings.dubUnit,
       audio: URL.createObjectURL(blob), blob, duration: l.end - l.start,
       contour: Dub.contourOf(ed.an, l.start, l.end),
@@ -919,6 +973,18 @@ async function loadYouTube() {
     toast(err.message, 'kt-toast-error');
   }
 }
+$('pm-yt-random').addEventListener('click', async () => {
+  try {
+    const d = await fetch('../../data/pitch/youtube-pool.json', { cache: 'no-cache' }).then((r) => r.json());
+    const v = d.videos[Math.floor(Math.random() * d.videos.length)];
+    const start = Math.floor(v.dur * (0.15 + Math.random() * 0.6));
+    $('pm-yt-url').value = `https://www.youtube.com/watch?v=${v.id}&t=${start}`;
+    await loadYouTube();
+    toast(`${v.channel}: ${v.title}`.replace(/[<>&]/g, ''));
+  } catch {
+    toast('The random video list isn’t available yet.', 'kt-toast-error');
+  }
+});
 $('pm-yt-start').addEventListener('click', () => {
   if (!yt.player || !yt.player.getCurrentTime) return;
   yt.start = yt.player.getCurrentTime();
@@ -983,30 +1049,37 @@ async function captureYouTube() {
 }
 
 // ------------------------------------------------------------ roulette
-const AGE_OF = { teens: ['teens'], twenties: ['twenties'], thirties: ['thirties'], forties: ['forties'], older: ['fifties', 'sixties', 'seventies', 'eighties', 'nineties'] };
 function roulettePool() {
   const st = store.settings;
-  let p = REAL.slice();
-  if (st.dubUnit === 'word') p = p.filter((c) => c.type === 'word');
-  else p = p.filter((c) => c.type === 'sentence');
-  if (st.dubG !== 'any') p = p.filter((c) => c.speaker && c.speaker.gender === st.dubG);
-  if (st.dubAge !== 'any') p = p.filter((c) => c.speaker && AGE_OF[st.dubAge].includes(c.speaker.age));
+  let p;
+  if (st.dubUnit === 'word') p = REAL.filter((c) => c.type === 'word');
+  else if (st.dubUnit === 'phrase') p = REAL.filter((c) => c.type === 'sentence').concat(LIB.filter((c) => c.unit === 'phrase'));
+  else p = LIB.filter((c) => c.unit === 'sentence').concat(LIB.length ? [] : REAL.filter((c) => c.type === 'sentence'));
+  if (st.dubG === 'lower' || st.dubG === 'higher') p = p.filter((c) => c.voice === st.dubG);
   return p;
 }
 function renderRouletteNote() {
-  const withMeta = REAL.some((c) => c.speaker && (c.speaker.gender || c.speaker.age));
+  if (!$('pm-roulette-note')) return;
   const n = roulettePool().length;
-  $('pm-roulette-note').textContent = withMeta
-    ? `${n} clip${n === 1 ? '' : 's'} match.`
-    : `Draws from the checked library: ${REAL.filter((c) => c.type === 'word').length} words and ${REAL.filter((c) => c.type === 'sentence').length} short phrases by native speakers. Voice and age filters work once clips carry speaker details.`;
+  const voices = new Set(LIB.map((c) => c.voiceId)).size;
+  $('pm-roulette-note').textContent = LIB.length
+    ? `${n.toLocaleString()} clip${n === 1 ? '' : 's'} match · library: ${LIB.length.toLocaleString()} sentences from ${voices} voices, plus ${REAL.length} checked words and phrases.`
+    : `Draws from the checked library: ${REAL.filter((c) => c.type === 'word').length} words and ${REAL.filter((c) => c.type === 'sentence').length} short phrases.${store.settings.dubG !== 'any' ? ' Voice filters work once the sentence library is in.' : ''}`;
 }
 function spin() {
   const st = store.settings;
   const p = roulettePool();
-  if (!p.length) { toast('No clips match those voice filters yet.'); return; }
+  if (!p.length) { toast(store.settings.dubUnit === 'word' && store.settings.dubG !== 'any' ? 'Word clips don’t have voice info yet; pick Any.' : 'No clips match that yet.'); return; }
   for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
   const dialogue = st.dubUnit === 'dialogue';
-  practice(dialogue ? p.slice(0, 4) : p.slice(0, 10), { dialogue, from: 'dashboard', label: `Roulette · ${UNIT_LABEL[st.dubUnit]}` });
+  let picks = p.slice(0, 10);
+  if (dialogue) {
+    // a run of lines from one voice reads more like a conversation turn
+    const v = p[0].voiceId;
+    const same = v ? p.filter((c) => c.voiceId === v) : [];
+    picks = (same.length >= 4 ? same : p).slice(0, 4);
+  }
+  practice(picks, { dialogue, from: 'dashboard', label: `Roulette · ${UNIT_LABEL[st.dubUnit]}` });
 }
 $('pm-spin').addEventListener('click', spin);
 

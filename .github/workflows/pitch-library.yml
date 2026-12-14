@@ -1,0 +1,71 @@
+# Builds Pitch Mirror's roulette library: Japanese sentences with native audio
+# from Tatoeba (CC BY / CC BY-SA / CC0 recordings only) and sentence clips cut
+# from Japanese LibriVox readings (public domain) with Whisper. Results go to
+# the throwaway branch `pitch-library-build` (never to main); each run resumes
+# where the last one stopped. Copy OUT/lib into tools/pitch/lib from there.
+# See docs/pitch-mirror.md.
+name: Pitch Mirror library
+
+on:
+  push:
+    branches: [pitch-library-run]   # push here to start a run before this file is on main
+  workflow_dispatch:
+    inputs:
+      whisper_model:
+        description: Whisper model (tiny, base, small, medium)
+        default: small
+      budget_min:
+        description: Minutes for LibriVox transcription this run
+        default: '25'
+
+permissions:
+  contents: write   # only to push the pitch-library-build branch
+
+concurrency:
+  group: pitch-library
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OUT: /home/runner/pitch-lib
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg bzip2
+      - run: pip install -q faster-whisper==1.1.1
+      - name: Pick up earlier results (the build resumes where it stopped)
+        run: |
+          git clone -q --depth 1 -b pitch-library-build "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$OUT" \
+            || mkdir -p "$OUT"
+          rm -rf "$OUT/.git"
+      - name: Tatoeba
+        run: node scripts/pitch/build/library/tatoeba.mjs
+        env:
+          BUDGET_MIN: '12'
+      - name: LibriVox + Whisper
+        run: python scripts/pitch/build/library/librivox.py
+        env:
+          BUDGET_MIN: ${{ inputs.budget_min || '25' }}
+          WHISPER_MODEL: ${{ inputs.whisper_model || 'small' }}
+      - name: Pitch, voice and index
+        if: always()
+        run: node scripts/pitch/build/library/finalize.mjs
+      - name: Push results to the pitch-library-build branch
+        if: always()
+        run: |
+          cd "$OUT"
+          rm -rf tmp
+          git init -q -b pitch-library-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Pitch Mirror library build ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pitch-library-build
