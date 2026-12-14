@@ -453,6 +453,9 @@ function TestParticles() {
 	
 	//__________
 	createLine(text_width);
+	// The letters' collision shapes sit under the "Hi, I'm Jared." picture and
+	// don't quite match it; keep them in the physics, but don't draw their outlines
+	ground.fixtures.forEach(function (f) { f.hideOutline = true; });
 
 	var shape1 = new b2PolygonShape();
 	var vertices = shape1.vertices;
@@ -557,6 +560,8 @@ function TestParticles() {
 	body1.CreateFixtureFromShape(pentagon, 0.5); // 0.5 is the density
 	body2.CreateFixtureFromShape(pentagon, 0.5); // 0.5 is the density
 	body3.CreateFixtureFromShape(pentagon, 0.5); // 0.5 is the density
+	// The pentagons are drawn as pictures (Babylon), so no outlines under them either
+	[body, body1, body2, body3].forEach(function (b) { b.fixtures.forEach(function (f) { f.hideOutline = true; }); });
 	
 	// Capture mouse click events and send coordinates to your JS file
 	document.addEventListener('click', function(event) {

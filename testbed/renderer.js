@@ -39,6 +39,7 @@ Renderer.prototype.draw = function() {
     var transform = body.GetTransform();
     for (var j = 0; j < maxFixtures; j++) {
       var fixture = body.fixtures[j];
+      if (fixture.hideOutline) continue;   // shapes covered by a picture (letters, pentagons)
       fixture.shape.draw(transform);
     }
   }
