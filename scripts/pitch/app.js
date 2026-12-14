@@ -239,6 +239,7 @@ function playTarget() {
     if (player) player.pause();
     player = new Audio(current.audio);
     player.play().catch(() => toast('Couldn’t play that recording.', 'kt-toast-error'));
+    followPlayhead(player, 'theirs');
     return player;
   }
   // synthetic: glide a tone through the normalized contour
@@ -591,6 +592,41 @@ function playMine() {
   if (player) player.pause();
   player = new Audio(take.url);
   player.play().catch(() => {});
+  followPlayhead(player, 'yours');
+}
+
+// A line that moves across the chart and the waveform while a clip plays.
+// Position is the share of the clip played (both are drawn edge to edge).
+let headRaf = 0;
+function followPlayhead(el, whose) {
+  cancelAnimationFrame(headRaf);
+  const clip = current;
+  const tick = () => {
+    if (clip !== current) return;
+    const d = el.duration;
+    const playing = !el.paused && !el.ended;
+    if (d && isFinite(d)) drawPlayhead(playing ? el.currentTime / d : null, whose);
+    if (playing || !d) headRaf = requestAnimationFrame(tick);
+  };
+  headRaf = requestAnimationFrame(tick);
+}
+function drawPlayhead(f, whose) {
+  if (!recording) drawStaff(!!(result && result.res));
+  drawWave();
+  if (f == null) return;
+  const color = whose === 'yours' ? cssVar('--ink', '#1c1c22') : cssVar('--page-color', '#8b7bd8');
+  const line = (canvas) => {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const x = 22 + Math.max(0, Math.min(1, f)) * (w - 44);
+    ctx.fillStyle = color;
+    ctx.fillRect(x - 1, 4, 2, h - 8);
+  };
+  if (!recording) line(cv);
+  if (!$('pm-wave-wrap').hidden) line($('pm-wave'));
 }
 
 async function loadTargetWave(clip) {
