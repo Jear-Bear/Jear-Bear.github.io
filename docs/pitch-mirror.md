@@ -41,17 +41,25 @@ The "Dub a clip" mode (`scripts/pitch/dub.js` plus the editor in `app.js`):
 
 ## How it scores
 
-Every attempt gets a **shape match** from 0 to 100: the correlation between
-your pitch curve and the target's, so it only cares where your voice rises
-and falls, not how high it is. For words with a recording, the score is the
-average of your match against the native speaker and against the textbook
-pattern, so a quirk in one recording can't carry a wrong pattern. 40+ passes,
-75+ is "really close". (On the library, 40 lets about 77% of correct-pattern
-attempts through and about 6% of wrong-pattern ones.) Sentences and your own
-clips are scored against the recording alone.
+Every attempt gets a **rise & fall match** from 0 to 100 (`alignedScore` in
+`scoring.js`). Only where your voice goes up and down counts:
 
-The pitch detector (`pitch-detect.js`) and the trace cleanup in `contour.js`
-(octave-jump fixes) run the same way on the page, in the build and in tests.
+- Your pitch and the speaker's are each scaled to their own range, so how high
+  or low your voice is (or its Hz) never matters.
+- Your curve is lined up with theirs in time first (dynamic time warping within
+  ±10% of the clip), so saying a part faster or slower isn't marked down. With
+  "Auto-align timing" off you can drag your line left or right yourself.
+- The score is the correlation of the two lined-up curves. Under the chart, a
+  strip shows where your direction matched theirs (green) and went the other
+  way (red).
+
+For words, the score averages your match against the native recording and
+against the textbook pattern, so one speaker's quirk can't carry a wrong
+pattern. 70+ passes, 85+ is "really close". Calibrated on the word library:
+same-accent recordings score 94 (median), different accents 0; at 70, 98% of
+same-accent pairs pass and 7% of different-accent ones (heiban/odaka pairs,
+which sound alike in isolation, set aside). The old correlation without timing
+alignment passed 77%.
 
 ## Where the recordings come from
 

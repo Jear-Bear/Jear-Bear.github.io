@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="../../styles/base.css?v=4">
-  <link rel="stylesheet" href="../../styles/pitch.css?v=6">
+  <link rel="stylesheet" href="../../styles/pitch.css?v=7">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
 </head>
@@ -273,6 +273,11 @@
           </div>
 
           <div class="pm-verdict" id="pm-verdict" aria-live="polite"></div>
+          <label class="pm-align" id="pm-align-wrap" hidden>
+            <input type="checkbox" id="pm-align" checked>
+            <span>Auto-align timing</span>
+            <small id="pm-align-hint">Your line is lined up with theirs, so speed doesn't count.</small>
+          </label>
 
           <div class="pm-transport">
             <button class="pm-tbtn" id="pm-play" aria-label="Play target pitch">
@@ -375,6 +380,6 @@
   </footer>
 
   <script src="../../scripts/site.js?v=3"></script>
-  <script type="module" src="../../scripts/pitch/app.js?v=5"></script>
+  <script type="module" src="../../scripts/pitch/app.js?v=6"></script>
 </body>
 </html>

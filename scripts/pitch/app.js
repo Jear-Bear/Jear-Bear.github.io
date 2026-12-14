@@ -4,7 +4,7 @@ import { detectPitch } from './engine/pitch-detect.js?v=4';
 import {
   moraPattern, dropIndex, synthContour, normalizeTrace, resample,
 } from './engine/contour.js?v=4';
-import { shapeScore, PASS, GREAT } from './engine/scoring.js?v=5';
+import { alignedScore, ALIGN_PASS as PASS, ALIGN_GREAT as GREAT } from './engine/scoring.js?v=6';
 import * as Store from './store.js?v=3';
 import * as Dub from './dub.js?v=1';
 
@@ -31,6 +31,7 @@ let player = null;        // current target <audio>
 let recStart = 0;
 let session = { dialogue: false, results: [], from: 'dashboard' };
 let take = null;          // your last take for this clip: { url, peaks }
+let result = null;        // last scored attempt: { norm, shift, res } for drawing + dragging
 let takeRec = null;       // MediaRecorder handle while recording
 const waveCache = new Map(); // clip id → target peaks
 const KIND_LABEL = Object.fromEntries(KINDS);
@@ -199,8 +200,8 @@ function loadClip() {
   $('pm-text').textContent = current.text;
   $('pm-reading').textContent = current.reading || '';
   $('pm-pattern-label').textContent = current.type === 'free' ? 'free record'
-    : current.source === 'you' ? 'your clip · shape match'
-    : current.type === 'sentence' ? 'sentence · shape match'
+    : current.source === 'you' ? 'your clip · rise & fall'
+    : current.type === 'sentence' ? 'sentence · rise & fall'
     : `${KIND_LABEL[current.pattern.kind] || '—'}${current.drop ? ' · drops after mora ' + current.drop : ''}`;
   $('pm-credit').textContent = '';
   if (current.credit) {
@@ -216,6 +217,8 @@ function loadClip() {
   $('pm-review').classList.remove('pm-summing');
   liveSamples = [];
   take = null;
+  result = null;
+  $('pm-align-wrap').hidden = true;
   $('pm-mine').hidden = true;
   loadTargetWave(current);
   drawStaff();
@@ -322,11 +325,8 @@ function score() {
     drawStaff(true);
     return;
   }
-  // words: half how close you are to the native voice, half how close to the
-  // textbook pattern (so a recording's quirks can't carry a wrong pattern)
-  const c = current.type === 'word' && current.hl && current.contour?.length
-    ? Math.round((shapeScore(norm.points, current.target) + shapeScore(norm.points, synthContour(current.hl))) / 2)
-    : shapeScore(norm.points, current.target);
+  result = { norm, shift: 0 };
+  const c = rescore();
   const pass = c >= PASS;
   Store.recordAttempt(store, current.id, pass, c);
   if (session.results) session.results[idx % pool.length] = Math.max(session.results[idx % pool.length] || 0, c);
@@ -334,11 +334,34 @@ function score() {
     : pass ? 'close — keep shadowing it'
     : current.type === 'word' && current.pattern.kind ? `listen again: ${TIP[current.pattern.kind]}`
     : 'listen again and copy the rises and falls';
-  $('pm-verdict').innerHTML = `<span class="pm-v-pattern ${pass ? 'ok' : 'miss'}">${pass ? '✓' : '✗'} shape match <strong>${c}</strong> / 100</span>
-    <span class="pm-v-contour">${tip}</span>`;
+  renderVerdict(c, tip);
+  $('pm-align-wrap').hidden = false;
   if (c >= GREAT) toast('<strong>✓</strong> nailed the pitch', '');
   drawStaff(true);
   renderStats();
+}
+
+// Score the last attempt: rises and falls, lined up in time (or not, plus a
+// manual shift). Words average the native recording and the textbook pattern
+// so one speaker's quirk can't carry a wrong pattern.
+function rescore() {
+  const auto = $('pm-align').checked;
+  const opt = { band: auto ? 0.1 : 0, shift: auto ? 0 : result.shift };
+  result.res = alignedScore(result.norm.points, current.target, opt);
+  let c = result.res.score;
+  if (current.type === 'word' && current.hl && current.contour?.length) {
+    c = Math.round((c + alignedScore(result.norm.points, synthContour(current.hl), opt).score) / 2);
+  }
+  result.score = c;
+  return c;
+}
+function renderVerdict(c, tip) {
+  const pass = c >= PASS;
+  // where your direction went the other way, if anywhere
+  const ag = result.res.agree, miss = ag.findIndex((v, i) => v === 0 && ag[i + 1] === 0 && ag[i + 2] === 0);
+  const where = miss >= 0 ? ` · first mix-up about ${Math.round((miss / ag.length) * 100)}% in` : '';
+  $('pm-verdict').innerHTML = `<span class="pm-v-pattern ${pass ? 'ok' : 'miss'}">${pass ? '✓' : '✗'} rise &amp; fall match <strong>${c}</strong> / 100</span>
+    <span class="pm-v-contour">${tip}${pass ? '' : where}</span>`;
 }
 
 const TIP = {
@@ -428,6 +451,28 @@ function drawStaff(finished = false) {
     ctx.setLineDash([4, 4]);
     ctx.stroke();
     ctx.setLineDash([]);
+  }
+
+  // after scoring: your curve lined up with theirs, and where the directions agree
+  if (finished && result && result.res) {
+    const { aligned, agree } = result.res;
+    const n = aligned.length;
+    const okC = cssVar('--pm-ok', '#3fa372'), missC = cssVar('--pm-miss', '#d95f4c');
+    // agreement strip along the bottom
+    for (let k = 0; k < n; k++) {
+      ctx.fillStyle = agree[k] === 1 ? okC + 'cc' : agree[k] === 0 ? missC + 'cc' : border;
+      ctx.fillRect(X(k / n), padY + gh + 6, Math.ceil(gw / n), 4);
+    }
+    ctx.beginPath();
+    for (let k = 0; k < n; k++) {
+      const x = X(k / (n - 1)), y = Y(Math.max(0, Math.min(1, aligned[k])));
+      if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    return;
   }
 
   // live trace (normalized into its own range for relative comparison)
@@ -590,7 +635,7 @@ function showSummary() {
   const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   $('pm-summary').innerHTML = `
     <p class="eyebrow">dialogue done</p>
-    <p class="pm-sum-avg"><strong>${scored.length ? avg : '—'}</strong> average shape match · ${scored.length} of ${pool.length} lines recorded</p>
+    <p class="pm-sum-avg"><strong>${scored.length ? avg : '—'}</strong> average rise &amp; fall match · ${scored.length} of ${pool.length} lines recorded</p>
     <ol class="pm-sum-lines">${done.map((d, i) => `<li><span lang="ja">${esc(d.c.text || 'Line ' + (i + 1))}</span>
       <span class="pm-sum-score ${typeof d.s !== 'number' ? '' : d.s >= PASS ? 'ok' : 'miss'}">${typeof d.s === 'number' ? d.s : 'skipped'}</span>
       <button class="btn-link" data-line="${i}">Redo</button></li>`).join('')}</ol>
@@ -1120,6 +1165,30 @@ $('pm-play').addEventListener('click', playTarget);
 $('pm-record').addEventListener('click', toggleRecord);
 $('pm-next').addEventListener('click', nextClip);
 $('pm-mine').addEventListener('click', playMine);
+$('pm-align').addEventListener('change', () => {
+  if (!result) return;
+  $('pm-align-hint').textContent = $('pm-align').checked
+    ? 'Your line is lined up with theirs, so speed doesn’t count.'
+    : 'Drag the chart left or right to line your start up with theirs.';
+  if (!$('pm-align').checked) result.shift = 0;
+  renderVerdict(rescore(), '');
+  drawStaff(true);
+});
+// manual timing: with auto-align off, drag the chart to slide your line
+let staffDrag = null;
+cv.addEventListener('pointerdown', (e) => {
+  if (!result || $('pm-align').checked) return;
+  staffDrag = { x: e.clientX, shift: result.shift };
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!staffDrag) return;
+  const w = cv.clientWidth - 44;
+  result.shift = Math.max(-0.35, Math.min(0.35, staffDrag.shift + (e.clientX - staffDrag.x) / w));
+  renderVerdict(rescore(), '');
+  drawStaff(true);
+});
+cv.addEventListener('pointerup', () => { staffDrag = null; });
 
 $('pm-add-clip').addEventListener('click', () => $('pm-file').click());
 $('pm-file').addEventListener('change', (e) => { if (e.target.files[0]) addUserClip(e.target.files[0]); e.target.value = ''; });

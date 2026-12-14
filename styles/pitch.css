@@ -248,3 +248,7 @@ body.pm-focus main, body.pm-focus .container.pm { margin: 0; padding: 0; max-wid
 #pm-review.pm-summing .pm-summary { margin-top: 8px; max-height: 100%; overflow-y: auto; }
 .pm-mode[hidden] { display: none; }
 .pm-line-say { color: var(--ink); margin-left: 10px; font-variant-numeric: normal; }
+.pm-align { display: flex; gap: 8px; align-items: baseline; justify-content: center; flex-wrap: wrap; font-size: 0.88rem; color: var(--ink-soft); cursor: pointer; }
+.pm-align[hidden] { display: none; }
+.pm-align input { accent-color: var(--page-color); }
+.pm-align small { color: var(--muted); }
