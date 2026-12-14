@@ -465,6 +465,11 @@
             });
         }
 
+        // On phones, while a jelly is held, the finger moves the jelly, not the page
+        document.querySelector('.hero').addEventListener('touchmove', function (e) {
+            if (window.draggedJelly) e.preventDefault();
+        }, { passive: false });
+
         // The toy listens for clicks and touches on the whole page. Keep the ones
         // below it (reading, scrolling, tapping links) away from the jellies.
         ['click', 'mousedown', 'touchstart', 'touchmove'].forEach(function (t) {

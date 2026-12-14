@@ -742,8 +742,10 @@ function TestParticles() {
 
 	function getMouseCoords() {
 	var mouse = new THREE.Vector3();
-	mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-	mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+	// Relative to the canvas, not the window: the homepage scrolls
+	var r = document.getElementById('canvas').getBoundingClientRect();
+	mouse.x = ((event.clientX - r.left) / r.width) * 2 - 1;
+	mouse.y = -((event.clientY - r.top) / r.height) * 2 + 1;
 	mouse.z = 0.5;
 	
 	projector.unprojectVector(mouse, camera);
