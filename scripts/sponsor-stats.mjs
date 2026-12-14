@@ -30,6 +30,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 const CHANNEL_ID = 'UCSIxTP9PCM2kcTszONRxZ1w';
 const ANALYTICS_LAG_DAYS = 3;          // Analytics data lags 2–3 days
 const RECENT_UPLOADS = 6;
+const LATEST_SCAN = 25;               // uploads checked for the homepage's latest long-form video
+const SHORT_MAX_SECONDS = 180;        // Shorts are 3 minutes or less
 const TOP_COUNTRIES = 10;
 const ENGLISH_SPEAKING = ['US', 'GB', 'CA', 'AU'];
 
@@ -153,11 +155,33 @@ async function fetchChannel() {
   return ch;
 }
 
-async function fetchRecentUploads(uploadsPlaylist) {
+async function fetchRecentUploads(uploadsPlaylist, count = RECENT_UPLOADS) {
   const body = await dataApi('playlistItems', 'playlistItems', {
-    part: 'contentDetails', playlistId: uploadsPlaylist, maxResults: String(RECENT_UPLOADS),
+    part: 'contentDetails', playlistId: uploadsPlaylist, maxResults: String(count),
   });
   return (body.items || []).map((i) => i.contentDetails.videoId);
+}
+
+// ISO 8601 duration (PT1H2M3S) to seconds
+function durationSeconds(iso) {
+  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(String(iso || ''));
+  if (!m) return 0;
+  return ((+m[1] || 0) * 24 * 3600) + ((+m[2] || 0) * 3600) + ((+m[3] || 0) * 60) + (+m[4] || 0);
+}
+
+// The homepage shows the newest public long-form video first. The uploads
+// playlist only lists public videos to an API key; anything 3 minutes or
+// shorter is treated as a Short, and live or upcoming streams are skipped.
+async function fetchLatestLongform(uploadsPlaylist) {
+  const ids = await fetchRecentUploads(uploadsPlaylist, LATEST_SCAN);
+  const body = await dataApi('videos (latest)', 'videos', { part: 'snippet,contentDetails,status', id: ids.join(',') });
+  const v = (body.items || [])
+    .filter((x) => x.status.privacyStatus === 'public'
+      && x.snippet.liveBroadcastContent === 'none'
+      && durationSeconds(x.contentDetails.duration) > SHORT_MAX_SECONDS)
+    .sort((a, b) => String(b.snippet.publishedAt).localeCompare(String(a.snippet.publishedAt)))[0];
+  if (!v) return null;
+  return { id: v.id, title: String(v.snippet.title), publishedAt: String(v.snippet.publishedAt) };
 }
 
 async function fetchVideos(ids) {
@@ -235,6 +259,7 @@ async function build({ includePrivate }) {
   // Public data
   const channel = await fetchChannel();
   const recent = await fetchRecentUploads(channel.contentDetails.relatedPlaylists.uploads);
+  const latestVideo = await fetchLatestLongform(channel.contentDetails.relatedPlaylists.uploads);
   const videoItems = await fetchVideos([...new Set([...featured, ...recent])]);
 
   // Private analytics (only aggregates listed below leave this script)
@@ -356,6 +381,7 @@ async function build({ includePrivate }) {
     analyticsWindow: { lagDays: ANALYTICS_LAG_DAYS, last28: { start: A_START_28, end: A_END }, last90: { start: A_START_90, end: A_END } },
     metrics,
     recentUploads: recent,
+    latestVideo,
     videos,
   };
 

@@ -277,6 +277,44 @@
     }
     .home-tools b { font-weight: 500; color: var(--ink); }
     .home-tools small { font-size: 13px; line-height: 1.6; color: var(--muted); }
+    .vids {
+        list-style: none;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 32px 24px;
+        max-width: 60em;
+        margin: 8px 0 28px;
+    }
+    .vid-play, .vid iframe {
+        display: block;
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        border: 0;
+        padding: 0;
+        background: #000;
+        cursor: pointer;
+        overflow: hidden;
+    }
+    .vid-play img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s; }
+    .vid-play:hover img { transform: scale(1.03); }
+    .vid-btn {
+        position: absolute; left: 50%; top: 50%;
+        width: 60px; height: 42px; margin: -21px 0 0 -30px;
+        border-radius: 12px; background: rgba(20, 18, 16, 0.78);
+        transition: background-color 0.2s;
+    }
+    .vid-btn::after {
+        content: ""; position: absolute; left: 25px; top: 13px;
+        border-style: solid; border-width: 8px 0 8px 14px;
+        border-color: transparent transparent transparent #fff;
+    }
+    .vid-play:hover .vid-btn { background: #c4302b; }
+    .vid-title { display: block; margin-top: 12px; font-weight: 500; color: var(--ink); line-height: 1.55; }
+    .vid-title:hover { color: var(--page-ink); }
+    .vid-kicker { display: block; font-size: 12px; letter-spacing: 0.08em; color: var(--page-ink); margin-top: 12px; }
+    .vid-kicker + .vid-title { margin-top: 2px; }
+    .vid-note { font-size: 13px; color: var(--muted); margin-top: 4px; }
 </style>
 <script src="liquidfun.js"></script>
 <script src="testbed/renderer.js"></script>
@@ -407,9 +445,26 @@
             <section class="sec">
                 <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Videos / <span lang="ja">動画</span></span></p>
                 <h2 class="sec-title">Watch and hang out.</h2>
+                <ul class="vids" id="vids">
+                    <li class="vid" data-id="c3cJdRWkbdQ">
+                        <button class="vid-play" type="button" aria-label="Play: How to Keep Conversations Going in Japanese">
+                            <img src="https://i.ytimg.com/vi/c3cJdRWkbdQ/hqdefault.jpg" alt="" loading="lazy" width="480" height="360">
+                            <span class="vid-btn" aria-hidden="true"></span>
+                        </button>
+                        <a class="vid-title" href="https://www.youtube.com/watch?v=c3cJdRWkbdQ" target="_blank" rel="noopener">How to Keep Conversations Going in Japanese</a>
+                        <p class="vid-note"><span class="draft-slot">[Why this one’s worth watching, in one line.]</span></p>
+                    </li>
+                    <li class="vid" data-id="8Iv1WBM2vek">
+                        <button class="vid-play" type="button" aria-label="Play: My Favorite Manga at Every Japanese Level (Beginner → Advanced)">
+                            <img src="https://i.ytimg.com/vi/8Iv1WBM2vek/hqdefault.jpg" alt="" loading="lazy" width="480" height="360">
+                            <span class="vid-btn" aria-hidden="true"></span>
+                        </button>
+                        <a class="vid-title" href="https://www.youtube.com/watch?v=8Iv1WBM2vek" target="_blank" rel="noopener">My Favorite Manga at Every Japanese Level (Beginner → Advanced)</a>
+                        <p class="vid-note"><span class="draft-slot">[Why this one’s worth watching, in one line.]</span></p>
+                    </li>
+                </ul>
                 <div class="prose">
-                    <p>New videos go up on <a class="inline-link" href="https://youtube.com/@jareddesu" target="_blank" rel="noopener">YouTube</a>. <span class="draft-slot">[Link your two or three best videos here, each with one line about why it’s worth watching.]</span></p>
-                    <p>The <a class="inline-link" href="https://discord.gg/SqeuUd39sJ" target="_blank" rel="noopener">Discord</a> is where viewers share crossword results, ask questions and keep each other accountable.</p>
+                    <p>New videos go up on <a class="inline-link" href="https://youtube.com/@jareddesu" target="_blank" rel="noopener">YouTube</a>. The <a class="inline-link" href="https://discord.gg/SqeuUd39sJ" target="_blank" rel="noopener">Discord</a> is where viewers share crossword results, ask questions and keep each other accountable.</p>
                 </div>
             </section>
 
@@ -464,6 +519,45 @@
                 if (el.parentNode === document.body) hero.insertBefore(el, hero.firstChild);
             });
         }
+
+        // Videos: the newest long-form upload goes first. The daily stats job
+        // (scripts/sponsor-stats.mjs) records it in stats.public.json.
+        (function () {
+            var list = document.getElementById('vids');
+            function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML.replace(/"/g, '&quot;'); }
+            function play(li) {
+                var id = li.getAttribute('data-id');
+                var f = document.createElement('iframe');
+                f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0';
+                f.title = li.querySelector('.vid-title').textContent;
+                f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+                f.allowFullscreen = true;
+                li.querySelector('.vid-play').replaceWith(f);
+            }
+            list.addEventListener('click', function (e) {
+                var b = e.target.closest('.vid-play');
+                if (b) play(b.closest('.vid'));
+            });
+            fetch('data/sponsorships/stats.public.json', { cache: 'no-cache' })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) {
+                    var v = d && d.latestVideo;
+                    if (!v || !/^[\w-]{11}$/.test(v.id)) return;
+                    var dupe = list.querySelector('[data-id="' + v.id + '"]');
+                    if (dupe) dupe.remove();
+                    var li = document.createElement('li');
+                    li.className = 'vid';
+                    li.setAttribute('data-id', v.id);
+                    li.innerHTML =
+                        '<button class="vid-play" type="button" aria-label="Play: ' + esc(v.title) + '">' +
+                        '<img src="https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg" alt="" width="480" height="360">' +
+                        '<span class="vid-btn" aria-hidden="true"></span></button>' +
+                        '<span class="vid-kicker">Latest video</span>' +
+                        '<a class="vid-title" href="https://www.youtube.com/watch?v=' + v.id + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>';
+                    list.insertBefore(li, list.firstChild);
+                })
+                .catch(function () {});
+        })();
 
         // On phones, while a jelly is held, the finger moves the jelly, not the page
         document.querySelector('.hero').addEventListener('touchmove', function (e) {
