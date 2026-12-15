@@ -55,8 +55,11 @@ const pairWords = CLIPS.filter((c) => c.pair);
 const out = [];
 let made = 0, rejected = 0;
 for (const w of pairWords) {
-  const moras = [...w.moras, 'が'];
-  const pat = withParticle(w.pattern, moras.length);
+  // nouns get が (odaka/heiban only differ on a following particle); verbs
+  // like 切る/着る already differ on their own and が after a verb isn't natural
+  const verb = /[\u4e00-\u9fff]る$/.test(w.text);
+  const moras = verb ? [...w.moras] : [...w.moras, 'が'];
+  const pat = verb ? { kind: w.pattern.kind, drop: w.pattern.drop } : withParticle(w.pattern, moras.length);
   // kana with the accent mark after the drop mora; heiban marks the last mora (no drop inside)
   const k = kata(moras.join(''));
   const markAt = pat.drop || moras.length;
@@ -91,7 +94,7 @@ for (const w of pairWords) {
       execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', wavFile, '-ac', '1', '-ar', '22050', '-b:a', '40k', path.join(OUT, 'vv', `${id}.mp3`)]);
       fs.rmSync(wavFile);
       out.push({
-        id, text: `${w.text}が`, reading: `${w.reading}が`, moras, pattern: pat, pair: w.pair, type: 'word',
+        id, text: verb ? w.text : `${w.text}が`, reading: verb ? w.reading : `${w.reading}が`, moras, pattern: pat, pair: w.pair, type: 'word',
         contour: resample(norm.points, 48).map((n) => Math.round(n * 100) / 100), score,
         credit: { author: `VOICEVOX:${v.name}`, license: 'Synthetic voice (VOICEVOX)', url: 'https://voicevox.hiroshiba.jp/' },
       });

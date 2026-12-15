@@ -103,5 +103,5 @@ export function alignedScore(attemptCurve, targetValues, { band = 0.1, shift = 0
   const aligned = sum.map((v, k) => sb.m + (cnt[k] ? v / cnt[k] : 0) * sb.sd);
   const dir = (arr, k) => { const d = arr[Math.min(AN - 1, k + 2)] - arr[Math.max(0, k - 2)]; return d > 0.03 ? 1 : d < -0.03 ? -1 : 0; };
   const agree = aligned.map((_, k) => { const x = dir(aligned, k), y = dir(br, k); return x === y ? 1 : x === 0 || y === 0 ? 0.5 : 0; });
-  return { score, aligned, agree, target: br };
+  return { score, aligned, agree, target: br, path };
 }

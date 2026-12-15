@@ -252,3 +252,4 @@ body.pm-focus main, body.pm-focus .container.pm { margin: 0; padding: 0; max-wid
 .pm-align[hidden] { display: none; }
 .pm-align input { accent-color: var(--page-color); }
 .pm-align small { color: var(--muted); }
+.pm-wave { cursor: ew-resize; touch-action: none; }

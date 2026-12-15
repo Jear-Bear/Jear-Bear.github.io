@@ -4,7 +4,7 @@ import { detectPitch } from './engine/pitch-detect.js?v=4';
 import {
   moraPattern, dropIndex, synthContour, normalizeTrace, resample,
 } from './engine/contour.js?v=4';
-import { alignedScore, ALIGN_PASS as PASS, ALIGN_GREAT as GREAT } from './engine/scoring.js?v=6';
+import { alignedScore, ALIGN_PASS as PASS, ALIGN_GREAT as GREAT } from './engine/scoring.js?v=7';
 import * as Store from './store.js?v=3';
 import * as Dub from './dub.js?v=2';
 
@@ -239,6 +239,7 @@ function loadClip() {
   take = null;
   result = null;
   $('pm-align-wrap').hidden = true;
+  $('pm-diff').hidden = true;
   $('pm-mine').hidden = true;
   loadTargetWave(current);
   drawStaff();
@@ -357,6 +358,8 @@ function score() {
     : 'listen again and copy the rises and falls';
   renderVerdict(c, tip);
   $('pm-align-wrap').hidden = false;
+  diffCursor = 0;
+  updateDiffButton();
   if (c >= GREAT) toast('<strong>✓</strong> nailed the pitch', '');
   drawStaff(true);
   renderStats();
@@ -593,17 +596,19 @@ async function keepTake(blob) {
   if (!blob || !blob.size) return;
   const clip = current;
   const url = URL.createObjectURL(blob);
-  let p = null;
+  let p = null, takeSpan = null;
   try {
     const decoded = await audio().decodeAudioData(await blob.arrayBuffer());
     const an = await Dub.analysisCopy(decoded);
     const t = Dub.trimSilence(an, 0, an.duration);
     p = Dub.normPeaks(Dub.peaks(an, t.start, t.end, 300));
+    takeSpan = [t.start, t.end];
   } catch { /* still playable, just no waveform */ }
   if (clip !== current) { URL.revokeObjectURL(url); return; }
   if (take && take.url) URL.revokeObjectURL(take.url);
-  take = { url, peaks: p };
+  take = { url, peaks: p, span: takeSpan };
   $('pm-mine').hidden = false;
+  updateDiffButton();
   drawWave();
 }
 
@@ -614,6 +619,95 @@ function playMine() {
   player.play().catch(() => {});
   followPlayhead(player, 'yours');
 }
+
+// ---- scrub + hear the difference
+// Stretches where your direction went the other way, as shares of the
+// spoken part: { a, b } for theirs, { ya, yb } for the matching part of yours
+// (from the timing alignment).
+function mismatches() {
+  if (!result || !result.res || !result.res.path) return [];
+  const { agree, path } = result.res;
+  const n = agree.length, out = [];
+  for (let k = 0; k < n; k++) {
+    if (agree[k] !== 0) continue;
+    let e = k;
+    while (e + 1 < n && agree[e + 1] === 0) e++;
+    if (e - k >= 2) {
+      const mine = path.filter(([, j]) => j >= k && j <= e).map(([i]) => i);
+      out.push({ a: k / n, b: (e + 1) / n, ya: Math.min(...mine) / n, yb: (Math.max(...mine) + 1) / n });
+    }
+    k = e;
+  }
+  return out;
+}
+let diffCursor = 0;
+function updateDiffButton() {
+  const m = mismatches();
+  $('pm-diff').hidden = !(m.length && current.audio && take);
+  $('pm-diff').textContent = m.length > 1 ? `Hear the difference (${(diffCursor % m.length) + 1}/${m.length})` : 'Hear the difference';
+}
+// share of the spoken part → seconds in the file
+const theirTime = (f) => { const s = current.span || [0, current.duration || 0]; return s[0] + f * (s[1] - s[0]); };
+const yourTime = (f) => { const s = take && take.span || [0, 0]; return s[0] + f * (s[1] - s[0]); };
+
+function playSegment(url, from, to, whose, fFrom, fTo) {
+  return new Promise((resolve) => {
+    if (player) player.pause();
+    player = new Audio(url);
+    const el = player;
+    el.addEventListener('loadedmetadata', () => {
+      el.currentTime = Math.max(0, from - 0.08);
+      el.play().catch(resolve);
+      const tick = () => {
+        if (el !== player) return resolve();
+        const f = fFrom + (fTo - fFrom) * Math.max(0, Math.min(1, (el.currentTime - from) / Math.max(0.05, to - from)));
+        drawPlayhead(f, whose);
+        if (el.currentTime >= to + 0.08 || el.ended || el.paused) { el.pause(); drawPlayhead(null); return resolve(); }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }, { once: true });
+    el.addEventListener('error', resolve, { once: true });
+  });
+}
+async function hearDiff(m) {
+  await playSegment(current.audio, theirTime(m.a), theirTime(m.b), 'theirs', m.a, m.b);
+  await new Promise((r) => setTimeout(r, 350));
+  await playSegment(take.url, yourTime(m.ya), yourTime(m.yb), 'yours', m.a, m.b);
+}
+$('pm-diff').addEventListener('click', () => {
+  const m = mismatches();
+  if (!m.length) return;
+  hearDiff(m[diffCursor % m.length]);
+  diffCursor++;
+  updateDiffButton();
+});
+// drag on the waveform: move the playhead; let go to play from there
+// (top half = theirs, bottom half = yours). Clicking a red band plays the difference.
+let scrub = null;
+const waveCv = $('pm-wave');
+const waveFrac = (e) => { const r = waveCv.getBoundingClientRect(); return { f: Math.max(0, Math.min(1, (e.clientX - r.left - 22) / (r.width - 44))), low: e.clientY - r.top > r.height / 2 }; };
+waveCv.addEventListener('pointerdown', (e) => {
+  if (recording) return;
+  if (player) player.pause();
+  scrub = { x: e.clientX, ...waveFrac(e) };
+  waveCv.setPointerCapture(e.pointerId);
+  drawPlayhead(scrub.f, scrub.low ? 'yours' : 'theirs');
+});
+waveCv.addEventListener('pointermove', (e) => {
+  if (!scrub) return;
+  Object.assign(scrub, waveFrac(e));
+  drawPlayhead(scrub.f, scrub.low ? 'yours' : 'theirs');
+});
+waveCv.addEventListener('pointerup', (e) => {
+  if (!scrub) return;
+  const s = scrub; scrub = null;
+  const clicked = Math.abs(e.clientX - s.x) < 4;
+  const hit = clicked && mismatches().find((m) => s.f >= m.a && s.f <= m.b);
+  if (hit && current.audio && take) { hearDiff(hit); return; }
+  if (s.low && take) playSegment(take.url, yourTime(s.f), yourTime(1), 'yours', s.f, 1);
+  else if (current.audio) playSegment(current.audio, theirTime(s.f), theirTime(1), 'theirs', s.f, 1);
+});
 
 // A line that moves across the chart and the waveform while a clip plays.
 // Position is the share of the clip played (both are drawn edge to edge).
@@ -659,6 +753,7 @@ async function loadTargetWave(clip) {
     const an = await Dub.analysisCopy(decoded);
     const t = Dub.trimSilence(an, 0, an.duration);
     clip.wave = Dub.normPeaks(Dub.peaks(an, t.start, t.end, 300));
+    clip.span = [t.start, t.end];
     clip.duration = clip.duration || decoded.duration;
     waveCache.set(clip.id, clip.wave);
   } catch { /* no waveform for this one */ }
@@ -678,6 +773,10 @@ function drawWave() {
   const padX = 22, mid = h / 2;
   ctx.fillStyle = cssVar('--border', '#e5e3dd');
   ctx.fillRect(padX, mid, w - padX * 2, 1);
+  for (const m of mismatches()) {
+    ctx.fillStyle = cssVar('--pm-miss', '#d95f4c') + '2e';
+    ctx.fillRect(padX + m.a * (w - padX * 2), 0, Math.max(3, (m.b - m.a) * (w - padX * 2)), h);
+  }
   if (current.wave) Dub.drawPeaks(ctx, current.wave, padX, 4, w - padX * 2, mid - 6, cssVar('--page-color', '#8b7bd8'), 'up');
   if (take && take.peaks) Dub.drawPeaks(ctx, take.peaks, padX, mid + 2, w - padX * 2, mid - 6, cssVar('--ink', '#1c1c22'), 'down');
 }
@@ -1004,7 +1103,7 @@ function linesToClips() {
     return {
       id: `dub-${stamp}-${i}`, text: (ed.lineTexts && ed.lineTexts[i]) || texts[i] || (ed.lines.length > 1 ? `Line ${i + 1}` : (ed.name || 'Your clip')),
       reading: '', moras: [], type: 'sentence', pattern: {}, source: 'dub', unit: store.settings.dubUnit,
-      audio: URL.createObjectURL(blob), blob, duration: l.end - l.start,
+      audio: URL.createObjectURL(blob), blob, duration: l.end - l.start, span: [0, l.end - l.start],
       contour: Dub.contourOf(ed.an, l.start, l.end),
       wave: Dub.normPeaks(Dub.peaks(ed.an, l.start, l.end, 300)),
       sourceLabel: `${ed.name ? ed.name + ' · ' : ''}${Dub.fmtTime(l.start)}–${Dub.fmtTime(l.end)}`,
@@ -1228,7 +1327,7 @@ $('pm-align').addEventListener('change', () => {
     : 'Drag the chart left or right to line your start up with theirs.';
   if (!$('pm-align').checked) result.shift = 0;
   renderVerdict(rescore(), '');
-  drawStaff(true);
+  drawStaff(true); drawWave(); updateDiffButton();
 });
 // manual timing: with auto-align off, drag the chart to slide your line
 let staffDrag = null;

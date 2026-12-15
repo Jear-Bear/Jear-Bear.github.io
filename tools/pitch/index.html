@@ -269,7 +269,7 @@
           </div>
           <div class="pm-wave-wrap" id="pm-wave-wrap" hidden>
             <canvas id="pm-wave" class="pm-wave"></canvas>
-            <span class="pm-wave-key"><i class="pm-key-them"></i>theirs <i class="pm-key-you"></i>yours</span>
+            <span class="pm-wave-key"><i class="pm-key-them"></i>theirs <i class="pm-key-you"></i>yours · drag to scrub</span>
           </div>
 
           <div class="pm-verdict" id="pm-verdict" aria-live="polite"></div>
@@ -287,6 +287,7 @@
               <span class="pm-tbtn-ico">●</span> <span id="pm-rec-label">Record</span>
             </button>
             <button class="pm-tbtn" id="pm-mine" aria-label="Play your last take" hidden><span class="pm-tbtn-ico">▶</span> Mine</button>
+            <button class="pm-tbtn" id="pm-diff" hidden title="Plays their version of a part that didn't match, then yours">Hear the difference</button>
             <button class="pm-tbtn" id="pm-next" aria-label="Next clip">Next →</button>
           </div>
           <p class="pm-hint" id="pm-hint">Space to play · R to record · M for your take · N for next · Esc to end</p>
@@ -380,6 +381,6 @@
   </footer>
 
   <script src="../../scripts/site.js?v=3"></script>
-  <script type="module" src="../../scripts/pitch/app.js?v=9"></script>
+  <script type="module" src="../../scripts/pitch/app.js?v=11"></script>
 </body>
 </html>
