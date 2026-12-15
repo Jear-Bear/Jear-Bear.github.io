@@ -1,0 +1,46 @@
+# Makes synthetic recordings for Pitch Mirror's minimal pairs with VOICEVOX
+# (accent set by hand, every clip checked against its pattern). Results go to
+# the throwaway branch `pitch-voicevox-build`; copy its vv/ folder and
+# pairs.json into tools/pitch/lib/. See docs/pitch-mirror.md.
+name: Pitch Mirror VOICEVOX pairs
+
+on:
+  push:
+    branches: [pitch-voicevox-run]   # push here to run before this file is on main
+  workflow_dispatch:
+
+permissions:
+  contents: write   # only to push the pitch-voicevox-build branch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      voicevox:
+        image: voicevox/voicevox_engine:cpu-latest
+        ports:
+          - 50021:50021
+    env:
+      OUT: /home/runner/pitch-vv
+      VV: http://localhost:50021
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Wait for the VOICEVOX engine
+        run: |
+          for i in $(seq 1 60); do curl -sf "$VV/version" && exit 0; sleep 5; done
+          echo "VOICEVOX engine didn't start"; exit 1
+      - run: node scripts/pitch/build/voicevox-pairs.mjs
+      - name: Push results to the pitch-voicevox-build branch
+        run: |
+          cd "$OUT"
+          git init -q -b pitch-voicevox-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "VOICEVOX pairs ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pitch-voicevox-build
