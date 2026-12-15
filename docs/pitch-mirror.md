@@ -132,3 +132,24 @@ video" loads one at a random point; you grab a line with the tab-audio capture.
 "Fill in text" in the clip editor runs Whisper (`onnx-community/whisper-base`,
 via transformers.js from jsDelivr) on each line in the browser. The model
 downloads once from Hugging Face and is cached; the audio stays on the page.
+
+## Minimal pairs (VOICEVOX)
+
+Most classic pairs have no native recording of both words, so
+`scripts/pitch/build/voicevox-pairs.mjs` (workflow **Pitch Mirror VOICEVOX
+pairs**) makes them with VOICEVOX in five voices (ずんだもん, 四国めたん,
+春日部つむぎ, 玄野武宏, 青山龍星; each character's terms allow this with a
+"VOICEVOX:<name>" credit). The accent is set by hand (AquesTalk kana, `'`
+after the drop mora). Nouns are said with が, since odaka and heiban only
+differ on a following particle; verbs (切る/着る) without. Every clip is
+scored against its pattern with the page's scorer and kept only at 70+;
+some voices don't drop clearly on が, and those clips are left out.
+Output: `tools/pitch/lib/pairs.json` + `tools/pitch/lib/vv/*.mp3`. Cards say
+"Synthetic voice". Only the Minimal pairs mode uses them.
+
+## Scrubbing and hearing the difference
+
+Drag on the waveform strip to move the playhead (top half = theirs, bottom =
+yours); release to play from there. Stretches where your direction went the
+other way get a red band; clicking one, or "Hear the difference", plays their
+version of that part and then yours (matched through the DTW path).

@@ -96,7 +96,7 @@ for (const w of pairWords) {
       out.push({
         id, text: verb ? w.text : `${w.text}が`, reading: verb ? w.reading : `${w.reading}が`, moras, pattern: pat, pair: w.pair, type: 'word',
         contour: resample(norm.points, 48).map((n) => Math.round(n * 100) / 100), score,
-        credit: { author: `VOICEVOX:${v.name}`, license: 'Synthetic voice (VOICEVOX)', url: 'https://voicevox.hiroshiba.jp/' },
+        credit: { author: `VOICEVOX:${v.name}`, license: 'about VOICEVOX', url: 'https://voicevox.hiroshiba.jp/' },
       });
       made++;
     } catch (e) {
