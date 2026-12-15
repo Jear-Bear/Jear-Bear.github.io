@@ -17,10 +17,12 @@ import { CLIPS } from '../data/clips.js';
 import { detectPitch } from '../engine/pitch-detect.js';
 import { normalizeTrace, resample, moraPattern, synthContour } from '../engine/contour.js';
 import { alignedScore } from '../engine/scoring.js';
+import { fixOctaves } from '../dub.js';
 
 const VV = process.env.VV || 'http://localhost:50021';
 const OUT = process.env.OUT || 'out';
 fs.mkdirSync(path.join(OUT, 'vv'), { recursive: true });
+fs.mkdirSync(path.join(OUT, 'rejected'), { recursive: true });
 
 // Characters whose terms allow use on a site like this with a credit line
 // ("VOICEVOX:<name>"). Normal style of each.
@@ -78,9 +80,14 @@ for (const w of pairWords) {
       const x = new Float32Array(pcm.buffer, pcm.byteOffset, pcm.length / 4);
       const samples = [];
       for (let i = 0; i + 1024 < x.length; i += 160) { const r = detectPitch(x.subarray(i, i + 1024), 16000); samples.push({ t: i / 16000, hz: r ? r.hz : 0 }); }
-      const norm = normalizeTrace(samples);
+      const norm = normalizeTrace(fixOctaves(samples));
       const score = norm.points.length > 5 ? alignedScore(norm.points, target).score : 0;
-      if (score < 70) { rejected++; console.log(`  reject ${w.text} ${v.name}: ${score}`); fs.rmSync(wavFile); continue; }
+      if (score < 70) {
+        rejected++; console.log(`  reject ${w.text} ${v.name}: ${score}`);
+        fs.renameSync(wavFile, path.join(OUT, 'rejected', `${id}.wav`));
+        fs.writeFileSync(path.join(OUT, 'rejected', `${id}.json`), JSON.stringify({ kana, score, hz: samples.map((x) => Math.round(x.hz)) }));
+        continue;
+      }
       execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', wavFile, '-ac', '1', '-ar', '22050', '-b:a', '40k', path.join(OUT, 'vv', `${id}.mp3`)]);
       fs.rmSync(wavFile);
       out.push({
