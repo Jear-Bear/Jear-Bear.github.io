@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T04:25:36.052Z",
+  "generatedAt": "2026-12-16T19:31:37.566Z",
   "generatedBy": "sponsor-stats-action",
   "channel": {
     "id": "UCSIxTP9PCM2kcTszONRxZ1w",
@@ -34,7 +34,7 @@
       "exact": true
     },
     "totalViews": {
-      "value": 1882690,
+      "value": 1884187,
       "unit": "count",
       "label": "Total channel views",
       "period": {
@@ -58,7 +58,7 @@
       "asOf": "2026-12-16"
     },
     "viewsAllFormats": {
-      "value": 98318,
+      "value": 98274,
       "unit": "count",
       "label": "Views, all formats",
       "period": {
@@ -70,7 +70,7 @@
       "asOf": "2026-12-16"
     },
     "watchTimeHours": {
-      "value": 2798,
+      "value": 2796,
       "unit": "hours",
       "label": "Watch time",
       "period": {
@@ -284,7 +284,7 @@
         3863,
         2864,
         2316,
-        6682,
+        6638,
         5467
       ],
       "unit": "daily-series",
@@ -318,7 +318,7 @@
       "publishedAt": "2026-08-28T12:30:05Z",
       "metrics": {
         "views": {
-          "value": 22641,
+          "value": 22655,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -354,7 +354,7 @@
           "asOf": "2026-12-16"
         },
         "recentViews": {
-          "value": 1449,
+          "value": 1448,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
@@ -455,7 +455,7 @@
             15,
             20,
             7,
-            7,
+            6,
             20
           ],
           "unit": "daily-series",
@@ -476,7 +476,7 @@
       "publishedAt": "2025-04-18T14:01:10Z",
       "metrics": {
         "views": {
-          "value": 78083,
+          "value": 78169,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -634,7 +634,7 @@
       "publishedAt": "2025-08-29T14:00:29Z",
       "metrics": {
         "views": {
-          "value": 25429,
+          "value": 25463,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -670,7 +670,7 @@
           "asOf": "2026-12-16"
         },
         "recentViews": {
-          "value": 6006,
+          "value": 6005,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
@@ -771,7 +771,7 @@
             87,
             70,
             66,
-            67,
+            66,
             96
           ],
           "unit": "daily-series",
@@ -792,7 +792,7 @@
       "publishedAt": "2025-10-17T13:30:41Z",
       "metrics": {
         "views": {
-          "value": 70896,
+          "value": 70946,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -804,7 +804,7 @@
           "asOf": "2026-12-16"
         },
         "likes": {
-          "value": 3926,
+          "value": 3927,
           "unit": "count",
           "label": "Likes",
           "period": {
@@ -828,7 +828,7 @@
           "asOf": "2026-12-16"
         },
         "recentViews": {
-          "value": 13527,
+          "value": 13522,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
@@ -929,7 +929,7 @@
             263,
             277,
             206,
-            306,
+            301,
             283
           ],
           "unit": "daily-series",
@@ -950,7 +950,7 @@
       "publishedAt": "2025-03-30T14:00:30Z",
       "metrics": {
         "views": {
-          "value": 55971,
+          "value": 56049,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -986,7 +986,7 @@
           "asOf": "2026-12-16"
         },
         "recentViews": {
-          "value": 11128,
+          "value": 11129,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
@@ -1087,7 +1087,7 @@
             119,
             134,
             170,
-            151,
+            152,
             209
           ],
           "unit": "daily-series",
@@ -1108,7 +1108,7 @@
       "publishedAt": "2026-01-31T14:00:48Z",
       "metrics": {
         "views": {
-          "value": 23597,
+          "value": 23672,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -1120,7 +1120,7 @@
           "asOf": "2026-12-16"
         },
         "likes": {
-          "value": 1040,
+          "value": 1042,
           "unit": "count",
           "label": "Likes",
           "period": {
@@ -1144,7 +1144,7 @@
           "asOf": "2026-12-16"
         },
         "recentViews": {
-          "value": 7442,
+          "value": 7441,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
@@ -1245,7 +1245,7 @@
             157,
             116,
             126,
-            146,
+            145,
             131
           ],
           "unit": "daily-series",
@@ -1266,7 +1266,7 @@
       "publishedAt": "2025-09-19T14:01:21Z",
       "metrics": {
         "views": {
-          "value": 33142,
+          "value": 33144,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -1424,7 +1424,7 @@
       "publishedAt": "2026-09-18T13:30:36Z",
       "metrics": {
         "views": {
-          "value": 14434,
+          "value": 14458,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -1460,7 +1460,7 @@
           "asOf": "2026-12-16"
         },
         "recentViews": {
-          "value": 14382,
+          "value": 14381,
           "unit": "count",
           "label": "Views in the last 90 days",
           "period": {
@@ -1558,7 +1558,7 @@
             30,
             36,
             18,
-            15,
+            14,
             27
           ],
           "unit": "daily-series",
@@ -1579,7 +1579,7 @@
       "publishedAt": "2025-11-21T13:30:20Z",
       "metrics": {
         "views": {
-          "value": 62941,
+          "value": 62966,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -1737,7 +1737,7 @@
       "publishedAt": "2026-07-10T13:00:30Z",
       "metrics": {
         "views": {
-          "value": 2260,
+          "value": 2269,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -1895,7 +1895,7 @@
       "publishedAt": "2026-12-12T19:00:27Z",
       "metrics": {
         "views": {
-          "value": 9262,
+          "value": 9760,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -1907,7 +1907,7 @@
           "asOf": "2026-12-16"
         },
         "likes": {
-          "value": 160,
+          "value": 165,
           "unit": "count",
           "label": "Likes",
           "period": {
@@ -1919,7 +1919,7 @@
           "asOf": "2026-12-16"
         },
         "comments": {
-          "value": 8,
+          "value": 9,
           "unit": "count",
           "label": "Comments",
           "period": {
@@ -1938,7 +1938,7 @@
       "publishedAt": "2026-12-07T16:37:42Z",
       "metrics": {
         "views": {
-          "value": 4641,
+          "value": 4646,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -2024,7 +2024,7 @@
       "publishedAt": "2026-12-06T18:22:35Z",
       "metrics": {
         "views": {
-          "value": 2192,
+          "value": 2206,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -2067,7 +2067,7 @@
       "publishedAt": "2026-12-01T14:00:10Z",
       "metrics": {
         "views": {
-          "value": 6015,
+          "value": 6059,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -2110,7 +2110,7 @@
       "publishedAt": "2026-11-27T14:00:32Z",
       "metrics": {
         "views": {
-          "value": 12344,
+          "value": 12386,
           "unit": "count",
           "label": "Views",
           "period": {
@@ -2122,7 +2122,7 @@
           "asOf": "2026-12-16"
         },
         "likes": {
-          "value": 232,
+          "value": 233,
           "unit": "count",
           "label": "Likes",
           "period": {
