@@ -117,6 +117,20 @@
       "size": "daily",
       "theme": "Myths & legends",
       "made": "2026-12-14"
+    },
+    {
+      "id": "bonus-017",
+      "level": "intermediate",
+      "size": "daily",
+      "theme": "Weather & seasons",
+      "made": "2026-12-21"
+    },
+    {
+      "id": "bonus-018",
+      "level": "beginner",
+      "size": "daily",
+      "theme": "Words & talk",
+      "made": "2026-12-21"
     }
   ],
   "about": "Crossword+ bonus puzzles. Each file is sealed (encrypted) for the sponsor Worker; this list has no clues or answers."

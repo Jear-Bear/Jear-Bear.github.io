@@ -5533,5 +5533,225 @@
     "t": "Crowds and traffic",
     "tj": "人ごみと交通",
     "c": "Golden Week trains are famous for it"
+  },
+  "うんめい": {
+    "t": "Destiny",
+    "tj": "さだめ",
+    "c": "Red string of ___, some say, ties two lovers together"
+  },
+  "まいびよう": {
+    "t": "Time units",
+    "tj": "時間のたんい",
+    "c": "What a stopwatch ticks off, over and over, each time the clock moves one notch"
+  },
+  "おこなう": {
+    "t": "Doing things",
+    "tj": "すること",
+    "c": "What you do with a plan, an event or an experiment: carry it out"
+  },
+  "すくーる": {
+    "t": "Education",
+    "tj": "まなぶ場",
+    "c": "Bell rings, kids in uniforms file in, and teachers write on the board"
+  },
+  "よふかし": {
+    "t": "Sleep habits",
+    "tj": "ねる時間",
+    "c": "Burning the midnight oil when you should be in bed"
+  },
+  "しんりよう": {
+    "t": "Hospitals",
+    "tj": "病院",
+    "c": "What a doctor does at a clinic: look you over and treat you"
+  },
+  "きよねん": {
+    "t": "Time passed",
+    "tj": "過ぎた時間",
+    "c": "The twelve months before this one"
+  },
+  "ふくしゆう": {
+    "t": "Studying",
+    "tj": "勉強",
+    "c": "Going back over yesterday's lesson so it sticks, before the exam"
+  },
+  "あずける": {
+    "t": "Handing over",
+    "tj": "ひとにまかせる",
+    "c": "Leave your coat or bag with a coat check or a friend for safekeeping"
+  },
+  "しゆつたい": {
+    "t": "Happenings",
+    "tj": "できごと",
+    "c": "When something comes into being, as in a trouble that suddenly appears"
+  },
+  "からおけ": {
+    "t": "Singing out",
+    "tj": "うたう場",
+    "c": "Grab the mic and belt out a hit with the lyrics scrolling on a screen"
+  },
+  "かざぐるま": {
+    "t": "Toys",
+    "tj": "おもちゃ",
+    "c": "Paper pinwheel that spins when you blow on it or run"
+  },
+  "のうじよう": {
+    "t": "Rural places",
+    "tj": "いなか",
+    "c": "Place with barns, tractors and rows of crops"
+  },
+  "こつきよう": {
+    "t": "Geography",
+    "tj": "地図の線",
+    "c": "Line on the map where one country ends and the next begins"
+  },
+  "すいてい": {
+    "t": "Guessing",
+    "tj": "あてる",
+    "c": "Working out a likely answer from the clues you have"
+  },
+  "たのもしい": {
+    "t": "Good qualities",
+    "tj": "よいところ",
+    "c": "Describes a friend you can lean on when things get rough"
+  },
+  "きよよう": {
+    "t": "Limits",
+    "tj": "ゆるす",
+    "c": "How much error or mess you can put up with and still say okay"
+  },
+  "とりまぜる": {
+    "t": "Blending",
+    "tj": "まぜる",
+    "c": "Toss different kinds together in one dish or a single mix"
+  },
+  "しなびる": {
+    "t": "Wilting",
+    "tj": "しおれる",
+    "c": "What an old carrot or a forgotten flower does in the fridge"
+  },
+  "えんじゆく": {
+    "t": "Maturity",
+    "tj": "おとなの味わい",
+    "c": "Like fine wine or a veteran artist: smooth, rich and well aged"
+  },
+  "かいちよう": {
+    "t": "Group leaders",
+    "tj": "えらい人",
+    "c": "The person who heads a club or a company's board"
+  },
+  "ゆうこう": {
+    "t": "Relations",
+    "tj": "つきあい",
+    "c": "Warm, peaceful ties between two countries or two neighbors"
+  },
+  "てんじかい": {
+    "t": "Art world",
+    "tj": "見せる場",
+    "c": "Gallery event where works are put out on display"
+  },
+  "くーらー": {
+    "t": "Summer comforts",
+    "tj": "なつの道具",
+    "c": "Box on the wall that blows chilled air when it's sweltering"
+  },
+  "しようげん": {
+    "t": "Courtroom",
+    "tj": "さいばん",
+    "c": "What a witness gives from the stand"
+  },
+  "しようり": {
+    "t": "Sports",
+    "tj": "しあい",
+    "c": "What both teams chase until the final whistle"
+  },
+  "ちようへん": {
+    "t": "Reading",
+    "tj": "本",
+    "c": "Not a short story but a book that takes weeks to finish"
+  },
+  "けんきゆう": {
+    "t": "Science",
+    "tj": "学問",
+    "c": "Lab coats and long nights digging for new knowledge"
+  },
+  "あいにく": {
+    "t": "Regrets",
+    "tj": "ざんねん",
+    "c": "Opening word of a polite apology when the news is bad"
+  },
+  "すきとおる": {
+    "t": "Clear things",
+    "tj": "すけて見える",
+    "c": "Like clean glass or a mountain stream you can see right through"
+  },
+  "せつじつ": {
+    "t": "Needs",
+    "tj": "いそぐ思い",
+    "c": "Describes a desperate, urgent wish or problem"
+  },
+  "はいきゆう": {
+    "t": "Supplies",
+    "tj": "くばる",
+    "c": "Handing out food, films or goods to many places"
+  },
+  "かんたん": {
+    "t": "Easy",
+    "tj": "やさしい",
+    "c": "Piece of cake, no sweat"
+  },
+  "しゆしゆつ": {
+    "t": "Trade",
+    "tj": "外国とのしょうばい",
+    "c": "Sending cars or goods out to other countries"
+  },
+  "のこらず": {
+    "t": "Everything",
+    "tj": "ぜんぶ",
+    "c": "Down to the last crumb"
+  },
+  "ちんじゆつ": {
+    "t": "Courtroom",
+    "tj": "さいばん",
+    "c": "Spoken or written account given before a judge"
+  },
+  "そのうえ": {
+    "t": "Adding more",
+    "tj": "つけくわえる",
+    "c": "Connector that stacks one more fact on top of the last"
+  },
+  "きつかり": {
+    "t": "Precision",
+    "tj": "ぴったり",
+    "c": "On the dot, with nothing to spare"
+  },
+  "しゆうぞう": {
+    "t": "Museums",
+    "tj": "しまっておく場",
+    "c": "Keeping treasures in the vault of a museum"
+  },
+  "くりかえす": {
+    "t": "Doing again",
+    "tj": "もう一度",
+    "c": "What you do with practice drills and a song's chorus"
+  },
+  "ひとまず": {
+    "t": "For now",
+    "tj": "とりあえず",
+    "c": "Good enough to start with, and we'll figure out the rest later"
+  },
+  "くれぐれも": {
+    "t": "Polite wishes",
+    "tj": "ていねいなお願い",
+    "c": "A heartfelt \"please take care of yourself\" before saying goodbye"
+  },
+  "にぎやか": {
+    "t": "Moods of a place",
+    "tj": "ようす",
+    "c": "Crowded festival streets full of chatter and laughter"
+  },
+  "はいきんぐ": {
+    "t": "Outdoors",
+    "tj": "山あるき",
+    "c": "Trail walk with a backpack, boots and a nice view"
   }
 }
