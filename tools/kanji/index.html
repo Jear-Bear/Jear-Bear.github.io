@@ -15,17 +15,31 @@
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500&family=Klee+One:wght@600&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="../../styles/base.css?v=4">
+  <link rel="stylesheet" href="../../styles/base.css?v=5">
 
   <link rel="stylesheet" href="../../styles/tool-about.css?v=1">
   <link rel="stylesheet" href="../../styles/kanji.css?v=5">
   <link rel="stylesheet" href="../../styles/study-progress.css?v=2">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
+  <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
+  <link rel="manifest" href="../../app.webmanifest">
+  <link rel="apple-touch-icon" href="../../images/app/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="まだまだ">
+  <meta name="theme-color" content="#f4efe4">
+  <link rel="stylesheet" href="../../styles/app.css?v=1">
+  <script>(function(){var d=document.documentElement;d.classList.add('js');d.dataset.tab='study';addEventListener('pagereveal',function(e){var n=window.navigation&&navigation.activation,f=n&&n.from&&n.from.url;if(!e.viewTransition||!f||!e.viewTransition.types)return;var a=new URL(f).pathname,b=location.pathname;if(a===b)return;if(b.indexOf(a)===0)e.viewTransition.types.add('push');else if(a.indexOf(b)===0)e.viewTransition.types.add('pop')})})();</script>
 </head>
-<body data-page="kanji">
+<body data-page="kanji" data-app="tool">
 
   <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="app-bar">
+    <a href="../" aria-label="All tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+    <p class="app-title">Kanji Trainer</p>
+    <button type="button" class="app-more" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  </div>
 
   <header class="masthead">
     <a href="../../" class="mark" aria-label="まだまだJared, home">
@@ -82,7 +96,7 @@
           <p class="page-v"><span class="page-v-ja" lang="ja">漢字</span><span class="page-v-en">Kanji</span></p>
         </header>
 
-        <div class="kj-continue" id="continue-card">
+        <div data-pane="study" class="kj-continue" id="continue-card">
           <div>
             <p class="kj-continue-line" id="continue-line">Loading kanji…</p>
             <p class="kj-continue-sub" id="continue-sub"></p>
@@ -94,7 +108,7 @@
         </div>
 
         <!-- What to study -->
-        <section class="sec kj-section">
+        <section data-pane="study" class="sec kj-section">
           <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">What to study / <span lang="ja"><ruby>範囲<rt>はんい</rt></ruby></span></span></p>
           <h2 class="sec-title">Choose your kanji.</h2>
           <p class="kj-help">Pick one or more lists. Combining them works too, e.g. N3 plus your own list.</p>
@@ -109,7 +123,7 @@
         </section>
 
         <!-- How to practice -->
-        <section class="sec kj-section">
+        <section data-pane="settings" class="sec kj-section">
           <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">How to practice / <span lang="ja"><ruby>練習方法<rt>れんしゅうほうほう</rt></ruby></span></span></p>
           <h2 class="sec-title">Your practice style.</h2>
           <div class="kj-options">
@@ -162,7 +176,7 @@
         </section>
 
         <!-- Mastery -->
-        <section class="sec kj-section">
+        <section data-pane="progress" class="sec kj-section">
           <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Progress / <span lang="ja"><ruby>進<rt>すす</rt></ruby>み<ruby>具合<rt>ぐあい</rt></ruby></span></span></p>
           <h2 class="sec-title">Level by level.</h2>
           <div id="rank-card"></div>
@@ -183,19 +197,19 @@
           <button class="btn-link" id="btn-grid-more" hidden></button>
         </section>
 
-        <section class="sec kj-section">
+        <section data-pane="progress" class="sec kj-section">
           <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Trouble spots / <span lang="ja"><ruby>苦手<rt>にがて</rt></ruby></span></span></p>
           <h2 class="sec-title">What you miss most.</h2>
           <div id="trouble"></div>
         </section>
 
-        <section class="sec kj-section">
+        <section data-pane="progress" class="sec kj-section">
           <p class="sec-mark"><span class="sec-num" lang="ja">五</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
           <h2 class="sec-title">The numbers.</h2>
           <div class="kj-stats" id="stats"></div>
         </section>
 
-        <section class="sec kj-section" id="data">
+        <section data-pane="settings" class="sec kj-section" id="data">
           <p class="sec-mark"><span class="sec-num" lang="ja">六</span><span class="sec-label">Data / <span lang="ja">データ</span></span></p>
           <h2 class="sec-title">Your progress, yours.</h2>
           <div class="kj-data">
@@ -210,7 +224,7 @@
           </div>
         </section>
 
-        <section class="sec tool-about" id="about-tool">
+        <section data-pane="settings" class="sec tool-about" id="about-tool">
           <p class="sec-mark"><span class="sec-num" lang="ja">案</span><span class="sec-label">About this tool / <span lang="ja"><ruby>案内<rt>あんない</rt></ruby></span></span></p>
           <h2 class="sec-title">Study kanji by JLPT level, Kanken level, or your own list.</h2>
           <div class="prose">
@@ -227,6 +241,8 @@
           via <a href="https://github.com/davidluzgouveia/kanji-data" target="_blank" rel="noopener">kanji-data</a>.
           Data shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.
         </p>
+
+        <div class="app-row" data-install hidden data-pane="settings"><button type="button"><img src="../../images/app/icon-192.png" alt="" width="48" height="48"><span><strong>Add to Home Screen</strong><small>Full screen, one tap away, opens offline.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
       </section>
 
       <!-- ===================== REVIEW ===================== -->
@@ -335,7 +351,13 @@
     </div>
   </footer>
 
-  <script src="../../scripts/site.js?v=3"></script>
+  <script src="../../scripts/site.js?v=4"></script>
   <script type="module" src="../../scripts/kanji/app.js?v=7"></script>
+  <nav class="app-tabs" aria-label="Trainer">
+    <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
+    <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>
+    <button type="button" data-tab="settings"><span lang="ja" aria-hidden="true">設</span>Settings</button>
+  </nav>
+  <script src="../../scripts/app/shell.js?v=1" defer></script>
 </body>
 </html>

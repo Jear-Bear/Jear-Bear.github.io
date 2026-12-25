@@ -72,11 +72,22 @@ window.observeReveal = function () {};
   const buttons = [];
   const segs = [];
 
+  // The new theme spreads from the button like ink into paper
+  function spread(e, change) {
+    const root = document.documentElement;
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    root.style.setProperty('--ix', `${r.left + r.width / 2}px`);
+    root.style.setProperty('--iy', `${r.top + r.height / 2}px`);
+    root.classList.add('theme-ink');
+    document.startViewTransition(change).finished.finally(() => root.classList.remove('theme-ink'));
+  }
+
   function make() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'theme-toggle';
-    b.addEventListener('click', () => { api.set(NEXT[api.get()]); paint(); });
+    b.addEventListener('click', (e) => spread(e, () => { api.set(NEXT[api.get()]); paint(); }));
     buttons.push(b);
     return b;
   }
@@ -114,7 +125,7 @@ window.observeReveal = function () {};
       b.type = 'button';
       b.dataset.pref = pref;
       b.textContent = pref === 'auto' ? 'Auto' : pref === 'light' ? 'Light' : 'Dark';
-      b.addEventListener('click', () => { api.set(pref); paint(); });
+      b.addEventListener('click', (e) => spread(e, () => { api.set(pref); paint(); }));
       segs.push(b);
       seg.append(b);
     });
