@@ -9,8 +9,8 @@
 
   // --- Status bar colour follows the site's own theme setting --------------
   const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
-  const paint = () => metas.forEach((m) => { m.content = doc.dataset.theme === 'dark' ? '#171512' : '#f4efe4'; });
-  new MutationObserver(paint).observe(doc, { attributes: true, attributeFilter: ['data-theme'] });
+  const paint = () => metas.forEach((m) => { m.content = getComputedStyle(doc).getPropertyValue('--paper').trim() || '#f4efe4'; });
+  new MutationObserver(paint).observe(doc, { attributes: true, attributeFilter: ['data-theme', 'data-look', 'style'] });
   paint();
 
   // --- Menu button in the app bar opens the site menu ----------------------
@@ -126,7 +126,7 @@
     sheetOpen = true;
     const back = opener || document.activeElement;
     const note = isIOS && hasProgress()
-      ? '<p class="app-sheet-note"><strong>Bring your progress along.</strong> On iPhone and iPad the app starts with empty progress. First export a backup from each trainer’s Settings tab, then import it in the app.</p>' : '';
+      ? '<p class="app-sheet-note"><strong>Bring your progress along.</strong> On iPhone and iPad the app starts with empty progress. <a class="inline-link" href="${root}account/">Sign in</a> here first, then sign in with the same email in the app.</p>' : '';
     const o = document.createElement('div');
     o.className = 'app-overlay';
     o.innerHTML = `<div class="app-sheet" role="dialog" aria-modal="true" aria-labelledby="app-sheet-title" tabindex="-1">
@@ -147,7 +147,7 @@
     const key = (e) => {
       if (e.key === 'Escape') shut();
       if (e.key !== 'Tab') return;
-      const f = [...o.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+      const f = [...o.querySelectorAll('a, button')], i = f.indexOf(document.activeElement);
       if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
     };
     o.addEventListener('click', async (e) => {
@@ -190,6 +190,11 @@
     const timer = setInterval(ready, 700);
   }
 
+  // --- Signed in: progress and theme follow the account (scripts/app/sync.js) ---
+  let token = false;
+  try { token = Boolean(JSON.parse(localStorage.getItem('jareddesu.crossword.account') || '{}').token); } catch { /* signed out */ }
+  if (token && !/^\/account\//.test(location.pathname)) addEventListener('load', () => import(`${root}scripts/app/sync.js?v=1`).catch(() => {}));
+
   // --- Offline ---------------------------------------------------------------
   if ('serviceWorker' in navigator && window.isSecureContext) {
     addEventListener('load', () => {
@@ -201,4 +206,11 @@
       }).catch(() => { /* no offline copy; everything else still works */ });
     });
   }
+
+  // Downloads for offline use are looked over about once a day (scripts/app/offline.js)
+  try {
+    const packs = Object.values(JSON.parse(localStorage.getItem('jareddesu.offline.v1') || '{}'));
+    const saver = navigator.connection && navigator.connection.saveData;
+    if (packs.length && navigator.onLine && !saver && packs.some((p) => Date.now() - p.checked > 20 * 3600000)) setTimeout(() => import(`${root}scripts/app/offline.js?v=1`).then((o) => o.refresh()).catch(() => {}), 8000);
+  } catch { /* nothing downloaded */ }
 })();

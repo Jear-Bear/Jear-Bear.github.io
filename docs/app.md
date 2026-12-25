@@ -34,3 +34,27 @@ can't load, `.no-sim` in `styles/home.css` shows a still version.
 
 The chapter colours on the homepage shelf match `DYES` in `scripts/guide/build.py`. The shelf
 itself is written in `index.html`: a new chapter needs a spine there too.
+
+# Accounts, themes and offline (`/account/`)
+
+One free account for the whole site: the crossword's (`docs/crossword-plus.md`). `/account/` is
+where people sign in, see what's synced, pick a theme, download for offline and find help.
+
+**Sync** (`scripts/app/sync.js`, `merge.js`): the three trainers, the guide and the theme are saved to
+`tool_saves` on the Worker, gzipped. Everything still lives in the browser first. Two copies are
+merged per card: whichever was answered last wins, so nothing is lost. Trainer settings stay on each
+device. A new thing to sync needs its name in `TOOLS` in the Worker's `plussync.js`.
+
+- The email from `/account/` has a **six-digit code** as well as a link, because links open in Safari
+  and never in an app on the iPhone Home Screen. Five tries an hour per address.
+- An account made on `/account/` doesn't start the Crossword+ free week. They can start it later.
+- Signing out leaves trainer progress in the browser. A second person signing in on the same browser
+  starts clean, and the first person's copy is set aside until they come back.
+
+**Themes** (`scripts/app/look.js`): each one is a paper and ink colour for light and dark plus three
+water colours; the rest is worked out and nudged until it's readable. To add one, add a line to
+`LOOKS`. The finished variables are saved in `jareddesu.look`, and the small script at the top of
+every page applies them before the page draws. That script is copied into every page, so change them all together.
+
+**Offline** (`scripts/app/offline.js`, `sw.js`): downloads go in their own cache. Run
+`python3 scripts/app/build-offline.py` after adding data files to a tool.

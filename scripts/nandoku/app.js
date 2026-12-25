@@ -8,7 +8,7 @@
 // =====================================================================
 
 import * as D from './data.js?v=4';
-import * as S from './storage.js?v=2';
+import * as S from './storage.js?v=3';
 import * as R from '../kanji/srs.js?v=2';
 import { toHiragana, finalize } from '../kanji/romaji.js?v=1';
 import { requestPersistence, backupStatus, describeBackup, storageWorks, readFileText } from '../study-backup.js';
@@ -931,6 +931,15 @@ function replaceStore(next) {
   renderLevels();
   renderDashboard();
 }
+
+// ---------------------------------------------------------------- the account (scripts/app/sync.js)
+window.jdStudy = {
+  app: 'nandoku',
+  busy: () => $('view-dashboard').hidden,
+  get: () => store,
+  set: (next) => { const base = S.defaultStore(); replaceStore(S.commitImport({ ...base, ...next, settings: { ...base.settings, ...next.settings } })); },
+  reset: () => replaceStore(S.defaultStore()),
+};
 
 // ---------------------------------------------------------------- boot
 (async function boot() {

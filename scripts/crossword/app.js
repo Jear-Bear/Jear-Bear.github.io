@@ -16,15 +16,15 @@
 import { toHiragana } from '../kanji/romaji.js?v=1';
 import { gridKana, cycleDakuten, romaji } from './kana.js?v=1';
 import { translator, lang, setLang, dateLocale } from '../games/i18n.js?v=1';
-import { plusEligible, plusNudge, mountPlusSection, plusCta } from './plus.js?v=24';
-import { mountAds } from './ads.js?v=6';
-import { mountDeck } from './deck.js?v=24';
+import { plusEligible, plusNudge, mountPlusSection, plusCta } from './plus.js?v=25';
+import { mountAds } from './ads.js?v=7';
+import { mountDeck } from './deck.js?v=25';
 import { openBrowse } from './browse.js?v=2';
-import { initSync, schedulePush, flush } from './sync.js?v=6';
-import { handleReturn, refresh, isMember, onAccount, archiveDay, currentUser, signedIn, logout, track, info as plusInfo } from './account.js?v=8';
+import { initSync, schedulePush, flush } from './sync.js?v=7';
+import { handleReturn, refresh, isMember, onAccount, archiveDay, currentUser, signedIn, logout, track, info as plusInfo } from './account.js?v=9';
 import { rng } from './construct.mjs?v=1';
 import { dailyStreak, addDays } from './streak.js?v=1';
-import { mountBoardSettings, boardInvite, sendResult } from '../games/board.js?v=3';
+import { mountBoardSettings, boardInvite, sendResult } from '../games/board.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 // Set by the Discord Activity's page before it loads this one (scripts/activity/crossword.js):

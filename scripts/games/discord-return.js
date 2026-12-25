@@ -3,7 +3,7 @@
 // the page they came from (discord.js).
 
 import { translator } from './i18n.js?v=1';
-import { finishDiscord, discordBack } from './discord.js?v=1';
+import { finishDiscord, discordBack } from './discord.js?v=2';
 
 const t = translator({
   en: { linked: 'Discord linked.', signedIn: 'Signed in.', back: 'Taking you back…', cancelled: 'Discord sign-in was cancelled.', failed: 'That didn’t work.', goBack: 'Go back' },

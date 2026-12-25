@@ -1,5 +1,5 @@
 /* Terms, privacy and refunds: plain reading pages */
-body { --page-color: #95483f; }
+:root { --page-color: #95483f; }
 .legal { max-width: 44rem; padding-bottom: clamp(48px, 8vh, 96px); }
 .legal .page-intro { max-width: 40rem; }
 .legal-meta { margin: 0 0 8px; font-size: 13px; color: var(--muted); }

@@ -1,7 +1,7 @@
 // app.js — UI orchestration for the Kana Trainer.
 import { KANA, BY_CHAR, STAGES, stageItems } from './data.js?v=12';
 import * as E from './engine.js?v=13';
-import * as S from './storage.js?v=14';
+import * as S from './storage.js?v=15';
 import { requestPersistence, backupStatus, describeBackup, storageWorks } from '../study-backup.js';
 import * as P from '../study-progress.js?v=3';
 import * as F from '../fsrs.js?v=1';
@@ -1013,6 +1013,16 @@ $('btn-reset').addEventListener('click', () => {
 function escapeHTML(s) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+// ---------------------------------------------------------------- the account (scripts/app/sync.js)
+const becomeStore = (next) => { Object.keys(store).forEach((k) => delete store[k]); Object.assign(store, next); renderDashboard(); };
+window.jdStudy = {
+  app: 'kana',
+  busy: () => $('view-dashboard').hidden,
+  get: () => store,
+  set: (next) => becomeStore(S.commitImport({ ...S.defaultStore(), ...next, settings: { ...S.defaultStore().settings, ...next.settings } })),
+  reset: () => becomeStore(S.defaultStore()),
+};
 
 // ---------------------------------------------------------------- boot
 renderDashboard();

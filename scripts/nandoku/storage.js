@@ -77,6 +77,7 @@ function write(store) {
   if (store.global.ret) trimDays(store.global.ret);
   try {
     localStorage.setItem(KEY, JSON.stringify(store));
+    window.dispatchEvent(new CustomEvent('jd-saved', { detail: 'nandoku' }));      // scripts/app/sync.js
   } catch (e) {
     window.dispatchEvent(new CustomEvent('study-save-failed', { detail: e }));
   }
@@ -123,5 +124,8 @@ export function commitImport(store) {
 
 export function reset() {
   localStorage.removeItem(KEY);
-  return defaultStore();
+  const fresh = defaultStore();
+  // Synced to an account: say when, so the account's older copy doesn't bring it all back
+  try { if ((JSON.parse(localStorage.getItem('jareddesu.sync.v1') || '{}') || {}).owner) { fresh.resetAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(fresh)); window.dispatchEvent(new CustomEvent('jd-saved', { detail: 'nandoku' })); } } catch { /* private mode */ }
+  return fresh;
 }

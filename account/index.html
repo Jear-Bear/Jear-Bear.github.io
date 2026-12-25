@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <script>/* theme: set before paint. Light/dark follows the system unless chosen; jareddesu.look holds a colour theme's variables (scripts/app/look.js) */(function(){var d=document.documentElement,k='jareddesu.theme',K='jareddesu.look',m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)'),on=[];function p(){try{return localStorage.getItem(k)||'auto'}catch(e){return'auto'}}function l(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}}function key(){var s=location.pathname.split('/').filter(Boolean);return!s[0]?'home':s[0]==='tools'&&s[1]?s[1]:s[0]}function a(){var t=p(),L=l(),o=L&&L.fix||(t==='light'||t==='dark'?t:(m&&m.matches?'dark':'light')),v,n;d.dataset.theme=o;d.dataset.themePref=t;while(n=on.pop())d.style.removeProperty(n);if(L){v=Object.assign({},L[o],L.accent&&L.accent[o],L.pages&&L.pages[key()]&&L.pages[key()][o]);for(n in v)if(/^--[a-z-]+$/.test(n)){d.style.setProperty(n,v[n]);on.push(n)}}d.dataset.look=L?L.id:'sumi'}a();if(m&&m.addEventListener)m.addEventListener('change',a);addEventListener('storage',function(e){if(e.key===k||e.key===K)a()});window.jdTheme={get:p,set:function(t){try{t==='auto'?localStorage.removeItem(k):localStorage.setItem(k,t)}catch(e){}a()},look:l,setLook:function(L){try{L?localStorage.setItem(K,JSON.stringify(L)):localStorage.removeItem(K)}catch(e){}a()}}})();</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Account and settings · Jared P.</title>
+  <meta name="description" content="Sign in to keep your Japanese study progress on every device, pick the site’s colors, and download the trainers, games and guide for offline use.">
+  <meta name="robots" content="noindex">
+
+  <link rel="icon" href="../images/logo.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../styles/base.css?v=8">
+  <link rel="stylesheet" href="../styles/account.css?v=1">
+  <!-- Cloudflare Web Analytics (cookieless) -->
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
+  <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
+  <link rel="manifest" href="../app.webmanifest">
+  <link rel="apple-touch-icon" href="../images/app/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="まだまだ">
+  <meta name="theme-color" content="#f4efe4">
+  <link rel="stylesheet" href="../styles/app.css?v=4">
+  <script>(function(){var d=document.documentElement;d.classList.add('js');addEventListener('pagereveal',function(e){var n=window.navigation&&navigation.activation,f=n&&n.from&&n.from.url;if(!e.viewTransition||!f||!e.viewTransition.types)return;var a=new URL(f).pathname,b=location.pathname;if(a===b||a==='/'||b==='/')return;if(b.indexOf(a)===0)e.viewTransition.types.add('push');else if(a.indexOf(b)===0)e.viewTransition.types.add('pop')})})();</script>
+</head>
+<body data-page="account" data-app="page">
+
+  <!-- Drifting background blob — the page's motion accent -->
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="app-bar">
+    <a href="../" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+    <p class="app-title">Account</p>
+    <button type="button" class="app-more" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>
+  </div>
+
+  <header class="masthead">
+    <a href="../" class="mark" aria-label="まだまだJared, home">
+      <span class="mark-ja" lang="ja">まだまだ</span>
+      <span class="mark-en">Jared</span>
+    </a>
+    <nav class="masthead-nav" aria-label="Site">
+      <ul>
+        <li><a href="../about/">About</a></li>
+        <li><a href="../projects/">Projects</a></li>
+        <li><a href="../tools/">Tools</a></li>
+        <li><a href="../guide/">Guide</a></li>
+        <li><a href="../sponsorships/">Sponsorships</a></li>
+        <li><a href="../contact/">Contact</a></li>
+      </ul>
+    </nav>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button>
+  </header>
+
+  <div class="menu-sheet" id="site-menu" hidden>
+    <div class="menu-sheet-head">
+      <a href="../" class="mark" aria-label="まだまだJared, home">
+        <span class="mark-ja" lang="ja">まだまだ</span>
+        <span class="mark-en">Jared</span>
+      </a>
+      <button class="menu-toggle menu-close" type="button">Close</button>
+    </div>
+    <nav aria-label="Site">
+      <ul>
+        <li><a href="../about/">About <span lang="ja">自己紹介</span></a></li>
+        <li><a href="../projects/">Projects <span lang="ja">制作</span></a></li>
+        <li><a href="../tools/">Tools <span lang="ja">ツール</span></a></li>
+        <li><a href="../guide/">Guide <span lang="ja">ガイド</span></a></li>
+        <li><a href="../sponsorships/">Sponsorships <span lang="ja">スポンサー</span></a></li>
+        <li><a href="../contact/">Contact <span lang="ja">お問い合わせ</span></a></li>
+      </ul>
+    </nav>
+  </div>
+
+  <main id="main">
+    <div class="container">
+      <header class="page-head">
+        <div class="page-head-copy">
+          <h1 class="page-title">Make it <em>yours</em>.</h1>
+          <p class="page-intro">Keep your progress on every device, change the colors, and save the site for places without a signal. All free.</p>
+        </div>
+        <p class="page-v"><span class="page-v-ja" lang="ja">アカウント</span><span class="page-v-en">Account</span></p>
+      </header>
+
+      <section class="ac" id="account" aria-labelledby="ac-title">
+        <div class="ac-side">
+          <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">Account / <span lang="ja">アカウント</span></span></p>
+          <h2 id="ac-title">Your account</h2>
+        </div>
+        <div class="ac-main" id="ac-account"><p>Loading…</p></div>
+      </section>
+
+      <section class="ac" id="colors" aria-labelledby="co-title">
+        <div class="ac-side">
+          <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">Colors / <span lang="ja">色</span></span></p>
+          <h2 id="co-title">Pick a theme</h2>
+          <p>The whole site changes, including the water on the homepage.</p>
+        </div>
+        <div class="ac-main" id="ac-look"></div>
+      </section>
+
+      <section class="ac" id="offline" aria-labelledby="of-title">
+        <div class="ac-side">
+          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Offline / <span lang="ja">オフライン</span></span></p>
+          <h2 id="of-title">Use it offline</h2>
+          <p>Pages you’ve already opened work offline by themselves. Download a set to have all of it.</p>
+        </div>
+        <div class="ac-main" id="ac-offline"></div>
+      </section>
+
+      <section class="ac" id="help" aria-labelledby="he-title">
+        <div class="ac-side">
+          <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Help / <span lang="ja">サポート</span></span></p>
+          <h2 id="he-title">Get help</h2>
+          <p>Write to <a class="inline-link" href="mailto:support@jareddesu.com">support@jareddesu.com</a> or ask in the <a class="inline-link" href="https://discord.gg/SqeuUd39sJ" target="_blank" rel="noopener">Discord</a>.</p>
+        </div>
+        <div class="ac-main ac-faq">
+          <details><summary>Do I need an account?</summary><p>No. Every tool works without one, and your progress is saved in your browser. An account adds a copy that follows you to your other devices.</p></details>
+          <details><summary>What gets saved to it?</summary><p>Your Kana, Kanji and Nandoku progress and custom lists, the guide chapters you’ve read, your crossword and Wordle games, and your theme. Trainer settings, like how many new cards a day, stay separate on each device.</p></details>
+          <details><summary>How do I get my progress into the app on my iPhone?</summary><p>An app on the Home Screen keeps its own progress, apart from Safari. Sign in here in Safari first, then open the app, come to this page, and sign in with the six-digit code from the email.</p></details>
+          <details><summary>My progress is missing. What now?</summary><p>Check that you’re in the same browser you studied in, since private windows and other browsers start empty. If you exported a backup, import it from the trainer’s settings. Otherwise, write to me with the email on your account.</p></details>
+          <details><summary>How do I cancel Crossword+?</summary><p>Open the <a class="inline-link" href="../tools/crossword/">crossword</a>, go to the Crossword+ tab and choose Manage subscription. You keep it until the end of the period you’ve paid for.</p></details>
+          <details><summary>How do I delete my data?</summary><p>“Delete my account” above removes the account and everything saved in it. What’s in your browser stays until you reset it in each trainer’s settings. More in the <a class="inline-link" href="../privacy/">privacy policy</a>.</p></details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="colophon">
+    <nav class="colophon-links" aria-label="Footer">
+      <ul>
+        <li><a href="../about/">About</a></li>
+        <li><a href="../projects/">Projects</a></li>
+        <li><a href="../tools/">Tools</a></li>
+        <li><a href="../guide/">Guide</a></li>
+        <li><a href="../sponsorships/">Sponsorships</a></li>
+        <li><a href="../contact/">Contact</a></li>
+      </ul>
+      <ul>
+        <li><a href="https://youtube.com/@jareddesu" target="_blank" rel="noopener">YouTube ↗</a></li>
+        <li><a href="https://discord.gg/SqeuUd39sJ" target="_blank" rel="noopener">Discord ↗</a></li>
+        <li><a href="https://hakoshop.com" target="_blank" rel="noopener">hako ↗</a></li>
+      </ul>
+      <ul class="colophon-legal">
+        <li><a href="../terms/">Terms</a></li>
+        <li><a href="../privacy/">Privacy</a></li>
+        <li><a href="../refunds/">Refunds</a></li>
+      </ul>
+    </nav>
+    <div class="colophon-box">
+      <p class="colophon-title" lang="ja">奥付</p>
+      <dl>
+        <div><dt>Site / <span lang="ja">サイト</span></dt><dd>jareddesu.com</dd></div>
+        <div><dt>Author / <span lang="ja">著者</span></dt><dd>Jared P. (<span lang="ja">まだまだ</span>Jared)</dd></div>
+        <div><dt>Published / <span lang="ja">発行</span></dt><dd>© 2026</dd></div>
+      </dl>
+    </div>
+  </footer>
+
+  <nav class="app-tabs site-tabs" aria-label="Main">
+    <a href="../"><span lang="ja" aria-hidden="true">家</span>Home</a>
+    <a href="../guide/"><span lang="ja" aria-hidden="true">本</span>Guide</a>
+    <a href="../tools/"><span lang="ja" aria-hidden="true">具</span>Tools</a>
+    <a href="../projects/"><span lang="ja" aria-hidden="true">作</span>Projects</a>
+    <a href="../about/"><span lang="ja" aria-hidden="true">人</span>About</a>
+  </nav>
+
+  <script src="../scripts/site.js?v=6"></script>
+  <script src="../scripts/app/shell.js?v=4" defer></script>
+  <script type="module" src="../scripts/app/account-page.js?v=1"></script>
+</body>
+</html>

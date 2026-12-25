@@ -71,7 +71,7 @@ import { handleGo, recordClick, recordView, sponsorCards, createInvoice } from '
 import { listDrafts, requestDraft, closeDraft } from './drafts.js';
 import { availability, inquiry } from './public.js';
 import { joinWaitlist, leaveWaitlist, listWaitlist } from './waitlist.js';
-import { loginGoogle, loginEmail, loginVerify, me as plusMe, logout as plusLogout, startWeek, dayArchive, bonusPuzzle, listPlus, grantPlus, updatePlus, deletePlus, trackEvent, funnelReport } from './plus.js';
+import { loginGoogle, loginEmail, loginVerify, deleteMe, me as plusMe, logout as plusLogout, startWeek, dayArchive, bonusPuzzle, listPlus, grantPlus, updatePlus, deletePlus, trackEvent, funnelReport } from './plus.js';
 import { deckUse, loadSave, putSave, loadTool, putTool } from './plussync.js';
 import { plusInfo, plusCheckout, plusSync, plusPortal, stripeWebhook, stripeSetup, stripeStatus, stripeResync } from './stripe.js';
 import { publicKey, bonusBacklog, openSealed } from './sealed.js';
@@ -333,6 +333,7 @@ const app = {
           'login/verify': () => loginVerify(request, env),
           me: () => plusMe(request, env),
           logout: () => plusLogout(request, env),
+          delete: () => deleteMe(request, env),
           week: () => startWeek(request, env),
           day: () => dayArchive(request, env, openSealed, env.CROSSWORD_SITE || 'https://www.jareddesu.com'),
           bonus: () => bonusPuzzle(request, env, openSealed, env.CROSSWORD_SITE || 'https://www.jareddesu.com'),

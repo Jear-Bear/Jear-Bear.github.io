@@ -341,7 +341,7 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="{root}styles/base.css?v=7">
+  <link rel="stylesheet" href="{root}styles/base.css?v=8">
   <link rel="stylesheet" href="{root}styles/guide.css?v=5">
   <link rel="stylesheet" href="{root}styles/partner.css?v=4">
 {fix(beacon)}
@@ -359,10 +359,10 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
 {fix(footer)}
 
 {tabs}
-  <script src="{root}scripts/site.js?v=5"></script>
-  <script type="module" src="{root}scripts/guide/guide.js?v=3"></script>
+  <script src="{root}scripts/site.js?v=6"></script>
+  <script type="module" src="{root}scripts/guide/guide.js?v=4"></script>
   <script src="{root}scripts/partner.js?v=6"></script>
-  <script src="{root}scripts/app/shell.js?v=3" defer></script>
+  <script src="{root}scripts/app/shell.js?v=4" defer></script>
 </body>
 </html>
 """

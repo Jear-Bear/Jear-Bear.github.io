@@ -1,0 +1,52 @@
+/* /account/: the account, themes, offline downloads and help */
+:root { --page-color: #4a6572; }
+
+.ac { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 28px clamp(40px, 7vw, 112px); padding: clamp(36px, 6vh, 60px) 0; border-top: 1px solid var(--rule); scroll-margin-top: 20px; }
+.page-head { padding-bottom: clamp(36px, 6vh, 64px); }
+.ac + .ac { margin-top: 0 !important; }
+.ac-side .sec-mark { margin-bottom: 12px; }
+.ac-side h2 { font-size: clamp(1.5rem, 2.2vw, 1.9rem); line-height: 1.35; }
+.ac-side > p:not(.sec-mark) { margin-top: 10px; }
+.ac-main { min-width: 0; max-width: 44rem; }
+
+.ac-form [hidden] { display: none; }
+.ac-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; max-width: 24rem; margin-top: 22px; }
+.ac-row { display: flex; gap: 10px; }
+.ac-form input { flex: 1; width: 0; min-width: 0; height: 50px; padding: 0 14px; border: 1px solid var(--rule-strong); border-radius: 0; background: var(--paper-light); color: var(--ink); font: 400 16px var(--font-gothic); }
+.ac-form input::placeholder { color: var(--muted); }
+.ac-code input { font: 600 24px/1 var(--font-gothic); letter-spacing: .28em; text-align: center; font-variant-numeric: tabular-nums; }
+.ac-form .btn { min-height: 50px; white-space: nowrap; }
+.ac-google { min-height: 40px; color-scheme: light; }
+.ac-google:empty { display: none; }
+.ac-fine { font-size: 14px; line-height: 1.7; color: var(--muted); }
+.ac-msg { min-height: 1.8em; margin: 12px 0; font-size: 15px; }
+.ac-msg.is-error { color: var(--ink); font-weight: 500; }
+.ac-who { font: 500 1.35rem/1.5 var(--font-mincho); color: var(--ink); overflow-wrap: anywhere; }
+
+.ac-list { list-style: none; margin: 20px 0 0; border-top: 1px solid var(--rule); }
+.ac-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 20px; min-height: 52px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.ac-list b { font-weight: 500; color: var(--ink); }
+.ac-list small { display: block; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.ac-list li > span:last-child { font-size: 14px; color: var(--muted); }
+.ac-do { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 24px; }
+
+.ac-packs { margin-top: 0; }
+.ac-packs li { position: relative; padding: 18px 0; }
+.ac-packs b { font: 600 1.12rem/1.5 var(--font-mincho); }
+.ac-packs .btn { min-height: 44px; padding: 0 20px; }
+.ac-pack-do { display: flex; align-items: center; gap: 18px; }
+.ac-bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--page-color); transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s; }
+
+.ac-faq { border-top: 1px solid var(--rule); }
+.ac-faq details { border-bottom: 1px solid var(--rule); }
+.ac-faq summary { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 58px; padding: 10px 0; color: var(--ink); font-weight: 500; list-style: none; cursor: pointer; }
+.ac-faq summary::-webkit-details-marker { display: none; }
+.ac-faq summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); transition: transform .24s; }
+.ac-faq details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.ac-faq details p { padding: 0 32px 20px 0; }
+
+@media (max-width: 899px) {
+  .ac { grid-template-columns: 1fr; gap: 20px; padding: 36px 0; }
+  .ac-packs li { grid-template-columns: 1fr; gap: 14px; }
+  .ac-faq details p { padding-right: 0; }
+}

@@ -4,7 +4,8 @@
    a shelf of chapters dyed deeper in indigo as you go, then what to practice,
    what to watch and what's on the bench.
    ===================================================================== */
-:root { --page-color: #95483f; --water: #173e63; --water-top: #427ca3; }
+:root { --page-color: #95483f; --water: #173e63; --water-top: #427ca3; --water-foam: #d6e4e6; }
+:root[data-theme="dark"] { --water: #122f4e; --water-top: #34688e; --water-foam: #b0ced8; }
 
 /* --- The water ------------------------------------------------------------ */
 .hero { position: relative; isolation: isolate; height: 100vh; height: 100svh; min-height: 560px; max-height: 1200px; overflow: hidden; }
@@ -41,7 +42,7 @@
 
 /* The physics didn't load: the same band of water, printed, with the links on it */
 .no-sim .hero-play, .no-sim .hero-water { display: none; }
-.no-sim::after { content: ""; position: absolute; inset: auto 0 0; height: 24%; z-index: 0; background: linear-gradient(to top, var(--water), var(--water-top)); border-top: 5px solid #ecf0ea; box-shadow: 0 -1px 0 var(--rule-strong); }
+.no-sim::after { content: ""; position: absolute; inset: auto 0 0; height: 24%; z-index: 0; background: linear-gradient(to top, var(--water), var(--water-top)); border-top: 5px solid var(--water-foam); box-shadow: 0 -1px 0 var(--rule-strong); }
 .no-sim .floats { position: absolute; z-index: 2; left: 50%; bottom: 13%; display: flex; gap: 20px; transform: translateX(-50%); }
 .no-sim .float { position: static; opacity: 1; }
 

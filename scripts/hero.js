@@ -22,12 +22,15 @@
   const JELLY = 200;             // alpha byte that marks jelly particles
   // 朱 vermilion, 山吹 yellow rose, 若竹 young bamboo, 藤 wisteria, 桜 cherry
   const JELLIES = [[214, 76, 48], [224, 164, 52], [92, 168, 122], [142, 124, 190], [228, 150, 166]];
-  const INK = {
-    light: { deep: [23, 62, 99], top: [66, 124, 163], foam: [214, 228, 230] },   // 紺青 to 浅葱
-    dark: { deep: [18, 47, 78], top: [52, 104, 142], foam: [176, 206, 216] },
-  };
+  // The water's colours come from the page's theme (--water, --water-top, --water-foam)
+  let tint = null;
+  function dye() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n, or) => { const m = /^#([0-9a-f]{6})$/i.exec(cs.getPropertyValue(n).trim()); return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : or; };
+    tint = { deep: v('--water', [23, 62, 99]), top: v('--water-top', [66, 124, 163]), foam: v('--water-foam', [214, 228, 230]) };
+  }
+  const theme = () => { if (!tint) dye(); return tint; };
   const LETTER = 2;              // water and jellies land on the letters; the links fall past them
-  const theme = () => INK[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'];
 
   let W = 16, S = 80, R = 0.08, world, system, ground, floats = [], jellies = [];
   let raf = 0, last = 0, acc = 0, onScreen = true, still = 0, steps = 0, epoch = 0, size = '';
@@ -440,7 +443,7 @@
 
     new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; if (onScreen) wake(); }).observe(hero);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
-    new MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    new MutationObserver(() => { dye(); wake(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-look', 'style'] });
     let later;
     new ResizeObserver(() => { clearTimeout(later); later = setTimeout(() => { if (`${hero.clientWidth}x${hero.clientHeight}` !== size) build(false); }, 220); }).observe(hero);
   }
