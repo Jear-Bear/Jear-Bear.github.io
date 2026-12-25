@@ -5,3 +5,11 @@ exclude:
   - .github/
   - guide/audio/raw/
   - data/wordle/clues.json
+  - docs/
+  - README.md
+
+# Markdown without front matter stays a plain file. Otherwise Jekyll also publishes the
+# old blog posts (Blogs/*/blog.md) and license files as bare, unstyled web pages.
+# The archive page still reads the .md files.
+optional_front_matter:
+  enabled: false

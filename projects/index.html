@@ -102,12 +102,32 @@
         </div>
       </section>
 
-      <!-- 二 Other projects (dynamically loaded from GitHub) -->
+      <!-- 二 Other projects (plain HTML, so search engines can read it; images in /Project_Showcase/) -->
       <section class="sec projects-section" aria-labelledby="projects-title">
         <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">Other things / <span lang="ja">その<ruby>他<rt>ほか</rt></ruby></span></span></p>
         <h2 id="projects-title" class="sec-title">More stuff I've made.</h2>
         <div class="projects-grid" id="projects-grid">
-          <!-- Entries inserted by projects.js, fetched from /Project_Showcase/ -->
+          <article class="project-tile">
+            <img src="../Project_Showcase/GPT-Powered%20Pentester/image.png" alt="GPT-Powered Pentester" loading="lazy">
+            <div class="project-tile-content">
+              <h3>GPT-Powered Pentester</h3>
+              <p>An AI-powered pen testing device, which works via a badKB script that upon plugging the device into a computer, exports and sends the computer (hardware, software) information to chatGPT to assess and identify risks/vulnerabilities, which are then displayed on said computer via html.</p>
+            </div>
+          </article>
+          <article class="project-tile">
+            <img src="../Project_Showcase/Kanji%20Grid%20%28Qt6%20Revamp%29/image.png" alt="Kanji Grid (Qt6 Revamp)" loading="lazy">
+            <div class="project-tile-content">
+              <h3>Kanji Grid (Qt6 Revamp)</h3>
+              <p>A python-plugin based on the original Kanji Grid. Revamped with additional features, and compatibility with the newest versions of a popular flashcard app, Anki. It parses the Kanji (Chinese characters) in your Japanese flashcards, tracks your performance when studying, and compiles a color-graded graph based on how well you know each kanji.</p>
+            </div>
+          </article>
+          <article class="project-tile">
+            <img src="../Project_Showcase/Pwnagotchi/image.png" alt="Pwnagotchi" loading="lazy">
+            <div class="project-tile-content">
+              <h3>Pwnagotchi</h3>
+              <p>Built from scratch, this is a DIY Wi-Fi hacking device that captures WPA handshakes for password cracking, all while featuring a playful AI interface. It combines portability with machine learning for optimized data collection. Tested legally.</p>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -128,7 +148,6 @@
         <li><a href="https://youtube.com/@jareddesu" target="_blank" rel="noopener">YouTube ↗</a></li>
         <li><a href="https://discord.gg/SqeuUd39sJ" target="_blank" rel="noopener">Discord ↗</a></li>
         <li><a href="https://hakoshop.com" target="_blank" rel="noopener">hako ↗</a></li>
-        <li><a href="#">RSS</a></li>
       </ul>
       <ul class="colophon-legal">
         <li><a href="../terms/">Terms</a></li>
@@ -147,6 +166,5 @@
   </footer>
 
   <script src="../scripts/site.js?v=3"></script>
-  <script src="../scripts/projects.js?v=2"></script>
 </body>
 </html>
