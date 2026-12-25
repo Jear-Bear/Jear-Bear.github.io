@@ -20,8 +20,8 @@
 .hero-do .text-link { font-size: 16px; }
 .hero-v { writing-mode: vertical-rl; font: 600 clamp(1.2rem, 1.7vw, 1.6rem)/1 var(--font-mincho); letter-spacing: .34em; color: var(--ink); }
 
-.float { position: absolute; left: 0; top: 0; z-index: 2; width: 104px; height: 104px; opacity: 0; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; clip-path: polygon(50% 0, 97.6% 34.5%, 79.4% 90.5%, 20.6% 90.5%, 2.4% 34.5%); }
-.is-live .float { opacity: 1; will-change: transform; }
+.float { position: absolute; left: 0; top: 0; z-index: 0;   /* behind the headline */ width: 104px; height: 104px; opacity: 0; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; clip-path: polygon(50% 0, 97.6% 34.5%, 79.4% 90.5%, 20.6% 90.5%, 2.4% 34.5%); }
+.float.is-in { opacity: 1; will-change: transform; }
 .float.is-held { cursor: grabbing; }
 .float img { width: 100%; height: 100%; pointer-events: none; }
 .float:focus-visible { outline: 0; }

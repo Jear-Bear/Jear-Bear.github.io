@@ -244,6 +244,7 @@
     const r = W > 11 ? 0.66 : 0.52, links = [...hero.querySelectorAll('.float')];
     floats = [];
     links.forEach((el, i) => {
+      el.classList.remove('is-in');
       el.style.width = el.style.height = `${r * 2 * S}px`;
       const add = () => {
         if (era !== epoch) return;
@@ -331,6 +332,7 @@
     }
     draw.frame(sets[0], sets[1]);
     floats.forEach(({ el, body }) => {
+      el.classList.add('is-in');
       const p = body.GetPosition(), half = el.offsetWidth / 2;
       el.style.transform = `translate(${(sx(p.x) - half).toFixed(1)}px,${(sy(p.y) - half).toFixed(1)}px) rotate(${(-body.GetAngle()).toFixed(3)}rad)`;
     });
