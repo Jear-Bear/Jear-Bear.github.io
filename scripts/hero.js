@@ -205,6 +205,10 @@
     });
   }
 
+  // Things that happen after so many physics steps, so a slow phone sees them in the same order
+  let todo = [];
+  const after = (n, run) => { if (n) todo.push({ n, run }); else run(); };
+
   function pour(x, y, hw, hh, vy) {
     const s = new b2PolygonShape(); s.SetAsBoxXYCenterAngle(hw, hh, new b2Vec2(x, y), 0);
     const g = new b2ParticleGroupDef(); g.shape = s; g.color.Set(0, 0, 0, 255); g.linearVelocity.Set(0, vy);
@@ -222,6 +226,7 @@
   function build(first) {
     const w = hero.clientWidth, h = hero.clientHeight, era = ++epoch;
     size = `${w}x${h}`;
+    steps = 0; todo = [];
     clearWorld();
     S = h / TALL; W = w / S; R = W > 11 ? 0.084 : 0.07;
     canvas.style.height = `${h}px`;
@@ -249,7 +254,7 @@
       const add = () => {
         if (era !== epoch) return;
         const bd = new b2BodyDef(); bd.type = b2_dynamicBody;
-        bd.position.Set((i + 0.5) / links.length * W * 0.8 - W * 0.4, still_ ? level + 1 : TALL + 1.5); bd.angle = (i - 1.5) * 0.3;
+        bd.position.Set((i + 0.5) / links.length * W * 0.8 - W * 0.4, still_ ? level + 1 : 0.8); bd.angle = (i - 1.5) * 0.3;
         const body = world.CreateBody(bd), s = new b2PolygonShape();
         for (let k = 0; k < 5; k++) { const a = Math.PI / 2 + k * Math.PI * 0.4; s.vertices.push(new b2Vec2(r * Math.cos(a), r * Math.sin(a))); }
         const fd = new b2FixtureDef(); fd.shape = s; fd.density = 0.5; fd.filter.maskBits = 0xffff & ~LETTER;
@@ -257,12 +262,11 @@
         floats.push({ el, body });
         wake();
       };
-      if (still_) add(); else setTimeout(add, 1300 + i * 260);
+      if (still_) add(); else after(150 + i * 22, add);         // they surface once the pool has filled
     });
     // Once the pour is through, close the top so the water stays in when gravity flips
-    setTimeout(() => { if (era === epoch) box(ground, -W, TALL + 0.1, W, TALL + 1); }, still_ ? 0 : 5000);
-    if (!still_) setTimeout(() => { if (era === epoch) { jelly(); setTimeout(() => era === epoch && jelly(), 500); } }, 2900);
-    steps = 0;
+    after(still_ ? 0 : 300, () => box(ground, -W, TALL + 0.1, W, TALL + 1));
+    if (!still_) { after(200, jelly); after(235, jelly); }
     wake();
   }
 
@@ -270,10 +274,19 @@
   function jelly() {
     if (!system) return;
     if (jellies.length >= 14) jellies.shift().DestroyParticles(false);
-    const s = new b2PolygonShape(), kind = Math.floor(Math.random() * 5), q = W > 11 ? 1 : 0.8;
-    if (kind === 0) s.SetAsBoxXY(0.55 * q, 0.55 * q);
-    else if (kind === 1) s.SetAsBoxXY(0.24 * q, 1.2 * q);
-    else { const n = [3, 5, 6][kind - 2]; for (let k = 0; k < n; k++) { const a = Math.PI / 2 + k * 2 * Math.PI / n; s.vertices.push(new b2Vec2(0.75 * q * Math.cos(a), 0.75 * q * Math.sin(a))); } }
+    // liquidfun.js can only fill circles and shapes with exactly four corners
+    const q = W > 11 ? 1 : 0.8, kind = Math.floor(Math.random() * 5);
+    let s;
+    if (kind === 0) { s = new b2CircleShape(); s.position.Set(0, 0); s.radius = 0.66 * q; }
+    else {
+      s = new b2PolygonShape();
+      [null,
+        [[-0.55, -0.55], [0.55, -0.55], [0.55, 0.55], [-0.55, 0.55]],       // block
+        [[-0.24, -1.2], [0.24, -1.2], [0.24, 1.2], [-0.24, 1.2]],           // stick
+        [[-0.8, -0.55], [0.8, -0.55], [0.16, 0.75], [-0.16, 0.75]],         // onigiri
+        [[-0.8, -0.4], [0.8, -0.4], [0.5, 0.45], [-0.5, 0.45]],             // pudding
+      ][kind].forEach(([x, y]) => s.vertices.push(new b2Vec2(x * q, y * q)));
+    }
     const g = new b2ParticleGroupDef(), c = JELLIES[Math.floor(Math.random() * JELLIES.length)];
     g.flags = b2_elasticParticle; g.groupFlags = b2_solidParticleGroup; g.shape = s;
     g.position.Set(W > 11 ? W * (0.27 + Math.random() * 0.14) : (Math.random() - 0.5) * W * 0.6, TALL - 1.2); g.angle = Math.random() * 3; g.angularVelocity = 2;
@@ -347,6 +360,7 @@
     let moved = false;
     while (acc >= STEP) {
       acc -= STEP; steps++; moved = true;
+      if (todo.length) { const now = todo.filter((x) => x.n <= steps); todo = todo.filter((x) => x.n > steps); now.forEach((x) => x.run()); }
       if (held && held.group) pull();
       else if (mouse.on && Math.abs(mouse.vx) + Math.abs(mouse.vy) > 0.4) stir();
       mouse.vx *= 0.86; mouse.vy *= 0.86;
