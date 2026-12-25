@@ -16,18 +16,32 @@
   <!-- Japanese display faces (Google Fonts serves kana subsets via unicode-range, so only small slices load) -->
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500&family=M+PLUS+Rounded+1c:wght@400&family=Shippori+Mincho:wght@500&family=Klee+One:wght@600&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="../../styles/base.css?v=4">
+  <link rel="stylesheet" href="../../styles/base.css?v=6">
 
   <link rel="stylesheet" href="../../styles/tool-about.css?v=1">
-  <link rel="stylesheet" href="../../styles/kana.css?v=16">
-  <link rel="stylesheet" href="../../styles/study-progress.css?v=1">
+  <link rel="stylesheet" href="../../styles/kana.css?v=17">
+  <link rel="stylesheet" href="../../styles/study-progress.css?v=3">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
+  <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
+  <link rel="manifest" href="../../app.webmanifest">
+  <link rel="apple-touch-icon" href="../../images/app/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="まだまだ">
+  <meta name="theme-color" content="#f4efe4">
+  <link rel="stylesheet" href="../../styles/app.css?v=1">
+  <script>(function(){var d=document.documentElement;d.classList.add('js');d.dataset.tab='study';addEventListener('pagereveal',function(e){var n=window.navigation&&navigation.activation,f=n&&n.from&&n.from.url;if(!e.viewTransition||!f||!e.viewTransition.types)return;var a=new URL(f).pathname,b=location.pathname;if(a===b)return;if(b.indexOf(a)===0)e.viewTransition.types.add('push');else if(a.indexOf(b)===0)e.viewTransition.types.add('pop')})})();</script>
 </head>
-<body data-page="kana">
+<body data-page="kana" data-app="tool">
 
   <!-- NAVBAR (matches site shell) -->
   <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="app-bar">
+    <a href="../" aria-label="All tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+    <p class="app-title">Kana Trainer</p>
+    <button type="button" class="app-more" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  </div>
 
   <header class="masthead">
     <a href="../../" class="mark" aria-label="まだまだJared, home">
@@ -84,11 +98,12 @@
         </header>
 
         <!-- Continue card -->
-        <div class="kt-continue" id="continue-card">
+        <div data-pane="study" class="kt-continue" id="continue-card">
           <div class="kt-continue-info">
             <p class="kt-continue-line" id="continue-line">Loading…</p>
             <p class="kt-continue-sub" id="continue-sub"></p>
           </div>
+          <div class="sd" id="today-bar" hidden></div>
           <div class="kt-continue-actions">
             <button class="btn btn-primary" id="btn-start">Start reviewing</button>
             <button class="btn-link" id="btn-placement">Test my level <span class="arrow">→</span></button>
@@ -96,7 +111,7 @@
         </div>
 
         <!-- Mode chips: Smart review (daily) + Custom study (extra practice) -->
-        <div class="kt-modes" id="mode-chips" role="group" aria-label="Review modes">
+        <div data-pane="study" class="kt-modes" id="mode-chips" role="group" aria-label="Review modes">
           <button class="kt-chip is-active" data-mode="smart">Smart review</button>
           <span class="kt-modes-sep" aria-hidden="true">custom study:</span>
           <button class="kt-chip" data-mode="hiragana">Hiragana</button>
@@ -109,11 +124,15 @@
         </div>
 
         <!-- Study settings -->
-        <div class="kt-study-settings" aria-label="Study settings">
+        <div data-pane="settings" class="kt-study-settings" aria-label="Study settings">
           <label class="kt-toggle">
             <span>New kana / day</span>
             <input type="number" id="opt-new" class="kt-num" min="0" max="1000" step="1" value="15"
                    aria-label="New kana introduced per day" inputmode="numeric">
+          </label>
+          <label class="kt-toggle" title="How much you want to remember when a kana comes back. Higher means more reviews.">
+            <span>Target retention <small>80–95%</small></span>
+            <input type="number" id="opt-ret" class="kt-num" min="80" max="95" step="1" value="90" aria-label="Target retention, percent" inputmode="numeric">
           </label>
           <label class="kt-toggle">
             <input type="checkbox" id="opt-auto" checked>
@@ -139,18 +158,25 @@
           </label>
         </div>
 
-        <!-- Progression track -->
-        <section class="sec kt-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">Progression / <span lang="ja"><ruby>段階<rt>だんかい</rt></ruby></span></span></p>
-          <h2 class="sec-title">Your path through the kana.</h2>
+        <!-- Stats -->
+        <section data-pane="progress" class="sec kt-section">
+          <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
+          <h2 class="sec-title">How it’s going.</h2>
           <div id="rank-card" class="kt-rank"></div>
+          <div id="stats-panel"></div>
+        </section>
+
+        <!-- Progression track -->
+        <section data-pane="progress" class="sec kt-section">
+          <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">Progression / <span lang="ja"><ruby>段階<rt>だんかい</rt></ruby></span></span></p>
+          <h2 class="sec-title">Your path through the kana.</h2>
           <ol class="kt-stages" id="stage-track"></ol>
           <p class="sp-pace kt-pace" id="pace-note"></p>
         </section>
 
         <!-- Mastery grid -->
-        <section class="sec kt-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">Mastery / <span lang="ja"><ruby>習熟度<rt>しゅうじゅくど</rt></ruby></span></span></p>
+        <section data-pane="progress" class="sec kt-section">
+          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Mastery / <span lang="ja"><ruby>習熟度<rt>しゅうじゅくど</rt></ruby></span></span></p>
           <h2 class="sec-title">Every kana, at a glance.</h2>
           <p class="kt-grid-hint">Tap any kana to drill its row.</p>
           <p class="kt-grid-legend" aria-hidden="true">
@@ -164,21 +190,14 @@
         </section>
 
         <!-- Trouble spots -->
-        <section class="sec kt-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Trouble spots / <span lang="ja"><ruby>苦手<rt>にがて</rt></ruby></span></span></p>
+        <section data-pane="progress" class="sec kt-section">
+          <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Trouble spots / <span lang="ja"><ruby>苦手<rt>にがて</rt></ruby></span></span></p>
           <h2 class="sec-title">Your personal confusions.</h2>
           <div id="trouble-spots"></div>
         </section>
 
-        <!-- Stats -->
-        <section class="sec kt-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
-          <h2 class="sec-title">The numbers.</h2>
-          <div class="kt-stats" id="stats-panel"></div>
-        </section>
-
         <!-- Settings -->
-        <section class="sec kt-section" id="data">
+        <section data-pane="settings" class="sec kt-section" id="data">
           <p class="sec-mark"><span class="sec-num" lang="ja">五</span><span class="sec-label">Data / <span lang="ja">データ</span></span></p>
           <h2 class="sec-title">Your progress, yours.</h2>
           <div class="kt-settings">
@@ -192,7 +211,7 @@
           </div>
         </section>
 
-        <section class="sec tool-about" id="about-tool">
+        <section data-pane="settings" class="sec tool-about" id="about-tool">
           <p class="sec-mark"><span class="sec-num" lang="ja">案</span><span class="sec-label">About this tool / <span lang="ja"><ruby>案内<rt>あんない</rt></ruby></span></span></p>
           <h2 class="sec-title">Learn hiragana and katakana until you read them without thinking.</h2>
           <div class="prose">
@@ -201,12 +220,14 @@
             <p>Progress stays in your browser. Export a backup if you switch devices.</p>
           </div>
         </section>
+
+        <div class="app-row" data-install hidden data-pane="settings"><button type="button"><img src="../../images/app/icon-192.png" alt="" width="48" height="48"><span><strong>Add to Home Screen</strong><small>Full screen, one tap away, opens offline.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
       </section>
 
       <!-- ===================== REVIEW ===================== -->
       <section id="view-review" hidden>
         <div class="kt-hud">
-          <button class="btn-link kt-hud-back" id="btn-end">← End session</button>
+          <button class="btn-link kt-hud-back" id="btn-end">← Save and close</button>
           <div class="kt-hud-stats">
             <span id="hud-mode" class="kt-hud-mode">Smart review</span>
             <span id="hud-count">0 reviewed</span>
@@ -311,7 +332,13 @@
     </div>
   </footer>
 
-  <script src="../../scripts/site.js?v=3"></script>
-  <script type="module" src="../../scripts/kana/app.js?v=15"></script>
+  <script src="../../scripts/site.js?v=4"></script>
+  <script type="module" src="../../scripts/kana/app.js?v=16"></script>
+  <nav class="app-tabs" aria-label="Trainer">
+    <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
+    <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>
+    <button type="button" data-tab="settings"><span lang="ja" aria-hidden="true">設</span>Settings</button>
+  </nav>
+  <script src="../../scripts/app/shell.js?v=1" defer></script>
 </body>
 </html>

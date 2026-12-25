@@ -7,7 +7,7 @@ export function defaultStore() {
   return {
     version: 1,
     createdAt: Date.now(),
-    settings: { fontRotation: true, sound: false, batchSize: 25, lastMode: 'smart', autoSubmit: true, newPerDay: 15, haptics: true },
+    settings: { fontRotation: true, sound: false, batchSize: 25, lastMode: 'smart', autoSubmit: true, newPerDay: 15, haptics: true, retention: 90 },
     overrides: { unlockedStages: [] },
     global: {
       reviewCount: 0, totalCorrect: 0,
@@ -18,6 +18,7 @@ export function defaultStore() {
     kana: {},
     confusions: {},
     recentMisses: [],
+    log: [],
   };
 }
 
@@ -63,10 +64,14 @@ function write(store) {
   store.global.sessionDates = store.global.sessionDates.slice(-400);
   store.recentMisses = store.recentMisses.slice(-100);
   const days = Object.keys(store.global.dailyCounts).sort();
-  for (const d of days.slice(0, Math.max(0, days.length - 90))) delete store.global.dailyCounts[d];
+  for (const d of days.slice(0, Math.max(0, days.length - 400))) delete store.global.dailyCounts[d];
   if (store.global.newByDay) {
     const nd = Object.keys(store.global.newByDay).sort();
-    for (const d of nd.slice(0, Math.max(0, nd.length - 90))) delete store.global.newByDay[d];
+    for (const d of nd.slice(0, Math.max(0, nd.length - 400))) delete store.global.newByDay[d];
+  }
+  if (store.global.ret) {
+    const rd = Object.keys(store.global.ret).sort();
+    for (const d of rd.slice(0, Math.max(0, rd.length - 400))) delete store.global.ret[d];
   }
   try {
     localStorage.setItem(KEY, JSON.stringify(store));

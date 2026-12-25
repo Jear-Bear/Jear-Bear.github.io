@@ -1,0 +1,191 @@
+/* =====================================================================
+   app.css — the practice tools as an app (scripts/app/shell.js).
+   Phones and tablets get a slim top bar, bottom tabs and bottom sheets.
+   Computers keep the normal page.
+   ===================================================================== */
+.app-bar, .app-tabs, .app-row { display: none; }
+.tool-status { font-size: 13px; font-weight: 500; color: var(--page-ink); }
+.tool-status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; background: var(--tile-color, var(--page-color)); vertical-align: 1px; }
+.tool-status[data-state="done"] { color: var(--muted); font-weight: 400; }
+.tool-status[data-state="done"]::before { background: none; box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.tool-status[hidden], .app-row[hidden] { display: none !important; }
+.touch-only { display: none; }
+@media (pointer: coarse) { .touch-only { display: block; } }
+
+/* Every control answers the finger straight away */
+button, a, label, summary, select { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (prefers-reduced-motion: no-preference) {
+  .kt-chip, .kj-chip, .kj-check, .kj-choice, .wd-key, .cw-key, .wd-icon, .cw-icon, .app-tabs button { transition: transform .12s ease-out, background-color .15s, border-color .15s, color .15s; }
+  .kt-chip:active, .kj-chip:active, .kj-check:active, .kj-choice:active, .wd-icon:active, .cw-icon:active { transform: scale(.96); }
+  .wd-key:active, .cw-key:active { transform: scale(.92); }
+}
+
+@media (max-width: 899px) {
+  :root { --bar: 52px; --tabs: 58px; --safe-b: env(safe-area-inset-bottom, 0px); }
+
+  /* --- Top bar ---------------------------------------------------------- */
+  body[data-app] > .masthead { display: none !important; }
+  .app-bar {
+    position: sticky; top: 0; z-index: 50;
+    display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center;
+    height: calc(var(--bar) + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 4px 0;
+    background: var(--paper); border-bottom: 1px solid var(--rule);
+  }
+  .app-bar a, .app-bar button { display: grid; place-items: center; width: 48px; height: 48px; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .app-bar svg { width: 22px; height: 22px; }
+  .app-bar a:active svg { transform: translateX(-3px); }
+  .app-title { font: 600 17px/1 var(--font-mincho); letter-spacing: .02em; color: var(--ink); text-align: center; white-space: nowrap; }
+  .app-title::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; background: var(--page-color); vertical-align: 3px; }
+
+  /* The bar carries the title now; the heading stays for screen readers */
+  body[data-app="tool"] .page-head {
+    position: absolute !important; width: 1px; height: 1px; margin: 0; padding: 0 !important; overflow: hidden; clip-path: inset(50%);
+  }
+  body[data-app="tool"] main > .container { padding-top: 18px; }
+  body[data-app] main > .container { padding-left: 16px; padding-right: 16px; }
+
+  /* --- Bottom tabs --------------------------------------------------------- */
+  .app-tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    padding-bottom: var(--safe-b);
+    background: var(--paper); border-top: 1px solid var(--rule);
+  }
+  .app-tabs button {
+    position: relative; display: grid; justify-items: center; align-content: center; gap: 5px; height: var(--tabs);
+    border: 0; background: none; color: var(--muted); font: 500 11px/1 var(--font-gothic); cursor: pointer;
+  }
+  .app-tabs button span { font: 600 21px/1 var(--font-mincho); }
+  .app-tabs button::before { content: ""; position: absolute; top: -1px; left: 50%; width: 28px; height: 3px; margin-left: -14px; background: var(--page-color); transform: scaleX(0); transition: transform .28s cubic-bezier(.16,1,.3,1); }
+  .app-tabs button[aria-current] { color: var(--ink); }
+  .app-tabs button[aria-current]::before { transform: none; }
+  .app-tabs button:active span { transform: scale(.88); }
+  .app-tabs button span { transition: transform .15s ease-out; }
+  body:has(.app-tabs) { padding-bottom: calc(var(--tabs) + var(--safe-b)); }
+  body.kt-focus, body.kj-focus { padding-bottom: 0; }
+  body.kt-focus .app-bar, body.kj-focus .app-bar, body.kt-focus .app-tabs, body.kj-focus .app-tabs,
+  body:has(#view-dashboard[hidden]) .app-tabs { display: none; }
+
+  /* One tab at a time */
+  html.js[data-tab="study"] [data-pane]:not([data-pane="study"]),
+  html.js[data-tab="progress"] [data-pane]:not([data-pane="progress"]),
+  html.js[data-tab="settings"] [data-pane]:not([data-pane="settings"]) { display: none !important; }
+  html.js[data-tab] body:has(.app-tabs) .colophon { display: none; }
+  html.js[data-tab] [data-pane] { margin-top: 0; }
+  html.js[data-tab] [data-pane] ~ [data-pane] { margin-top: 28px; }
+  html.js[data-tab="study"] .kt-modes { margin-top: 22px; }
+  html.js[data-tab] body:has(.app-tabs) main { padding-bottom: 32px; }
+
+  /* --- Trainers: bigger targets, thumb-friendly start ----------------------- */
+  body[data-app="tool"] .kt-continue, body[data-app="tool"] .kj-continue { flex-direction: column; align-items: stretch; gap: 20px; padding: 24px 20px 14px; margin-top: 0; }
+  .kt-continue-line, .kj-continue-line { font-size: 1.6rem; line-height: 1.35; }
+  .kt-continue-actions, .kj-continue-actions { display: grid; gap: 4px; }
+  .kt .kt-continue .btn, .kj .kj-continue .btn { min-height: 54px; font-size: 16px; justify-content: center; }
+  .kt .kt-continue .btn-link, .kj .kj-continue button.btn-link { justify-content: center; min-height: 46px; border-bottom: 0; }
+  .kt-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kt-chip { min-height: 48px; font-size: 14px; }
+  .kt-chip[data-mode="smart"], .kt-modes-sep { grid-column: 1 / -1; }
+  .kt-modes-sep { margin: 8px 0 0; text-transform: none; }
+  .kt-modes-sep::first-letter { text-transform: uppercase; }
+  .kt-cell { width: auto; height: auto; aspect-ratio: 1; font-size: 1.2rem; }
+  .kt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+  .kj-chip { min-height: 46px; }
+  .kj-seg { display: flex; } .kj-seg button { flex: 1; min-height: 44px; }
+  .kt-study-settings { align-items: stretch; padding: 4px 16px; gap: 0; }
+  .kt-study-settings .kt-toggle { min-height: 54px; font-size: 15px; border-bottom: 1px solid var(--rule); }
+  .kt-study-settings .kt-toggle:last-child { border-bottom: 0; }
+  .kt-study-settings .kt-num, .kt-study-settings .kt-select { margin-left: auto; min-height: 40px; font-size: 16px; }
+  .kt-study-settings .kt-toggle input[type="checkbox"] { order: 2; margin-left: auto; width: 24px; height: 24px; }
+  .kj-num, .kj-select, .wd-select, .cw-select { font-size: 16px; }              /* under 16px, iOS zooms in */
+  .kt-toasts, .kj-toasts { bottom: calc(16px + var(--safe-b)); }
+  body:has(.app-tabs):not(.kt-focus):not(.kj-focus) :is(.kt-toasts, .kj-toasts) { bottom: calc(var(--tabs) + 12px + var(--safe-b)); }
+  .kj-actions .btn { min-height: 50px; }
+
+  /* --- Games: the board is the first thing you see -------------------------- */
+  .wd-bar { gap: 8px; margin: 0 0 12px; }
+  .wd-seg, .cw-top .cw-seg { flex: 1; }
+  .wd-seg button { flex: 1; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+  .wd-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wd-select-wrap { flex: 1 1 55%; } .wd-select { width: 100%; }
+  .wd-hint { min-height: 36px; }
+  .cw-modes button { white-space: nowrap; } .cw-modes .cw-plus-mark { margin-left: 3px; }
+  .cw-modes .cw-seg-sub { display: none; }
+  .wd-icon, .cw-icon { width: 44px; height: 44px; }
+  .wd-seg button, .wd-select, .cw-seg button, .cw-select { min-height: 44px; }
+  .wd-game { gap: 8px; }
+  .wd-board { --tile-safe: max(28px, min(58px, calc((100svh - var(--bar) - 446px) / 8))); }
+  /* The keyboard stays under your thumbs; the board scrolls behind it */
+  .wd-keys { position: sticky; bottom: 0; z-index: 5; margin-top: 4px; padding: 8px 0 calc(8px + var(--safe-b)); background: var(--paper); }
+  @media (max-height: 740px) { .wd-game > .wd-title { display: none; } .wd-bar { gap: 6px 8px; margin-bottom: 8px; } body[data-app="tool"] main > .container.wd { padding-top: 10px; } .wd-key { min-height: 0; height: 40px; } .wd-game { gap: 5px; } .wd-board, .wd-row { gap: 4px; } }
+  .cw-modes button { font-size: 13px; }
+  .cw-top { display: flex; align-items: center; gap: 8px; }
+  .cw-top .cw-seg button { flex: 1; padding-left: 8px; padding-right: 8px; }
+
+  /* --- Add to Home Screen row --------------------------------------------------- */
+  .app-row { display: block; list-style: none; }
+  .app-row button {
+    display: grid; grid-template-columns: 48px minmax(0, 1fr) 20px; align-items: center; gap: 14px; width: 100%; padding: 14px; text-align: left;
+    border: 1px solid var(--rule-strong); background: var(--paper-light); color: var(--ink); font: 14px/1.5 var(--font-gothic); cursor: pointer;
+  }
+  .app-row img { width: 48px; height: 48px; border-radius: 11px; border: 1px solid var(--rule); }
+  .app-row strong { display: block; font: 600 16px/1.4 var(--font-mincho); }
+  .app-row small { font-size: 13px; color: var(--muted); }
+  .app-row svg, .tool-chev { width: 18px; height: 18px; color: var(--faint); }
+}
+
+/* --- Hub: a list you can scan with your thumb ------------------------------------ */
+@media (min-width: 900px) { .tool-chev { display: none; } }
+@media (max-width: 899px) {
+  body[data-app="hub"] .page-head { padding: 26px 0 24px !important; }
+  body[data-app="hub"] .page-head-copy { padding-left: 0 !important; }
+  body[data-app="hub"] .page-title { font-size: 1.9rem; margin-bottom: 10px; }
+  body[data-app="hub"] .page-intro { font-size: 14px; line-height: 1.75; }
+  .is-app body[data-app="hub"] .page-intro { display: none; }
+  body[data-app="hub"] .tool-link { grid-template-columns: 58px minmax(0, 1fr) 18px; gap: 16px; align-items: center; padding: 14px 0; transition: background-color .15s; }
+  body[data-app="hub"] .tool-link:active { background: var(--paper-deep); }
+  body[data-app="hub"] .tool-glyph { width: 58px; font-size: 2.15rem; }
+  body[data-app="hub"] .tool-title { font-size: 1.1rem; }
+  body[data-app="hub"] .tool-body { gap: 3px; }
+  body[data-app="hub"] .tool-desc { font-size: 13px; line-height: 1.6; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  body[data-app="hub"] li:not([data-partner]) .tool-tags, body[data-app="hub"] li:not([data-partner]) .tool-open { display: none; }
+  body[data-app="hub"] li[data-partner] .tool-link { grid-template-columns: 58px minmax(0, 1fr); }
+  body[data-app="hub"] li[data-partner] .tool-desc { display: block; }
+  body[data-app="hub"] .app-row { margin: 0 0 22px; }
+}
+
+/* --- Sheets: up from the bottom on phones ------------------------------------------ */
+.app-overlay { position: fixed; inset: 0; z-index: 220; display: grid; place-items: center; padding: 16px; background: var(--scrim, rgba(31, 28, 24, .42)); }
+.app-sheet { position: relative; width: 100%; max-width: 420px; padding: 28px 24px; background: var(--paper-light); color: var(--ink); }
+.app-sheet-close { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 26px; cursor: pointer; }
+.app-sheet-head { display: flex; align-items: center; gap: 16px; padding-right: 36px; }
+.app-sheet-head img { border-radius: 14px; border: 1px solid var(--rule); }
+.app-sheet h2 { font-size: 1.25rem; }
+.app-sheet ol { list-style: none; margin-top: 20px; border-top: 1px solid var(--rule); }
+.app-sheet li { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--rule); font-size: 15px; line-height: 1.6; }
+.app-sheet li svg { width: 26px; height: 26px; color: var(--page-ink); }
+.app-sheet-note { margin-top: 16px; font-size: 14px; line-height: 1.7; }
+.app-sheet-note strong { color: var(--ink); }
+@media (max-width: 640px) {
+  .kj-overlay, .wd-overlay, .cw-overlay, .kt-overlay, .app-overlay { place-items: end center; padding: 0; }
+  .kj-sheet, .wd-sheet, .cw-sheet, .kt-summary, .app-sheet {
+    max-width: none; border: 0; border-radius: 16px 16px 0 0;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    max-height: 90vh; max-height: 90dvh; overscroll-behavior: contain;
+  }
+  .kj-sheet::before, .wd-sheet::before, .app-sheet::before { content: ""; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--rule-strong); }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .kj-sheet, .wd-sheet, .cw-sheet, .kt-summary, .app-sheet { animation: sheet-up .34s cubic-bezier(.16,1,.3,1); }
+  .kj-overlay, .wd-overlay, .cw-overlay, .kt-overlay, .app-overlay { animation: scrim-in .2s ease-out; }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes scrim-in { from { background-color: transparent; } }
+
+/* --- Opened from the Home Screen ------------------------------------------------------ */
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: none; }
+  button, .app-bar, .app-tabs, .tool-link { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body[data-app] .colophon { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .app-tabs button::before { transition: none; } }

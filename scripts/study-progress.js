@@ -117,6 +117,15 @@ export function paceText(p, noun) {
   return `Estimates use your last ${p.span} days: ${r(p.newPerDay)} new ${noun} and ${r(p.answersPerDay)} answers a day, ${Math.round(p.accuracy * 100)}% right.`;
 }
 
+// --- Total XP -------------------------------------------------------------------------------
+// Mastery XP (banked, so forgetting something never takes a level away) plus
+// a little for every right answer, so each session moves the bar.
+export function totalXp(global, masteryXp) {
+  global.xpBank = Math.max(global.xpBank || 0, masteryXp);
+  return global.xpBank + (global.earned || 0);
+}
+export function earn(global, n) { global.earned = (global.earned || 0) + n; }
+
 // --- Today's XP and level-ups -------------------------------------------------------------
 // Kept apart from the trainer's store so backups stay unchanged
 const XP_KEY = 'jareddesu.xp.v1';

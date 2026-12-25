@@ -25,16 +25,30 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="../styles/base.css?v=4">
+  <link rel="stylesheet" href="../styles/base.css?v=6">
   <link rel="stylesheet" href="../styles/tools.css?v=4">
   <link rel="stylesheet" href="../styles/partner.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
+  <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
+  <link rel="manifest" href="../app.webmanifest">
+  <link rel="apple-touch-icon" href="../images/app/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="まだまだ">
+  <meta name="theme-color" content="#f4efe4">
+  <link rel="stylesheet" href="../styles/app.css?v=1">
+  <script>(function(){var d=document.documentElement;d.classList.add('js');addEventListener('pagereveal',function(e){var n=window.navigation&&navigation.activation,f=n&&n.from&&n.from.url;if(!e.viewTransition||!f||!e.viewTransition.types)return;var a=new URL(f).pathname,b=location.pathname;if(a===b)return;if(b.indexOf(a)===0)e.viewTransition.types.add('push');else if(a.indexOf(b)===0)e.viewTransition.types.add('pop')})})();</script>
 </head>
-<body data-page="tools">
+<body data-page="tools" data-app="hub">
 
   <!-- NAVBAR -->
   <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="app-bar">
+    <a href="../" aria-label="jareddesu.com home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+    <p class="app-title" lang="ja">まだまだ</p>
+    <button type="button" class="app-more" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  </div>
 
   <header class="masthead">
     <a href="../" class="mark" aria-label="まだまだJared, home">
@@ -90,6 +104,7 @@
       </header>
 
       <!-- To add a tool: copy an entry (the glyph is shown large; --tile-color is the tool's own colour) -->
+      <div class="app-row" data-install hidden><button type="button"><img src="../images/app/icon-192.png" alt="" width="48" height="48"><span><strong>Add to Home Screen</strong><small>Full screen, one tap away, opens offline.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
       <ul class="tools-grid" id="tools-grid">
         <li class="tool-entry" style="--tile-color:#4c6cb3">
           <a class="tool-link" href="./crossword/">
@@ -97,9 +112,11 @@
             <span class="tool-body">
               <span class="tool-title">Japanese Crossword</span>
               <span class="tool-desc">A free Japanese crossword every day. Kana mode has English clues and hiragana answers; kanji mode has you write each word in kanji. A mini and a 9×9 daily at JLPT N5–N4, N3–N2 or N1 level.</span>
+              <span class="tool-status" data-status="crossword" hidden></span>
               <span class="tool-tags"><span class="tool-tag">daily</span><span class="tool-tag">kana</span><span class="tool-tag">kanji</span><span class="tool-tag">JLPT</span></span>
             </span>
             <span class="tool-open">Open <span aria-hidden="true">→</span></span>
+            <svg class="tool-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
           </a>
         </li>
         <li class="tool-entry" style="--tile-color:#5d8a3a">
@@ -108,9 +125,11 @@
             <span class="tool-body">
               <span class="tool-title">Japanese Wordle (Kana Wordle)</span>
               <span class="tool-desc">Wordle in Japanese: guess the hidden word in hiragana in 8 tries. A new 4- and 5-kana word every day at three JLPT levels, unlimited practice, and a blue hint when you’re one dakuten away.</span>
+              <span class="tool-status" data-status="wordle" hidden></span>
               <span class="tool-tags"><span class="tool-tag">daily</span><span class="tool-tag">game</span><span class="tool-tag">vocabulary</span></span>
             </span>
             <span class="tool-open">Open <span aria-hidden="true">→</span></span>
+            <svg class="tool-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
           </a>
         </li>
         <li class="tool-entry" style="--tile-color:#5b5bd6">
@@ -119,9 +138,11 @@
             <span class="tool-body">
               <span class="tool-title">Kana Trainer: Hiragana and Katakana Practice</span>
               <span class="tool-desc">Learn and practice hiragana and katakana with fast, adaptive drills and spaced repetition. Tracks your trouble pairs (シ↔ツ, ぬ↔め…) and lets you test into your level.</span>
+              <span class="tool-status" data-status="kana" hidden></span>
               <span class="tool-tags"><span class="tool-tag">hiragana</span><span class="tool-tag">katakana</span><span class="tool-tag">SRS</span></span>
             </span>
             <span class="tool-open">Open <span aria-hidden="true">→</span></span>
+            <svg class="tool-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
           </a>
         </li>
         <li class="tool-entry" style="--tile-color:#42602d">
@@ -130,9 +151,11 @@
             <span class="tool-body">
               <span class="tool-title">Kanji Trainer</span>
               <span class="tool-desc">Kanji practice by jōyō, jinmeiyō, JLPT, Kanken or your own list (paste, CSV or Excel). Meanings, readings, common words and handwriting with stroke-order checking, on a spaced-repetition schedule.</span>
+              <span class="tool-status" data-status="kanji" hidden></span>
               <span class="tool-tags"><span class="tool-tag">kanji</span><span class="tool-tag">writing</span><span class="tool-tag">JLPT</span><span class="tool-tag">Kanken</span></span>
             </span>
             <span class="tool-open">Open <span aria-hidden="true">→</span></span>
+            <svg class="tool-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
           </a>
         </li>
         <li class="tool-entry" style="--tile-color:#165e83">
@@ -141,9 +164,11 @@
             <span class="tool-body">
               <span class="tool-title">Nandoku Trainer</span>
               <span class="tool-desc">Every level of 漢字でGO!, 1 through 8, plus the 別表記 spellings: 10,000+ hard-to-read words shown the way the game shows them. Type the reading, pick the meaning, or play a timed challenge run.</span>
+              <span class="tool-status" data-status="nandoku" hidden></span>
               <span class="tool-tags"><span class="tool-tag">kanji</span><span class="tool-tag">readings</span><span class="tool-tag">漢字でGO!</span></span>
             </span>
             <span class="tool-open">Open <span aria-hidden="true">→</span></span>
+            <svg class="tool-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
           </a>
         </li>
         <li class="tool-entry" style="--tile-color:#e4332b">
@@ -152,9 +177,11 @@
             <span class="tool-body">
               <span class="tool-title">JIS Grind</span>
               <span class="tool-desc">Learn Japanese kana typing on a JIS keyboard. A kana appears, you hit the matching physical key (detected by position, so your IME stays put). Weak kana come up more often.</span>
+              <span class="tool-status touch-only" data-state="done">Needs a physical keyboard</span>
               <span class="tool-tags"><span class="tool-tag">JIS</span><span class="tool-tag">typing</span><span class="tool-tag">kana</span></span>
             </span>
             <span class="tool-open">Open <span aria-hidden="true">→</span></span>
+            <svg class="tool-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
           </a>
         </li>
         <!-- The current sponsor, filled in by partner.js (hidden if there isn't one) -->
@@ -218,7 +245,10 @@
     </div>
   </footer>
 
-  <script src="../scripts/site.js?v=3"></script>
+  <script src="../scripts/site.js?v=4"></script>
   <script src="../scripts/partner.js?v=6"></script>
+  <script src="../scripts/app/shell.js?v=1" defer></script>
+  <script src="../scripts/ink.js?v=2" defer></script>
+  <script type="module" src="../scripts/app/hub.js?v=2"></script>
 </body>
 </html>

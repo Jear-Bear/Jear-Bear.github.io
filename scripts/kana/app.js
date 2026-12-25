@@ -1,11 +1,14 @@
 // app.js — UI orchestration for the Kana Trainer.
 import { KANA, BY_CHAR, STAGES, stageItems } from './data.js?v=12';
-import * as E from './engine.js?v=12';
-import * as S from './storage.js?v=13';
+import * as E from './engine.js?v=13';
+import * as S from './storage.js?v=14';
 import { requestPersistence, backupStatus, describeBackup, storageWorks } from '../study-backup.js';
-import * as P from '../study-progress.js?v=1';
+import * as P from '../study-progress.js?v=3';
+import * as F from '../fsrs.js?v=1';
+import { finish as finishCard, dayBar, markSessionEnd } from '../study-finish.js?v=1';
+import { renderStats as drawStats, cleanRetention } from '../study-stats.js?v=1';
 
-const KT_VERSION = 12;
+const KT_VERSION = 13;
 console.info(`[Kana Trainer] v${KT_VERSION}`);
 
 const $ = (id) => document.getElementById(id);
@@ -167,6 +170,8 @@ function renderContinue() {
   const freshAvailable = Math.min(newRemaining, E.newKana(store).length);
   const queueSize = due + freshAvailable;
   const line = $('continue-line'), sub = $('continue-sub');
+  const done = F.clearedToday(store.global);
+  dayBar($('today-bar'), { done, left: queueSize });
 
   if (selectedMode !== 'smart') {
     // a practice (endless) mode is selected — keep it simple
@@ -184,9 +189,9 @@ function renderContinue() {
     const bits = [];
     if (due > 0) bits.push(`${due} due`);
     if (freshAvailable > 0) bits.push(`${freshAvailable} new`);
-    line.textContent = `${queueSize} kana in today's queue.`;
+    line.textContent = `${queueSize} kana ${done ? 'left ' : ''}in today’s queue.`;
     sub.textContent = `${bits.join(' · ')}${nextStepHint() ? ' — ' + nextStepHint() : ''}`;
-    $('btn-start').textContent = 'Start';
+    $('btn-start').textContent = done ? 'Continue' : 'Start';
   } else {
     line.textContent = 'Queue clear for today. Nicely done.';
     sub.textContent = nextStepHint() || 'Come back tomorrow, or use Custom study for extra reps.';
@@ -205,42 +210,49 @@ function nextStepHint() {
   return '';
 }
 
-// Time left per stage. Kana are mastered by answer count (about 12, with a
-// 6-in-a-row streak), and stages are learned in order, so a stage is done
-// once the answers still needed for it and every stage before it are in.
+// Time left per stage. Stages are learned in order: a stage is done when its
+// last new kana has been introduced at your pace and then remembered for long
+// enough, and so has everything before it.
 function stageEstimates() {
   const p = P.pace(store.global);
   const out = {};
   if (!p) { STAGES.forEach((s) => { out[s.id] = { note: 'Study for a few days to see an estimate.' }; }); return { out, p }; }
-  const perDay = p.answersPerDay * 0.85;           // some answers go to kana you've already mastered
-  const newRate = p.newPerDay || (store.settings.newPerDay * p.active) / p.span;
-  let answers = 0, fresh = 0, last = 0;
+  const goal = F.target(store.settings);
+  const slip = 1 / Math.max(0.6, Math.min(1, p.accuracy));       // misses cost time
+  const newRate = Math.min(p.newPerDay, batchSize.newPerDay());
+  const newItemDays = E.daysToMaster(null, goal) * slip;
+  let fresh = 0, last = 0;
   for (const s of STAGES.filter((x) => x.id < 8)) {
-    let left = 0, unstarted = 0;
+    const left = [];
+    let unstarted = 0;
     stageItems(s.id).forEach((k) => {
       const rec = store.kana[k.char];
       if (rec && E.masteryLevel(rec) === 4) return;
-      left += P.kanaAnswersLeft(rec, p.accuracy);
-      if (!rec || !rec.reviews) unstarted++;
+      if (!rec || !rec.reviews) unstarted++; else left.push(E.daysToMaster(rec, goal) * slip);
     });
-    answers += left; fresh += unstarted;
-    if (!left) { out[s.id] = { days: 0 }; continue; }
-    if (perDay <= 0) { out[s.id] = { note: `No answers in the last ${p.span} days, so no estimate yet.` }; continue; }
-    let days = answers / perDay;
-    if (fresh) days = newRate > 0 ? Math.max(days, fresh / newRate + 3) : Infinity;
-    out[s.id] = { days };
+    fresh += unstarted;
+    if (!left.length && !unstarted) { out[s.id] = { days: 0 }; continue; }
+    left.sort((x, y) => x - y);
+    let days = left.length ? left[Math.min(left.length - 1, Math.floor(left.length * 0.9))] : 0;
+    if (unstarted) {
+      if (newRate <= 0) { out[s.id] = { note: `No new kana in the last ${p.span} days, so no estimate yet.` }; last = Infinity; continue; }
+      days = Math.max(days, fresh / newRate + newItemDays);
+    }
     last = Math.max(last, days);
+    out[s.id] = { days: last };
   }
-  out[8] = answers ? (perDay > 0 ? { days: last } : { note: `No answers in the last ${p.span} days, so no estimate yet.` }) : { days: 0 };
+  out[8] = Number.isFinite(last) ? { days: last } : { note: 'Start some new kana to get an estimate.' };
   return { out, p };
 }
 
+const xpNow = () => P.totalXp(store.global, P.tally(KANA.map((k) => (store.kana[k.char] ? E.masteryLevel(store.kana[k.char]) : 0))).xp);
+
 function renderRank(p) {
-  const xp = P.tally(KANA.map((k) => (store.kana[k.char] ? E.masteryLevel(store.kana[k.char]) : 0))).xp;
+  const xp = xpNow();
   const { today, levelUp } = P.trackXp('kana', xp);
   $('rank-card').replaceChildren(P.rankCard({ xp, today, title: 'Kana rank' }));
   if (levelUp) toast(`Level up! Kana rank ${levelUp}.`);
-  $('pace-note').textContent = `${P.paceText(p, 'kana')} Each kana is worth 100 XP once mastered.`;
+  $('pace-note').textContent = `${P.paceText(p, 'kana')} A kana is mastered once you’d remember it for three weeks, or after a long run of right answers.`;
 }
 
 function renderStages() {
@@ -332,18 +344,20 @@ function renderStats() {
   const mastered = Object.entries(store.kana).filter(([, r]) => E.masteryLevel(r) === 4).length;
   const acc = g.reviewCount ? Math.round((g.totalCorrect / g.reviewCount) * 100) : 0;
   const mins = Math.round(g.studyTimeMs / 60000);
-  const cells = [
-    [g.reviewCount, 'total reviews'],
-    [g.dailyCounts[today] || 0, 'today'],
-    [`${E.dayStreak(store)}d`, 'day streak'],
-    [`${acc}%`, 'accuracy'],
-    [`${mastered}/${KANA.length}`, 'mastered'],
-    [mins >= 60 ? `${(mins / 60).toFixed(1)}h` : `${mins}m`, 'study time'],
-    [reviewedKana.length, 'kana seen'],
-    [Math.max(0, ...reviewedKana.map((r) => r.bestStreak)), 'best streak'],
-  ];
-  $('stats-panel').innerHTML = cells.map(([v, l]) =>
-    `<div class="kt-stat"><span class="kt-stat-v">${v}</span><span class="kt-stat-l">${l}</span></div>`).join('');
+  drawStats($('stats-panel'), {
+    global: g, goal: store.settings.retention, noun: 'kana', unit: 'kana',
+    items: Object.values(store.kana).filter((r) => r.reviews > 0).map((r) => {
+      const s = E.memory(r).s;
+      return { s, due: r.due ?? (r.lastReviewed || 0) + F.interval(s, 0.9) * 86400000 };
+    }),
+    head: [
+      [`${E.dayStreak(store)}d`, 'day streak'],
+      [g.dailyCounts[today] || 0, 'answers today'],
+      [`${mastered}/${KANA.length}`, 'mastered'],
+      [mins >= 60 ? `${(mins / 60).toFixed(1)}h` : `${mins}m`, 'study time'],
+    ],
+    totals: `${g.reviewCount.toLocaleString('en')} answers in all${g.reviewCount ? `, ${acc}% right` : ''}. ${reviewedKana.length} kana seen, longest run of right answers on one kana: ${Math.max(0, ...reviewedKana.map((r) => r.bestStreak))}.`,
+  });
 }
 
 // ---------------------------------------------------------------- review loop
@@ -371,6 +385,7 @@ function startSession(modeKey, poolOverride = null, label = null) {
     modeKey, pool, history: [], current: null, answered: false,
     shownAt: 0, count: 0, correct: 0, combo: 0, bestCombo: 0, placement: null,
     finite, queue, newSet, cleared: 0, total: queue ? queue.length : 0,
+    base: finite ? F.clearedToday(store.global) : 0, xp: xpNow(), earned: store.global.earned || 0,
   };
   $('hud-mode').textContent = label || mode.name;
   $('speedbar').hidden = !mode.speed;
@@ -448,6 +463,7 @@ function restartSpeedbar() {
 
 function submitAnswer() {
   const input = $('answer-input');
+  if (session.finished) return;
   if (session.placement) return submitPlacement(input.value);
 
   if (session.awaitingAdvance) { advance(); return; }
@@ -475,7 +491,9 @@ function submitAnswer() {
     session.combo++;
     session.bestCombo = Math.max(session.bestCombo, session.combo);
     buzz(true);
+    P.earn(store.global, session.finite ? 2 : 1);
     if (session.finite) {
+      F.clearOne(store.global);
       session.queue = session.queue.filter((c) => c !== kana.char);
       session.cleared++;
     }
@@ -487,7 +505,7 @@ function submitAnswer() {
     unlockCheck(unlockedBefore);
     const token = session.cardToken;
     setTimeout(() => {
-      if (session && session.awaitingAdvance && session.cardToken === token) advance();
+      if (session && !session.finished && session.awaitingAdvance && session.cardToken === token) advance();
     }, 380);
   } else {
     session.combo = 0;
@@ -547,7 +565,7 @@ batchSize.newPerDay = () => {
 function updateSessionBar() {
   let pct;
   if (session.finite) {
-    pct = session.total ? (session.cleared / session.total) * 100 : 0;
+    pct = session.total ? ((session.base + session.cleared) / (session.base + session.total)) * 100 : 0;   // carries on from earlier today
   } else {
     const b = batchSize();
     const inBatch = session.count % b;
@@ -556,28 +574,37 @@ function updateSessionBar() {
   $('session-bar-fill').style.width = `${Math.min(100, pct)}%`;
 }
 
-// Finite Smart-review queue cleared → the "done for today" state.
-function finishDaily() {
+// The end-of-session card: XP, rank and what's left. Your place is always
+// saved, so leaving halfway just means the rest is still in today's queue.
+function finishSession() {
+  if (!session || session.finished) return;
+  session.finished = true;
+  session.awaitingAdvance = false;
   S.save(store, { now: true });
-  const acc = session.count ? Math.round((session.correct / session.count) * 100) : 100;
-  const best = session.bestCombo;
-  const remainingNew = E.newKana(store).length;
-  session = null;
-  $('summary-eyebrow').textContent = 'done for today';
-  $('summary-title').textContent = 'Queue clear.';
-  $('summary-stats').innerHTML = [
-    [`${acc}%`, 'accuracy'],
-    [`×${best}`, 'best streak'],
-    [E.dueCount(store), 'still due'],
-  ].map(([v, l]) => `<div class="kt-stat"><span class="kt-stat-v">${v}</span><span class="kt-stat-l">${l}</span></div>`).join('');
-  $('summary-hook').innerHTML = remainingNew
-    ? `<p>${remainingNew} kana still unlearned. Raise your new-cards-a-day in settings, or keep going with Custom study.</p>`
-    : `<p>You've seen every unlocked kana. Unlock the next stage, or drill weak spots in Custom study.</p>`;
-  $('btn-summary-continue').textContent = 'Custom study';
-  $('btn-summary-continue').dataset.action = 'custom';
+  const { count, correct, finite, bestCombo } = session;
+  const left = finite ? session.queue.length : 0;
+  const acc = count ? Math.round((correct / count) * 100) : 100;
+  const xp = xpNow();
+  const earned = (store.global.earned || 0) - session.earned;
+  P.trackXp('kana', xp);
+  const card = finishCard({ from: session.xp, to: xp, title: 'Kana rank', parts: [['Right answers', earned], ['Kana that moved up', xp - session.xp - earned]] });
+  $('summary-eyebrow').textContent = left ? 'see you soon' : finite ? 'done for today' : 'session done';
+  $('summary-title').textContent = left ? 'Saved your place.' : finite ? 'Queue clear.' : 'Nice work.';
+  $('summary-stats').replaceChildren(card.el);
+  $('summary-hook').textContent = `${count} answered, ${acc}% right, best streak ×${bestCombo}.${left ? ` ${left} left whenever you’re ready.` : ''}`;
+  const more = $('btn-summary-continue');
+  more.textContent = left || !finite ? 'Keep going' : 'Custom study';
+  more.dataset.action = left || !finite ? 'resume' : 'custom';
+  $('btn-summary-end').textContent = 'Done';
+  // The card says it all: clear the small pop-ups so they don't cover its buttons
+  toastQueue.length = 0;
+  document.querySelectorAll('.kt-toast').forEach((t) => t.classList.add('is-gone'));
   $('summary-overlay').hidden = false;
-  $('btn-summary-continue').focus();
+  $('btn-summary-end').focus({ preventScroll: true });
+  $('answer-input').blur();
+  card.play();
 }
+const finishDaily = finishSession;
 
 function comboFeedback() {
   const el = $('hud-combo');
@@ -610,12 +637,13 @@ function unlockCheck(before) {
 }
 
 function updateHUD() {
-  $('hud-count').textContent = `${session.count} reviewed`;
+  $('hud-count').textContent = session.finite ? `${session.queue.length} left` : `${session.count} reviewed`;
   $('hud-acc').textContent = session.count ? `${Math.round((session.correct / session.count) * 100)}%` : '— %';
   updateSessionBar();
 }
 
 function showSummary() {
+  $('btn-summary-end').textContent = 'End session';
   $('summary-eyebrow').textContent = 'checkpoint';
   $('btn-summary-continue').textContent = 'Keep going';
   delete $('btn-summary-continue').dataset.action;
@@ -641,10 +669,11 @@ function endSession() {
   if (!persisted && store.global.reviewCount > 0) {
     requestPersistence().then((p) => { persisted = p; renderBackup(); });
   }
+  if (session) markSessionEnd();
   session = null;
   $('summary-overlay').hidden = true;
-  renderDashboard();
   show('view-dashboard');
+  renderDashboard();
 }
 
 // ---------------------------------------------------------------- placement
@@ -776,17 +805,26 @@ $('btn-placement-start').addEventListener('click', startPlacement);
 $('btn-placement-cancel').addEventListener('click', () => show('view-dashboard'));
 $('btn-placement-review').addEventListener('click', () => startSession('smart'));
 $('btn-placement-dash').addEventListener('click', () => { renderDashboard(); show('view-dashboard'); });
-$('btn-end').addEventListener('click', endSession);
+// Leaving after at least one answer shows what you earned first
+const leave = () => (session && !session.placement && session.count && !session.finished ? finishSession() : endSession());
+$('btn-end').addEventListener('click', leave);
 $('btn-summary-continue').addEventListener('click', () => {
   $('summary-overlay').hidden = true;
   if ($('btn-summary-continue').dataset.action === 'custom') {
     openCustomStudy();
     return;
   }
+  if ($('btn-summary-continue').dataset.action === 'resume' && session) {
+    session.finished = false;
+    session.xp = xpNow();
+    session.earned = store.global.earned || 0;
+    nextCard();
+    return;
+  }
   $('session-bar-fill').style.width = '0%';
   nextCard();
 });
-$('btn-summary-end').addEventListener('click', endSession);
+$('btn-summary-end').addEventListener('click', leave);
 
 // Custom study: scroll the dashboard's mode chips into view so the user can
 // pick an endless practice mode (weak/speed/random/etc.) past the daily queue.
@@ -817,9 +855,9 @@ $('answer-input').addEventListener('input', (e) => {
 document.addEventListener('keydown', (e) => {
   if (!session) return;
   if (e.key === 'Escape') {
-    if (!$('summary-overlay').hidden) { $('summary-overlay').hidden = true; nextCard(); }
+    if (!$('summary-overlay').hidden) leave();
     else if (session.placement) { finishPlacement(); }
-    else endSession();
+    else leave();
   }
 });
 // Hard-block drag panning while reviewing: with the keyboard up, iOS lets
@@ -830,9 +868,9 @@ $('view-review').addEventListener('touchmove', (e) => {
 }, { passive: false });
 
 // keep the input owning the keyboard during review
-window.addEventListener('focus', () => { if (session) $('answer-input').focus(); });
+window.addEventListener('focus', () => { if (session && !session.finished) $('answer-input').focus(); });
 document.addEventListener('click', (e) => {
-  if (session && !e.target.closest('button, a, input')) $('answer-input').focus();
+  if (session && !session.finished && !e.target.closest('button, a, input')) $('answer-input').focus();
 });
 
 $('mode-chips').addEventListener('click', (e) => {
@@ -898,6 +936,16 @@ wire('opt-batch', (el) => {
     store.settings.batchSize = parseInt(e.target.value, 10);
     S.save(store);
     toast(`Custom-study checkpoint every <strong>${batchSize()}</strong> cards.`);
+  });
+});
+
+wire('opt-ret', (el) => {
+  el.value = String(cleanRetention(store.settings.retention));
+  el.addEventListener('change', (e) => {
+    store.settings.retention = cleanRetention(e.target.value);
+    e.target.value = String(store.settings.retention);
+    S.save(store);
+    renderStats();
   });
 });
 

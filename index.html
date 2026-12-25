@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles/base.css?v=4">
+    <link rel="stylesheet" href="styles/base.css?v=6">
     <link rel="stylesheet" href="styles/tool-about.css?v=1">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
@@ -53,6 +53,7 @@
         overflow-x: hidden;
         position: relative;
     }
+    @view-transition { navigation: none; }   /* the toy takes a while to load; don't hold the last page on screen for it */
     /* The jelly toy: exactly one screen tall */
     .hero {
         position: relative;
@@ -499,5 +500,6 @@
             });
         });
     </script>
+    <script src="scripts/ink.js?v=2" defer></script>
 </body>
 </html>

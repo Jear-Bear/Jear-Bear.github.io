@@ -784,3 +784,64 @@ section + section { margin-top: clamp(72px, 12vh, 160px); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* =====================================================================
+   Motion: ink and paper. Controls answer at once, pages turn, and the big
+   characters are written (scripts/ink.js). All of it is off for people who
+   ask their device for less motion.
+   ===================================================================== */
+.tool-glyph .ink-svg, .home-tools .g .ink-svg { position: absolute; left: 50%; top: 50%; width: 1em; height: 1em; translate: -50% -50%; overflow: visible; pointer-events: none; }
+.home-tools .g { position: relative; }
+.home-tools .g .ink-svg { left: 0; translate: 0 -50%; }
+.is-inked { -webkit-text-fill-color: transparent; }
+.ink-svg text { font-size: 109px; line-height: 1; fill: currentColor; -webkit-text-fill-color: currentColor; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root) { animation: 140ms ease-out both page-out; }
+  ::view-transition-new(root) { animation: 260ms cubic-bezier(.16,1,.3,1) both page-in; }
+
+  a, .btn, .text-link, .btn-link, .theme-toggle, .menu-toggle, .seal, .tool-title, .tool-open { transition: color .18s, background-color .18s, border-color .18s, transform .16s ease-out; }
+  .btn:active { transform: scale(.97); }
+  .arrow, .tool-open > span { display: inline-block; transition: transform .24s cubic-bezier(.16,1,.3,1); }
+  .text-link:hover .arrow, .btn-link:hover .arrow, .tool-link:hover .tool-open > span { transform: translateX(5px); }
+
+  /* The nav underline is drawn like a stroke, left to right */
+  .masthead-nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 1px; background: var(--page-color); transform: scaleX(0); transform-origin: left; transition: transform .28s cubic-bezier(.16,1,.3,1); }
+  .masthead-nav a:hover::after { transform: none; }
+  .mark::after { transition: transform .3s cubic-bezier(.16,1,.3,1); }
+  .mark:hover::after { transform: rotate(45deg); }
+
+  /* A seal is pressed, not clicked */
+  .seal:hover { transform: rotate(-4deg); }
+  .seal:active { transform: rotate(-4deg) scale(.93); }
+
+  /* The vertical title is written from the top down */
+  .page-v-ja { animation: write-down .9s .1s cubic-bezier(.3,.1,.2,1) both; }
+
+  .menu-sheet:not([hidden]) { animation: paper-down .32s cubic-bezier(.16,1,.3,1); }
+  .menu-sheet:not([hidden]) li a { animation: page-in .32s cubic-bezier(.16,1,.3,1) both; }
+  .menu-sheet li:nth-child(2) a { animation-delay: .03s; } .menu-sheet li:nth-child(3) a { animation-delay: .06s; }
+  .menu-sheet li:nth-child(4) a { animation-delay: .09s; } .menu-sheet li:nth-child(5) a { animation-delay: .12s; }
+  .menu-sheet li:nth-child(6) a { animation-delay: .15s; }
+
+  /* Changing theme: ink spreads from the button (site.js) */
+  html.theme-ink::view-transition-old(root) { animation: none; }
+  html.theme-ink::view-transition-new(root) { animation: ink-spread .55s cubic-bezier(.3,.1,.2,1) both; }
+}
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes write-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes paper-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes ink-spread { from { clip-path: circle(0 at var(--ix, 100%) var(--iy, 0)); } to { clip-path: circle(150vmax at var(--ix, 100%) var(--iy, 0)); } }
+/* Phones: tools slide in like app screens, and back out the way they came */
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  html:active-view-transition-type(push)::view-transition-old(root) { animation: 300ms cubic-bezier(.16,1,.3,1) both screen-left; }
+  html:active-view-transition-type(push)::view-transition-new(root) { animation: 300ms cubic-bezier(.16,1,.3,1) both screen-from-right; }
+  html:active-view-transition-type(pop)::view-transition-old(root) { z-index: 1; animation: 260ms cubic-bezier(.3,0,.4,1) both screen-right; }
+  html:active-view-transition-type(pop)::view-transition-new(root) { animation: 260ms cubic-bezier(.16,1,.3,1) both screen-from-left; }
+}
+@keyframes screen-from-right { from { transform: translateX(100%); } }
+@keyframes screen-left { to { transform: translateX(-25%); opacity: .6; } }
+@keyframes screen-right { to { transform: translateX(100%); } }
+@keyframes screen-from-left { from { transform: translateX(-25%); opacity: .6; } }

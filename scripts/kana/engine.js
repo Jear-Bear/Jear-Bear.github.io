@@ -1,5 +1,6 @@
 // engine.js — pure logic. No DOM, no storage. Everything testable.
 import { KANA, BY_CHAR, stageItems, SEED_PAIRS } from './data.js?v=12';
+import * as F from '../fsrs.js?v=1';
 
 // ---------- records ----------
 export function freshRecord() {
@@ -43,7 +44,18 @@ export function recentAccuracy(rec) {
   return hits / rec.recent.length;
 }
 
+// Two ways up: lots of right answers in a row, or remembering it across days
+// (memory strength from FSRS; 21 days = mastered). The better one counts.
 export function masteryLevel(rec) {
+  return Math.max(answerLevel(rec), memoryLevel(rec));
+}
+function memoryLevel(rec) {
+  if (!rec.s || !rec.streak) return 0;
+  if (rec.s >= 21 && rec.reviews >= 3) return 4;
+  if (rec.s >= 7 && rec.reviews >= 3) return 3;
+  return rec.s >= 2.5 && rec.reviews >= 2 ? 2 : 0;
+}
+function answerLevel(rec) {
   if (rec.reviews < 3) return 0;
   const acc = recentAccuracy(rec);
   if (acc >= 0.92 && rec.streak >= 6 && rec.reviews >= 12) return 4;
@@ -53,10 +65,31 @@ export function masteryLevel(rec) {
 }
 
 // ---------- scheduling ----------
-export function applyAnswer(store, kana, correct) {
+// Which day a kana comes back is FSRS (scripts/fsrs.js). Inside a session,
+// duePosition still spaces repeats by number of cards.
+const LEGACY_DAYS = [0.5, 1, 4, 12, 35];      // strength for records from before FSRS, by mastery level
+export function memory(rec) {
+  if (!rec || !rec.reviews) return null;
+  if (rec.s) return { s: rec.s, d: rec.d };
+  return { s: LEGACY_DAYS[answerLevel(rec)], d: Math.min(9, Math.max(2, 5 + 6 * (0.9 - recentAccuracy(rec)))) };
+}
+const MISSED = 10 * 60000;
+export function isDue(rec, now = Date.now()) {
+  if (!rec || !rec.reviews) return false;
+  if (rec.due == null) return F.daysBetween(rec.lastReviewed || 0, now) >= F.interval(memory(rec).s, 0.9);
+  return rec.due <= now || (!rec.streak && rec.due <= now + 1.5 * MISSED);
+}
+
+export function applyAnswer(store, kana, correct, now = Date.now()) {
   const rec = getRecord(store, kana.char);
+  const days = rec.lastReviewed ? F.daysBetween(rec.lastReviewed, now) : null;
+  const mem = F.next(memory(rec), days || 0, correct ? F.GOOD : F.AGAIN);
+  rec.s = Math.round(mem.s * 1000) / 1000;
+  rec.d = Math.round(mem.d * 1000) / 1000;
+  rec.due = correct ? F.dueAt(rec.s, F.target(store.settings), now) : now + MISSED;
+  F.record(store, kana.char, 'r', correct ? F.GOOD : F.AGAIN, days, now);
   rec.reviews++;
-  rec.lastReviewed = Date.now();
+  rec.lastReviewed = now;
   rec.recent = (rec.recent + (correct ? '1' : '0')).slice(-20);
   if (correct) {
     rec.correct++;
@@ -203,22 +236,18 @@ export function seedPlacement(store, stageId, results /* Map<char, boolean> */, 
     if (rec.reviews > 0) continue; // never overwrite real history
     const answered = results.get(k.char);
     if (answered === false) {
-      Object.assign(rec, { reviews: 1, correct: 0, streak: 0, recent: '0', ease: 1.7, interval: 2, duePosition: store.global.reviewCount + 1, lastReviewed: now });
+      Object.assign(rec, { reviews: 1, correct: 0, streak: 0, recent: '0', ease: 1.7, interval: 2, duePosition: store.global.reviewCount + 1, lastReviewed: now, s: 0.5, d: 6, due: now });
     } else if (answered === true) {
-      Object.assign(rec, { reviews: 3, correct: 3, streak: 3, bestStreak: 3, recent: '111', ease: 2.2, interval: 24, duePosition: store.global.reviewCount + 24, lastReviewed: now });
+      Object.assign(rec, { reviews: 3, correct: 3, streak: 3, bestStreak: 3, recent: '111', ease: 2.2, interval: 24, duePosition: store.global.reviewCount + 24, lastReviewed: now, s: 7, d: 5, due: F.dueAt(7, 0.9, now) });
     } else if (passed) {
-      Object.assign(rec, { reviews: 2, correct: 2, streak: 2, bestStreak: 2, recent: '11', ease: 2.1, interval: 16, duePosition: store.global.reviewCount + 16, lastReviewed: now });
+      Object.assign(rec, { reviews: 2, correct: 2, streak: 2, bestStreak: 2, recent: '11', ease: 2.1, interval: 16, duePosition: store.global.reviewCount + 16, lastReviewed: now, s: 4, d: 5, due: F.dueAt(1 + Math.random() * 4, 0.9, now) });
     }
   }
 }
 
 // ---------- misc derived ----------
 export function dueCount(store) {
-  const g = store.global.reviewCount;
-  return unlockedKana(store).filter((k) => {
-    const rec = store.kana[k.char];
-    return rec && rec.reviews > 0 && rec.duePosition <= g;
-  }).length;
+  return unlockedKana(store).filter((k) => isDue(store.kana[k.char])).length;
 }
 
 // New (never-reviewed) unlocked kana, in stage/row order so rows introduce together.
@@ -237,11 +266,7 @@ export function newSeenToday(store) {
 // The finite Smart-review queue: every due kana + up to `remaining new` cards.
 // Returns the chars to study this session (ordering still handled by pickNext).
 export function dueQueue(store, newPerDay) {
-  const g = store.global.reviewCount;
-  const due = unlockedKana(store).filter((k) => {
-    const rec = store.kana[k.char];
-    return rec && rec.reviews > 0 && rec.duePosition <= g;
-  });
+  const due = unlockedKana(store).filter((k) => isDue(store.kana[k.char]));
   const remaining = Math.max(0, newPerDay - newSeenToday(store));
   const fresh = newKana(store).slice(0, remaining);
   return { due, fresh, pool: due.concat(fresh) };
@@ -267,3 +292,20 @@ export function dayStreak(store) {
 
 export const isoDay = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// Days until a kana is mastered if you keep getting it right
+export function daysToMaster(rec, retention, now = Date.now()) {
+  let mem = memory(rec);
+  let days = rec && rec.due ? Math.max(0, (rec.due - now) / 86400000) : 0;
+  let n = rec ? rec.reviews : 0;
+  let gap = mem ? F.interval(mem.s, retention) : 0;
+  for (let i = 0; i < 8; i++) {
+    if (mem && mem.s >= 21 && n >= 3) break;
+    mem = F.next(mem, gap, F.GOOD);
+    n++;
+    if (mem.s >= 21 && n >= 3) break;
+    gap = F.interval(mem.s, retention);
+    days += gap;
+  }
+  return days;
+}
