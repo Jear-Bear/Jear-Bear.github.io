@@ -22,7 +22,7 @@ import { lang } from '../games/i18n.js?v=1';
 import { gridKana, toHira } from './kana.js?v=1';
 import { info, refresh, currentUser, onAccount, signedIn, checkout, portal, bonusPuzzle, deckUse, deckKey, accountId, track, startWeek } from './account.js?v=8';
 import { schedulePush } from './sync.js?v=6';
-import { plusPerks, plusPrice, plusBadge, supportLine, nudge, weekOffered } from './plus.js?v=23';
+import { plusPerks, plusPrice, plusBadge, supportLine, nudge, weekOffered } from './plus.js?v=24';
 import { openBrowse } from './browse.js?v=2';
 import { openSignIn as openSharedSignIn, closeSignIn, legalLine as sharedLegalLine } from '../games/signin.js?v=2';
 

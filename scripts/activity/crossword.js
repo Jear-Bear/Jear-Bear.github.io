@@ -2,4 +2,4 @@
 // kana. The shared part is activity.js; docs/discord-activity.md.
 import { startActivity } from './activity.js?v=2';
 
-startActivity({ game: 'crossword', mode: 'kana', load: () => import('../crossword/app.js?v=39') });
+startActivity({ game: 'crossword', mode: 'kana', load: () => import('../crossword/app.js?v=40') });
