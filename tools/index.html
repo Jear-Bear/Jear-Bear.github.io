@@ -25,7 +25,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="../styles/base.css?v=6">
+  <link rel="stylesheet" href="../styles/base.css?v=7">
   <link rel="stylesheet" href="../styles/tools.css?v=4">
   <link rel="stylesheet" href="../styles/partner.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
@@ -36,8 +36,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="まだまだ">
   <meta name="theme-color" content="#f4efe4">
-  <link rel="stylesheet" href="../styles/app.css?v=1">
-  <script>(function(){var d=document.documentElement;d.classList.add('js');addEventListener('pagereveal',function(e){var n=window.navigation&&navigation.activation,f=n&&n.from&&n.from.url;if(!e.viewTransition||!f||!e.viewTransition.types)return;var a=new URL(f).pathname,b=location.pathname;if(a===b)return;if(b.indexOf(a)===0)e.viewTransition.types.add('push');else if(a.indexOf(b)===0)e.viewTransition.types.add('pop')})})();</script>
+  <link rel="stylesheet" href="../styles/app.css?v=2">
+  <script>(function(){var d=document.documentElement;d.classList.add('js');addEventListener('pagereveal',function(e){var n=window.navigation&&navigation.activation,f=n&&n.from&&n.from.url;if(!e.viewTransition||!f||!e.viewTransition.types)return;var a=new URL(f).pathname,b=location.pathname;if(a===b||a==='/'||b==='/')return;if(b.indexOf(a)===0)e.viewTransition.types.add('push');else if(a.indexOf(b)===0)e.viewTransition.types.add('pop')})})();</script>
 </head>
 <body data-page="tools" data-app="hub">
 
@@ -45,8 +45,8 @@
   <a class="skip-link" href="#main">Skip to content</a>
 
   <div class="app-bar">
-    <a href="../" aria-label="jareddesu.com home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
-    <p class="app-title" lang="ja">まだまだ</p>
+    <span></span>
+    <p class="app-title">Tools</p>
     <button type="button" class="app-more" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
   </div>
 
@@ -245,9 +245,17 @@
     </div>
   </footer>
 
+  <nav class="app-tabs site-tabs" aria-label="Main">
+    <a href="../"><span lang="ja" aria-hidden="true">家</span>Home</a>
+    <a href="../guide/"><span lang="ja" aria-hidden="true">本</span>Guide</a>
+    <a href="../tools/" aria-current="page"><span lang="ja" aria-hidden="true">具</span>Tools</a>
+    <a href="../projects/"><span lang="ja" aria-hidden="true">作</span>Projects</a>
+    <a href="../about/"><span lang="ja" aria-hidden="true">人</span>About</a>
+  </nav>
+
   <script src="../scripts/site.js?v=4"></script>
   <script src="../scripts/partner.js?v=6"></script>
-  <script src="../scripts/app/shell.js?v=1" defer></script>
+  <script src="../scripts/app/shell.js?v=2" defer></script>
   <script src="../scripts/ink.js?v=2" defer></script>
   <script type="module" src="../scripts/app/hub.js?v=2"></script>
 </body>

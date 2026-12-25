@@ -2,28 +2,34 @@
 :root { --page-color: #7b3f5d; }
 
 /* --- 一 Channels: a ruled table ------------------------------------------- */
-.channels { list-style: none; border-top: 2px solid var(--page-color); max-width: 60rem; }
+.channels { list-style: none; border-top: 2px solid var(--page-color); max-width: 72rem; }
 .channel {
   display: grid;
   grid-template-columns: minmax(0, 9rem) minmax(0, 15rem) minmax(0, 1fr) auto;
   gap: 8px clamp(16px, 3vw, 40px);
   align-items: baseline;
-  padding: 20px 0;
+  position: relative;
+  padding: 26px 0;
   border-bottom: 1px solid var(--rule);
+  transition: background-color .18s;
 }
-.channel-name { font-size: 1.25rem; font-weight: 500; }
-.channel-speed { font-size: 13px; color: var(--ink-soft); line-height: 1.7; }
+/* The whole row is the link */
+.channel .text-link::after { content: ""; position: absolute; inset: 0; }
+.channel:hover, .channel:active { background: var(--paper-light); }
+.channel:hover .channel-name { color: var(--page-ink); }
+.channel-name { font-size: clamp(1.4rem, 2.4vw, 2rem); font-weight: 500; transition: color .18s; }
+.channel-speed { font-size: 14px; color: var(--ink-soft); line-height: 1.7; }
 .channel-speed-tag {
   display: inline-block;
   margin-right: 6px;
   padding: 0 6px;
   border: 1px solid var(--page-color);
   color: var(--page-ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.8;
 }
-.channel-desc { font-size: 14px; line-height: 1.9; }
+.channel-desc { font-size: 16px; line-height: 1.9; }
 .channel .text-link { justify-self: end; white-space: nowrap; }
 
 /* --- 二 Topics: two lists side by side, the second set lower --------------- */
@@ -35,15 +41,15 @@
   align-items: start;
 }
 .expectations.not { padding-top: clamp(0px, 8vh, 96px); }
-.expectations h3 { font-size: 1.1rem; padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
+.expectations h3 { font-size: 1.35rem; padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
 .expectations ul { list-style: none; }
 .expectations li {
   position: relative;
   padding: 10px 0 10px 1.4em;
   border-bottom: 1px solid var(--rule);
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink-soft);
-  line-height: 1.8;
+  line-height: 1.7;
 }
 .expectations li::before { position: absolute; left: 0; font-family: var(--font-mincho); }
 .expectations.good li::before { content: "○"; color: var(--page-ink); }   /* maru: yes */
@@ -53,7 +59,8 @@
 .form-intro { margin: -8px 0 36px; }
 
 @media (max-width: 899px) {
-  .channel { grid-template-columns: minmax(0, 1fr) auto; }
+  .channel { grid-template-columns: minmax(0, 1fr) auto; padding: 20px 0; }
+  .channel-desc, .expectations li { font-size: 15px; }
   .channel-speed, .channel-desc { grid-column: 1 / -1; }
   .channel .text-link { grid-column: 1 / -1; justify-self: start; }
   .channel-name { grid-row: 1; }

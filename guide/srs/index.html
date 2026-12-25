@@ -17,16 +17,30 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="../../styles/base.css?v=6">
-  <link rel="stylesheet" href="../../styles/guide.css?v=4">
+  <link rel="stylesheet" href="../../styles/base.css?v=7">
+  <link rel="stylesheet" href="../../styles/guide.css?v=5">
   <link rel="stylesheet" href="../../styles/partner.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
+  <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
+  <link rel="manifest" href="../../app.webmanifest">
+  <link rel="apple-touch-icon" href="../../images/app/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="まだまだ">
+  <meta name="theme-color" content="#f4efe4">
+  <link rel="stylesheet" href="../../styles/app.css?v=2">
+  <script>(function(){var d=document.documentElement;d.classList.add('js');addEventListener('pagereveal',function(e){var n=window.navigation&&navigation.activation,f=n&&n.from&&n.from.url;if(!e.viewTransition||!f||!e.viewTransition.types)return;var a=new URL(f).pathname,b=location.pathname;if(a===b||a==='/'||b==='/')return;if(b.indexOf(a)===0)e.viewTransition.types.add('push');else if(a.indexOf(b)===0)e.viewTransition.types.add('pop')})})();</script>
 </head>
-<body data-page="guide" data-chapter="srs">
+<body data-page="guide" data-app="read" data-chapter="srs">
   <div class="g-progress" aria-hidden="true"><span></span></div>
 
   <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="app-bar">
+    <a href="../" aria-label="All chapters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+    <p class="app-title">Chapter 6</p>
+    <button type="button" class="app-more" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  </div>
 
   <header class="masthead">
     <a href="../../" class="mark" aria-label="まだまだJared, home">
@@ -189,8 +203,15 @@
     </div>
   </footer>
 
+  <nav class="app-tabs read-tabs" aria-label="Chapters">
+    <a href="../toolbox/"><span lang="ja" aria-hidden="true">具</span>Previous</a>
+    <button type="button" data-chapters aria-expanded="false"><span lang="ja" aria-hidden="true">章</span>Chapters</button>
+    <a href="../immersion/"><span lang="ja" aria-hidden="true">浸</span>Next</a>
+  </nav>
+
   <script src="../../scripts/site.js?v=4"></script>
-  <script type="module" src="../../scripts/guide/guide.js?v=2"></script>
+  <script type="module" src="../../scripts/guide/guide.js?v=3"></script>
   <script src="../../scripts/partner.js?v=6"></script>
+  <script src="../../scripts/app/shell.js?v=2" defer></script>
 </body>
 </html>
