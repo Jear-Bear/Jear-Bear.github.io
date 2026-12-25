@@ -2,7 +2,8 @@
 //   POST /public/plus/deck-use  { peek }       the free My deck puzzle: one per account, ever
 //   POST /public/plus/load                     this account's saved progress
 //   POST /public/plus/save      { data }       replace it (the page merges before saving)
-//   POST /public/tool/load      { game }       another game's saved progress (Kana Wordle)
+//   POST /public/tool/load      { game }       another tool's saved progress: Kana Wordle, the trainers,
+//                                              the guide and the colour theme (scripts/app/sync.js)
 //   POST /public/tool/save      { game, data } replace it, like plus/save (table tool_saves)
 // The page builds deck puzzles itself, so this is a fair-use check (no more resetting the
 // count in a private window), not a lock: it's tied to the email instead of the browser.
@@ -51,7 +52,7 @@ export async function putSave(request, env) {
 }
 
 // The other games (tool_saves): same account, same size cap, one row per game
-const TOOLS = new Set(['wordle']);
+const TOOLS = new Set(['wordle', 'kana', 'kanji', 'nandoku', 'guide', 'look']);
 async function toolBody(request) {
   const b = await body(request, MAX_SAVE);
   if (!TOOLS.has(b.game)) throw new HttpError(400, 'Unknown game');

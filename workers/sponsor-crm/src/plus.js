@@ -22,6 +22,9 @@
 //   POST /public/plus/login/google  { credential }   → { token, user }
 //   POST /public/plus/login/email   { email }        → { ok } (sends the link)
 //   POST /public/plus/login/verify  { token }        → { token, user }  (from the link)
+//                                   { email, code }  the same with the six-digit code from the email: links
+//                                                    open in Safari, never in an app on the Home Screen
+//   POST /public/plus/delete        { confirm: true }  delete this account and everything saved for it
 //   POST /public/plus/me            {}               → { user } (membership)
 //   POST /public/plus/logout        {}               signs this account out everywhere
 //   POST /public/plus/week          {}               → { user } starts the free week (once per account)
@@ -196,7 +199,7 @@ export async function loginGoogle(request, env) {
     || !(claims.exp > now) || !claims.email || claims.email_verified !== true) throw new HttpError(401, 'Google sign-in didn’t check out');
   // The same Google account keeps its account even if its email changes
   let u = await env.DB.prepare('SELECT * FROM plus_users WHERE google_sub = ?').bind(String(claims.sub)).first();
-  if (!u) u = await userFor(env.DB, claims.email, { google_sub: String(claims.sub), name: claims.given_name || null }, freeWeekDays(env));
+  if (!u) u = await userFor(env.DB, claims.email, { google_sub: String(claims.sub), name: claims.given_name || null }, weekFor(env, body));
   return { token: await issue(env, u), user: publicUser(env, u) };
 }
 
@@ -281,6 +284,10 @@ export async function sendTrialReminder(env, db, customer, { ends, plan, price }
   return ok;
 }
 
+// A new account made on /account/ (to sync the trainers) doesn't start the Crossword+ free
+// week: it can be started on the crossword page whenever they want it
+const weekFor = (env, body) => (body.page === 'account' ? 0 : freeWeekDays(env));
+
 // --- email links ------------------------------------------------------------------------------------
 export async function loginEmail(request, env, origin) {
   if (!env.RESEND_API_KEY) throw new HttpError(503, 'Email sign-in isn’t set up yet. Please use Google for now.');
@@ -293,8 +300,10 @@ export async function loginEmail(request, env, origin) {
   const token = randomToken();
   await env.DB.prepare('DELETE FROM plus_logins WHERE expires_at < ?').bind(now).run();
   await env.DB.prepare('INSERT INTO plus_logins (token_hash, email, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), email, now + LOGIN_MINUTES * 60).run();
-  // Back to the page they signed in from (one account and session for both games)
+  // Back to the page they signed in from (one account and session for the whole site)
   const wordle = body.page === 'wordle';
+  const account = body.page === 'account';
+  if (account) return accountEmail(env, email, `${siteFor(origin)}/account/?login=${token}`, now);
   const link = `${siteFor(origin)}/tools/${wordle ? 'wordle' : 'crossword'}/?login=${token}`;
   const ja = body.lang === 'ja';
   const sent = await sendEmail(env, {
@@ -311,15 +320,52 @@ export async function loginEmail(request, env, origin) {
   return { ok: true };
 }
 
+// The account page's email has a code as well as the link. Only a hash of the code is kept,
+// with the email in it, so a code only works for the address it was sent to.
+const codeHash = (env, email, code) => hmacHex(env, `plus-code:${email}:${code}`);
+const newCode = () => { const n = new Uint32Array(1); do crypto.getRandomValues(n); while (n[0] >= 4294000000); return String(n[0] % 1000000).padStart(6, '0'); };
+
+async function accountEmail(env, email, link, now) {
+  const code = newCode();
+  await env.DB.prepare('INSERT OR REPLACE INTO plus_logins (token_hash, email, expires_at) VALUES (?, ?, ?)').bind(await codeHash(env, email, code), email, now + LOGIN_MINUTES * 60).run();
+  const sent = await sendEmail(env, {
+    to: email,
+    subject: `${code} is your jareddesu.com sign-in code`,
+    text: `Your sign-in code: ${code}\n\nOr open this link to sign in in your browser:\n${link}\n\nBoth work for ${LOGIN_MINUTES} minutes. If you didn’t ask for this, you can ignore this email.`,
+    html: `<p>Your sign-in code for jareddesu.com:</p>
+<p style="font-size:30px;font-weight:700;letter-spacing:.18em;margin:14px 0">${code}</p>
+<p>Or sign in in your browser:</p>
+<p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#1f1c18;color:#fff;text-decoration:none">Sign in</a></p>
+<p style="color:#6b6358;font-size:13px">Both work for ${LOGIN_MINUTES} minutes. If you didn’t ask for this, you can ignore this email.</p>`,
+  });
+  if (!sent) throw new HttpError(502, 'Couldn’t send the email. Please try again in a bit.');
+  return { ok: true, code: true };
+}
+
+async function verifyCode(env, body) {
+  const email = text(body.email, 254).toLowerCase();
+  const code = text(body.code, 12).replace(/\s/g, '');
+  if (!EMAIL.test(email) || !/^\d{6}$/.test(code)) throw new HttpError(400, 'The code is the six digits from the email');
+  const now = Math.floor(Date.now() / 1000);
+  // Five tries an hour for each address, from anywhere: a million codes can't be guessed that way
+  if (!(await bump(env.DB, `plus-code:${await sha256(email)}`, 5, 3600, now))) throw new HttpError(429, 'Too many tries. Use the link in the email, or try again in an hour.');
+  const row = await env.DB.prepare('DELETE FROM plus_logins WHERE token_hash = ? RETURNING email, expires_at').bind(await codeHash(env, email, code)).first();
+  if (!row || row.expires_at < now) throw new HttpError(400, 'That code isn’t right, or it has expired.');
+  await env.DB.prepare('DELETE FROM plus_logins WHERE email = ?').bind(email).run();      // its link, and any older ones
+  const u = await userFor(env.DB, email, {}, weekFor(env, body));
+  return { token: await issue(env, u), user: publicUser(env, u) };
+}
+
 export async function loginVerify(request, env) {
   await limit(request, env, 'plus-verify', 30);
   const body = await readBody(request);
+  if (body.code) return verifyCode(env, body);
   const token = text(body.token, 100);
   if (!/^[A-Za-z0-9_-]{30,60}$/.test(token)) throw new HttpError(400, 'That sign-in link isn’t right');
   const now = Math.floor(Date.now() / 1000);
   const row = await env.DB.prepare('DELETE FROM plus_logins WHERE token_hash = ? RETURNING email, expires_at').bind(await sha256(token)).first();
   if (!row || row.expires_at < now) throw new HttpError(400, 'That sign-in link has expired or was already used. Ask for a new one.');
-  const u = await userFor(env.DB, row.email, {}, freeWeekDays(env));
+  const u = await userFor(env.DB, row.email, {}, weekFor(env, body));
   return { token: await issue(env, u), user: publicUser(env, u) };
 }
 
@@ -345,6 +391,16 @@ export async function logout(request, env) {
   const u = await needUser(request, env);
   await env.DB.prepare('UPDATE plus_users SET session_ver = session_ver + 1 WHERE id = ?').bind(u.id).run();
   return { ok: true };
+}
+
+// Deleting your own account from /account/. Same rules as the Sponsor desk's (deletePlus):
+// not while a subscription is live, or it would keep charging
+export async function deleteMe(request, env) {
+  const u = await needUser(request, env);
+  const body = await readBody(request);
+  if (body.confirm !== true) throw new HttpError(400, 'Please confirm');
+  if (u.stripe_subscription && ACTIVE.has(u.status)) throw new HttpError(409, 'You have a Crossword+ subscription. Cancel it first (Manage subscription on the crossword page), then delete the account.');
+  return deletePlus(env.DB, u.id);
 }
 
 // A past day (data/crossword/puzzles/DATE.json, sealed once it's in the past everywhere), opened for a member

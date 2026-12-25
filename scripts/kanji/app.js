@@ -7,7 +7,7 @@
 // =====================================================================
 
 import * as D from './data.js?v=2';
-import * as S from './storage.js?v=4';
+import * as S from './storage.js?v=5';
 import * as R from './srs.js?v=2';
 import { toHiragana, finalize } from './romaji.js?v=1';
 import { WritingPad, strokeAnimation, gradeWriting } from './writing.js?v=2';
@@ -1283,6 +1283,24 @@ $('btn-reset').addEventListener('click', async () => {
   renderDashboard();
   toast('All progress reset.');
 });
+
+// ---------------------------------------------------------------- the account (scripts/app/sync.js)
+async function becomeStore(next) {
+  Object.keys(store).forEach((k) => delete store[k]);
+  Object.assign(store, next);
+  Object.keys(settings).forEach((k) => delete settings[k]);
+  Object.assign(settings, next.settings);
+  store.settings = settings;
+  await refreshSelection();
+  renderOptions(); renderSets(); renderDashboard();
+}
+window.jdStudy = {
+  app: 'kanji',
+  busy: () => $('view-dashboard').hidden,
+  get: () => store,
+  set: (next) => { const base = S.defaultStore(); becomeStore(S.commitImport({ ...base, ...next, settings: { ...base.settings, ...next.settings } })); },
+  reset: () => becomeStore(S.defaultStore()),
+};
 
 // ---------------------------------------------------------------- boot
 (async function boot() {

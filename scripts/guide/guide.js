@@ -13,7 +13,9 @@ function load() {
   try { return { done: {}, why: '', checks: {}, last: null, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { done: {}, why: '', checks: {}, last: null }; }
 }
 const store = load();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* private mode */ } };
+// jdStudy: how an account's copy reaches this page (scripts/app/sync.js)
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); window.dispatchEvent(new CustomEvent('jd-saved', { detail: 'guide' })); } catch { /* private mode */ } };
+window.jdStudy = { app: 'guide', busy: () => false, get: () => store, set: (next) => { Object.assign(store, next); try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* private mode */ } document.dispatchEvent(new Event('guide-synced')); }, reset: () => Object.assign(store, { done: {}, why: '', checks: {}, last: null }) };
 
 function h(tag, attrs, ...kids) {
   const n = document.createElement(tag);

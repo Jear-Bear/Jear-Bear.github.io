@@ -3,15 +3,16 @@
 // when the network fails or is very slow. Images and fonts come from the cache first.
 const PAGES = 'jd-pages-v1';
 const ASSETS = 'jd-assets-v1';
+const PACKS = 'jd-offline-v1';                 // downloads from /account/ (scripts/app/offline.js); only removed there
 const MAX_ASSETS = 700;
 const SLOW_MS = 3500;
 const SKIP = /^\/(sponsor|sponsorships|discord|activity|workers|hako-)/;   // private or embedded pages
-const OFFLINE = /^\/($|(tools|guide|about|projects|contact)\/)/;           // pages that open without a connection once visited
+const OFFLINE = /^\/($|(tools|guide|about|projects|contact|account)\/)/;           // pages that open without a connection once visited
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith('jd-') && k !== PAGES && k !== ASSETS) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith('jd-') && k !== PAGES && k !== ASSETS && k !== PACKS) await caches.delete(k);
   await self.clients.claim();
 })()));
 
@@ -28,6 +29,9 @@ async function put(name, req, res) {
   } catch { /* storage full: carry on without a saved copy */ }
 }
 
+// From a download, any version will do: it's only asked when there's no connection
+const packed = async (req) => (await caches.open(PACKS)).match(req, { ignoreSearch: true });
+
 async function networkFirst(e, name) {
   const page = name === PAGES;
   const saved = await (await caches.open(name)).match(e.request, { ignoreSearch: page });
@@ -35,7 +39,7 @@ async function networkFirst(e, name) {
     if (usable(res)) e.waitUntil(put(name, page ? new URL(e.request.url).pathname : e.request, res.clone()));
     return res;
   });
-  if (!saved) return net;
+  if (!saved) return net.catch(async (err) => { const p = await packed(e.request); if (p) return p; throw err; });
   net.catch(() => {});
   let timer;
   const slow = new Promise((r) => { timer = setTimeout(() => r(saved), SLOW_MS); });
@@ -45,7 +49,8 @@ async function networkFirst(e, name) {
 async function cacheFirst(e) {
   const saved = await caches.match(e.request);
   if (saved) return saved;
-  const res = await fetch(e.request);
+  let res;
+  try { res = await fetch(e.request); } catch (err) { const p = await packed(e.request); if (p) return p; throw err; }
   if (usable(res)) e.waitUntil(put(ASSETS, e.request, res.clone()));
   return res;
 }

@@ -75,6 +75,7 @@ function write(store) {
   }
   try {
     localStorage.setItem(KEY, JSON.stringify(store));
+    window.dispatchEvent(new CustomEvent('jd-saved', { detail: 'kana' }));      // scripts/app/sync.js
   } catch (e) {
     // private mode / storage full: tell the app so it can warn the user
     window.dispatchEvent(new CustomEvent('study-save-failed', { detail: e }));
@@ -133,5 +134,8 @@ export function importJSON(text) {
 
 export function reset() {
   localStorage.removeItem(KEY);
-  return defaultStore();
+  const fresh = defaultStore();
+  // Synced to an account: say when, so the account's older copy doesn't bring it all back
+  try { if ((JSON.parse(localStorage.getItem('jareddesu.sync.v1') || '{}') || {}).owner) { fresh.resetAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(fresh)); window.dispatchEvent(new CustomEvent('jd-saved', { detail: 'kana' })); } } catch { /* private mode */ }
+  return fresh;
 }

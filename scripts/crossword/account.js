@@ -64,8 +64,11 @@ export async function refresh() {
   return user;
 }
 
-// page: where the link brings them back ('crossword', the default, or 'wordle')
+// page: where the link brings them back ('crossword', the default, 'wordle' or 'account').
+// From 'account' the email also has a six-digit code, for the app on an iPhone's Home Screen.
 export const sendEmailLink = (email, page) => call('login/email', { email, page });
+export const verifyCode = async (email, code) => signIn(await call('login/verify', { email, code, page: 'account' }));
+export async function deleteAccount() { await call('delete', { confirm: true }); write({}); user = null; emit(); }
 // The free week (no card, once per account): { ok, user }; ok is false if it can't start
 export async function startWeek() {
   const r = await call('week');
@@ -174,14 +177,14 @@ function loadGoogle() {
   }
   return gis;
 }
-export async function googleButton(el, { onError } = {}) {
+export async function googleButton(el, { onError, page } = {}) {
   const i = await info();
   if (!i.google) return false;
   try {
     const google = await loadGoogle();
     google.accounts.id.initialize({
       client_id: i.google,
-      callback: async (resp) => { try { signIn(await call('login/google', { credential: resp.credential })); } catch (e) { if (onError) onError(e); } },
+      callback: async (resp) => { try { signIn(await call('login/google', { credential: resp.credential, page })); } catch (e) { if (onError) onError(e); } },
       ux_mode: 'popup',
     });
     google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', locale: lang() === 'ja' ? 'ja' : 'en', width: Math.min(320, el.clientWidth || 320) });
@@ -197,7 +200,7 @@ export async function handleReturn() {
   if (q.get('login')) {
     const token = q.get('login');
     clean();
-    try { signIn(await call('login/verify', { token })); return { kind: 'signedIn' }; } catch (e) { return { kind: 'error', message: e.message }; }
+    try { signIn(await call('login/verify', { token, ...(/^\/account\//.test(location.pathname) ? { page: 'account' } : {}) })); return { kind: 'signedIn' }; } catch (e) { return { kind: 'error', message: e.message }; }
   }
   if (q.get('plus') === 'success') {
     const id = q.get('session_id') || '';
