@@ -30,7 +30,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="まだまだ">
   <meta name="theme-color" content="#f4efe4">
-  <link rel="stylesheet" href="../../styles/app.css?v=2">
+  <link rel="stylesheet" href="../../styles/app.css?v=3">
   <script>(function(){var d=document.documentElement;d.classList.add('js');d.dataset.tab='study';addEventListener('pagereveal',function(e){var n=window.navigation&&navigation.activation,f=n&&n.from&&n.from.url;if(!e.viewTransition||!f||!e.viewTransition.types)return;var a=new URL(f).pathname,b=location.pathname;if(a===b||a==='/'||b==='/')return;if(b.indexOf(a)===0)e.viewTransition.types.add('push');else if(a.indexOf(b)===0)e.viewTransition.types.add('pop')})})();</script>
 </head>
 <body data-page="nandoku" data-app="tool">
@@ -40,7 +40,7 @@
   <div class="app-bar">
     <a href="../" aria-label="All tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
     <p class="app-title">Nandoku Trainer</p>
-    <button type="button" class="app-more" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    <button type="button" class="app-more" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>
   </div>
 
   <header class="masthead">
@@ -319,13 +319,13 @@
     </div>
   </footer>
 
-  <script src="../../scripts/site.js?v=4"></script>
+  <script src="../../scripts/site.js?v=5"></script>
   <script type="module" src="../../scripts/nandoku/app.js?v=8"></script>
   <nav class="app-tabs" aria-label="Trainer">
     <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>
     <button type="button" data-tab="settings"><span lang="ja" aria-hidden="true">設</span>Settings</button>
   </nav>
-  <script src="../../scripts/app/shell.js?v=2" defer></script>
+  <script src="../../scripts/app/shell.js?v=3" defer></script>
 </body>
 </html>

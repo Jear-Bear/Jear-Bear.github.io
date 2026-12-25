@@ -274,8 +274,8 @@ def template_parts():
 # ------------------------------------------------------------- phone layout
 # styles/app.css and scripts/app/shell.js: a top bar, and tabs along the bottom
 BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'
-MENU = ('<button type="button" class="app-more" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true">'
-        '<path d="M4 8h16M4 16h16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>')
+MENU = ('<button type="button" class="app-more" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true">'
+        '<path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>')
 
 
 def app_bar(title, back=False):
@@ -359,10 +359,10 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
 {fix(footer)}
 
 {tabs}
-  <script src="{root}scripts/site.js?v=4"></script>
+  <script src="{root}scripts/site.js?v=5"></script>
   <script type="module" src="{root}scripts/guide/guide.js?v=3"></script>
   <script src="{root}scripts/partner.js?v=6"></script>
-  <script src="{root}scripts/app/shell.js?v=2" defer></script>
+  <script src="{root}scripts/app/shell.js?v=3" defer></script>
 </body>
 </html>
 """

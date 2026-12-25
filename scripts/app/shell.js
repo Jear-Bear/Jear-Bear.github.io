@@ -45,11 +45,11 @@
   }
 
   // --- Sheets: drag down from the top to close ------------------------------
-  const CLOSE = '.kj-close, .wd-close, .cw-set-x, #done-close, .app-sheet-close';
+  const CLOSE = '.kj-close, .wd-close, .cw-set-x, #done-close, .app-sheet-close, .menu-close';
   let drag = null;
   addEventListener('touchstart', (e) => {
     if (e.touches.length !== 1 || !matchMedia('(max-width: 640px)').matches) return;
-    const sheet = e.target.closest('.kj-sheet, .wd-sheet, .cw-sheet, .app-sheet');
+    const sheet = e.target.closest('.kj-sheet, .wd-sheet, .cw-sheet, .app-sheet, .menu-sheet');
     if (!sheet || sheet.scrollTop > 0 || e.target.closest('input, select, textarea, canvas, svg.kj-pad')) return;
     const close = sheet.querySelector(CLOSE);
     if (close) drag = { sheet, close, y: e.touches[0].clientY, x: e.touches[0].clientX, dy: 0, t: Date.now(), on: false };

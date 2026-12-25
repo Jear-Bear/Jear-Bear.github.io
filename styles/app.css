@@ -226,3 +226,21 @@ button, a, label, summary, select { -webkit-tap-highlight-color: transparent; to
   .g-lb { bottom: calc(var(--tabs) + var(--safe-b)) !important; padding-bottom: 10px !important; box-shadow: none; }
   .section-nav { top: calc(var(--bar) + env(safe-area-inset-top, 0px)) !important; }
 }
+
+/* --- More: on phones the menu only holds what the bottom tabs don't ------------------- */
+@media (max-width: 899px) {
+  body[data-app] .menu-sheet li:has(> a:is([href$="about/"], [href$="projects/"], [href$="tools/"], [href$="guide/"])) { display: none; }
+  body[data-app] .menu-sheet { inset: auto 0 0; display: block; padding: 30px var(--gutter) calc(26px + var(--safe-b)); border-radius: 16px 16px 0 0; background: var(--paper-light); box-shadow: 0 0 0 200vmax var(--scrim, rgba(31, 28, 24, .42)); overscroll-behavior: contain; }
+  body[data-app] .menu-sheet[hidden] { display: none; }
+  body[data-app] .menu-sheet::before { content: ""; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--rule-strong); }
+  body[data-app] .menu-sheet-head .mark { display: none; }
+  body[data-app] .menu-close { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body[data-app] .menu-close:focus-visible { width: auto; height: auto; top: 12px; right: var(--gutter); clip-path: none; }
+  body[data-app] .menu-sheet ul { margin-top: 0; border-top: 0; }
+  body[data-app] .menu-sheet .theme-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  body[data-app] .menu-sheet .theme-seg button { min-height: 46px; font-size: 15px; }
+  body[data-app] .menu-sheet .theme-seg-label { margin-top: 24px; font-size: 13px; }
+}
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  body[data-app] .menu-sheet:not([hidden]) { animation: sheet-up .34s cubic-bezier(.16,1,.3,1); }
+}
