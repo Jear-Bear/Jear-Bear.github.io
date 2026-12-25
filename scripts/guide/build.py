@@ -263,13 +263,64 @@ def template_parts():
     t = TEMPLATE.read_text(encoding="utf-8")
     head_scripts = re.search(r"(<script>/\* theme:.*?</script>)", t, re.S).group(1)
     masthead = re.search(r'(  <a class="skip-link".*?</div>\n)\n  <main', t, re.S).group(1)
+    # The template's own phone bar says "Crossword"; the guide has its own (app_bar)
+    masthead = re.sub(r'  <div class="app-bar">.*?\n  </div>\n\n?', "", masthead, count=1, flags=re.S)
     footer = re.search(r"(  <footer class=\"colophon\">.*?</footer>)", t, re.S).group(1)
     beacon = re.search(r"(  <!-- Cloudflare Web Analytics.*?</script>)", t, re.S).group(1)
-    return head_scripts, masthead, footer, beacon
+    app_head = re.search(r"(  <!-- App on phones.*?</script>)\n</head>", t, re.S).group(1)
+    return head_scripts, masthead, footer, beacon, app_head
 
 
-def page(*, title, description, canonical, root, body, body_attrs=""):
-    head_scripts, masthead, footer, beacon = template_parts()
+# ------------------------------------------------------------- phone layout
+# styles/app.css and scripts/app/shell.js: a top bar, and tabs along the bottom
+BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'
+MENU = ('<button type="button" class="app-more" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true">'
+        '<path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>')
+
+
+def app_bar(title, back=False):
+    left = f'<a href="../" aria-label="All chapters">{BACK}</a>' if back else "<span></span>"
+    return f"""  <div class="app-bar">
+    {left}
+    <p class="app-title">{title}</p>
+    {MENU}
+  </div>
+"""
+
+
+def site_tabs(root):
+    items = [("", "家", "Home"), ("guide/", "本", "Guide"), ("tools/", "具", "Tools"),
+             ("projects/", "作", "Projects"), ("about/", "人", "About")]
+    links = "".join(
+        f'\n    <a href="{root}{path}"' + (' aria-current="page"' if label == "Guide" else "")
+        + f'><span lang="ja" aria-hidden="true">{glyph}</span>{label}</a>'
+        for path, glyph, label in items)
+    return f'  <nav class="app-tabs site-tabs" aria-label="Main">{links}\n  </nav>\n'
+
+
+def reading_tabs(prev_c, next_c):
+    """Under a chapter: back a chapter, the chapter list, on a chapter."""
+    def link(x, label):
+        if not x:
+            return f'<a href="../"><span lang="ja" aria-hidden="true">本</span>All chapters</a>'
+        return f'<a href="../{x["slug"]}/"><span lang="ja" aria-hidden="true">{x["kanji"]}</span>{label}</a>'
+    return (f'  <nav class="app-tabs read-tabs" aria-label="Chapters">\n    {link(prev_c, "Previous")}\n'
+            f'    <button type="button" data-chapters aria-expanded="false"><span lang="ja" aria-hidden="true">章</span>Chapters</button>\n'
+            f'    {link(next_c, "Next")}\n  </nav>\n')
+
+
+# 藍染: each chapter is dyed one dip deeper in indigo (the homepage shelf uses the same colours)
+DYES = ["dfe8e6", "cadbdd", "b5cfd4", "a1c2ca", "8cb5c1", "76a3b6", "5f92ac",
+        "4980a2", "3c7195", "316288", "26547b", "1e466b", "183858", "122a46"]
+
+
+def dye(num, count):
+    return "#" + DYES[round(num / max(1, count - 1) * (len(DYES) - 1))]
+
+
+def page(*, title, description, canonical, root, body, bar, tabs, body_attrs=""):
+    head_scripts, masthead, footer, beacon, app_head = template_parts()
+    skip, masthead = masthead.split("\n", 1)
     fix = lambda s: s.replace("../../", root)
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -290,22 +341,28 @@ def page(*, title, description, canonical, root, body, body_attrs=""):
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="{root}styles/base.css?v=4">
-  <link rel="stylesheet" href="{root}styles/guide.css?v=4">
+  <link rel="stylesheet" href="{root}styles/base.css?v=7">
+  <link rel="stylesheet" href="{root}styles/guide.css?v=5">
   <link rel="stylesheet" href="{root}styles/partner.css?v=4">
 {fix(beacon)}
+{fix(app_head)}
 </head>
 <body data-page="guide"{body_attrs}>
   <div class="g-progress" aria-hidden="true"><span></span></div>
 
-{fix(masthead)}
+{fix(skip)}
+
+{bar}
+{fix(masthead).lstrip(chr(10))}
 {body}
 
 {fix(footer)}
 
-  <script src="{root}scripts/site.js?v=3"></script>
-  <script type="module" src="{root}scripts/guide/guide.js?v=2"></script>
+{tabs}
+  <script src="{root}scripts/site.js?v=5"></script>
+  <script type="module" src="{root}scripts/guide/guide.js?v=3"></script>
   <script src="{root}scripts/partner.js?v=6"></script>
+  <script src="{root}scripts/app/shell.js?v=3" defer></script>
 </body>
 </html>
 """
@@ -379,7 +436,8 @@ def chapter_page(chapters, i):
     title = f"{c['title']} · {GUIDE_TITLE}"
     desc = re.sub(r"<[^>]+>", "", c["lede"])
     return page(title=title, description=desc, canonical=f"https://www.jareddesu.com/guide/{c['slug']}/",
-                root=root, body=main, body_attrs=f' data-chapter="{c["slug"]}"')
+                root=root, body=main, bar=app_bar(f"Chapter {c['num'] + 1}", back=True), tabs=reading_tabs(prev_c, next_c),
+                body_attrs=f' data-app="read" data-chapter="{c["slug"]}"')
 
 
 def hub_page(chapters):
@@ -388,7 +446,7 @@ def hub_page(chapters):
     cards = []
     for c in chapters:
         cards.append(
-            f'<li class="g-card g-reveal" data-slug="{c["slug"]}" style="--i:{c["num"]}"><a href="{c["slug"]}/">'
+            f'<li class="g-card g-reveal" data-slug="{c["slug"]}" style="--i:{c["num"]};--dye:{dye(c["num"], len(chapters))}"><a href="{c["slug"]}/">'
             f'<span class="g-card-k" lang="ja">{c["kanji"]}</span>'
             f'<span class="g-card-n">Chapter {c["num"] + 1} <span lang="ja">第{kanji_num(c["num"] + 1)}章</span></span>'
             f'<strong class="g-card-t">{html.escape(c["title"])}</strong>'
@@ -401,7 +459,8 @@ def hub_page(chapters):
     body = expand(hub, root)
     return page(title=f"{GUIDE_TITLE} · Jared P.",
                 description="A free, interactive guide to learning Japanese through immersion (AJATT): what to do, in what order, and how to keep going. Written by まだまだJared, from 4,000+ hours of his own immersion.",
-                canonical="https://www.jareddesu.com/guide/", root=root, body=body, body_attrs=' data-hub="1"')
+                canonical="https://www.jareddesu.com/guide/", root=root, body=body,
+                bar=app_bar("Guide"), tabs=site_tabs(root), body_attrs=' data-app="page" data-hub="1"')
 
 
 def main():

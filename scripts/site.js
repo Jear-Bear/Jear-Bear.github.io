@@ -17,7 +17,8 @@ window.observeReveal = function () {};
     sheet.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
     document.body.style.overflow = 'hidden';
-    (sheet.querySelector('nav a') || close).focus();
+    // On phones the links that already have a tab are hidden (styles/app.css)
+    ([...sheet.querySelectorAll('nav a')].find((a) => a.offsetParent || a.getClientRects().length) || close).focus({ preventScroll: true });
   }
   function shut() {
     sheet.hidden = true;
@@ -34,6 +35,11 @@ window.observeReveal = function () {};
     document.body.style.overflow = '';
   }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) shut(); });
+  // On phones it's a sheet: a tap outside closes it, and does nothing else
+  document.addEventListener('click', (e) => {
+    if (sheet.hidden || sheet.contains(e.target)) return;
+    e.preventDefault(); e.stopPropagation(); shut();
+  }, true);
 })();
 
 // --- Old navbar menu (pages not yet on the masthead) --------------------

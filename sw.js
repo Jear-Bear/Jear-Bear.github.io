@@ -1,4 +1,4 @@
-// sw.js — offline support for the practice tools (registered by scripts/app/shell.js).
+// sw.js — offline support for the tools, the guide and the main pages (registered by scripts/app/shell.js).
 // Network first, so a deploy shows up straight away; the saved copy is only used
 // when the network fails or is very slow. Images and fonts come from the cache first.
 const PAGES = 'jd-pages-v1';
@@ -6,6 +6,7 @@ const ASSETS = 'jd-assets-v1';
 const MAX_ASSETS = 700;
 const SLOW_MS = 3500;
 const SKIP = /^\/(sponsor|sponsorships|discord|activity|workers|hako-)/;   // private or embedded pages
+const OFFLINE = /^\/($|(tools|guide|about|projects|contact)\/)/;           // pages that open without a connection once visited
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -58,7 +59,7 @@ self.addEventListener('fetch', (e) => {
   if (r.mode === 'navigate') {
     // Sign-in links carry a token: leave them alone
     if (/[?&](login|token|code)=/.test(u.search)) return;
-    if (/^\/tools\//.test(u.pathname)) e.respondWith(networkFirst(e, PAGES));
+    if (OFFLINE.test(u.pathname)) e.respondWith(networkFirst(e, PAGES));
     return;
   }
   if (/^(image|font)$/.test(r.destination)) { e.respondWith(cacheFirst(e)); return; }
@@ -78,6 +79,6 @@ self.addEventListener('message', (e) => {
       try { const res = await fetch(url, FONTS.test(url) ? { mode: 'cors' } : {}); if (usable(res)) await assets.put(url, res); } catch { /* next time */ }
     }
     const path = new URL(e.data.page).pathname;
-    if (/^\/tools\//.test(path)) { try { const res = await fetch(path); if (usable(res)) await put(PAGES, path, res); } catch { /* next time */ } }
+    if (OFFLINE.test(path)) { try { const res = await fetch(path); if (usable(res)) await put(PAGES, path, res); } catch { /* next time */ } }
   })());
 });

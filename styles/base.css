@@ -96,10 +96,10 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-gothic);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
-  line-height: 1.9;
-  overflow-x: hidden;
+  line-height: 1.85;
+  overflow-x: clip;
   min-height: 100vh;
 }
 
@@ -218,8 +218,8 @@ section + section { margin-top: clamp(72px, 12vh, 160px); }
 }
 .masthead-nav a {
   position: relative;
-  font-size: 13px;
-  letter-spacing: 0.04em;
+  font-size: 15px;
+  letter-spacing: 0.02em;
   color: var(--ink-soft);
   padding: 6px 0;
 }
@@ -283,7 +283,7 @@ section + section { margin-top: clamp(72px, 12vh, 160px); }
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 32px;
-  padding: clamp(48px, 11vh, 140px) 0 clamp(64px, 12vh, 150px);
+  padding: clamp(24px, 5vh, 64px) 0 clamp(48px, 8vh, 96px);
 }
 .page-head-copy {
   grid-column: 1;
@@ -291,7 +291,7 @@ section + section { margin-top: clamp(72px, 12vh, 160px); }
   align-self: end;
   max-width: 36rem;
   margin-left: clamp(0px, 9vw, 150px);      /* off-centre: empty paper leads */
-  padding-top: clamp(40px, 12vh, 150px);
+  padding-top: clamp(8px, 4vh, 48px);
 }
 .page-head .page-title { margin-bottom: 22px; }
 .page-v {
@@ -599,7 +599,7 @@ section + section { margin-top: clamp(72px, 12vh, 160px); }
   font-variant-numeric: tabular-nums;
   margin-bottom: 8px;
 }
-.ledger-label { font-size: 13px; color: var(--ink-soft); line-height: 1.6; flex: 1; }
+.ledger-label { font-size: 14px; color: var(--ink-soft); line-height: 1.6; flex: 1; }
 .ledger-note, .footnote { font-size: 12px; color: var(--muted); line-height: 1.6; }
 .ledger-note::before, .footnote::before { content: "※ "; }
 
@@ -690,9 +690,9 @@ section + section { margin-top: clamp(72px, 12vh, 160px); }
 /* --- Legacy page scaffolding (pages not yet moved to the new system) --- */
 .page-header { padding-top: clamp(40px, 8vh, 100px); margin-bottom: clamp(40px, 8vh, 80px); }
 .eyebrow { display: block; font-size: 13px; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 12px; }
-.page-title { font-size: clamp(2rem, 4.2vw, 3.3rem); line-height: 1.35; margin-bottom: 20px; }
+.page-title { font-size: clamp(2.2rem, 5.6vw, 4.8rem); line-height: 1.2; margin-bottom: 20px; }
 .page-title em { font-style: normal; }
-.page-intro { font-size: 16px; color: var(--ink-soft); max-width: var(--measure); }
+.page-intro { font-size: clamp(16px, 1.25vw, 18px); color: var(--ink-soft); max-width: var(--measure); }
 .section-label { display: block; margin-bottom: 12px; }
 .section-label-text { font-size: 13px; letter-spacing: 0.06em; color: var(--muted); }
 .section-title { font-size: clamp(1.6rem, 2.9vw, 2.35rem); line-height: 1.4; margin-bottom: clamp(20px, 3vh, 32px); max-width: 22em; }
@@ -735,6 +735,7 @@ section + section { margin-top: clamp(72px, 12vh, 160px); }
 /* --- Responsive ------------------------------------------------------- */
 @media (max-width: 899px) {
   .form-row { grid-template-columns: 1fr; }
+  .page-title { font-size: clamp(2rem, 9vw, 2.6rem); }
   .page-head { gap: 20px; padding: 32px 0 64px; }
   .page-head-copy { margin-left: 0; padding-top: 24px; }
   .page-v-ja { font-size: 24px; }
@@ -845,3 +846,17 @@ section + section { margin-top: clamp(72px, 12vh, 160px); }
 @keyframes screen-left { to { transform: translateX(-25%); opacity: .6; } }
 @keyframes screen-right { to { transform: translateX(100%); } }
 @keyframes screen-from-left { from { transform: translateX(-25%); opacity: .6; } }
+
+/* Computers: a trainer's title is a label, not a cover, so Start is on the first screen */
+@media (min-width: 900px) {
+  body[data-app="tool"] .page-head { padding: 0 0 36px; }
+  body[data-app="tool"] .page-head-copy { padding-top: 0; }
+  body[data-app="tool"] .page-title { font-size: 2.5rem; margin-bottom: 12px; }
+  body[data-app="tool"] .page-v-ja { font-size: 24px; }
+}
+
+/* A sent form gets stamped 済, "done" */
+.form-actions { position: relative; }
+form.is-sent .form-actions::after { content: "済"; display: grid; place-items: center; width: 64px; height: 64px; border: 2px solid var(--page-color); border-radius: 50%; color: var(--page-ink); font: 700 26px/1 var(--font-mincho); transform: rotate(-10deg); }
+@media (prefers-reduced-motion: no-preference) { form.is-sent .form-actions::after { animation: hanko .36s cubic-bezier(.2,.9,.3,1) both; } }
+@keyframes hanko { from { opacity: 0; transform: rotate(-22deg) scale(1.9); } }

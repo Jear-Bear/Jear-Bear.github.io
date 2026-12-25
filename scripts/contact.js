@@ -50,6 +50,7 @@
         if (!data.success) throw new Error(data.message);
 
         form.reset();
+        form.classList.add('is-sent');
         if (btnText) btnText.textContent = 'Sent ✓';
         if (meta) meta.textContent = form.dataset.success || "Thanks — I'll reply within 48 hours.";
       } catch (err) {

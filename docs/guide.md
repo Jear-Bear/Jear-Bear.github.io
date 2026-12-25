@@ -14,7 +14,7 @@ python3 scripts/guide/build.py
 ```
 
 This writes `guide/index.html` and `guide/<slug>/index.html`, using the
-site header and footer from `tools/crossword/index.html`. Commit both the
+site header and footer from `tools/crossword/index.html` (the phone bar and tabs are its own). Commit both the
 fragment and the built pages.
 
 Editing on github.com works too: the **Guide build** workflow

@@ -1,363 +1,171 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <script>/* theme: set before paint (auto follows the system) */(function(){var d=document.documentElement,k='jareddesu.theme',m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');function p(){try{return localStorage.getItem(k)||'auto'}catch(e){return'auto'}}function a(){var t=p();d.dataset.theme=t==='light'||t==='dark'?t:(m&&m.matches?'dark':'light');d.dataset.themePref=t}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.jdTheme={get:p,set:function(t){try{t==='auto'?localStorage.removeItem(k):localStorage.setItem(k,t)}catch(e){}a()}}})();</script>
-    <script>
-        // The toy reads its colours once, when it starts. If the theme changes
-        // while the page is open (system switch), start it again.
-        window.TOY_DARK = document.documentElement.dataset.theme === 'dark';
-        new MutationObserver(function () {
-            if ((document.documentElement.dataset.theme === 'dark') !== window.TOY_DARK) location.reload();
-        }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    </script>
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
-    <link rel="icon" type="image/png" href="images/logo.png">
-    <title>まだまだJared: Japanese Learning, Free Practice Tools and Guide</title>
-    <meta name="description" content="まだまだJared (Jared P.) makes Japanese learning videos and free practice tools: a daily Japanese crossword, Japanese Wordle, kana and kanji trainers, and a free guide to learning Japanese through immersion." />
-    <link rel="canonical" href="https://www.jareddesu.com/" />
-    <!-- AdSense site ownership (loads nothing) -->
-    <meta name="google-adsense-account" content="ca-pub-4446275728713316">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles/base.css?v=6">
-    <link rel="stylesheet" href="styles/tool-about.css?v=1">
+  <meta charset="UTF-8">
+  <script>/* theme: set before paint (auto follows the system) */(function(){var d=document.documentElement,k='jareddesu.theme',m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');function p(){try{return localStorage.getItem(k)||'auto'}catch(e){return'auto'}}function a(){var t=p();d.dataset.theme=t==='light'||t==='dark'?t:(m&&m.matches?'dark':'light');d.dataset.themePref=t}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.jdTheme={get:p,set:function(t){try{t==='auto'?localStorage.removeItem(k):localStorage.setItem(k,t)}catch(e){}a()}}})();</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>まだまだJared: Japanese Learning, Free Practice Tools and Guide</title>
+  <meta name="description" content="まだまだJared (Jared P.) makes Japanese learning videos and free practice tools: a daily Japanese crossword, Japanese Wordle, kana and kanji trainers, and a free guide to learning Japanese through immersion." />
+  <link rel="canonical" href="https://www.jareddesu.com/" />
+  <!-- AdSense site ownership (loads nothing) -->
+  <meta name="google-adsense-account" content="ca-pub-4446275728713316">
+  <link rel="icon" type="image/png" href="images/logo.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles/base.css?v=7">
+  <link rel="stylesheet" href="styles/home.css?v=1">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
+  <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="apple-touch-icon" href="images/app/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="まだまだ">
+  <meta name="theme-color" content="#f4efe4">
+  <link rel="stylesheet" href="styles/app.css?v=3">
+  <script>(function(){var d=document.documentElement;d.classList.add('js');addEventListener('pagereveal',function(e){var n=window.navigation&&navigation.activation,f=n&&n.from&&n.from.url;if(!e.viewTransition||!f||!e.viewTransition.types)return;var a=new URL(f).pathname,b=location.pathname;if(a===b||a==='/'||b==='/')return;if(b.indexOf(a)===0)e.viewTransition.types.add('push');else if(a.indexOf(b)===0)e.viewTransition.types.add('pop')})})();</script>
 </head>
-<style>
-@import url('https://fonts.cdnfonts.com/css/poppins');
-</style>
-<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0, initial-scale=1.0">
-<style>
-    body {
-        background-color: var(--paper); /* site paper, under the content */
-        overflow: auto;
-        padding: 0;
-        position: relative;
-        height: 100%;
-        touch-action: pan-x pan-y;
-        font-family: 'Poppins', sans-serif;
-        font-weight: 900;
-        font-style: bold;
-        margin: 0;
-        overflow-x: hidden;
-    }
-    html, body {
-        font-family: 'Poppins', sans-serif;
-        font-weight: 900;
-        font-style: bold;
-        width: 100%;
-        margin: 0;
-        overflow-x: hidden;
-        position: relative;
-    }
-    @view-transition { navigation: none; }   /* the toy takes a while to load; don't hold the last page on screen for it */
-    /* The jelly toy: exactly one screen tall */
-    .hero {
-        position: relative;
-        width: 100%;
-        height: 100vh;
-        height: 100svh;
-        overflow: hidden;
-        background-color: #f0f0f0;
-    }
-    .scroll-cue {
-        position: absolute;
-        bottom: 15px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 15;
-        font-family: 'Poppins', sans-serif;
-        font-size: 12px;
-        font-weight: 600;
-        color: #555;
-        background: #f2f2f2;
-        border-radius: 10px;
-        padding: 2.5px 12px;
-        text-decoration: none;
-    }
-    .scroll-cue:hover { color: #000; }
+<body data-page="home" data-app="page">
+  <a class="skip-link" href="#main">Skip to content</a>
 
-    /* Dark mode for the toy: same layout, dark paper, light ink */
-    :root[data-theme="dark"] .hero { background-color: #171512; }
-    :root[data-theme="dark"] #jellyButton,
-    :root[data-theme="dark"] #clearButton,
-    :root[data-theme="dark"] .scroll-cue { background-color: #2a2621; color: #ece5d8; }
-    :root[data-theme="dark"] .scroll-cue:hover { color: #fff; }
-    #canvas {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        display: block;
-        z-index: 10;
-    }
-    #highResCanvas {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        z-index: 5;
-    }
-    #textCanvas {
-        font-family: 'Poppins', sans-serif;
-        font-weight: 900;
-        font-style: bold;
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        z-index: 3;
-        opacity: 1;
-    }
-    #sliderCanvas {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        display: block;
-        z-index: 12;
-        pointer-events: none;
-    }
-    #jellyButton {
-        position: absolute;
-        bottom: 15px;
-        left: 14px;
-        padding: 2.5px 10px;
-        font-size: 12px;
-        font-family: 'Poppins', sans-serif;
-        background-color: #f2f2f2;
-        color: black;
-        border: 0px solid;
-        border-radius: 10px;
-        cursor: pointer;
-        transition: background-color 0.3s, transform 0.3s;
-        z-index: 15;
-    }
+  <div class="app-bar">
+    <span></span>
+    <p class="app-title" lang="ja">まだまだ</p>
+    <button type="button" class="app-more" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>
+  </div>
 
-    #clearButton {
-        position: absolute;
-        bottom: 45px;
-        left: 14px;
-        padding: 2.5px 10px;
-        font-size: 12px;
-        font-family: 'Poppins', sans-serif;
-        background-color: #f2f2f2;
-        color: black;
-        border: 0px solid;
-        border-radius: 10px;
-        cursor: pointer;
-        transition: background-color 0.3s, transform 0.3s;
-        z-index: 15;
-        display: none;
-    }
-
-    .center-button {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 100px;
-        height: 40px;
-        transform: translate(-50%, -50%);
-        background-color: transparent;
-        border: 2px solid black;
-        cursor: pointer;
-        font-family: 'Poppins', sans-serif;
-        font-weight: 900;
-        font-size: 14px;
-    }
-
-
-
-    /* ---- Content under the toy (uses styles/base.css tokens) ---- */
-    .home {
-        background: var(--paper);
-        color: var(--ink);
-        font-family: var(--font-gothic);
-        font-weight: 400;
-        font-size: 15px;
-        line-height: 1.9;
-        --page-color: #95483f;
-    }
-    .home .container { padding-top: clamp(56px, 10vh, 120px); }
-    footer.home { margin-top: 0; padding-bottom: 40px; }
-    .hero > canvas:not([id]) { position: absolute; top: 0; left: 0; }
-    .home-lead { max-width: 40em; margin-bottom: clamp(56px, 9vh, 104px); }
-    .home-lead h1 {
-        font-family: var(--font-mincho);
-        font-weight: 500;
-        font-size: clamp(2rem, 4.4vw, 3.4rem);
-        line-height: 1.3;
-        margin-bottom: 24px;
-    }
-    .home-lead h1 em { font-style: normal; color: var(--page-ink); }
-    .home-lead p { font-size: 1.05rem; margin-bottom: 1em; }
-    .home .sec { margin-bottom: clamp(56px, 9vh, 104px); }
-    .home .prose { max-width: var(--measure); }
-    .home .prose p { margin-bottom: 1em; }
-    .home .prose a.home-more { text-decoration: none; }
-    .home-more {
-        display: inline-block;
-        margin-top: 8px;
-        color: var(--page-ink);
-        font-weight: 500;
-        border-bottom: 1px solid currentColor;
-    }
-    .home-tools {
-        list-style: none;
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-        gap: 1px;
-        background: var(--rule);
-        border: 1px solid var(--rule);
-        margin: 8px 0 20px;
-        max-width: 60em;
-    }
-    .home-tools a {
-        display: grid;
-        grid-template-columns: 2.4em 1fr;
-        gap: 4px 14px;
-        height: 100%;
-        padding: 18px 20px;
-        background: var(--paper);
-        transition: background-color 0.2s;
-    }
-    .home-tools a:hover { background: var(--paper-light); }
-    .home-tools .g {
-        grid-row: span 2;
-        font-family: var(--font-mincho);
-        font-size: 1.7rem;
-        line-height: 1.2;
-        color: var(--tile, var(--page-ink));
-    }
-    .home-tools b { font-weight: 500; color: var(--ink); }
-    .home-tools small { font-size: 13px; line-height: 1.6; color: var(--muted); }
-    .vids {
-        list-style: none;
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-        gap: 32px 24px;
-        max-width: 60em;
-        margin: 8px 0 28px;
-    }
-    .vid-play, .vid iframe {
-        display: block;
-        position: relative;
-        width: 100%;
-        aspect-ratio: 16 / 9;
-        border: 0;
-        padding: 0;
-        background: #000;
-        cursor: pointer;
-        overflow: hidden;
-    }
-    .vid-play img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s; }
-    .vid-play:hover img { transform: scale(1.03); }
-    .vid-btn {
-        position: absolute; left: 50%; top: 50%;
-        width: 60px; height: 42px; margin: -21px 0 0 -30px;
-        border-radius: 12px; background: rgba(20, 18, 16, 0.78);
-        transition: background-color 0.2s;
-    }
-    .vid-btn::after {
-        content: ""; position: absolute; left: 25px; top: 13px;
-        border-style: solid; border-width: 8px 0 8px 14px;
-        border-color: transparent transparent transparent #fff;
-    }
-    .vid-play:hover .vid-btn { background: #c4302b; }
-    .vid-title { display: block; margin-top: 12px; font-weight: 500; color: var(--ink); line-height: 1.55; }
-    .vid-title:hover { color: var(--page-ink); }
-    .vid-note { font-size: 13px; color: var(--muted); margin-top: 4px; }
-</style>
-<script src="liquidfun.js"></script>
-<script src="testbed/renderer.js?v=3"></script>
-<script src="https://cdn.babylonjs.com/babylon.js"></script>
-<script src="testbed/three.js"></script>
-<script src="testbed/testbed.js?v=3"></script>
-<script src="testbed/utils.js"></script>
-<script src="testbed/tests/jared.js?v=5"></script>
-<script>
-    window.addEventListener("load", function() {
-        let lastWidth = window.innerWidth;
-        let lastHeight = window.innerHeight;
-
-        window.addEventListener('resize', () => {
-            const touch = window.matchMedia('(pointer: coarse)').matches;
-            if (window.innerWidth !== lastWidth || (!touch && window.innerHeight !== lastHeight)) {
-                lastWidth = window.innerWidth;
-                lastHeight = window.innerHeight;
-
-                clearTimeout(window.resizeTimeout);
-                window.resizeTimeout = setTimeout(() => location.reload(), 300);
-            }
-        });
-
-    });
-</script>
-
-<body onload="try { initTestbed(); } finally { keepToyInHero(); }">
-    <!-- The canvas menu, as plain links for screen readers (and search engines, which can't read the canvas) -->
-    <nav aria-label="Site" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">
-        <h1>まだまだJared: Japanese learning</h1>
-        <ul>
-            <li><a href="/about/">About</a></li>
-            <li><a href="/guide/">Jared’s free Japanese guide</a></li>
-            <li><a href="/projects/">Projects</a></li>
-            <li><a href="/contact/">Contact</a></li>
-        </ul>
+  <header class="masthead">
+    <a href="./" class="mark" aria-label="まだまだJared, home">
+      <span class="mark-ja" lang="ja">まだまだ</span>
+      <span class="mark-en">Jared</span>
+    </a>
+    <nav class="masthead-nav" aria-label="Site">
+      <ul>
+        <li><a href="about/">About</a></li>
+        <li><a href="projects/">Projects</a></li>
+        <li><a href="tools/">Tools</a></li>
+        <li><a href="guide/">Guide</a></li>
+        <li><a href="sponsorships/">Sponsorships</a></li>
+        <li><a href="contact/">Contact</a></li>
+      </ul>
     </nav>
-    <div class="hero">
-        <canvas id="canvas"></canvas>
-        <canvas id="highResCanvas"></canvas>
-        <canvas id="textCanvas"></canvas>
-        <canvas id="sliderCanvas"></canvas>
-        <button id="jellyButton" onclick="buttonClicked()" style="user-select: none;">jelly</button>
-        <button id="clearButton" onclick="clearButtonClicked()" style="display: none;">clear</button>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button>
+  </header>
 
-        <a class="scroll-cue" href="#start">start here ↓</a>
+  <div class="menu-sheet" id="site-menu" hidden>
+    <div class="menu-sheet-head">
+      <a href="./" class="mark" aria-label="まだまだJared, home">
+        <span class="mark-ja" lang="ja">まだまだ</span>
+        <span class="mark-en">Jared</span>
+      </a>
+      <button class="menu-toggle menu-close" type="button">Close</button>
     </div>
+    <nav aria-label="Site">
+      <ul>
+        <li><a href="about/">About <span lang="ja">自己紹介</span></a></li>
+        <li><a href="projects/">Projects <span lang="ja">制作</span></a></li>
+        <li><a href="tools/">Tools <span lang="ja">ツール</span></a></li>
+        <li><a href="guide/">Guide <span lang="ja">ガイド</span></a></li>
+        <li><a href="sponsorships/">Sponsorships <span lang="ja">スポンサー</span></a></li>
+        <li><a href="contact/">Contact <span lang="ja">お問い合わせ</span></a></li>
+      </ul>
+    </nav>
+  </div>
 
-    <main class="home" id="start">
-        <div class="container">
-            <header class="home-lead">
-                <h1>Learn Japanese by <em>living in it</em>.</h1>
-                <p>I’m Jared. I’ve been learning Japanese through immersion, the AJATT way: lots of native content, Anki every day, and almost no textbooks. I document it on YouTube at <a class="inline-link" href="https://youtube.com/@jareddesu" target="_blank" rel="noopener">@jareddesu</a>, and this site is where I put everything I wish I’d had when I started.</p>
-            </header>
+  <!-- ============================================================== -->
+  <!-- MAIN                                                            -->
+  <!-- ============================================================== -->
 
-            <section class="sec">
-                <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">Guide / <span lang="ja">ガイド</span></span></p>
-                <h2 class="sec-title">Start with the guide.</h2>
-                <div class="prose">
-                    <p>Jared’s Ultimate Japanese Guide is the whole method in 14 chapters: kana, setting up Anki and SRS, finding immersion you actually enjoy, reading, kanji, grammar, speaking, and how to keep going when motivation runs out. It’s free, and it’s what I’d hand a friend on day one.</p>
-                    <a class="home-more" href="guide/">Read the guide →</a>
-                </div>
-            </section>
+  <main id="main">
+    <!-- The water: scripts/hero.js. It runs into the letters marked data-solid. -->
+    <section class="hero" aria-labelledby="hero-title">
+      <canvas class="hero-water" aria-hidden="true"></canvas>
+      <div class="container hero-in">
+        <div class="hero-copy">
+          <h1 id="hero-title"><span class="hero-name"><span data-solid>Hi, I’m</span> <span data-solid>Jared.</span></span> <span class="hero-line">Learn Japanese by living in it.</span></h1>
+          <div class="hero-do">
+            <a class="btn" href="guide/" data-guide-cta>Read the guide</a>
+            <a class="text-link" href="tools/">Practice today <span class="arrow" aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <p class="hero-v" lang="ja" aria-hidden="true">まだまだこれから</p>
+      </div>
+      <nav class="floats" aria-label="Elsewhere">
+        <a class="float" href="https://hakoshop.com" target="_blank" rel="noopener"><img src="images/float/hako.webp" alt="hako" width="320" height="320" draggable="false"></a>
+        <a class="float" href="https://github.com/Jareddesu" target="_blank" rel="noopener"><img src="images/float/github.webp" alt="GitHub" width="320" height="320" draggable="false"></a>
+        <a class="float" href="https://www.youtube.com/@jareddesu" target="_blank" rel="noopener"><img src="images/float/youtube.webp" alt="YouTube" width="320" height="320" draggable="false"></a>
+        <a class="float" href="https://www.instagram.com/jareddayo/" target="_blank" rel="noopener"><img src="images/float/instagram.webp" alt="Instagram" width="320" height="320" draggable="false"></a>
+      </nav>
+      <div class="hero-play" role="group" aria-label="Play with the water">
+        <button type="button" data-jelly>Drop a jelly</button>
+        <button type="button" data-clear hidden>Clear</button>
+        <label>Gravity <input type="range" min="-1" max="1" step="0.05" value="1" data-gravity></label>
+      </div>
+    </section>
 
-            <section class="sec">
-                <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">Tools / <span lang="ja">ツール</span></span></p>
-                <h2 class="sec-title">Practice every day.</h2>
-                <div class="prose"><p>Small trainers I built for my own study, then cleaned up for everyone. All free.</p></div>
-                <ul class="home-tools">
-                    <li><a href="tools/crossword/" style="--tile:#4c6cb3"><span class="g" lang="ja" aria-hidden="true">十</span><b>Daily Japanese crossword</b><small>A new puzzle every day, JLPT N5 to N1.</small></a></li>
-                    <li><a href="tools/wordle/" style="--tile:#5d8a3a"><span class="g" lang="ja" aria-hidden="true">語</span><b>Japanese Wordle</b><small>Guess the kana word in eight tries.</small></a></li>
-                    <li><a href="tools/kana/" style="--tile:#5b5bd6"><span class="g" lang="ja" aria-hidden="true">あ</span><b>Kana trainer</b><small>Hiragana and katakana with spaced repetition.</small></a></li>
-                    <li><a href="tools/kanji/"><span class="g" lang="ja" aria-hidden="true">字</span><b>Kanji trainer</b><small>JLPT and Kanken lists, with stroke-order writing.</small></a></li>
-                    <li><a href="tools/nandoku/"><span class="g" lang="ja" aria-hidden="true">難</span><b>Nandoku trainer</b><small>The hard readings from <span lang="ja">漢字でGO!</span></small></a></li>
-                    <li><a href="tools/jis/"><span class="g" lang="ja" aria-hidden="true">鍵</span><b>JIS Grind</b><small>Kana typing on a physical JIS keyboard.</small></a></li>
-                </ul>
-                <div class="prose"><a class="home-more" href="tools/">See all tools →</a></div>
-            </section>
+    <div class="container home">
+      <section class="who" aria-label="About this site">
+        <p class="who-big">I’ve been learning Japanese through immersion, the AJATT way: lots of native content, Anki every day, and almost no textbooks.</p>
+        <p class="who-small">I document it on YouTube at <a class="inline-link" href="https://youtube.com/@jareddesu" target="_blank" rel="noopener">@jareddesu</a>, and this site is where I put everything I wish I’d had when I started. <a class="inline-link" href="about/">More about me</a></p>
+      </section>
 
-            <section class="sec">
-                <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Videos / <span lang="ja">動画</span></span></p>
-                <h2 class="sec-title">Watch and hang out.</h2>
-                <ul class="vids" id="vids">
+      <!-- The guide as a shelf: every chapter is dyed one dip deeper in indigo -->
+      <section class="shelf-sec" aria-labelledby="guide-title">
+        <div class="home-head">
+          <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">Guide / <span lang="ja">ガイド</span></span></p>
+          <h2 id="guide-title" class="home-title">Start with the guide.</h2>
+          <p class="home-sub">The whole method in 14 chapters, from your first kana to keeping going when motivation runs out. It’s free, and it’s what I’d hand a friend on day one.</p>
+        </div>
+        <ol class="shelf">
+          <li data-slug="start-here" style="--dye:#dfe8e6;--on:#1f1c18;--h:96%;--i:0"><a href="guide/start-here/"><span class="spine-k" lang="ja" aria-hidden="true">始</span><span class="spine-t">Start here</span><span class="spine-n"><span class="visually-hidden">Chapter </span>1</span></a></li>
+          <li data-slug="your-why" style="--dye:#cadbdd;--on:#1f1c18;--h:100%;--i:1"><a href="guide/your-why/"><span class="spine-k" lang="ja" aria-hidden="true">志</span><span class="spine-t">Find your why</span><span class="spine-n"><span class="visually-hidden">Chapter </span>2</span></a></li>
+          <li data-slug="kana" style="--dye:#b5cfd4;--on:#1f1c18;--h:92%;--i:2"><a href="guide/kana/"><span class="spine-k" lang="ja" aria-hidden="true">仮</span><span class="spine-t">Kana and typing</span><span class="spine-n"><span class="visually-hidden">Chapter </span>3</span></a></li>
+          <li data-slug="starter-kit" style="--dye:#a1c2ca;--on:#1f1c18;--h:97%;--i:3"><a href="guide/starter-kit/"><span class="spine-k" lang="ja" aria-hidden="true">基</span><span class="spine-t">The starter kit</span><span class="spine-n"><span class="visually-hidden">Chapter </span>4</span></a></li>
+          <li data-slug="toolbox" style="--dye:#8cb5c1;--on:#1f1c18;--h:94%;--i:4"><a href="guide/toolbox/"><span class="spine-k" lang="ja" aria-hidden="true">具</span><span class="spine-t">The toolbox</span><span class="spine-n"><span class="visually-hidden">Chapter </span>5</span></a></li>
+          <li data-slug="srs" style="--dye:#76a3b6;--on:#1f1c18;--h:100%;--i:5"><a href="guide/srs/"><span class="spine-k" lang="ja" aria-hidden="true">覚</span><span class="spine-t">SRS, minus the drone</span><span class="spine-n"><span class="visually-hidden">Chapter </span>6</span></a></li>
+          <li data-slug="immersion" style="--dye:#5f92ac;--on:#1f1c18;--h:98%;--i:6"><a href="guide/immersion/"><span class="spine-k" lang="ja" aria-hidden="true">浸</span><span class="spine-t">Immersion that works</span><span class="spine-n"><span class="visually-hidden">Chapter </span>7</span></a></li>
+          <li data-slug="reading" style="--dye:#4980a2;--on:#f9f6ef;--h:91%;--i:7"><a href="guide/reading/"><span class="spine-k" lang="ja" aria-hidden="true">読</span><span class="spine-t">Reading</span><span class="spine-n"><span class="visually-hidden">Chapter </span>8</span></a></li>
+          <li data-slug="kanji" style="--dye:#3c7195;--on:#f9f6ef;--h:96%;--i:8"><a href="guide/kanji/"><span class="spine-k" lang="ja" aria-hidden="true">字</span><span class="spine-t">Kanji without the wall</span><span class="spine-n"><span class="visually-hidden">Chapter </span>9</span></a></li>
+          <li data-slug="grammar" style="--dye:#316288;--on:#f9f6ef;--h:100%;--i:9"><a href="guide/grammar/"><span class="spine-k" lang="ja" aria-hidden="true">文</span><span class="spine-t">Grammar and going monolingual</span><span class="spine-n"><span class="visually-hidden">Chapter </span>10</span></a></li>
+          <li data-slug="speaking" style="--dye:#26547b;--on:#f9f6ef;--h:94%;--i:10"><a href="guide/speaking/"><span class="spine-k" lang="ja" aria-hidden="true">話</span><span class="spine-t">Speaking</span><span class="spine-n"><span class="visually-hidden">Chapter </span>11</span></a></li>
+          <li data-slug="your-life-in-japanese" style="--dye:#1e466b;--on:#f9f6ef;--h:97%;--i:11"><a href="guide/your-life-in-japanese/"><span class="spine-k" lang="ja" aria-hidden="true">暮</span><span class="spine-t">Make your life Japanese</span><span class="spine-n"><span class="visually-hidden">Chapter </span>12</span></a></li>
+          <li data-slug="staying-in-it" style="--dye:#183858;--on:#f9f6ef;--h:92%;--i:12"><a href="guide/staying-in-it/"><span class="spine-k" lang="ja" aria-hidden="true">続</span><span class="spine-t">Staying in it</span><span class="spine-n"><span class="visually-hidden">Chapter </span>13</span></a></li>
+          <li data-slug="roadmap" style="--dye:#122a46;--on:#f9f6ef;--h:100%;--i:13"><a href="guide/roadmap/"><span class="spine-k" lang="ja" aria-hidden="true">道</span><span class="spine-t">Roadmap and resources</span><span class="spine-n"><span class="visually-hidden">Chapter </span>14</span></a></li>
+        </ol>
+        <p class="shelf-foot"><a class="text-link" href="guide/">See all chapters <span class="arrow" aria-hidden="true">→</span></a></p>
+      </section>
+
+      <section class="practice" aria-labelledby="tools-title">
+        <div class="home-head">
+          <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">Tools / <span lang="ja">ツール</span></span></p>
+          <h2 id="tools-title" class="home-title">Practice every day.</h2>
+          <p class="home-sub">Small trainers I built for my own study, then cleaned up for everyone. All free.</p>
+        </div>
+        <div class="practice-grid">
+          <ul class="dailies" aria-label="New every day">
+            <li style="--tile-color:#4c6cb3"><a class="daily" href="tools/crossword/"><span class="tool-glyph" lang="ja" aria-hidden="true">十</span><span class="daily-t">Daily crossword</span><span class="daily-d">A new puzzle every day, JLPT N5 to N1.</span><span class="tool-status" data-status="crossword" hidden></span></a></li>
+            <li style="--tile-color:#5d8a3a"><a class="daily" href="tools/wordle/"><span class="tool-glyph" lang="ja" aria-hidden="true">語</span><span class="daily-t">Japanese Wordle</span><span class="daily-d">Guess the kana word in eight tries.</span><span class="tool-status" data-status="wordle" hidden></span></a></li>
+          </ul>
+          <ul class="drills" aria-label="Trainers">
+            <li style="--tile-color:#5b5bd6"><a class="drill" href="tools/kana/"><span class="tool-glyph" lang="ja" aria-hidden="true">あ</span><span><b>Kana trainer</b><small>Hiragana and katakana with spaced repetition.</small><span class="tool-status" data-status="kana" hidden></span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a></li>
+            <li style="--tile-color:#42602d"><a class="drill" href="tools/kanji/"><span class="tool-glyph" lang="ja" aria-hidden="true">字</span><span><b>Kanji trainer</b><small>JLPT and Kanken lists, with stroke-order writing.</small><span class="tool-status" data-status="kanji" hidden></span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a></li>
+            <li style="--tile-color:#165e83"><a class="drill" href="tools/nandoku/"><span class="tool-glyph" lang="ja" aria-hidden="true">難</span><span><b>Nandoku trainer</b><small>The hard readings from <span lang="ja">漢字でGO!</span></small><span class="tool-status" data-status="nandoku" hidden></span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a></li>
+            <li style="--tile-color:#e4332b"><a class="drill" href="tools/jis/"><span class="tool-glyph" lang="ja" aria-hidden="true">鍵</span><span><b>JIS Grind</b><small>Kana typing on a physical JIS keyboard.</small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a></li>
+          </ul>
+        </div>
+        <p><a class="text-link" href="tools/">See all tools <span class="arrow" aria-hidden="true">→</span></a></p>
+      </section>
+
+      <section class="watch" aria-labelledby="vids-title">
+        <div class="home-head">
+          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Videos / <span lang="ja">動画</span></span></p>
+          <h2 id="vids-title" class="home-title">Watch and hang out.</h2>
+          <p class="home-sub">New videos go up on <a class="inline-link" href="https://youtube.com/@jareddesu" target="_blank" rel="noopener">YouTube</a>. The <a class="inline-link" href="https://discord.gg/SqeuUd39sJ" target="_blank" rel="noopener">Discord</a> is where viewers share crossword results, ask questions and keep each other accountable.</p>
+        </div>
+        <ul class="vids" id="vids">
                     <li class="vid is-latest" data-id="TUi1RZNP63g">
                         <button class="vid-play" type="button" aria-label="Play: How Did the 2026 JLPT N1 Go?">
                             <img src="https://i.ytimg.com/vi/TUi1RZNP63g/hqdefault.jpg" alt="" loading="lazy" width="480" height="360">
@@ -383,123 +191,69 @@
                         <p class="vid-note">A reading list from Yotsubato! to Hunter x Hunter, sorted by level, and why some “beginner-friendly” shonen really aren’t.</p>
                     </li>
                 </ul>
-                <div class="prose">
-                    <p>New videos go up on <a class="inline-link" href="https://youtube.com/@jareddesu" target="_blank" rel="noopener">YouTube</a>. The <a class="inline-link" href="https://discord.gg/SqeuUd39sJ" target="_blank" rel="noopener">Discord</a> is where viewers share crossword results, ask questions and keep each other accountable.</p>
-                </div>
-            </section>
+      </section>
+    </div>
 
-            <section class="sec">
-                <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Projects / <span lang="ja">制作</span></span></p>
-                <h2 class="sec-title">Also on the workbench.</h2>
-                <div class="prose">
-                    <p>hako, a small wooden box that shows your Anki progress on an LED matrix, ships its first handmade batch in spring 2027.</p>
-                    <a class="home-more" href="projects/">See projects →</a>
-                </div>
-            </section>
-        </div>
-    </main>
+    <section class="bench" aria-labelledby="bench-title">
+      <figure class="bench-photo">
+        <picture>
+          <source type="image/webp" srcset="images/photos/hako-matrix-700.webp 700w, images/photos/hako-matrix-1200.webp 1200w" sizes="(min-width: 900px) 55vw, 100vw">
+          <img src="images/photos/hako-matrix-1200.jpg" width="1200" height="1200" loading="lazy" alt="hako: an LED matrix showing a week-by-week grid of Anki reviews">
+        </picture>
+      </figure>
+      <div class="bench-copy">
+        <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Projects / <span lang="ja">制作</span></span></p>
+        <h2 id="bench-title" class="home-title">Also on the workbench.</h2>
+        <p class="home-sub">hako, a small wooden box that shows your Anki progress on an LED matrix, ships its first handmade batch in spring 2027.</p>
+        <a class="text-link" href="projects/">See projects <span class="arrow" aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
 
-    <footer class="colophon home">
-        <nav class="colophon-links" aria-label="Footer">
-            <ul>
-                <li><a href="about/">About</a></li>
-                <li><a href="projects/">Projects</a></li>
-                <li><a href="tools/">Tools</a></li>
-                <li><a href="guide/">Guide</a></li>
-                <li><a href="sponsorships/">Sponsorships</a></li>
-                <li><a href="contact/">Contact</a></li>
-            </ul>
-            <ul>
-                <li><a href="https://youtube.com/@jareddesu" target="_blank" rel="noopener">YouTube ↗</a></li>
-                <li><a href="https://discord.gg/SqeuUd39sJ" target="_blank" rel="noopener">Discord ↗</a></li>
-                <li><a href="https://hakoshop.com" target="_blank" rel="noopener">hako ↗</a></li>
-            </ul>
-            <ul class="colophon-legal">
-                <li><a href="terms/">Terms</a></li>
-                <li><a href="privacy/">Privacy</a></li>
-                <li><a href="refunds/">Refunds</a></li>
-            </ul>
-        </nav>
-        <div class="colophon-box">
-            <p class="colophon-title" lang="ja">奥付</p>
-            <dl>
-                <div><dt>Site / <span lang="ja">サイト</span></dt><dd>jareddesu.com</dd></div>
-                <div><dt>Author / <span lang="ja">著者</span></dt><dd>Jared P. (<span lang="ja">まだまだ</span>Jared)</dd></div>
-                <div><dt>Published / <span lang="ja">発行</span></dt><dd>© 2026</dd></div>
-            </dl>
-        </div>
-    </footer>
+  <footer class="colophon">
+    <nav class="colophon-links" aria-label="Footer">
+        <ul>
+            <li><a href="about/">About</a></li>
+            <li><a href="projects/">Projects</a></li>
+            <li><a href="tools/">Tools</a></li>
+            <li><a href="guide/">Guide</a></li>
+            <li><a href="sponsorships/">Sponsorships</a></li>
+            <li><a href="contact/">Contact</a></li>
+        </ul>
+        <ul>
+            <li><a href="https://youtube.com/@jareddesu" target="_blank" rel="noopener">YouTube ↗</a></li>
+            <li><a href="https://discord.gg/SqeuUd39sJ" target="_blank" rel="noopener">Discord ↗</a></li>
+            <li><a href="https://hakoshop.com" target="_blank" rel="noopener">hako ↗</a></li>
+        </ul>
+        <ul class="colophon-legal">
+            <li><a href="terms/">Terms</a></li>
+            <li><a href="privacy/">Privacy</a></li>
+            <li><a href="refunds/">Refunds</a></li>
+        </ul>
+    </nav>
+    <div class="colophon-box">
+        <p class="colophon-title" lang="ja">奥付</p>
+        <dl>
+            <div><dt>Site / <span lang="ja">サイト</span></dt><dd>jareddesu.com</dd></div>
+            <div><dt>Author / <span lang="ja">著者</span></dt><dd>Jared P. (<span lang="ja">まだまだ</span>Jared)</dd></div>
+            <div><dt>Published / <span lang="ja">発行</span></dt><dd>© 2026</dd></div>
+        </dl>
+    </div>
+</footer>
 
-    <script>
-        // The toy adds its WebGL canvas and gravity slider to the end of <body>.
-        // Move them into the hero so they stay behind the jellies, not under the footer.
-        function keepToyInHero() {
-            var hero = document.querySelector('.hero');
-            document.querySelectorAll('body > canvas, body > input[type=range], #gravityValue').forEach(function (el) {
-                if (el.parentNode === document.body) hero.insertBefore(el, hero.firstChild);
-            });
-        }
+  <nav class="app-tabs site-tabs" aria-label="Main">
+    <a href="./" aria-current="page"><span lang="ja" aria-hidden="true">家</span>Home</a>
+    <a href="guide/"><span lang="ja" aria-hidden="true">本</span>Guide</a>
+    <a href="tools/"><span lang="ja" aria-hidden="true">具</span>Tools</a>
+    <a href="projects/"><span lang="ja" aria-hidden="true">作</span>Projects</a>
+    <a href="about/"><span lang="ja" aria-hidden="true">人</span>About</a>
+  </nav>
 
-        // Videos: the newest long-form upload goes first. The daily stats job
-        // (scripts/sponsor-stats.mjs) records it in stats.public.json.
-        (function () {
-            var list = document.getElementById('vids');
-            function when(iso) {
-                var d = new Date(iso);
-                if (isNaN(d)) return '';
-                return ' · ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' });
-            }
-            function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML.replace(/"/g, '&quot;'); }
-            function play(li) {
-                var id = li.getAttribute('data-id');
-                var f = document.createElement('iframe');
-                f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0';
-                f.title = li.querySelector('.vid-title').textContent;
-                f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-                f.allowFullscreen = true;
-                li.querySelector('.vid-play').replaceWith(f);
-            }
-            list.addEventListener('click', function (e) {
-                var b = e.target.closest('.vid-play');
-                if (b) play(b.closest('.vid'));
-            });
-            fetch('data/sponsorships/stats.public.json', { cache: 'no-cache' })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (d) {
-                    var v = d && d.latestVideo;
-                    if (!v || !/^[\w-]{11}$/.test(v.id)) return;
-                    var current = list.querySelector('.is-latest');
-                    if (current && current.getAttribute('data-id') === v.id) return;
-                    if (current) current.remove();
-                    var dupe = list.querySelector('[data-id="' + v.id + '"]');
-                    if (dupe) dupe.remove();
-                    var li = document.createElement('li');
-                    li.className = 'vid is-latest';
-                    li.setAttribute('data-id', v.id);
-                    li.innerHTML =
-                        '<button class="vid-play" type="button" aria-label="Play: ' + esc(v.title) + '">' +
-                        '<img src="https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg" alt="" width="480" height="360">' +
-                        '<span class="vid-btn" aria-hidden="true"></span></button>' +
-                        '<a class="vid-title" href="https://www.youtube.com/watch?v=' + v.id + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>' +
-                        '<p class="vid-note">Latest video' + when(v.publishedAt) + '</p>';
-                    list.insertBefore(li, list.firstChild);
-                })
-                .catch(function () {});
-        })();
-
-        // On phones, while a jelly is held, the finger moves the jelly, not the page
-        document.querySelector('.hero').addEventListener('touchmove', function (e) {
-            if (window.draggedJelly) e.preventDefault();
-        }, { passive: false });
-
-        // The toy listens for clicks and touches on the whole page. Keep the ones
-        // below it (reading, scrolling, tapping links) away from the jellies.
-        ['click', 'mousedown', 'touchstart', 'touchmove'].forEach(function (t) {
-            document.querySelectorAll('main.home, footer.home').forEach(function (el) {
-                el.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true });
-            });
-        });
-    </script>
-    <script src="scripts/ink.js?v=2" defer></script>
+  <script src="scripts/site.js?v=5"></script>
+  <script src="scripts/home.js?v=1" defer></script>
+  <script src="scripts/hero.js?v=1" defer></script>
+  <script src="scripts/ink.js?v=2" defer></script>
+  <script type="module" src="scripts/app/hub.js?v=2"></script>
+  <script src="scripts/app/shell.js?v=3" defer></script>
 </body>
 </html>

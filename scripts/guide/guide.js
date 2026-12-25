@@ -85,8 +85,9 @@ if (side) {
   const toggle = h('button', { type: 'button', class: 'g-side-toggle', 'aria-expanded': 'false' }, ringSvg(18), h('span', {}, 'Chapters'));
   document.body.append(toggle);
   const set = (open) => { side.classList.toggle('is-open', open); toggle.setAttribute('aria-expanded', String(open)); };
-  toggle.addEventListener('click', () => set(!side.classList.contains('is-open')));
-  document.addEventListener('click', (e) => { if (side.classList.contains('is-open') && !side.contains(e.target) && !toggle.contains(e.target)) set(false); });
+  const tab = $('[data-chapters]');                                   // the middle tab under a chapter on phones
+  [toggle, tab].forEach((b) => b && b.addEventListener('click', () => { set(!side.classList.contains('is-open')); if (tab) tab.setAttribute('aria-expanded', String(side.classList.contains('is-open'))); }));
+  document.addEventListener('click', (e) => { if (side.classList.contains('is-open') && !side.contains(e.target) && !e.target.closest('.g-side-toggle, [data-chapters]')) set(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
   $$('a', side).forEach((a) => a.addEventListener('click', () => set(false)));
 }
