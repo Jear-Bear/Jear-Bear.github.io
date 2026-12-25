@@ -565,3 +565,5 @@ body.kt-compact .kt-hint { display: none; }
 .kt-backup { flex-basis: 100%; margin: 0; font-size: 0.85rem; color: var(--muted); }
 .kt-backup.is-nudge { color: var(--ink); }
 .kt-backup.is-nudge::before { content: "● "; color: var(--page-color); }
+
+.kt-toast.is-gone { visibility: hidden; transition: none; }

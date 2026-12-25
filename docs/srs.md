@@ -1,0 +1,26 @@
+# Scheduling, stats and XP in the trainers
+
+Shared by the Kana, Kanji and Nandoku trainers.
+
+| File | What it does |
+|---|---|
+| `scripts/fsrs.js` | FSRS-6 with the published default weights, due dates, the review log, today's cleared count. No DOM. |
+| `scripts/kanji/srs.js` | Card model and today's queue for Kanji and Nandoku. FSRS by default, or fixed steps. |
+| `scripts/kana/engine.js` | Kana. FSRS picks the day; inside a session, repeats are spaced by number of cards. |
+| `scripts/study-stats.js` | The stats page: calendar, forecast, true retention, memory strength. |
+| `scripts/study-finish.js` | The end-of-session XP and level-up card, and the "Today" bar. |
+
+**Target retention** (80–95%, default 90) is in each trainer's settings. A change applies as each
+card comes up for review; nothing is rescheduled in bulk.
+
+**Older progress** keeps its due dates. Memory strength starts from the old box (a card waiting 30
+days gets about 30 days), then follows your answers.
+
+**Today's queue** is everything due plus the new-per-day allowance. There are no batches. Every
+answer saves straight away, so leaving is always safe and the rest is still there. Missed cards stay
+in today's queue until you get them right.
+
+**True retention** counts only cards last seen on an earlier day (`global.ret`). The last 4,000
+answers are kept in `store.log`, enough to tune the FSRS weights to a person later.
+
+**XP** is mastery XP plus 2 for each right answer in the queue (1 in practice). It never goes down.

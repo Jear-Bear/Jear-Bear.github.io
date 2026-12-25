@@ -18,9 +18,12 @@ export function defaultStore() {
       newPerDay: 10,
       sessionSize: 20,
       autoAdvance: true,
+      scheduler: 'fsrs',       // 'fsrs' | 'steps'
+      retention: 90,           // FSRS target, percent
     },
     custom: [],        // [{ id, name, chars, words: [[word, reading, meaning]], createdAt }]
     cards: {},         // 'k:学' | 'w:大学' -> { meaning|reading|writing: { box, due, right, wrong, last } }
+    log: [],           // latest answers (scripts/fsrs.js record)
     misses: {},        // key -> recent miss count (trouble spots)
     global: {
       reviewCount: 0, totalCorrect: 0,
@@ -41,6 +44,7 @@ function mergeDefaults(data) {
     global: { ...base.global, ...data.global },
     cards: data.cards || {},
     misses: data.misses || {},
+    log: Array.isArray(data.log) ? data.log : [],
     custom: Array.isArray(data.custom) ? data.custom : [],
   };
 }
@@ -63,7 +67,7 @@ export function save(store, { now = false } = {}) {
   pending = setTimeout(() => { pending = null; write(store); }, 1500);
 }
 
-function trimDays(obj, keep = 120) {
+function trimDays(obj, keep = 400) {
   const days = Object.keys(obj).sort();
   for (const d of days.slice(0, Math.max(0, days.length - keep))) delete obj[d];
 }
@@ -72,6 +76,7 @@ function write(store) {
   store.global.sessionDates = store.global.sessionDates.slice(-400);
   trimDays(store.global.dailyCounts);
   trimDays(store.global.newByDay);
+  if (store.global.ret) trimDays(store.global.ret);
   try {
     localStorage.setItem(KEY, JSON.stringify(store));
   } catch (e) {

@@ -1,6 +1,6 @@
 // hub.js — the line under each tool that says what's waiting today. It only
 // reads the progress each tool already saves in this browser; it never writes.
-import { dueQueue } from '../kana/engine.js?v=12';
+import { dueQueue } from '../kana/engine.js?v=13';
 
 const read = (k) => { try { return JSON.parse(localStorage.getItem(`jareddesu.${k}.v1`) || 'null'); } catch { return null; } };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -10,7 +10,7 @@ function kana() {
   if (!s || !s.global || !s.global.reviewCount) return null;
   const store = { overrides: { unlockedStages: [] }, confusions: {}, ...s };
   const { due, fresh } = dueQueue(store, s.settings?.newPerDay ?? 15);
-  if (due.length) return [`${due.length} to review`, 'due'];
+  if (due.length) return [`${due.length + fresh.length} left today`, 'due'];
   return fresh.length ? [`${fresh.length} new kana ready`, 'due'] : ['Caught up', 'done'];
 }
 function cards(name) {
@@ -18,7 +18,9 @@ function cards(name) {
   if (!s || !s.global || !s.global.reviewCount) return null;
   const now = Date.now();
   const due = Object.values(s.cards || {}).some((c) => Object.values(c || {}).some((x) => x && typeof x === 'object' && x.due && x.due <= now));
-  return due ? ['Reviews due', 'due'] : ['Caught up', 'done'];
+  if (due) return ['Reviews due', 'due'];
+  const fresh = (s.settings?.newPerDay ?? 10) - (s.global.newByDay?.[today()] || 0);
+  return fresh > 0 ? ['New cards ready', 'due'] : ['Caught up', 'done'];
 }
 function puzzle(list, isDone, isStarted) {
   if (list.some(isDone)) return ['Played today', 'done'];

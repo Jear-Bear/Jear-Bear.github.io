@@ -4,8 +4,15 @@
 //   meaning  — meaning multiple choice, and meaning → kanji
 //   reading  — reading multiple choice, and typed reading
 //   writing  — handwriting
-// Boxes 1–9 map to growing intervals. Right: up a box. Hard: same box,
-// shorter wait. Wrong: back to box 1 (seen again this session / in 10 min).
+// Two schedulers, chosen in the settings:
+//   fsrs  — the default. Waits come from each card's own memory strength and
+//           your target retention (scripts/fsrs.js).
+//   steps — boxes 1–9 with fixed, growing waits. Right: up a box. Hard: same
+//           box, shorter wait. Wrong: back to box 1.
+// Memory strength is tracked in both, so switching loses nothing. `box` is
+// kept in both too: it drives mastery, XP and the time-left estimates.
+
+import * as F from '../fsrs.js?v=1';
 
 const MIN = 60000;
 const DAY = 86400000;
@@ -36,30 +43,58 @@ export function isNew(store, key) {
   return !c || !['meaning', 'reading', 'writing'].some((s) => c[s]);
 }
 
+const boxFor = (days) => { let b = 1; while (b < MAX_BOX && INTERVALS[b + 1] <= days * DAY) b++; return b; };
+
+// Memory strength of a skill. Cards from before FSRS start from their box:
+// a card waiting 30 days has about 30 days of strength.
+export function memory(s) {
+  if (!s || !s.box) return null;
+  if (s.s) return { s: s.s, d: s.d };
+  const tries = s.right + s.wrong;
+  return { s: Math.max(0.4, INTERVALS[s.box] / DAY), d: Math.min(9, Math.max(2, 5 + 8 * ((tries ? s.wrong / tries : 0) - 0.1))) };
+}
+
 // result: 'good' | 'hard' | 'again'
 export function grade(store, key, skill, result, now = Date.now()) {
   const card = (store.cards[key] = store.cards[key] || {});
+  const g = store.global;
+  const d = today(now);
+  if (!card[skill] && card.added && (card.placed || today(card.added) !== d)) {      // an older item starting a new question type
+    g.skillDay = { day: d, n: (g.skillDay && g.skillDay.day === d ? g.skillDay.n : 0) + 1 };
+  }
   const s = (card[skill] = card[skill] || { box: 0, due: 0, right: 0, wrong: 0, last: 0 });
-  if (result === 'good') {
-    s.box = Math.min(MAX_BOX, s.box + 1);
-    s.due = now + INTERVALS[s.box];
-    s.right++;
-  } else if (result === 'hard') {
-    s.box = Math.max(1, s.box);
-    s.due = now + Math.max(10 * MIN, INTERVALS[s.box] / 2);
-    s.right++;
-  } else {
-    s.box = 1;
+  const fsrs = store.settings.scheduler !== 'steps';
+  const rating = result === 'good' ? F.GOOD : result === 'hard' ? F.HARD : F.AGAIN;
+  const days = s.last ? F.daysBetween(s.last, now) : null;
+  const mem = F.next(memory(s), days || 0, rating);
+  s.s = Math.round(mem.s * 1000) / 1000;
+  s.d = Math.round(mem.d * 1000) / 1000;
+
+  if (result === 'again') {
+    s.box = fsrs ? Math.min(s.box || 1, boxFor(s.s)) : 1;
     s.due = now + INTERVALS[1];
+    s.lapse = 1;                       // still to be got right today
     s.wrong++;
     store.misses[key] = (store.misses[key] || 0) + 1;
+  } else {
+    if (fsrs) {
+      s.box = boxFor(s.s);
+      s.due = F.dueAt(s.s, F.target(store.settings), now);
+    } else if (result === 'good') {
+      s.box = Math.min(MAX_BOX, s.box + 1);
+      s.due = now + INTERVALS[s.box];
+    } else {
+      s.box = Math.max(1, s.box);
+      s.due = now + Math.max(10 * MIN, INTERVALS[s.box] / 2);
+    }
+    delete s.lapse;
+    s.right++;
   }
   s.last = now;
+  F.record(store, key, skill[0], rating, days, now);
 
-  const g = store.global;
   g.reviewCount++;
   if (result !== 'again') g.totalCorrect++;
-  const d = today(now);
   g.dailyCounts[d] = (g.dailyCounts[d] || 0) + 1;
 }
 
@@ -86,47 +121,61 @@ export function mastery(store, key, skills) {
   return 1;
 }
 
+// Missed cards wait 10 minutes, but stay in today's queue the whole time
+const isDue = (s, now) => s.due <= now || (s.lapse && s.due <= now + 15 * MIN);
+
 export function dueCount(store, keys, skills, now = Date.now()) {
   let n = 0;
   for (const key of keys) {
     const c = store.cards[key];
     if (!c) continue;
-    for (const s of skills) if (c[s] && c[s].due <= now) n++;
+    for (const s of skills) if (c[s] && isDue(c[s], now)) n++;
   }
   return n;
 }
 
-// Smart review: everything due (oldest first), then new items up to today's
-// allowance. Returns [{ key, skill, isNew }], at most `size` questions.
-export function smartQueue(store, keys, skills, { size, newAllowance, newKeys }, now = Date.now()) {
-  const due = [];
+// Everything left to do today, as questions: { due, fresh, size }.
+// can(key, skill) skips questions that can't be asked (no stroke data).
+const EXTRA_SKILLS = 20;    // a question type you turn on later is phased in, this many cards a day
+export function plan(store, keys, skills, { newAllowance = 0, newKeys = [], can = () => true } = {}, now = Date.now()) {
+  const due = [], late = [];
+  const d = today(now);
+  let extra = EXTRA_SKILLS - (store.global.skillDay && store.global.skillDay.day === d ? store.global.skillDay.n : 0);
   for (const key of keys) {
-    const c = store.cards[key];
-    if (!c) continue;
-    for (const s of skills) if (c[s] && c[s].due <= now) due.push({ key, skill: s, due: c[s].due });
-  }
-  due.sort((a, b) => a.due - b.due);
-  const out = due.slice(0, size).map(({ key, skill }) => ({ key, skill, isNew: false }));
-  let room = size - out.length;
-  // Skills the learner already knows for an item but hasn't started (e.g.
-  // writing turned on later) count as new questions, not new items
-  for (const key of keys) {
-    if (room <= 0) break;
     const c = store.cards[key];
     if (!c || isNew(store, key)) continue;
+    const started = c.added && !c.placed && today(c.added) === d;
     for (const s of skills) {
-      if (room > 0 && !c[s]) { out.push({ key, skill: s, isNew: false }); room--; }
+      if (!can(key, s)) continue;
+      if (c[s]) { if (isDue(c[s], now)) due.push({ key, skill: s, isNew: false, due: c[s].due }); }
+      else if (started || extra-- > 0) late.push({ key, skill: s, isNew: false });
     }
   }
-  for (const key of newKeys.slice(0, Math.max(0, newAllowance))) {
-    if (room <= 0) break;
-    for (const s of skills) {
-      if (room <= 0) break;
-      out.push({ key, skill: s, isNew: true });
-      room--;
-    }
+  due.sort((a, b) => a.due - b.due);
+  const fresh = newKeys.slice(0, Math.max(0, newAllowance)).filter((k) => skills.some((s) => can(k, s)));
+  const freshQs = [];
+  // New items arrive a few at a time: meet four, then their other questions
+  for (let i = 0; i < fresh.length; i += 4) {
+    const group = fresh.slice(i, i + 4);
+    for (const s of skills) for (const key of group) if (can(key, s)) freshQs.push({ key, skill: s, isNew: true });
   }
-  return interleave(out);
+  return { due: [...due, ...late], fresh: freshQs, newItems: fresh.length, size: due.length + late.length + freshQs.length };
+}
+
+// Smart review: the whole of today's queue, new items spread through the
+// reviews. Leave whenever: every answer is saved, and the rest is still here.
+export function smartQueue(store, keys, skills, opts, now = Date.now()) {
+  const { due, fresh } = plan(store, keys, skills, opts, now);
+  const old = interleave(due);
+  if (!old.length || !fresh.length) return [...old, ...fresh];
+  const out = [];
+  const every = (old.length + fresh.length) / fresh.length;
+  let f = 0;
+  for (let i = 0; out.length < old.length + fresh.length; i++) {
+    if (f < fresh.length && (out.length >= Math.floor((f + 0.5) * every) || i - f >= old.length)) out.push(fresh[f++]);
+    else out.push(old[i - f]);
+  }
+  return out;
 }
 
 // Practice: extra study that doesn't wait for due dates. Weakest first,

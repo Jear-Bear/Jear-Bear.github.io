@@ -7,13 +7,16 @@
 // =====================================================================
 
 import * as D from './data.js?v=2';
-import * as S from './storage.js?v=3';
-import * as R from './srs.js?v=1';
+import * as S from './storage.js?v=4';
+import * as R from './srs.js?v=2';
 import { toHiragana, finalize } from './romaji.js?v=1';
 import { WritingPad, strokeAnimation, gradeWriting } from './writing.js?v=2';
 import { parseFile, parseText } from './importer.js?v=1';
 import { requestPersistence, backupStatus, describeBackup, storageWorks, readFileText } from '../study-backup.js';
-import * as P from '../study-progress.js?v=2';
+import * as P from '../study-progress.js?v=3';
+import * as F from '../fsrs.js?v=1';
+import { finish as finishCard, dayBar, markSessionEnd } from '../study-finish.js?v=1';
+import { renderStats as drawStats, retentionNote, cleanRetention } from '../study-stats.js?v=1';
 import * as L from '../study-placement.js?v=1';
 
 const $ = (id) => document.getElementById(id);
@@ -155,6 +158,7 @@ function renderOptions() {
   $('opt-new').value = settings.newPerDay;
   $('opt-size').value = String(settings.sessionSize);
   $('opt-auto').checked = settings.autoAdvance;
+  renderSchedule();
   $('opt-writing-level').hidden = !settings.questions.writing;
   $('stroke-check-note').textContent = {
     lenient: 'Rough shapes pass. Wrong direction or order is pointed out but still counts.',
@@ -168,6 +172,26 @@ function renderOptions() {
   }[settings.writingLevel];
 }
 
+// Every started question: how strong the memory is and when it's due
+const memories = () => Object.entries(store.cards).flatMap(([k, c]) => (c ? ['meaning', 'reading', 'writing'] : [])
+  .filter((s) => c[s] && c[s].box).map((s) => ({ s: R.memory(c[s]).s, due: c[s].due })));
+
+function renderSchedule() {
+  const fsrs = settings.scheduler !== 'steps';
+  $('ret-row').hidden = !fsrs;
+  $('opt-ret').value = $('opt-ret-range').value = settings.retention;
+  $('sched-note').textContent = fsrs
+    ? `Adapts to you: each card comes back just before you’d forget it, like Anki’s FSRS. ${retentionNote(settings.retention, memories(), 'kanji')} A change applies as each one comes up.`
+    : 'The same waits for every card: 10 minutes, then 1, 3, 7, 14, 30, 60, 120 and 240 days. A miss starts over.';
+}
+function setRetention(v) {
+  settings.retention = cleanRetention(v);
+  S.save(store);
+  renderSchedule();
+}
+$('opt-ret-range').addEventListener('input', (e) => setRetention(e.target.value));
+$('opt-ret').addEventListener('change', (e) => { setRetention(e.target.value); });
+
 function renderDashboard() {
   renderContinue();
   renderSummary();
@@ -175,6 +199,7 @@ function renderDashboard() {
   renderGrid();
   renderTrouble();
   renderStats();
+  renderSchedule();
   renderBackup();
 }
 
@@ -198,20 +223,34 @@ function renderContinue() {
     sub.textContent = '';
     return;
   }
+  const q = todayPlan();
+  const done = F.clearedToday(store.global);
+  const words = settings.itemType === 'words';
+  const left = q.size;
+  line.textContent = left ? `${fmt.format(left)} ${done ? 'left ' : ''}in today’s queue.` : done ? 'Queue clear for today.' : 'All caught up.';
+  const mins = Math.max(1, Math.round(left * (settings.questions.writing ? 0.2 : 0.12)));
+  sub.textContent = left
+    ? `${[q.due.length ? `${fmt.format(q.due.length)} to review` : '', q.newItems ? `${q.newItems} new ${words ? 'word' : 'kanji'}${words && q.newItems !== 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}. About ${mins} min, and you can stop anytime.`
+    : 'Come back tomorrow, or do some extra practice.';
+  $('btn-start').textContent = done && left ? 'Continue' : 'Start review';
+  $('btn-start').disabled = !left;
+  dayBar($('today-bar'), { done, left });
+}
+
+// What's left today. New words are only looked up when a session starts, so
+// until then the queue counts your daily allowance of them.
+const canAsk = (key, skill) => skill !== 'writing' || key.startsWith('w:') || D.info(key.slice(2)).hasStrokes;
+const newAllowance = () => Math.max(0, settings.newPerDay - R.newToday(store));
+function todayPlan() {
   const sk = skills();
-  const allowance = Math.max(0, settings.newPerDay - R.newToday(store));
   if (settings.itemType === 'words') {
-    const due = R.dueCount(store, wordKeysInSelection(), sk);
-    line.textContent = due ? `${due} word review${due === 1 ? '' : 's'} due.` : 'No word reviews due.';
-    sub.textContent = `Up to ${allowance} new words today, taken from your selected kanji.`;
-    return;
+    return R.plan(store, wordKeysInSelection(), sk, { newAllowance: newAllowance(), newKeys: Array.from({ length: newAllowance() }, (_, i) => `w:?${i}`) });
   }
   const keys = selChars.map(kKey);
-  const due = R.dueCount(store, keys, sk);
-  const fresh = Math.min(allowance, keys.filter((k) => R.isNew(store, k)).length);
-  line.textContent = due ? `${due} review${due === 1 ? '' : 's'} due.` : (fresh ? 'Ready for new kanji.' : 'All caught up.');
-  sub.textContent = `${fresh} new kanji ready today · ${fmt.format(selChars.length)} in your selection.`;
+  return R.plan(store, keys, sk, { newAllowance: newAllowance(), newKeys: keys.filter((k) => R.isNew(store, k)), can: canAsk });
 }
+
+const xpNow = () => P.totalXp(store.global, P.tally(Object.keys(store.cards).filter((k) => k.startsWith('k:')).map((k) => R.mastery(store, k, skills()))).xp);
 
 // Per-list XP bars and time left. JLPT, Jōyō and Jinmeiyō always show;
 // Kanken levels when selected; Jinmeiyō and your own lists once selected or started.
@@ -260,12 +299,11 @@ function renderLevels() {
   more.hidden = shown.length === rows.length;
   more.textContent = levelsExpanded ? 'Show fewer lists' : `Show all ${rows.length} lists`;
 
-  const all = Object.keys(store.cards).filter((k) => k.startsWith('k:')).map((k) => R.mastery(store, k, sk));
-  const xp = P.tally(all).xp;
+  const xp = xpNow();
   const { today, levelUp } = P.trackXp('kanji', xp);
   $('rank-card').replaceChildren(P.rankCard({ xp, today, title: 'Kanji rank' }));
   if (levelUp) toast(`Level up! Kanji rank ${levelUp}.`);
-  $('pace-note').textContent = `${P.paceText(p, 'kanji')} Mastered means every question type you study is 60+ days out.`;
+  $('pace-note').textContent = `${P.paceText(p, 'kanji')} Mastered means you’d remember it for two months or more, in every question type you study.`;
 }
 
 // ---------------------------------------------------------------- find my level
@@ -357,17 +395,17 @@ function renderStats() {
   const words = Object.keys(store.cards).filter((k) => k.startsWith('w:'));
   const mastered = started.filter((k) => R.mastery(store, k, ['meaning', 'reading']) === 4).length;
   const mins = Math.round(g.studyTimeMs / 60000);
-  const stats = [
-    [fmt.format(g.reviewCount), 'reviews'],
-    [fmt.format(g.dailyCounts[R.today()] || 0), 'today'],
-    [g.reviewCount ? `${Math.round((g.totalCorrect / g.reviewCount) * 100)}%` : '—', 'accuracy'],
-    [fmt.format(started.length), 'kanji started'],
-    [fmt.format(mastered), 'kanji mastered'],
-    [fmt.format(words.length), 'words started'],
-    [`${streakDays()}d`, 'day streak'],
-    [mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`, 'study time'],
-  ];
-  $('stats').replaceChildren(...stats.map(([v, l]) => h('div', { class: 'kj-stat' }, h('p', { class: 'kj-stat-v' }, v), h('p', { class: 'kj-stat-l' }, l))));
+  drawStats($('stats'), {
+    global: g, items: memories(), noun: 'kanji and words', unit: 'question',
+    goal: settings.scheduler === 'steps' ? 0 : settings.retention,
+    head: [
+      [`${streakDays()}d`, 'day streak'],
+      [fmt.format(g.dailyCounts[R.today()] || 0), 'answers today'],
+      [fmt.format(mastered), 'kanji mastered'],
+      [mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`, 'study time'],
+    ],
+    totals: `${fmt.format(g.reviewCount)} answers in all${g.reviewCount ? `, ${Math.round((g.totalCorrect / g.reviewCount) * 100)}% right` : ''}. ${fmt.format(started.length)} kanji and ${fmt.format(words.length)} words started.`,
+  });
 }
 
 function renderBackup() {
@@ -471,6 +509,7 @@ async function newWordCandidates(limit) {
 
 // ---------------------------------------------------------------- session
 let session = null;
+const AHEAD = 24;            // cards to download ahead
 
 async function startSession(mode, keysOverride) {
   if (!selChars.length && !keysOverride) { toast('Pick a list to study first.'); return; }
@@ -479,20 +518,19 @@ async function startSession(mode, keysOverride) {
   if (keysOverride) {
     queue = R.practiceQueue(store, keysOverride, sk, Math.max(settings.sessionSize, keysOverride.length));
   } else if (settings.itemType === 'words') {
-    const allowance = Math.max(0, settings.newPerDay - R.newToday(store));
+    const allowance = newAllowance();
     const known = wordKeysInSelection();
     const fresh = mode === 'smart' ? await newWordCandidates(allowance) : [];
     if (mode === 'smart') {
-      queue = R.smartQueue(store, known, sk, { size: settings.sessionSize, newAllowance: allowance, newKeys: fresh });
+      queue = R.smartQueue(store, known, sk, { newAllowance: allowance, newKeys: fresh });
     } else {
       const pool = known.length >= 8 ? known : [...known, ...(await newWordCandidates(20))];
       queue = R.practiceQueue(store, pool, sk, settings.sessionSize);
     }
   } else {
     const keys = selChars.map(kKey);
-    const allowance = Math.max(0, settings.newPerDay - R.newToday(store));
     queue = mode === 'smart'
-      ? R.smartQueue(store, keys, sk, { size: settings.sessionSize, newAllowance: allowance, newKeys: keys.filter((k) => R.isNew(store, k)) })
+      ? R.smartQueue(store, keys, sk, { newAllowance: newAllowance(), newKeys: keys.filter((k) => R.isNew(store, k)), can: canAsk })
       : R.practiceQueue(store, keys, sk, settings.sessionSize);
   }
   // Writing needs stroke data
@@ -504,12 +542,13 @@ async function startSession(mode, keysOverride) {
   // Download every card's stroke/word file in the background, in order.
   // Cards never wait on it: the kanji, meaning and readings come from the
   // index, and strokes/words fill in when they arrive.
-  D.prefetch(queue.flatMap((q) => charsFor(q.key)));
+  D.prefetch(queue.slice(0, AHEAD).flatMap((q) => charsFor(q.key)));
 
   session = {
     mode, queue, i: 0, right: 0, wrong: 0, answered: 0,
     introduced: new Set(), retries: new Map(), missed: new Set(),
     startedAt: Date.now(), keysOverride,
+    smart: mode === 'smart' && !keysOverride, base: F.clearedToday(store.global), xp: xpNow(), earned: store.global.earned || 0,
   };
   $('hud-mode').textContent = keysOverride ? 'Drill' : (mode === 'smart' ? 'Review' : 'Practice');
   show('view-review');
@@ -518,9 +557,10 @@ async function startSession(mode, keysOverride) {
 
 function updateHud() {
   const s = session;
-  $('hud-count').textContent = `${Math.min(s.i + 1, s.queue.length)} / ${s.queue.length}`;
+  $('hud-count').textContent = `${fmt.format(s.queue.length - s.i)} left`;
   $('hud-acc').textContent = s.answered ? `${Math.round((s.right / s.answered) * 100)}%` : '— %';
-  $('session-bar').style.width = `${(s.i / s.queue.length) * 100}%`;
+  const base = s.smart ? s.base : 0;     // carries on from earlier today
+  $('session-bar').style.width = `${((base + s.i) / (base + s.queue.length)) * 100}%`;
 }
 
 let pad = null;
@@ -543,6 +583,7 @@ async function next() {
   if (s.i >= s.queue.length) { finish(); return; }
   updateHud();
   clearCard();
+  if (s.i && s.i % 8 === 0) D.prefetch(s.queue.slice(s.i, s.i + AHEAD).flatMap((x) => charsFor(x.key)));
   const q = s.queue[s.i];
   if (q.isNew && !s.introduced.has(q.key)) { await showIntro(q); return; }
   await ask(q);
@@ -903,6 +944,8 @@ function settle(result, extra = {}) {
     }
   } else {
     s.right++;
+    P.earn(store.global, s.smart ? 2 : 1);
+    if (s.smart) F.clearOne(store.global);
     if (store.misses[q.key] && result === 'good') store.misses[q.key] = Math.max(0, store.misses[q.key] - 1);
   }
   S.save(store);
@@ -961,6 +1004,9 @@ function advance() {
 
 function finish() {
   const s = session;
+  if (!s || s.finished) return;
+  s.finished = true;
+  if (current) clearTimeout(current.autoTimer);
   const ms = Date.now() - s.startedAt;
   store.global.studyTimeMs += Math.min(ms, 2 * 3600000);
   const d = R.today();
@@ -969,26 +1015,33 @@ function finish() {
   if (!persisted) requestPersistence().then((p) => { persisted = p; renderBackup(); });
 
   const acc = s.answered ? Math.round((s.right / s.answered) * 100) : 0;
-  $('summary-title').textContent = acc >= 90 ? 'Excellent.' : acc >= 70 ? 'Nice work.' : 'Good practice.';
+  const left = s.smart ? Math.max(0, s.queue.length - s.i - (current && current.answered ? 1 : 0)) : 0;
+  s.left = left;
+  $('summary-title').textContent = left ? 'Saved your place.' : s.smart ? 'Queue clear.' : acc >= 90 ? 'Excellent.' : acc >= 70 ? 'Nice work.' : 'Good practice.';
+  const xp = xpNow();
+  const earned = (store.global.earned || 0) - s.earned;
+  P.trackXp('kanji', xp);
+  const card = finishCard({ from: s.xp, to: xp, title: 'Kanji rank', parts: [['Right answers', earned], ['Kanji that moved up', xp - s.xp - earned]] });
   const body = $('summary-body');
-  body.replaceChildren(
-    h('div', { class: 'kj-summary-stats' },
-      h('div', null, h('p', { class: 'kj-stat-v' }, String(s.answered)), h('p', { class: 'kj-stat-l' }, 'answered')),
-      h('div', null, h('p', { class: 'kj-stat-v' }, `${acc}%`), h('p', { class: 'kj-stat-l' }, 'right')),
-      h('div', null, h('p', { class: 'kj-stat-v' }, String(s.introduced.size)), h('p', { class: 'kj-stat-l' }, 'new'))),
-    s.missed.size ? h('div', null, h('p', { class: 'kj-help' }, 'Missed this time:'),
-      h('div', { class: 'kj-trouble' }, [...s.missed].map((k) => h('span', { class: 'kj-trouble-item', lang: 'ja' }, k.slice(2))))) : null);
+  body.replaceChildren(card.el,
+    h('p', { class: 'kj-help' }, `${s.answered} answered, ${acc}% right${s.introduced.size ? `, ${s.introduced.size} new` : ''}.${left ? ` ${fmt.format(left)} left whenever you’re ready.` : ''}`),
+    ...(s.missed.size ? [h('div', null, h('p', { class: 'kj-help' }, 'Missed this time:'),
+      h('div', { class: 'kj-trouble' }, [...s.missed].slice(0, 24).map((k) => h('span', { class: 'kj-trouble-item', lang: 'ja' }, k.slice(2)))))] : []));
+  $('summary-again').textContent = left ? 'Keep going' : 'Extra practice';
+  S.save(store);
+  card.play();
   $('summary-overlay').hidden = false;
-  $('summary-again').focus();
+  $('summary-done').focus({ preventScroll: true });
 }
 
 function endSession() {
-  if (session && session.answered) {
+  if (session && session.answered && !session.finished) {
     store.global.studyTimeMs += Math.min(Date.now() - session.startedAt, 2 * 3600000);
     const d = R.today();
     if (store.global.sessionDates[store.global.sessionDates.length - 1] !== d) store.global.sessionDates.push(d);
   }
   S.save(store, { now: true });
+  if (session) markSessionEnd();
   session = null;
   current = null;
   $('summary-overlay').hidden = true;
@@ -999,11 +1052,11 @@ function endSession() {
 $('btn-end').addEventListener('click', () => (session && session.answered ? finish() : endSession()));
 $('summary-done').addEventListener('click', endSession);
 $('summary-again').addEventListener('click', () => {
-  const mode = session ? session.mode : 'smart';
   const keys = session && session.keysOverride;
+  const mode = session && session.smart && session.left ? 'smart' : 'practice';
   $('summary-overlay').hidden = true;
   session = null;
-  startSession(mode, keys);
+  startSession(mode, keys).then(() => { if (!session) endSession(); });
 });
 $('btn-start').addEventListener('click', () => startSession('smart'));
 $('btn-practice').addEventListener('click', () => startSession('practice'));

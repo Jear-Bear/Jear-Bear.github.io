@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="../../data/nandoku/fonts/fonts.css?v=3">
   <link rel="stylesheet" href="../../styles/kanji.css?v=5">
   <link rel="stylesheet" href="../../styles/nandoku.css?v=3">
-  <link rel="stylesheet" href="../../styles/study-progress.css?v=2">
+  <link rel="stylesheet" href="../../styles/study-progress.css?v=3">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
   <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
@@ -103,6 +103,7 @@
             <p class="kj-continue-line" id="continue-line">Loading words…</p>
             <p class="kj-continue-sub" id="continue-sub"></p>
           </div>
+          <div class="sd" id="today-bar" hidden></div>
           <div class="kj-continue-actions">
             <button class="btn btn-primary" id="btn-start" disabled>Start review</button>
             <button class="btn-link" id="btn-challenge" disabled>Challenge run <span class="arrow">→</span></button>
@@ -142,11 +143,24 @@
               </div>
               <p class="kj-opt-note">Challenge run: type readings against the clock. Three misses and it's over.</p>
             </div>
+            <div class="kj-opt">
+              <p class="kj-opt-label" id="lbl-sch">Scheduling</p>
+              <div class="kj-seg" role="radiogroup" aria-labelledby="lbl-sch" data-setting="scheduler">
+                <button role="radio" data-value="fsrs">FSRS</button>
+                <button role="radio" data-value="steps">Fixed steps</button>
+              </div>
+              <div class="sr" id="ret-row">
+                <label class="sr-label" for="opt-ret-range">Target retention</label>
+                <input type="range" id="opt-ret-range" min="80" max="95" step="1">
+                <label class="sr-num"><input type="number" id="opt-ret" class="kj-num" min="80" max="95" step="1" inputmode="numeric" aria-label="Target retention, percent">%</label>
+              </div>
+              <p class="kj-opt-note" id="sched-note" aria-live="polite"></p>
+            </div>
             <div class="kj-opt kj-opt-row">
               <label class="kj-num-label">New per day
                 <input type="number" id="opt-new" class="kj-num" min="0" max="200" step="1" inputmode="numeric">
               </label>
-              <label class="kj-num-label">Questions per session
+              <label class="kj-num-label">Extra practice length
                 <select id="opt-size" class="kj-select">
                   <option value="10">10</option><option value="20">20</option>
                   <option value="30">30</option><option value="50">50</option>
@@ -159,7 +173,14 @@
 
         <!-- Progress -->
         <section data-pane="progress" class="sec kj-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Progress / <span lang="ja"><ruby>進<rt>すす</rt></ruby>み<ruby>具合<rt>ぐあい</rt></ruby></span></span></p>
+          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
+          <h2 class="sec-title">How it’s going.</h2>
+          <div id="rank-card"></div>
+          <div id="stats"></div>
+        </section>
+
+        <section data-pane="progress" class="sec kj-section">
+          <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Progress / <span lang="ja"><ruby>進<rt>すす</rt></ruby>み<ruby>具合<rt>ぐあい</rt></ruby></span></span></p>
           <h2 class="sec-title">Level by level.</h2>
           <p class="kj-legend" aria-hidden="true">
             <span class="kj-cell-demo m1"></span> learning
@@ -167,22 +188,15 @@
             <span class="kj-cell-demo m3"></span> strong
             <span class="kj-cell-demo m4"></span> mastered
           </p>
-          <div id="rank-card"></div>
           <p class="sp-place-cta">Played Kanji de Go before? <button class="btn-link" id="btn-place">Find my level <span class="arrow">→</span></button></p>
           <div id="level-progress" class="sp-levels"></div>
           <p class="sp-pace" id="pace-note"></p>
         </section>
 
         <section data-pane="progress" class="sec kj-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Trouble spots / <span lang="ja"><ruby>苦手<rt>にがて</rt></ruby></span></span></p>
+          <p class="sec-mark"><span class="sec-num" lang="ja">五</span><span class="sec-label">Trouble spots / <span lang="ja"><ruby>苦手<rt>にがて</rt></ruby></span></span></p>
           <h2 class="sec-title">What you miss most.</h2>
           <div id="trouble"></div>
-        </section>
-
-        <section data-pane="progress" class="sec kj-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">五</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
-          <h2 class="sec-title">The numbers.</h2>
-          <div class="kj-stats" id="stats"></div>
         </section>
 
         <section data-pane="settings" class="sec kj-section" id="data">
@@ -224,7 +238,7 @@
       <!-- ===================== REVIEW ===================== -->
       <section id="view-review" hidden>
         <div class="kj-hud">
-          <button class="btn-link kj-hud-back" id="btn-end">← End</button>
+          <button class="btn-link kj-hud-back" id="btn-end">← Save and close</button>
           <div class="kj-hud-stats">
             <span id="hud-mode" class="kj-hud-mode"></span>
             <span id="hud-lives" class="nd-lives" hidden></span>
@@ -306,7 +320,7 @@
   </footer>
 
   <script src="../../scripts/site.js?v=4"></script>
-  <script type="module" src="../../scripts/nandoku/app.js?v=7"></script>
+  <script type="module" src="../../scripts/nandoku/app.js?v=8"></script>
   <nav class="app-tabs" aria-label="Trainer">
     <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>

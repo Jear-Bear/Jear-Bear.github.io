@@ -8,11 +8,14 @@
 // =====================================================================
 
 import * as D from './data.js?v=4';
-import * as S from './storage.js?v=1';
-import * as R from '../kanji/srs.js?v=1';
+import * as S from './storage.js?v=2';
+import * as R from '../kanji/srs.js?v=2';
 import { toHiragana, finalize } from '../kanji/romaji.js?v=1';
 import { requestPersistence, backupStatus, describeBackup, storageWorks, readFileText } from '../study-backup.js';
-import * as P from '../study-progress.js?v=2';
+import * as P from '../study-progress.js?v=3';
+import * as F from '../fsrs.js?v=1';
+import { finish as finishCard, dayBar, markSessionEnd } from '../study-finish.js?v=1';
+import { renderStats as drawStats, retentionNote, cleanRetention } from '../study-stats.js?v=1';
 import * as L from '../study-placement.js?v=1';
 
 const $ = (id) => document.getElementById(id);
@@ -157,7 +160,28 @@ function renderOptions() {
   $('opt-new').value = settings.newPerDay;
   $('opt-size').value = String(settings.sessionSize);
   $('opt-auto').checked = settings.autoAdvance;
+  renderSchedule();
 }
+
+// Every started question: how strong the memory is and when it's due
+const memories = () => Object.entries(store.cards).flatMap(([k, c]) => (D.get(k) ? ['meaning', 'reading', 'writing'] : [])
+  .filter((s) => c[s] && c[s].box).map((s) => ({ s: R.memory(c[s]).s, due: c[s].due })));
+
+function renderSchedule() {
+  const fsrs = settings.scheduler !== 'steps';
+  $('ret-row').hidden = !fsrs;
+  $('opt-ret').value = $('opt-ret-range').value = settings.retention;
+  $('sched-note').textContent = fsrs
+    ? `Adapts to you: each card comes back just before you’d forget it, like Anki’s FSRS. ${retentionNote(settings.retention, memories(), 'words')} A change applies as each one comes up.`
+    : 'The same waits for every card: 10 minutes, then 1, 3, 7, 14, 30, 60, 120 and 240 days. A miss starts over.';
+}
+function setRetention(v) {
+  settings.retention = cleanRetention(v);
+  S.save(store);
+  renderSchedule();
+}
+$('opt-ret-range').addEventListener('input', (e) => setRetention(e.target.value));
+$('opt-ret').addEventListener('change', (e) => { setRetention(e.target.value); });
 
 function renderDashboard() {
   renderSummary();
@@ -165,6 +189,7 @@ function renderDashboard() {
   renderProgress();
   renderTrouble();
   renderStats();
+  renderSchedule();
   renderBackup();
 }
 
@@ -178,20 +203,21 @@ function newAllowance() {
 }
 
 function renderContinue() {
-  const sk = skills();
-  const due = R.dueCount(store, selIds, sk);
-  const unstarted = selIds.filter((id) => R.isNew(store, id)).length;
-  const fresh = Math.min(newAllowance(), unstarted);
+  const unstarted = selIds.filter((id) => R.isNew(store, id));
+  const q = R.plan(store, selIds, skills(), { newAllowance: newAllowance(), newKeys: unstarted });
+  const left = q.size, done = F.clearedToday(store.global);
   const line = $('continue-line');
   const sub = $('continue-sub');
-  if (due || fresh) {
-    line.textContent = [due ? `${fmt.format(due)} review${due === 1 ? '' : 's'} due` : '', fresh ? `${fresh} new word${fresh === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
-    sub.textContent = `About ${Math.max(1, Math.round(Math.min(settings.sessionSize, due + fresh * sk.length) * 0.2))} min. ${settings.levels.map(D.levelName).join(', ')}.`;
+  if (left) {
+    line.textContent = `${fmt.format(left)} ${done ? 'left ' : ''}in today’s queue.`;
+    sub.textContent = `${[q.due.length ? `${fmt.format(q.due.length)} to review` : '', q.newItems ? `${q.newItems} new word${q.newItems === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}. About ${Math.max(1, Math.round(left * 0.2))} min, and you can stop anytime.`;
   } else {
-    line.textContent = 'All caught up.';
-    sub.textContent = unstarted ? 'New words unlock again tomorrow. Try a challenge run meanwhile.' : 'Every word here is started. Try a challenge run.';
+    line.textContent = done ? 'Queue clear for today.' : 'All caught up.';
+    sub.textContent = unstarted.length ? 'New words unlock again tomorrow. Try a challenge run meanwhile.' : 'Every word here is started. Try a challenge run.';
   }
-  $('btn-start').disabled = !(due || fresh);
+  $('btn-start').textContent = done && left ? 'Continue' : 'Start review';
+  $('btn-start').disabled = !left;
+  dayBar($('today-bar'), { done, left });
   $('btn-practice').disabled = !selIds.length;
   $('btn-challenge').disabled = !selIds.length;
   const best = store.best[bestKey()];
@@ -237,6 +263,8 @@ function afterCredit(n) {
   if (n) toast(`${fmt.format(n)} words marked as familiar.`);
 }
 
+const xpNow = () => P.totalXp(store.global, P.tally(Object.keys(store.cards).filter((id) => D.get(id)).map((id) => R.mastery(store, id, skills()))).xp);
+
 function renderProgress() {
   const sk = skills();
   const p = P.pace(store.global);
@@ -265,12 +293,11 @@ function renderProgress() {
     const action = unstarted ? h('button', { class: 'btn-link', onclick: () => markKnown(lv) }, 'Mark as known') : null;
     return P.levelRow({ name: D.levelName(lv), t, eta: P.etaText(est), extra: best ? `best run ${best.score}` : '', action });
   }));
-  const all = Object.keys(store.cards).filter((id) => D.get(id)).map((id) => R.mastery(store, id, sk));
-  const xp = P.tally(all).xp;
+  const xp = xpNow();
   const { today, levelUp } = P.trackXp('nandoku', xp);
   $('rank-card').replaceChildren(P.rankCard({ xp, today, title: 'Nandoku rank' }));
   if (levelUp) toast(`Level up! Nandoku rank ${levelUp}.`);
-  $('pace-note').textContent = `${P.paceText(p, 'words')} Mastered means every question type you study is 60+ days out.`;
+  $('pace-note').textContent = `${P.paceText(p, 'words')} Mastered means you’d remember it for two months or more, in every question type you study.`;
 }
 
 function renderTrouble() {
@@ -296,17 +323,17 @@ function renderStats() {
   const mastered = ids.filter((id) => R.mastery(store, id, skills()) === 4).length;
   const mins = Math.round(g.studyTimeMs / 60000);
   const best = store.best[bestKey()];
-  const stats = [
-    [fmt.format(g.reviewCount), 'answers'],
-    [fmt.format(g.dailyCounts[R.today()] || 0), 'today'],
-    [g.reviewCount ? `${Math.round((g.totalCorrect / g.reviewCount) * 100)}%` : '—', 'accuracy'],
-    [fmt.format(ids.length), 'words started'],
-    [fmt.format(mastered), 'words mastered'],
-    [best ? String(best.score) : '—', 'best challenge'],
-    [`${streakDays()}d`, 'day streak'],
-    [mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`, 'study time'],
-  ];
-  $('stats').replaceChildren(...stats.map(([v, l]) => h('div', { class: 'kj-stat' }, h('p', { class: 'kj-stat-v' }, v), h('p', { class: 'kj-stat-l' }, l))));
+  drawStats($('stats'), {
+    global: g, items: memories(), noun: 'words', unit: 'question',
+    goal: settings.scheduler === 'steps' ? 0 : settings.retention,
+    head: [
+      [`${streakDays()}d`, 'day streak'],
+      [fmt.format(g.dailyCounts[R.today()] || 0), 'answers today'],
+      [fmt.format(mastered), 'words mastered'],
+      [mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`, 'study time'],
+    ],
+    totals: `${fmt.format(g.reviewCount)} answers in all${g.reviewCount ? `, ${Math.round((g.totalCorrect / g.reviewCount) * 100)}% right` : ''}. ${fmt.format(ids.length)} words started.${best ? ` Best challenge run: ${best.score}.` : ''}`,
+  });
 }
 
 function renderBackup() {
@@ -367,12 +394,13 @@ function startSession(mode) {
     queue = R.practiceQueue(store, pool.length >= 8 ? pool : selIds, sk, settings.sessionSize);
   } else {
     const newKeys = selIds.filter((id) => R.isNew(store, id));
-    queue = R.smartQueue(store, selIds, sk, { size: settings.sessionSize, newAllowance: newAllowance(), newKeys });
+    queue = R.smartQueue(store, selIds, sk, { newAllowance: newAllowance(), newKeys });
   }
   if (!queue.length) { toast('Nothing to review right now. Try extra practice or a challenge run.'); return; }
   session = {
     mode, queue, i: 0, answered: 0, right: 0, wrong: 0, streak: 0, bestStreak: 0,
     lives: 3, score: 0, missed: new Set(), retries: new Map(), introduced: new Set(), startedAt: Date.now(),
+    base: F.clearedToday(store.global), xp: xpNow(), earned: store.global.earned || 0,
   };
   $('hud-mode').textContent = mode === 'challenge' ? 'Challenge' : mode === 'practice' ? 'Practice' : 'Review';
   $('hud-lives').hidden = mode !== 'challenge';
@@ -385,12 +413,13 @@ function updateHud() {
   const s = session;
   if (!s) return;
   const challenge = s.mode === 'challenge';
-  $('hud-count').textContent = challenge ? `Score ${s.score}` : `${Math.min(s.i + 1, s.queue.length)} / ${s.queue.length}`;
+  $('hud-count').textContent = challenge ? `Score ${s.score}` : `${fmt.format(s.queue.length - s.i)} left`;
   $('hud-acc').textContent = s.answered ? `${Math.round((s.right / s.answered) * 100)}%` : '— %';
   $('hud-streak').textContent = s.streak >= 3 ? `${s.streak} in a row` : '';
   $('hud-lives').textContent = '♥'.repeat(s.lives) + '♡'.repeat(3 - s.lives);
   $('hud-lives').setAttribute('aria-label', `${s.lives} lives left`);
-  $('session-bar').style.width = `${(s.i / s.queue.length) * 100}%`;
+  const base = s.mode === 'smart' ? s.base : 0;     // carries on from earlier today
+  $('session-bar').style.width = `${((base + s.i) / (base + s.queue.length)) * 100}%`;
 }
 
 function clearCard() {
@@ -560,6 +589,8 @@ function snapshot(id) {
     miss: store.misses[id],
     reviewCount: g.reviewCount, totalCorrect: g.totalCorrect,
     today: g.dailyCounts[R.today()] || 0,
+    ret: g.ret && g.ret[R.today()] ? [...g.ret[R.today()]] : null,
+    log: (store.log || []).length, skillDay: g.skillDay ? { ...g.skillDay } : null,
   };
 }
 
@@ -570,6 +601,14 @@ function restore(id, snap) {
   g.reviewCount = snap.reviewCount;
   g.totalCorrect = snap.totalCorrect;
   g.dailyCounts[R.today()] = snap.today;
+  if (snap.ret) g.ret[R.today()] = snap.ret; else if (g.ret) delete g.ret[R.today()];
+  if (store.log && store.log.length > snap.log) store.log.length = snap.log;
+  if (snap.skillDay) g.skillDay = snap.skillDay; else delete g.skillDay;
+}
+
+function reward(s) {
+  P.earn(store.global, s.mode === 'smart' ? 2 : 1);
+  if (s.mode === 'smart') F.clearOne(store.global);
 }
 
 function settle(result, extra = {}) {
@@ -604,6 +643,7 @@ function settle(result, extra = {}) {
     s.right++;
     s.streak++;
     s.bestStreak = Math.max(s.bestStreak, s.streak);
+    reward(s);
     if (s.mode === 'challenge') s.score++;
     if (store.misses[q.key]) store.misses[q.key] = Math.max(0, store.misses[q.key] - 1);
   }
@@ -636,6 +676,7 @@ function overrideAsRight() {
   s.streak = (current.streakBefore || 0) + 1;
   s.bestStreak = Math.max(s.bestStreak, s.streak);
   s.missed.delete(q.key);
+  reward(s);
   if (s.mode === 'challenge') { s.lives++; s.score++; }
   if (current.retry) {
     const at = s.queue.indexOf(current.retry, s.i + 1);
@@ -698,6 +739,10 @@ function finish() {
   recordTime();
   const stat = (v, l) => h('div', null, h('p', { class: 'kj-stat-v' }, String(v)), h('p', { class: 'kj-stat-l' }, l));
   const body = $('summary-body');
+  const xp = xpNow();
+  const earned = (store.global.earned || 0) - s.earned;
+  P.trackXp('nandoku', xp);
+  const card = finishCard({ from: s.xp, to: xp, title: 'Nandoku rank', parts: [['Right answers', earned], ['Words that moved up', xp - s.xp - earned]] });
   if (s.mode === 'challenge') {
     store.global.games = (store.global.games || 0) + 1;
     const key = bestKey();
@@ -711,31 +756,35 @@ function finish() {
     const cleared = s.lives > 0;
     $('summary-eyebrow').textContent = cleared ? 'every word done' : 'game over';
     $('summary-title').textContent = isBest && s.score ? 'New best!' : cleared ? 'All the way through.' : s.score >= 10 ? 'Good run.' : 'Nice try.';
-    body.replaceChildren(h('div', { class: 'kj-summary-stats' },
+    body.replaceChildren(card.el, h('div', { class: 'kj-summary-stats' },
       stat(s.score, 'score'), stat(s.bestStreak, 'best streak'), stat(Math.max(prev, s.score), 'best')));
     $('summary-again').textContent = 'Play again';
   } else {
     const acc = s.answered ? Math.round((s.right / s.answered) * 100) : 0;
-    $('summary-eyebrow').textContent = 'session done';
-    $('summary-title').textContent = acc >= 90 ? 'Excellent.' : acc >= 70 ? 'Nice work.' : 'Good practice.';
-    body.replaceChildren(h('div', { class: 'kj-summary-stats' },
-      stat(s.answered, 'answered'), stat(`${acc}%`, 'right'), stat(s.introduced.size, 'new')));
-    $('summary-again').textContent = 'Keep going';
+    const left = s.mode === 'smart' ? Math.max(0, s.queue.length - s.i - (current && current.answered ? 1 : 0)) : 0;
+    s.left = left;
+    $('summary-eyebrow').textContent = left ? 'see you soon' : 'session done';
+    $('summary-title').textContent = left ? 'Saved your place.' : s.mode === 'smart' ? 'Queue clear.' : acc >= 90 ? 'Excellent.' : acc >= 70 ? 'Nice work.' : 'Good practice.';
+    body.replaceChildren(card.el, h('p', { class: 'kj-help' },
+      `${s.answered} answered, ${acc}% right${s.introduced.size ? `, ${s.introduced.size} new` : ''}.${left ? ` ${fmt.format(left)} left whenever you’re ready.` : ''}`));
+    $('summary-again').textContent = left ? 'Keep going' : 'Extra practice';
   }
   if (s.missed.size) {
     body.append(h('div', null, h('p', { class: 'kj-help' }, 'Missed this time (tap for details):'),
-      h('div', { class: 'kj-trouble' }, [...s.missed].map((id) => h('button', { class: 'kj-trouble-item nd-pop', lang: 'ja', onclick: () => openDetail(id) }, D.get(id).term)))));
+      h('div', { class: 'kj-trouble' }, [...s.missed].slice(0, 24).map((id) => h('button', { class: 'kj-trouble-item nd-pop', lang: 'ja', onclick: () => openDetail(id) }, D.get(id).term)))));
   }
   S.save(store, { now: true });
   if (!persisted) requestPersistence().then((p) => { persisted = p; renderBackup(); });
   $('summary-overlay').hidden = false;
-  $('summary-again').focus();
+  $(s.mode === 'challenge' ? 'summary-again' : 'summary-done').focus({ preventScroll: true });
+  card.play();
 }
 
 function endSession() {
   if (session && session.answered && !session.finished) recordTime();
   if (current) { clearTimeout(current.autoTimer); clearTimeout(current.timer); }
   S.save(store, { now: true });
+  if (session) markSessionEnd();
   session = null;
   current = null;
   $('summary-overlay').hidden = true;
@@ -746,7 +795,7 @@ function endSession() {
 $('btn-end').addEventListener('click', () => (session && session.answered ? finish() : endSession()));
 $('summary-done').addEventListener('click', endSession);
 $('summary-again').addEventListener('click', () => {
-  const mode = session ? session.mode : 'smart';
+  const mode = session && session.mode === 'challenge' ? 'challenge' : session && session.left ? 'smart' : 'practice';
   $('summary-overlay').hidden = true;
   if (current) clearTimeout(current.autoTimer);
   session = null;

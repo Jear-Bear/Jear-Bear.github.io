@@ -19,8 +19,8 @@
   <link rel="stylesheet" href="../../styles/base.css?v=6">
 
   <link rel="stylesheet" href="../../styles/tool-about.css?v=1">
-  <link rel="stylesheet" href="../../styles/kana.css?v=16">
-  <link rel="stylesheet" href="../../styles/study-progress.css?v=1">
+  <link rel="stylesheet" href="../../styles/kana.css?v=17">
+  <link rel="stylesheet" href="../../styles/study-progress.css?v=3">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
   <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
@@ -103,6 +103,7 @@
             <p class="kt-continue-line" id="continue-line">Loading…</p>
             <p class="kt-continue-sub" id="continue-sub"></p>
           </div>
+          <div class="sd" id="today-bar" hidden></div>
           <div class="kt-continue-actions">
             <button class="btn btn-primary" id="btn-start">Start reviewing</button>
             <button class="btn-link" id="btn-placement">Test my level <span class="arrow">→</span></button>
@@ -129,6 +130,10 @@
             <input type="number" id="opt-new" class="kt-num" min="0" max="1000" step="1" value="15"
                    aria-label="New kana introduced per day" inputmode="numeric">
           </label>
+          <label class="kt-toggle" title="How much you want to remember when a kana comes back. Higher means more reviews.">
+            <span>Target retention <small>80–95%</small></span>
+            <input type="number" id="opt-ret" class="kt-num" min="80" max="95" step="1" value="90" aria-label="Target retention, percent" inputmode="numeric">
+          </label>
           <label class="kt-toggle">
             <input type="checkbox" id="opt-auto" checked>
             <span>Auto-submit when correct</span>
@@ -153,18 +158,25 @@
           </label>
         </div>
 
+        <!-- Stats -->
+        <section data-pane="progress" class="sec kt-section">
+          <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
+          <h2 class="sec-title">How it’s going.</h2>
+          <div id="rank-card" class="kt-rank"></div>
+          <div id="stats-panel"></div>
+        </section>
+
         <!-- Progression track -->
         <section data-pane="progress" class="sec kt-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">Progression / <span lang="ja"><ruby>段階<rt>だんかい</rt></ruby></span></span></p>
+          <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">Progression / <span lang="ja"><ruby>段階<rt>だんかい</rt></ruby></span></span></p>
           <h2 class="sec-title">Your path through the kana.</h2>
-          <div id="rank-card" class="kt-rank"></div>
           <ol class="kt-stages" id="stage-track"></ol>
           <p class="sp-pace kt-pace" id="pace-note"></p>
         </section>
 
         <!-- Mastery grid -->
         <section data-pane="progress" class="sec kt-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">Mastery / <span lang="ja"><ruby>習熟度<rt>しゅうじゅくど</rt></ruby></span></span></p>
+          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Mastery / <span lang="ja"><ruby>習熟度<rt>しゅうじゅくど</rt></ruby></span></span></p>
           <h2 class="sec-title">Every kana, at a glance.</h2>
           <p class="kt-grid-hint">Tap any kana to drill its row.</p>
           <p class="kt-grid-legend" aria-hidden="true">
@@ -179,16 +191,9 @@
 
         <!-- Trouble spots -->
         <section data-pane="progress" class="sec kt-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Trouble spots / <span lang="ja"><ruby>苦手<rt>にがて</rt></ruby></span></span></p>
+          <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Trouble spots / <span lang="ja"><ruby>苦手<rt>にがて</rt></ruby></span></span></p>
           <h2 class="sec-title">Your personal confusions.</h2>
           <div id="trouble-spots"></div>
-        </section>
-
-        <!-- Stats -->
-        <section data-pane="progress" class="sec kt-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
-          <h2 class="sec-title">The numbers.</h2>
-          <div class="kt-stats" id="stats-panel"></div>
         </section>
 
         <!-- Settings -->
@@ -222,7 +227,7 @@
       <!-- ===================== REVIEW ===================== -->
       <section id="view-review" hidden>
         <div class="kt-hud">
-          <button class="btn-link kt-hud-back" id="btn-end">← End session</button>
+          <button class="btn-link kt-hud-back" id="btn-end">← Save and close</button>
           <div class="kt-hud-stats">
             <span id="hud-mode" class="kt-hud-mode">Smart review</span>
             <span id="hud-count">0 reviewed</span>
@@ -328,7 +333,7 @@
   </footer>
 
   <script src="../../scripts/site.js?v=4"></script>
-  <script type="module" src="../../scripts/kana/app.js?v=15"></script>
+  <script type="module" src="../../scripts/kana/app.js?v=16"></script>
   <nav class="app-tabs" aria-label="Trainer">
     <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>
