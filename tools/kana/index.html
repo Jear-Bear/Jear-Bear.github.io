@@ -20,7 +20,7 @@
 
   <link rel="stylesheet" href="../../styles/tool-about.css?v=1">
   <link rel="stylesheet" href="../../styles/kana.css?v=17">
-  <link rel="stylesheet" href="../../styles/study-progress.css?v=3">
+  <link rel="stylesheet" href="../../styles/study-progress.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
   <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
@@ -161,18 +161,20 @@
 
         <!-- Stats -->
         <section data-pane="progress" class="sec kt-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
+          <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">Progress / <span lang="ja"><ruby>進<rt>すす</rt></ruby>み<ruby>具合<rt>ぐあい</rt></ruby></span></span></p>
+          <h2 class="sec-title">Your path through the kana.</h2>
+          <div id="scope"></div>
+          <div id="left-board"></div>
+          <p class="sp-none" id="scope-none" hidden>Tick a stage above to see where you stand on it.</p>
+          <ol class="kt-stages" id="stage-track"></ol>
+          <p class="sp-pace kt-pace" id="pace-note"></p>
+        </section>
+
+        <section data-pane="progress" class="sec kt-section">
+          <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
           <h2 class="sec-title">How it’s going.</h2>
           <div id="rank-card" class="kt-rank"></div>
           <div id="stats-panel"></div>
-        </section>
-
-        <!-- Progression track -->
-        <section data-pane="progress" class="sec kt-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">Progression / <span lang="ja"><ruby>段階<rt>だんかい</rt></ruby></span></span></p>
-          <h2 class="sec-title">Your path through the kana.</h2>
-          <ol class="kt-stages" id="stage-track"></ol>
-          <p class="sp-pace kt-pace" id="pace-note"></p>
         </section>
 
         <!-- Mastery grid -->
@@ -335,7 +337,7 @@
   </footer>
 
   <script src="../../scripts/site.js?v=6"></script>
-  <script type="module" src="../../scripts/kana/app.js?v=18"></script>
+  <script type="module" src="../../scripts/kana/app.js?v=19"></script>
   <nav class="app-tabs" aria-label="Trainer">
     <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>
