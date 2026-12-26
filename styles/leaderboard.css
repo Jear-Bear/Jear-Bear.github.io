@@ -65,3 +65,15 @@
 }
 @keyframes lb-in { from { opacity: 0; translate: 0 10px; } }
 @keyframes lb-bar { from { transform: scaleX(0); } }
+
+/* Everyone or the people you follow, and names that open a profile */
+.lb-who { display: inline-grid; grid-template-columns: 1fr 1fr; margin: 0 0 18px; padding: 3px; border: 1px solid var(--rule-strong); border-radius: 2px; background: var(--paper-deep); }
+.lb-who button { min-height: 40px; min-width: 8.2rem; padding: 0 14px; border: 0; background: none; color: var(--ink-soft); font: 500 15px var(--font-gothic); cursor: pointer; transition: background-color .2s, color .2s; }
+.lb-who button[aria-checked="true"] { background: var(--paper-light); color: var(--ink); box-shadow: 0 2px 0 var(--page-ink); }
+.lb-name a { color: inherit; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.lb-name a:hover { text-decoration-color: currentColor; }
+.lb-name a::after { content: ""; position: absolute; inset: 0; }
+.lb-profile { margin-top: 14px; border-top: 1px solid var(--rule); }
+.lb-open { margin-top: 10px; }
+.lb-join .btn-link { position: relative; min-height: 0; }
+.lb-join .btn-link::after { content: ""; position: absolute; inset: -12px -8px; }

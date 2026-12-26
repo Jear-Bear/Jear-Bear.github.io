@@ -31,11 +31,23 @@ function habits(g) {
     minutes: Math.floor((g.studyTimeMs || 0) / 60000),
   };
 }
+// XP as the trainer's own Progress page counts it, so the level here matches the one there
+async function xpOf(s, levels) { const P = await import('../study-progress.js?v=4'); return P.totalXp(s.global, P.tally(levels).xp); }
+const skillsOf = (R, s) => (s.settings && s.settings.questions ? R.skillsFor(s.settings) : ['meaning', 'reading']);
 const TOTALS = {
-  async kana(s) { const E = await import('../kana/engine.js?v=14'); return { ...habits(s.global), mastered: Object.values(s.kana || {}).filter((r) => r && E.masteryLevel(r) === 4).length }; },
+  async kana(s) {
+    const E = await import('../kana/engine.js?v=14'), lv = Object.values(s.kana || {}).filter(Boolean).map(E.masteryLevel);
+    return { ...habits(s.global), mastered: lv.filter((l) => l === 4).length, xp: await xpOf(s, lv) };
+  },
   // Everyone's counted the same way, whatever question types they have on: meaning and reading
-  async kanji(s) { const R = await import('../kanji/srs.js?v=2'); return { ...habits(s.global), mastered: Object.keys(s.cards || {}).filter((k) => k.startsWith('k:') && R.mastery(s, k, ['meaning', 'reading']) === 4).length }; },
-  async nandoku(s) { const R = await import('../kanji/srs.js?v=2'); return { ...habits(s.global), mastered: Object.keys(s.cards || {}).filter((k) => R.mastery(s, k, ['reading', 'meaning']) === 4).length, best: Math.max(0, ...Object.values(s.best || {}).map((b) => (b && b.score) || 0)) }; },
+  async kanji(s) {
+    const R = await import('../kanji/srs.js?v=2'), keys = Object.keys(s.cards || {}).filter((k) => k.startsWith('k:'));
+    return { ...habits(s.global), mastered: keys.filter((k) => R.mastery(s, k, ['meaning', 'reading']) === 4).length, xp: await xpOf(s, keys.map((k) => R.mastery(s, k, skillsOf(R, s)))) };
+  },
+  async nandoku(s) {
+    const R = await import('../kanji/srs.js?v=2'), keys = Object.keys(s.cards || {});
+    return { ...habits(s.global), mastered: keys.filter((k) => R.mastery(s, k, ['reading', 'meaning']) === 4).length, xp: await xpOf(s, keys.map((k) => R.mastery(s, k, skillsOf(R, s)))), best: Math.max(0, ...Object.values(s.best || {}).map((b) => (b && b.score) || 0)) };
+  },
   async jis(s) { return { best: s.best || 0, total: s.totalHits || 0 }; },
 };
 const STORE = { jis: 'jisgrind:v2' };
