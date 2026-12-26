@@ -67,6 +67,23 @@ window.observeReveal = function () {};
 // --- Themes and the account ------------------------------------------------
 // Desktop: two buttons at the end of the nav (themes, account). Phones: both live in the
 // menu sheet. The colour themes themselves are scripts/app/look.js, loaded when needed.
+// On phones the footer is hidden (styles/app.css), so its links are at the bottom of the More menu
+(function initMoreLinks() {
+  const sheet = document.querySelector('body[data-app] .menu-sheet');
+  if (!sheet) return;
+  const base = new URL('../', document.currentScript.src).href;
+  const p = document.createElement('p');
+  p.className = 'menu-more';
+  [['https://youtube.com/@jareddesu', 'YouTube ↗'], ['https://discord.gg/SqeuUd39sJ', 'Discord ↗'], [`${base}terms/`, 'Terms'], [`${base}privacy/`, 'Privacy'], [`${base}refunds/`, 'Refunds']].forEach(([href, name]) => {
+    const a = document.createElement('a');
+    a.href = href; a.textContent = name;
+    if (/↗/.test(name)) { a.target = '_blank'; a.rel = 'noopener'; }
+    if (name === 'Terms') p.append(document.createElement('i'));      // the legal ones get their own row
+    p.append(a);
+  });
+  sheet.append(p);
+})();
+
 (function initTheme() {
   const api = window.jdTheme;
   const base = new URL('../', document.currentScript.src).href;

@@ -62,7 +62,19 @@ button, a, label, summary, select { -webkit-tap-highlight-color: transparent; to
   .app-tabs :is(button, a)[aria-current]::before { transform: none; }
   .app-tabs :is(button, a):active span { transform: scale(.88); }
   .app-tabs :is(button, a) span { transition: transform .15s ease-out; }
+  /* Tools, in the middle: a seal (判子) pressed over the edge of the bar */
+  .site-tabs .tab-main { align-content: end; gap: 7px; padding-bottom: 10px; color: var(--ink-soft); }
+  .site-tabs .tab-main[aria-current] { font-weight: 700; }
+  .site-tabs .tab-main span {
+    display: grid; place-items: center; width: 54px; height: 54px; border-radius: 6px;
+    background: var(--page-ink); color: var(--paper); font-size: 27px;
+    box-shadow: inset 0 0 0 3px var(--page-ink), inset 0 0 0 4px color-mix(in srgb, var(--paper) 65%, transparent), 0 0 0 4px var(--paper), 0 0 0 5px var(--rule);
+    transition: transform .22s cubic-bezier(.2, 1.4, .4, 1);
+  }
+  .site-tabs .tab-main::before { display: none; }
+  .site-tabs .tab-main:active span { transform: scale(.9) rotate(-3deg); }
   body:has(.app-tabs) { padding-bottom: calc(var(--tabs) + var(--safe-b)); }
+  body:has(.site-tabs) { padding-bottom: calc(var(--tabs) + 26px + var(--safe-b)); }
   body.kt-focus, body.kj-focus { padding-bottom: 0; }
   body.kt-focus .app-bar, body.kj-focus .app-bar, body.kt-focus .app-tabs, body.kj-focus .app-tabs,
   body:has(#view-dashboard[hidden]) .app-tabs { display: none; }
@@ -211,6 +223,15 @@ button, a, label, summary, select { -webkit-tap-highlight-color: transparent; to
   .kj-sheet, .wd-sheet, .cw-sheet, .kt-summary, .app-sheet { animation: sheet-up .34s cubic-bezier(.16,1,.3,1); }
   .kj-overlay, .wd-overlay, .cw-overlay, .kt-overlay, .app-overlay { animation: scrim-in .2s ease-out; }
 }
+/* No website footer on phones; its links are in the More menu (initMoreLinks in scripts/site.js) */
+.menu-more { display: none; }
+@media (max-width: 899px) {
+  body[data-app] .colophon { display: none; }
+  body[data-app] main { padding-bottom: 40px; }
+  .menu-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 26px; margin: 18px 0 -8px; font-size: 14px; }
+  .menu-more i { flex-basis: 100%; }
+  .menu-more a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-soft); }
+}
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @keyframes scrim-in { from { background-color: transparent; } }
 
@@ -229,7 +250,7 @@ button, a, label, summary, select { -webkit-tap-highlight-color: transparent; to
 
 /* --- More: on phones the menu only holds what the bottom tabs don't ------------------- */
 @media (max-width: 899px) {
-  body[data-app] .menu-sheet li:has(> a:is([href$="about/"], [href$="projects/"], [href$="tools/"], [href$="guide/"])) { display: none; }
+  body[data-app] .menu-sheet li:has(> a:is([href$="tools/"], [href$="guide/"])) { display: none; }
   body[data-app] .menu-sheet { inset: auto 0 0; display: block; padding: 30px var(--gutter) calc(26px + var(--safe-b)); border-radius: 16px 16px 0 0; background: var(--paper-light); box-shadow: 0 0 0 200vmax var(--scrim, rgba(31, 28, 24, .42)); overscroll-behavior: contain; }
   body[data-app] .menu-sheet[hidden] { display: none; }
   body[data-app] .menu-sheet::before { content: ""; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--rule-strong); }

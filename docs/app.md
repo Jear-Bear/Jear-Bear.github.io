@@ -2,7 +2,7 @@
 
 On phones the site behaves like an app, and can be added to the Home Screen.
 
-`<body data-app>` picks the layout: `page` (site pages, with the five main tabs), `hub`
+`<body data-app>` picks the layout: `page` (site pages, with the three main tabs: Home, Tools, Guide), `hub`
 (`/tools/`), `tool` (a trainer or game) or `read` (a guide chapter: previous, chapters, next).
 
 | File | What it does |
