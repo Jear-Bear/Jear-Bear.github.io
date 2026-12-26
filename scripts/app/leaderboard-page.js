@@ -1,8 +1,8 @@
 // leaderboard-page.js — /tools/leaderboard/: the boards, and joining them.
-import { signedIn, onAccount, refresh, boardCall } from '../crossword/account.js?v=11';
-import { heard, share } from './board.js?v=3';
+import { signedIn, onAccount, refresh, boardCall, pictureUrl } from '../crossword/account.js?v=12';
+import { heard, share } from './board.js?v=4';
 import { TOOLS, nf } from './board-tools.js?v=1';
-import { ready } from './sync.js?v=5';
+import { ready } from './sync.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 function h(tag, attrs, ...kids) {
@@ -17,7 +17,7 @@ function h(tag, attrs, ...kids) {
 // The top of a banzuke, the sumo ranking sheet
 const RANKS = [['横綱', 'yokozuna'], ['大関', 'ōzeki'], ['関脇', 'sekiwake']];
 
-const q = new URLSearchParams(location.search);
+const q = new URLSearchParams(location.search), jump = location.hash === '#lb-join';      // link() drops the hash
 let tool = TOOLS.find(([id]) => id === q.get('tool')) || TOOLS[0];
 let by = tool[4].find(([id]) => id === q.get('by')) || tool[4][0];
 let who = q.get('who') === 'following' ? 'following' : 'all';
@@ -67,7 +67,7 @@ async function board() {
     const [v, unit] = how[2](x.v), rank = RANKS[x.rank - 1];
     const el = h('li', { class: `lb-row${x.me ? ' is-me' : ''}${rank && !apart ? ' is-top' : ''}${apart ? ' is-apart' : ''}` },
       h('span', { class: 'lb-rank' }, nf.format(x.rank)),
-      h('span', { class: 'lb-name' }, x.id ? h('a', { href: `../profile/?id=${x.id}` }, x.name) : x.name, x.me ? h('small', {}, 'you') : null, rank ? h('small', { class: 'lb-title', lang: 'ja', title: rank[1] }, rank[0]) : null),
+      h('span', { class: 'lb-name' }, x.pic ? h('img', { class: 'lb-pic', src: pictureUrl(x.pic, true), alt: '', width: '32', height: '32', loading: 'lazy' }) : null, x.id ? h('a', { href: `../profile/?id=${x.id}` }, x.name) : x.name, x.me ? h('small', {}, 'you') : null, rank ? h('small', { class: 'lb-title', lang: 'ja', title: rank[1] }, rank[0]) : null),
       h('span', { class: 'lb-v' }, h('b', {}, v), ' ', h('small', {}, unit)),
       h('span', { class: 'lb-bar', 'aria-hidden': 'true' }));
     el.style.setProperty('--w', Math.max(0.01, x.v / most));
@@ -94,10 +94,8 @@ function join() {
   if (mine.games.length && !editing) {
     box.replaceChildren(h('h2', {}, 'You’re on the board'),
       h('p', {}, 'As ', h('strong', {}, mine.name), `, sharing ${TOOLS.filter(([id]) => mine.games.includes(id)).map((t) => t[1]).join(', ')}.`),
-      h('label', { class: 'lb-pick lb-profile' }, h('input', { type: 'checkbox', checked: mine.profile, onchange: (e) => { if (!e.target.checked && !confirm('Turn your profile off? The page goes away and your followers are cleared. You stay on the leaderboards.')) { e.target.checked = true; return; } msg.textContent = 'Saving…'; save(mine.games, mine.name, msg, e.target.checked); } }), h('span', {}, h('b', {}, 'Public profile'), h('small', {}, 'A page with your shared numbers that anyone can open and follow.'))),
-      mine.profile ? h('p', { class: 'lb-open' }, h('a', { class: 'inline-link', href: `../profile/?id=${mine.id}` }, 'See your profile')) : null,
       h('div', { class: 'lb-do' }, h('button', { type: 'button', class: 'btn-link', onclick: () => { editing = true; join(); $('lb-name').focus(); } }, 'Change'),
-        h('button', { type: 'button', class: 'btn-link', onclick: () => { if (confirm('Leave the leaderboards? Your name, numbers, profile and follows are removed right away. Your progress stays.')) save([], '', msg); } }, 'Leave')), msg);
+        h('button', { type: 'button', class: 'btn-link', onclick: () => { if (confirm('Leave the leaderboards? Your name and numbers come off right away. Your progress stays, and so does your profile if you have one.')) save([], '', msg); } }, 'Leave')), msg);
     return;
   }
   const name = h('input', { type: 'text', id: 'lb-name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false', value: mine.name || '', placeholder: '2 to 20 characters' });
@@ -113,23 +111,25 @@ function join() {
       await save(games, name.value.trim(), msg);
       go.disabled = false;
     } },
-    h('label', { class: 'lb-namefield' }, h('span', {}, 'Name'), name),
+    h('label', { class: 'lb-namefield' }, h('span', {}, mine.made ? 'Name (your profile uses it too)' : 'Name'), name),
     h('fieldset', {}, h('legend', {}, 'What to share'), picks),
     h('div', { class: 'lb-do' }, go, mine.games.length ? h('button', { type: 'button', class: 'btn-link', onclick: () => { editing = false; join(); } }, 'Cancel') : null), msg));
 }
-async function save(games, name, msg, profile) {
+async function save(games, name, msg) {
   try {
-    mine = await boardCall('site', { games, name, ...(typeof profile === 'boolean' ? { profile } : {}) });
+    mine = await boardCall('site', { games, name });
     heard(mine); editing = false;
     if (games.length) { await ready; await share({ now: true }); }
-    said = typeof profile === 'boolean' ? (mine.profile ? 'Your profile is on.' : 'Your profile is off.') : games.length ? 'Saved. Your numbers update as you study.' : 'You’re off the leaderboards.';
+    said = games.length ? 'Saved. Your numbers update as you study.' : 'You’re off the leaderboards.';
     join(); board();
   } catch (e) { msg.textContent = e.status ? e.message : 'Couldn’t save that. Check your connection.'; }
 }
 
 pickers();
-board();
-load();
+// A link to joining (#lb-join) scrolls there once the board above it has its full height
+let moved = false;
+['touchstart', 'wheel', 'keydown'].forEach((t) => addEventListener(t, () => { moved = true; }, { once: true, passive: true }));
+Promise.all([board(), load()]).then(() => { if (jump && !moved) $('lb-join').scrollIntoView({ behavior: 'instant' }); });
 let was = signedIn();
 onAccount(() => { if (signedIn() !== was) { was = signedIn(); load(); board(); } });
 if (was) refresh();

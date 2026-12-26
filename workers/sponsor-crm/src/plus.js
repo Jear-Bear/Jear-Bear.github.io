@@ -32,7 +32,8 @@
 //   POST /public/plus/bonus         { id }           → a sealed bonus puzzle, opened (members)
 //   GET  /api/plus                                   accounts for the Sponsor desk (signed in)
 //   POST /api/plus                  { email, note }  free access for an email
-//   PATCH /api/plus/:id             { revoked } | { granted } | { boardHidden }  (off the site's leaderboards)
+//   PATCH /api/plus/:id             { revoked } | { granted } | { boardHidden }  (off the site's leaderboards, profile too)
+//                                  | { profile: 'ok' | 'clear' }  (a reported profile, looked at)
 //   DELETE /api/plus/:id                             delete an account and everything saved for it
 //
 // The session token goes in the Authorization header: "Bearer …".
@@ -41,6 +42,7 @@ import { HttpError } from './data.js';
 import { isUuid } from '../../../scripts/manage/schema.js';
 import { hmacHex, bump, text } from './public.js';
 import { setHidden } from './board-site.js';
+import { reviewProfile } from './profile-site.js';
 
 const SESSION_DAYS = 90;
 const LOGIN_MINUTES = 20;
@@ -208,7 +210,7 @@ export async function loginGoogle(request, env) {
 export const supportEmail = (env) => env.SUPPORT_EMAIL || 'support@jareddesu.com';
 const fromEmail = (env) => env.LOGIN_EMAIL_FROM || 'Jared’s Crossword <crossword@jareddesu.com>';
 
-async function sendEmail(env, { to, subject, text: body, html }) {
+export async function sendEmail(env, { to, subject, text: body, html }) {
   const res = await fetch(`${env.RESEND_API_BASE || 'https://api.resend.com'}/emails`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -441,7 +443,7 @@ export async function bonusPuzzle(request, env, openSealed, site) {
 
 // --- Sponsor desk -------------------------------------------------------------------------------
 export async function listPlus(db) {
-  const { results } = await db.prepare('SELECT u.*, p.site_name, p.site_games, p.site_hidden FROM plus_users u LEFT JOIN board_profiles p ON p.user_id = u.id ORDER BY u.created_at DESC').all();
+  const { results } = await db.prepare('SELECT u.*, p.site_name, p.site_games, p.site_hidden, p.site_id, p.profile_on, p.profile_games, p.pics_held, (SELECT COUNT(*) FROM profile_reports x WHERE x.user_id = u.id) AS reports, (SELECT group_concat(DISTINCT reason) FROM profile_reports x WHERE x.user_id = u.id) AS reasons FROM plus_users u LEFT JOIN board_profiles p ON p.user_id = u.id ORDER BY u.created_at DESC').all();
   return {
     users: results.map((r) => ({
       id: r.id, email: r.email, name: r.name, google: Boolean(r.google_sub), created_at: r.created_at, last_login: r.last_login,
@@ -450,6 +452,7 @@ export async function listPlus(db) {
       checkout: Boolean(r.stripe_customer),     // has a Stripe customer: opened the payment form at least once
       free_week_until: r.free_week_until || null, in_week: inFreeWeek(r),
       board_name: r.site_games ? r.site_name : null, board_hidden: Boolean(r.site_hidden),
+      profile: r.profile_games != null ? { id: r.site_id, name: r.site_name, on: Boolean(r.profile_on), held: Boolean(r.pics_held), reports: r.reports, reasons: r.reasons } : null,
     })),
   };
 }
@@ -468,6 +471,7 @@ export async function grantPlus(env, db, body) {
 export async function updatePlus(db, id, body) {
   if (!isUuid(id)) throw new HttpError(400, 'Bad account ID');
   if (body && 'boardHidden' in body) { await setHidden(db, id, body.boardHidden); return { ok: true }; }
+  if (body && 'profile' in body) { await reviewProfile(db, id, body.profile); return { ok: true }; }
   const sets = [];
   const vals = [];
   if (body && 'revoked' in body) { sets.push('revoked = ?'); vals.push(body.revoked ? 1 : 0); }
@@ -493,6 +497,9 @@ export async function deletePlus(db, id) {
     db.prepare('DELETE FROM plus_deck_uses WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM game_results WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM board_stats WHERE user_id = ?').bind(id),
+    db.prepare('DELETE FROM profile_media_parts WHERE id IN (SELECT id FROM profile_media WHERE user_id = ?)').bind(id),
+    db.prepare('DELETE FROM profile_media WHERE user_id = ?').bind(id),
+    db.prepare('DELETE FROM profile_reports WHERE user_id = ? OR reporter = ?').bind(id, id),
     db.prepare('DELETE FROM board_follows WHERE follower = ? OR followed = ?').bind(id, id),
     // Its linked Discord account's Activity results, then the profile (with the Discord data)
     db.prepare('DELETE FROM activity_finishes WHERE discord_id IN (SELECT discord_id FROM board_profiles WHERE user_id = ? AND discord_id IS NOT NULL)').bind(id),

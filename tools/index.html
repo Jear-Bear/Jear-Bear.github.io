@@ -26,7 +26,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="../styles/base.css?v=9">
-  <link rel="stylesheet" href="../styles/tools.css?v=5">
+  <link rel="stylesheet" href="../styles/tools.css?v=6">
   <link rel="stylesheet" href="../styles/partner.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
@@ -106,7 +106,10 @@
       <!-- To add a tool: copy an entry (the glyph is shown large; --tile-color is the tool's own colour) -->
       <div class="app-row" data-install hidden><button type="button"><img src="../images/app/icon-192.png" alt="" width="48" height="48"><span><strong>Add to Home Screen</strong><small>Full screen, one tap away, opens offline.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
       <div class="sync-line" data-sync><a class="inline-link" href="../account/">Sign in</a> to sync your progress between devices.</div>
-      <a class="board-link" href="./leaderboard/"><span lang="ja" aria-hidden="true">番付</span><span><strong>Leaderboard</strong><small>Most mastered, longest streaks and this week’s scores.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+      <div class="board-links">
+        <a class="board-link" href="./leaderboard/"><span lang="ja" aria-hidden="true">番付</span><span><strong>Leaderboard</strong><small>Most mastered, longest streaks and this week’s scores.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+        <a class="board-link" href="./profile/"><span lang="ja" aria-hidden="true">名刺</span><span><strong>Your profile</strong><small>Your picture, favorite kanji and how far you’ve come. Share it.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+      </div>
       <ul class="tools-grid" id="tools-grid">
         <li class="tool-entry" style="--tile-color:#4c6cb3">
           <a class="tool-link" href="./crossword/">
@@ -255,9 +258,9 @@
     <a href="../about/"><span lang="ja" aria-hidden="true">人</span>About</a>
   </nav>
 
-  <script src="../scripts/site.js?v=6"></script>
+  <script src="../scripts/site.js?v=7"></script>
   <script src="../scripts/partner.js?v=6"></script>
-  <script src="../scripts/app/shell.js?v=8" defer></script>
+  <script src="../scripts/app/shell.js?v=9" defer></script>
   <script src="../scripts/ink.js?v=2" defer></script>
   <script type="module" src="../scripts/app/hub.js?v=3"></script>
 </body>

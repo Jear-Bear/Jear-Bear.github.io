@@ -80,3 +80,6 @@
 .board-link strong { display: block; font: 600 1.05rem/1.4 var(--font-mincho); }
 .board-link small { display: block; font-size: 14px; color: var(--muted); }
 .board-link svg { width: 18px; height: 18px; color: var(--muted); }
+
+.board-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 12px; max-width: 46rem; margin: 0 0 28px; }
+.board-links .board-link { margin: 0; max-width: none; }
