@@ -1,5 +1,5 @@
 // crossword.js — the Kana Crossword Activity (activity/crossword/): the Daily Kana Crossword in
 // kana. The shared part is activity.js; docs/discord-activity.md.
-import { startActivity } from './activity.js?v=4';
+import { startActivity } from './activity.js?v=5';
 
-startActivity({ game: 'crossword', mode: 'kana', load: () => import('../crossword/app.js?v=42') });
+startActivity({ game: 'crossword', mode: 'kana', load: () => import('../crossword/app.js?v=43') });

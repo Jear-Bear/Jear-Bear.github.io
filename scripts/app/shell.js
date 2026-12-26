@@ -193,7 +193,7 @@
   // --- Signed in: progress and theme follow the account (scripts/app/sync.js) ---
   let token = false;
   try { token = Boolean(JSON.parse(localStorage.getItem('jareddesu.crossword.account') || '{}').token); } catch { /* signed out */ }
-  const startSync = () => import(`${root}scripts/app/sync.js?v=2`).catch(() => {});
+  const startSync = () => import(`${root}scripts/app/sync.js?v=3`).catch(() => {});
   if (token) { if (document.readyState === 'complete') startSync(); else addEventListener('load', startSync); }
   addEventListener('jd-signed-in', startSync);                 // signed in on this page (the crossword, Wordle, the account page)
 

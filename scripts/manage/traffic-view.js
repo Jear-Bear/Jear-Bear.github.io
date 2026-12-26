@@ -374,10 +374,11 @@ function membersSection(m, reload) {
     h('div', { class: 'crm-traffic-bar' }, email, note, give),
     users.length ? h('ul', { class: 'crm-waitlist' }, users.map((u) => h('li', {},
       h('span', {}, u.email, u.google ? h('span', { class: 'crm-muted' }, ' · Google') : null),
-      h('span', { class: 'crm-muted' }, ` · ${statusOf(u)}${u.last_login ? ` · last in ${fmtDate(u.last_login.slice(0, 10))}` : ''}${u.grant_note ? ` · ${u.grant_note}` : ''} `),
+      h('span', { class: 'crm-muted' }, ` · ${statusOf(u)}${u.last_login ? ` · last in ${fmtDate(u.last_login.slice(0, 10))}` : ''}${u.grant_note ? ` · ${u.grant_note}` : ''}${u.board_name ? ` · on the leaderboard as ${u.board_name}${u.board_hidden ? ' (hidden)' : ''}` : ''} `),
       u.granted && !u.revoked ? act(u, 'Remove free access', { granted: false }) : null,
       act(u, u.revoked ? 'Turn back on' : 'Turn off', { revoked: !u.revoked }),
       act(u, 'Sign out everywhere', { signOut: true }),
+      u.board_name ? act(u, u.board_hidden ? 'Show on leaderboard' : 'Hide from leaderboard', { boardHidden: !u.board_hidden }) : null,
       button('Delete', async (ev) => {
         if (!window.confirm(`Delete ${u.email}? Their account and saved progress go for good. (They can still sign in again later as a new account.)`)) return;
         try { await busy(ev.currentTarget, () => request('DELETE', `plus/${u.id}`)); toast('Deleted', { kind: 'ok', ms: 2000 }); reload(false); } catch { /* busy() showed the error */ }

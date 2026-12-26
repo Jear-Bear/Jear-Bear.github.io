@@ -22,6 +22,7 @@ import crossword from './board-crossword.js';
 import wordle from './board-wordle.js';
 import { renderResults } from './board-image.js';
 import { discordOf } from './discord.js';
+import { PURGE } from './board-site.js';
 
 // The order is the order of their sections in the daily post
 export const GAMES = { crossword, wordle };
@@ -47,8 +48,8 @@ export function cleanNickname(v) {
 
 // --- the signed-in account's profile ------------------------------------------------------
 // discord: the linked Discord account ({ id, username, avatar }) or null (discord.js)
-const PROFILE = 'SELECT nickname, opt_in, discord_id, discord_username, discord_avatar FROM board_profiles WHERE user_id = ?';
-const profileOut = (r) => ({ opt_in: Boolean(r && r.opt_in), nickname: r ? r.nickname || null : null, discord: discordOf(r) });
+const PROFILE = 'SELECT nickname, opt_in, discord_id, discord_username, discord_avatar, site_games FROM board_profiles WHERE user_id = ?';
+const profileOut = (r) => ({ opt_in: Boolean(r && r.opt_in), nickname: r ? r.nickname || null : null, discord: discordOf(r), site: r && r.site_games ? r.site_games.split(',') : [] });
 
 export async function getProfile(request, env) {
   const u = await needUser(request, env);
@@ -61,10 +62,10 @@ export async function putProfile(request, env) {
   const b = await readBody(request);
   const at = new Date().toISOString();
   if (!b.opt_in) {
-    // Off: their results go (from every game); the nickname stays for next time
+    // Off: their results go, except a game they share on the site's boards; the nickname stays
     await env.DB.batch([
-      env.DB.prepare('DELETE FROM game_results WHERE user_id = ?').bind(u.id),
       env.DB.prepare('UPDATE board_profiles SET opt_in = 0, updated_at = ? WHERE user_id = ?').bind(at, u.id),
+      env.DB.prepare(PURGE).bind(u.id),
     ]);
     return getProfileFor(env, u.id);
   }
@@ -96,8 +97,8 @@ export async function postResult(request, env) {
   const b = await readBody(request);
   const entry = Object.prototype.hasOwnProperty.call(GAMES, b.game) ? GAMES[b.game] : null;
   if (!entry) throw new HttpError(400, 'Unknown game');
-  const p = await env.DB.prepare('SELECT opt_in FROM board_profiles WHERE user_id = ?').bind(u.id).first();
-  if (!p || !p.opt_in) return { ok: false, reason: 'off' };
+  const p = await env.DB.prepare('SELECT opt_in, site_games FROM board_profiles WHERE user_id = ?').bind(u.id).first();
+  if (!p || !(p.opt_in || String(p.site_games || '').split(',').includes(b.game))) return { ok: false, reason: 'off' };
   const r = await entry.check(b, env);                // { puzzleId, day, seconds, guesses, hints, revealed, checked, won }
   const row = { seconds: null, guesses: null, hints: null, revealed: null, checked: null, pattern: null, won: 1, ...r };
   const at = new Date().toISOString();

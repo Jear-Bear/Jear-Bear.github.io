@@ -32,7 +32,7 @@
 //   POST /public/plus/bonus         { id }           → a sealed bonus puzzle, opened (members)
 //   GET  /api/plus                                   accounts for the Sponsor desk (signed in)
 //   POST /api/plus                  { email, note }  free access for an email
-//   PATCH /api/plus/:id             { revoked } | { granted }
+//   PATCH /api/plus/:id             { revoked } | { granted } | { boardHidden }  (off the site's leaderboards)
 //   DELETE /api/plus/:id                             delete an account and everything saved for it
 //
 // The session token goes in the Authorization header: "Bearer …".
@@ -40,6 +40,7 @@
 import { HttpError } from './data.js';
 import { isUuid } from '../../../scripts/manage/schema.js';
 import { hmacHex, bump, text } from './public.js';
+import { setHidden } from './board-site.js';
 
 const SESSION_DAYS = 90;
 const LOGIN_MINUTES = 20;
@@ -440,7 +441,7 @@ export async function bonusPuzzle(request, env, openSealed, site) {
 
 // --- Sponsor desk -------------------------------------------------------------------------------
 export async function listPlus(db) {
-  const { results } = await db.prepare('SELECT * FROM plus_users ORDER BY created_at DESC').all();
+  const { results } = await db.prepare('SELECT u.*, p.site_name, p.site_games, p.site_hidden FROM plus_users u LEFT JOIN board_profiles p ON p.user_id = u.id ORDER BY u.created_at DESC').all();
   return {
     users: results.map((r) => ({
       id: r.id, email: r.email, name: r.name, google: Boolean(r.google_sub), created_at: r.created_at, last_login: r.last_login,
@@ -448,6 +449,7 @@ export async function listPlus(db) {
       status: r.status, plan: r.plan, period_end: r.period_end, member: isMember(r),
       checkout: Boolean(r.stripe_customer),     // has a Stripe customer: opened the payment form at least once
       free_week_until: r.free_week_until || null, in_week: inFreeWeek(r),
+      board_name: r.site_games ? r.site_name : null, board_hidden: Boolean(r.site_hidden),
     })),
   };
 }
@@ -465,6 +467,7 @@ export async function grantPlus(env, db, body) {
 
 export async function updatePlus(db, id, body) {
   if (!isUuid(id)) throw new HttpError(400, 'Bad account ID');
+  if (body && 'boardHidden' in body) { await setHidden(db, id, body.boardHidden); return { ok: true }; }
   const sets = [];
   const vals = [];
   if (body && 'revoked' in body) { sets.push('revoked = ?'); vals.push(body.revoked ? 1 : 0); }
@@ -489,6 +492,7 @@ export async function deletePlus(db, id) {
     db.prepare('DELETE FROM tool_saves WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM plus_deck_uses WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM game_results WHERE user_id = ?').bind(id),
+    db.prepare('DELETE FROM board_stats WHERE user_id = ?').bind(id),
     // Its linked Discord account's Activity results, then the profile (with the Discord data)
     db.prepare('DELETE FROM activity_finishes WHERE discord_id IN (SELECT discord_id FROM board_profiles WHERE user_id = ? AND discord_id IS NOT NULL)').bind(id),
     db.prepare('DELETE FROM board_profiles WHERE user_id = ?').bind(id),

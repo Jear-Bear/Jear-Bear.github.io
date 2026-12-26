@@ -6,7 +6,7 @@
 // to Discord and come back to /discord/ (finishDiscord), which returns to the page they left.
 // Only the Discord ID, username and avatar are kept; unlinking deletes them.
 
-import { boardCall, refresh } from '../crossword/account.js?v=10';
+import { boardCall, refresh } from '../crossword/account.js?v=11';
 
 const STORE = 'jareddesu.crossword.account';      // account.js's session (same shape it writes)
 const BACK = 'jareddesu.discord.back';            // where to go back to if it fails

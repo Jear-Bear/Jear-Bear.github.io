@@ -39,6 +39,7 @@
 //   /public/plus/checkout|sync|portal, POST /public/stripe/webhook    payments (stripe.js)
 //   /public/plus/deck-use|load|save  the free deck puzzle per account, progress synced between devices (plussync.js)
 //   /public/board/profile|result      the Discord leaderboard: opt-in and results (board.js)
+//   /public/board/top|site|stats      the leaderboards on the site (board-site.js)
 //   /public/board/discord/*, activity/*  Discord linking and the Kana Wordle Activity (discord.js)
 //   /public/tool/load|save          another game's progress synced between devices (Kana Wordle; plussync.js)
 //   GET  /api/board/preview?day=…[&game=…][&format=png]   the day's Discord post (or its picture), built but not sent
@@ -77,6 +78,7 @@ import { plusInfo, plusCheckout, plusSync, plusPortal, stripeWebhook, stripeSetu
 import { publicKey, bonusBacklog, openSealed } from './sealed.js';
 import { pullTraffic, loadTraffic, trafficConfigured } from './traffic.js';
 import { getProfile, putProfile, postResult, previewPost, dailyPost } from './board.js';
+import { getSite, putSite, putStats, top } from './board-site.js';
 import { route as discordRoute, activityOrigins } from './discord.js';
 
 const TYPES = {
@@ -371,6 +373,10 @@ const app = {
       try {
         if (what === 'profile' && m === 'GET') return json(await getProfile(request, env), 200, origin);
         if (what === 'profile' && m === 'POST') return json(await putProfile(request, env), 200, origin);
+        if (what === 'top' && m === 'GET') return json(await top(request, env), 200, origin);
+        if (what === 'site' && m === 'GET') return json(await getSite(request, env), 200, origin);
+        if (what === 'site' && m === 'POST') return json(await putSite(request, env), 200, origin);
+        if (what === 'stats' && m === 'POST') return json(await putStats(request, env), 200, origin);
         if (what === 'result' && m === 'POST') return json(await postResult(request, env), 200, origin);
         const out = await discordRoute(what, request, env, origin);       // Discord linking and the Activity (discord.js)
         if (out) return json(out, 200, origin);

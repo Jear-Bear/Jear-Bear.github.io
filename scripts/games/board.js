@@ -8,8 +8,8 @@
 // (discord.js): then the leaderboard shows the Discord name and avatar instead of the nickname.
 
 import { translator } from './i18n.js?v=1';
-import { signedIn, onAccount, accountId, boardCall } from '../crossword/account.js?v=10';
-import { discordConfig, startDiscord, unlinkDiscord, discordAvatar } from './discord.js?v=3';
+import { signedIn, onAccount, accountId, boardCall } from '../crossword/account.js?v=11';
+import { discordConfig, startDiscord, unlinkDiscord, discordAvatar } from './discord.js?v=4';
 
 const DISCORD = 'https://discord.gg/SqeuUd39sJ';
 const INVITED = 'jareddesu.board.invited';      // accounts this browser has shown the invite to
@@ -21,6 +21,7 @@ const t = translator({
     aboutLinked: 'Put your daily results in the results post in Jared’s Discord each morning, under your Discord name and avatar. Only those and your results are shared.',
     toggle: 'Show my results', toggleSub: 'on the Discord leaderboard',
     nick: 'Nickname', nickHint: '2–20 letters or numbers', save: 'Save', saving: 'Saving…', saved: 'Saved.',
+    site: 'There’s also a leaderboard on the site.', siteGo: 'See it',
     off: 'Turning it off removes your results from the leaderboard.', join: 'Join the Discord',
     needNick: 'Pick a nickname first.', failed: 'Couldn’t save that. Please try again.',
     invite: 'Want your results in the Discord’s daily post?', inviteGo: 'Turn on the leaderboard',
@@ -35,6 +36,7 @@ const t = translator({
     aboutLinked: '毎朝、JaredのDiscordに投稿される結果に、Discordの名前とアイコンで載ります。共有されるのはそれと結果だけです。',
     toggle: '自分の結果を載せる', toggleSub: 'Discordのランキングに',
     nick: 'ニックネーム', nickHint: '2〜20文字の文字や数字', save: '保存', saving: '保存中…', saved: '保存しました。',
+    site: 'サイトのランキングもあります。', siteGo: '見る',
     off: 'オフにすると、ランキングから結果が削除されます。', join: 'Discordに参加',
     needNick: '先にニックネームを決めてください。', failed: '保存できませんでした。もう一度お試しください。',
     invite: 'Discordの毎日の結果に載せてみませんか？', inviteGo: 'ランキングをオンにする',
@@ -62,7 +64,7 @@ function h(tag, attrs = {}, ...kids) {
   return el;
 }
 
-const shape = (p) => ({ opt_in: Boolean(p.opt_in), nickname: p.nickname || '', discord: p.discord || null });
+const shape = (p) => ({ opt_in: Boolean(p.opt_in), nickname: p.nickname || '', discord: p.discord || null, site: p.site || [] });
 
 export function loadProfile() {
   if (!signedIn()) { profile = null; loadedFor = null; return Promise.resolve(null); }
@@ -78,12 +80,13 @@ export function loadProfile() {
 onAccount(() => { if (loadedFor !== accountId()) { profile = null; loadedFor = null; emit(); } loadProfile(); });
 export const onProfile = (f) => { listeners.add(f); return () => listeners.delete(f); };
 
-// A finished daily: { game, puzzleId, ... }. Sent only while opted in; resolves to the
+// A finished daily: { game, puzzleId, ... }. Sent only while on this leaderboard or the site's
+// (/tools/leaderboard/); resolves to the
 // Worker's answer ({ ok, points } or { ok, duplicate }) or null if it wasn't sent.
 export async function sendResult(result) {
   if (!signedIn()) return null;
   const p = await loadProfile();
-  if (!p || !p.opt_in) return null;
+  if (!p || !(p.opt_in || p.site.includes(result.game))) return null;
   try { return await boardCall('result', result); } catch (e) { return { ok: false, error: e.message, status: e.status }; }
 }
 
@@ -113,7 +116,7 @@ export function mountBoardSettings(el, cls = {}) {
       } catch (e) { box.checked = Boolean(profile && profile.opt_in); status.textContent = e.status === 400 ? e.message : t('failed'); }
     };
     box.addEventListener('change', () => save(box.checked));
-    el.replaceChildren(
+    el.replaceChildren(...[
       h('h3', { class: cls.head || '' }, t('title')),
       h('p', { class: 'board-about' }, t(p.discord ? 'aboutLinked' : 'about'), ' ', h('a', { href: DISCORD, target: '_blank', rel: 'noopener' }, t('join'), ' ↗')),
       h('label', { class: cls.toggle || '' }, box, ' ', h('span', {}, h('strong', {}, t('toggle')), ' ', h('span', {}, t('toggleSub')))),
@@ -122,7 +125,8 @@ export function mountBoardSettings(el, cls = {}) {
         h('button', { type: 'button', class: cls.button || 'btn', onclick: () => save(true) }, t('save'))),
       p.opt_in ? h('p', { class: 'board-note' }, t('off')) : null,
       status,
-      discordRow);
+      document.documentElement.dataset.surface === 'activity' ? null : h('p', { class: 'board-about' }, t('site'), ' ', h('a', { href: '/tools/leaderboard/' }, t('siteGo'))),
+      discordRow].filter(Boolean));
     drawDiscord(p);
   };
   // Discord: linked (name, avatar, Unlink) or a Link button, once the Worker says it's set up

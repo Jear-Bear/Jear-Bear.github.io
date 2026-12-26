@@ -11,7 +11,8 @@
 //
 // A trainer that's open keeps its progress in memory, so it says how to reach it: window.jdStudy.
 
-import { signedIn, onAccount, accountId, toolLoad, toolSave, toolVersions, beforeLogout, refresh } from '../crossword/account.js?v=10';
+import { signedIn, onAccount, accountId, toolLoad, toolSave, toolVersions, beforeLogout, refresh } from '../crossword/account.js?v=11';
+import { share } from './board.js?v=1';
 import { mergeTrainer, mergeGuide, baseOf, isFresh, addBackup } from './merge.js?v=2';
 
 export const APPS = ['kana', 'kanji', 'nandoku', 'guide'];
@@ -104,6 +105,7 @@ export async function syncAll({ force = true } = {}) {
   const oks = [];
   for (const app of APPS) oks.push(await sync(app, { force: force && !v, versions: v }));
   await syncLook(v);
+  share();
   return oks.every(Boolean);
 }
 
@@ -164,6 +166,7 @@ document.addEventListener('visibilitychange', () => {
   if (!signedIn()) return;
   if (document.visibilityState === 'hidden') { if (timer && here()) { clearTimeout(timer); timer = null; sync(here(), { force: true }); } } else if (Date.now() - looked > 15000) { looked = Date.now(); syncAll({ force: false }); }
 });
+addEventListener('jd-synced', () => { if (here() && !running[here()] && !busy()) share(); });         // the leaderboards, if you're on them
 beforeLogout(() => (meta().owner === accountId() ? syncAll({ force: false }) : null));
 
 async function onOpen() {
