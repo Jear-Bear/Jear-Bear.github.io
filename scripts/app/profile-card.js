@@ -3,7 +3,7 @@
 // a picture is an id, 'p:' and a pattern, or { url } for one just picked.
 import { pictureUrl, ownPicture } from '../crossword/account.js?v=12';
 import { rankOf } from '../study-progress.js?v=4';
-import { TOOLS, nf } from './board-tools.js?v=1';
+import { TOOLS, nf } from './board-tools.js?v=2';
 import { dress } from './look.js?v=2';
 import { pattern } from './patterns.js?v=1';
 

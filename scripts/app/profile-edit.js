@@ -3,8 +3,8 @@
 import { sendPicture } from '../crossword/account.js?v=12';
 import { LOOKS, accentOf, surprise, isDark } from './look.js?v=2';
 import { PATTERNS } from './patterns.js?v=1';
-import { TOOLS } from './board-tools.js?v=1';
-import { h, card, wear, backdrop, paint, picture } from './profile-card.js?v=1';
+import { TOOLS } from './board-tools.js?v=2';
+import { h, card, wear, backdrop, paint, picture } from './profile-card.js?v=2';
 
 const GIF_MAX = 2000000;
 const KANJI = ['夢', '道', '月', '猫', '海', '光', '桜', '静'];

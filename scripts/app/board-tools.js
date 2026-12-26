@@ -16,9 +16,9 @@ const POINTS = [
   ['solves', 'All time', (n) => plural(n, 'solve'), 'Daily puzzles solved since joining.']];
 // id, name, mark, color, boards [id, name, value → [number, unit], what it means], in words
 export const TOOLS = [
-  ['kanji', 'Kanji', '漢', '#42602d', [MASTERED('kanji'), LEVEL, ...HABITS], 'kanji mastered, level, streak, answers this week, study time'],
-  ['kana', 'Kana', 'あ', '#5b5bd6', [MASTERED('kana'), LEVEL, ...HABITS], 'kana mastered, level, streak, answers this week, study time'],
-  ['nandoku', 'Nandoku', '難', '#165e83', [MASTERED('words'), LEVEL, ...HABITS, ['best', 'Best run', (n) => plural(n, 'word'), 'Longest challenge run.']], 'words mastered, level, streak, answers this week, study time, best challenge run'],
+  ['kanji', 'Kanji', '漢', '#42602d', [LEVEL, MASTERED('kanji'), ...HABITS], 'level, kanji mastered, streak, answers this week, study time'],
+  ['kana', 'Kana', 'あ', '#5b5bd6', [LEVEL, MASTERED('kana'), ...HABITS], 'level, kana mastered, streak, answers this week, study time'],
+  ['nandoku', 'Nandoku', '難', '#165e83', [LEVEL, MASTERED('words'), ...HABITS, ['best', 'Best run', (n) => plural(n, 'word'), 'Longest challenge run.']], 'level, words mastered, streak, answers this week, study time, best challenge run'],
   ['crossword', 'Crossword', '十', '#4c6cb3', POINTS, 'points and solves from the daily puzzles'],
   ['wordle', 'Wordle', '語', '#5d8a3a', POINTS, 'points and solves from the daily words'],
   ['jis', 'JIS typing', 'ぬ', '#e4332b', [['best', 'Best streak', (n) => plural(n, 'key'), 'Most right keys in a row.'], ['total', 'Total', (n) => plural(n, 'key'), 'Right keys, all in all.']], 'best streak and total right keys']];
