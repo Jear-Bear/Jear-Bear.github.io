@@ -246,9 +246,18 @@ function stageEstimates() {
 
 const xpNow = () => P.totalXp(store.global, P.tally(KANA.map((k) => (store.kana[k.char] ? E.masteryLevel(store.kana[k.char]) : 0))).xp);
 
-const showAll = () => store.settings.scope === 'all';
+// The Progress page covers unlocked stages, all of them, or ones ticked there (scopePicks)
+const scope = () => (['all', 'pick'].includes(store.settings.scope) ? store.settings.scope : 'selected');
+const showAll = () => scope() === 'all';
+const picks = () => STAGES.map((s) => s.id).filter((id) => id < 8 && (store.settings.scopePicks ? store.settings.scopePicks.map(Number).includes(id) : E.unlockedStageIds(store).has(id)));
+function setScope(v, ids) {
+  store.settings.scope = v;
+  if (v === 'pick') store.settings.scopePicks = ids || picks();
+  S.save(store);
+  renderDashboard();
+}
 const isNewKana = (k) => !(store.kana[k.char] && store.kana[k.char].reviews);
-const scopeKana = () => { if (showAll()) return KANA; const on = E.unlockedStageIds(store); return KANA.filter((k) => on.has(k.stage)); };
+const scopeKana = () => { if (showAll()) return KANA; const on = scope() === 'pick' ? new Set(picks()) : E.unlockedStageIds(store); return KANA.filter((k) => on.has(k.stage)); };
 
 function renderRank(p) {
   const xp = xpNow();
@@ -265,7 +274,13 @@ function renderStages() {
   renderRank(plan.pace);
   // Unlocked stages (and the next one, to unlock early), or the whole path
   const all = showAll();
-  P.scopeSwitch($('scope'), { value: all ? 'all' : 'selected', options: [['selected', 'Unlocked'], ['all', 'All stages']], onpick: (v) => { store.settings.scope = v; S.save(store); renderDashboard(); } });
+  const chosen = scope() === 'pick' ? new Set(picks()) : null;
+  P.scopeSwitch($('scope'), {
+    value: scope(), options: [['selected', 'Unlocked'], ['all', 'All stages'], ['pick', 'Choose']], onpick: (v) => setScope(v),
+    groups: [{ title: 'Stages', items: STAGES.filter((s) => s.id < 8).map((s) => ({ id: String(s.id), label: s.name, sub: s.short, lang: 'ja' })) }],
+    picked: picks().map(String), onticks: (t) => setScope('pick', t.map(Number)),
+  });
+  $('scope-none').hidden = !chosen || chosen.size > 0;
   const items = scopeKana(), left = items.filter(isNewKana).length;
   const last = eta[Math.max(...items.map((k) => k.stage))];
   P.board($('left-board'), {
@@ -273,7 +288,7 @@ function renderStages() {
     today: E.newSeenToday(store),
     outlook: { newDays: !left ? 0 : plan.rate > 0 ? Math.max(1, Math.ceil(left / plan.rate)) : null, doneDays: last && last.days != null && Number.isFinite(last.days) ? last.days : null },
   });
-  $('stage-track').innerHTML = STAGES.filter((s) => all || unlocked.has(s.id) || s.id === frontier + 1).map((s) => {
+  $('stage-track').innerHTML = STAGES.filter((s) => (chosen ? chosen.has(s.id) : all || unlocked.has(s.id) || s.id === frontier + 1)).map((s) => {
     const fresh = s.id < 8 ? stageItems(s.id).filter(isNewKana).length : 0;
     const p = E.stageProgress(store, s.id);
     const isOpen = unlocked.has(s.id);
@@ -354,13 +369,13 @@ function renderTrouble() {
 function renderStats() {
   const g = store.global;
   const today = E.isoDay();
-  const kana = scopeKana(), all = showAll();
+  const kana = scopeKana();
   const reviewedKana = kana.map((k) => store.kana[k.char]).filter((r) => r && r.reviews > 0);
   const mastered = reviewedKana.filter((r) => E.masteryLevel(r) === 4).length;
   const acc = g.reviewCount ? Math.round((g.totalCorrect / g.reviewCount) * 100) : 0;
   const mins = Math.round(g.studyTimeMs / 60000);
   drawStats($('stats-panel'), {
-    global: g, goal: store.settings.retention, noun: 'kana', unit: 'kana', where: all ? 'All stages' : 'Unlocked stages', whole: 'All stages',
+    global: g, goal: store.settings.retention, noun: 'kana', unit: 'kana', where: { all: 'All stages', pick: 'Chosen stages', selected: 'Unlocked stages' }[scope()], whole: 'All stages',
     items: reviewedKana.map((r) => {
       const s = E.memory(r).s;
       return { s, due: r.due ?? (r.lastReviewed || 0) + F.interval(s, 0.9) * 86400000 };

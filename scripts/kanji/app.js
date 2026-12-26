@@ -26,6 +26,7 @@ const settings = store.settings;
 
 let selChars = [];          // kanji in the current selection that we have data for
 let selSet = new Set();
+let scopeSet = selSet;       // kanji the Progress page covers, set as it's drawn
 let persisted = false;
 let gridExpanded = false;
 
@@ -142,6 +143,7 @@ function deleteList(id) {
   if (!list || !confirm(`Delete the list "${list.name}"? Your progress on its kanji is kept.`)) return;
   store.custom = store.custom.filter((l) => l.id !== id);
   settings.selection = settings.selection.filter((s) => s !== `custom:${id}`);
+  if (settings.scopePicks) settings.scopePicks = settings.scopePicks.filter((s) => s !== `custom:${id}`);
   S.save(store, { now: true });
   refreshSelection().then(() => { renderSets(); renderDashboard(); });
 }
@@ -252,32 +254,61 @@ function todayPlan() {
 
 const xpNow = () => P.totalXp(store.global, P.tally(Object.keys(store.cards).filter((k) => k.startsWith('k:')).map((k) => R.mastery(store, k, skills()))).xp);
 
-// The Progress page covers the selected lists, or every list
-const showAll = () => settings.scope === 'all';
+// The Progress page covers the lists you study, every list, or ones ticked there (scopePicks)
+const scope = () => (['all', 'pick'].includes(settings.scope) ? settings.scope : 'selected');
+const showAll = () => scope() === 'all';
 const allIds = () => [...D.builtinGroups().flatMap((g) => g.sets.map((s) => s.id)), ...store.custom.map((l) => `custom:${l.id}`)];
-const scopeChars = () => (showAll() ? D.selectionChars(allIds(), store.custom) : selChars);
+const picks = () => allIds().filter((id) => (settings.scopePicks || settings.selection).includes(id));
+const scopeIds = () => (showAll() ? allIds() : scope() === 'pick' ? picks() : settings.selection);
+const scopeChars = () => (scope() === 'selected' ? selChars : D.selectionChars(scopeIds(), store.custom));
+const listGroups = () => [
+  ...D.builtinGroups().map((g) => ({ title: g.title, items: g.sets.map((s) => ({ id: s.id, label: s.label, sub: g.title === 'Official lists' ? s.sub : null, lang: 'ja' })) })),
+  ...(store.custom.length ? [{ title: 'Your lists', items: store.custom.map((l) => ({ id: `custom:${l.id}`, label: l.name })) }] : []),
+];
+function setScope(v, ids) {
+  settings.scope = v;
+  if (v === 'pick') settings.scopePicks = ids || picks();
+  gridExpanded = false;
+  S.save(store);
+  renderDashboard();
+}
+async function studyThese() {
+  settings.selection = picks();
+  settings.scope = 'selected';
+  S.save(store);
+  await refreshSelection();
+  renderSets();
+  renderDashboard();
+  toast('Now studying these lists.');
+}
 const avgBox = (key, sk) => { const c = store.cards[key] || {}; return sk.reduce((t, s) => t + (c[s] ? c[s].box : 0), 0) / sk.length; };
 
 function renderLevels() {
   const sk = skills();
-  const all = showAll(), words = settings.itemType === 'words';
+  const all = showAll(), ids = scopeIds(), words = settings.itemType === 'words';
   const pl = P.plan(store.global, settings.newPerDay);
-  P.scopeSwitch($('scope'), { value: all ? 'all' : 'selected', options: [['selected', 'Selected'], ['all', 'All lists']], onpick: (v) => { settings.scope = v; gridExpanded = false; S.save(store); renderDashboard(); } });
+  P.scopeSwitch($('scope'), {
+    value: scope(), options: [['selected', 'Studying'], ['all', 'All lists'], ['pick', 'Choose']], onpick: (v) => setScope(v),
+    groups: listGroups(), picked: picks(), onticks: (t) => setScope('pick', t), study: { label: 'Study these', go: studyThese },
+  });
 
   const chars = scopeChars();
+  scopeSet = new Set(chars);
   const lv = chars.map((c) => R.mastery(store, kKey(c), sk));
   const fresh = chars.filter((c) => R.isNew(store, kKey(c)));
   $('scope-none').hidden = chars.length > 0;
-  P.board($('left-board'), {
-    total: chars.length, left: fresh.length, mastered: lv.filter((l) => l === 4).length, noun: 'kanji', plan: pl,
-    today: words ? 0 : R.newToday(store),
-    outlook: P.outlook({ left: fresh.length, plan: pl, boxes: chars.filter((c, i) => lv[i] !== 4 && !R.isNew(store, kKey(c))).map((c) => avgBox(kKey(c), sk)) }),
-    note: words ? 'You’re studying words right now, so there’s no date for single kanji. Switch to Kanji on the Study page to get one.' : '',
-  });
-
+  $('scope-none').textContent = scope() === 'pick' ? 'Tick a list above to see where you stand on it.' : 'You’re not studying any lists yet. Pick one on the Study page, or see all of them here.';
   // New kanji arrive in selection order: position in that queue decides when a list's last one starts
   const queue = new Map();
   selChars.filter((c) => R.isNew(store, kKey(c))).forEach((c, i) => queue.set(c, i + 1));
+  const studied = ids.every((id) => settings.selection.includes(id));
+  P.board($('left-board'), {
+    total: chars.length, left: fresh.length, mastered: lv.filter((l) => l === 4).length, noun: 'kanji', plan: pl,
+    today: words ? 0 : R.newToday(store),
+    outlook: P.outlook({ left: fresh.length, plan: pl, queued: studied ? Math.max(0, ...fresh.map((c) => queue.get(c) || 0)) || fresh.length : fresh.length, boxes: chars.filter((c, i) => lv[i] !== 4 && !R.isNew(store, kKey(c))).map((c) => avgBox(kKey(c), sk)) }),
+    note: words ? 'You’re studying words right now, so there’s no date for single kanji. Switch to Kanji on the Study page to get one.' : '',
+  });
+
   const row = (id, name, sub) => {
     const on = settings.selection.includes(id);
     const list = [...D.setChars(id, store.custom)].filter((c) => !on || D.known(c));
@@ -285,18 +316,18 @@ function renderLevels() {
     const left = t.counts[0];
     const est = P.outlook({ left, plan: pl, queued: on ? Math.max(0, ...list.map((c) => queue.get(c) || 0)) : left, boxes: list.filter((c) => !R.isNew(store, kKey(c)) && R.mastery(store, kKey(c), sk) !== 4).map((c) => avgBox(kKey(c), sk)) });
     return P.deckRow({
-      id, name, sub, lang: 'ja', t, off: all && !on,
+      id, name, sub, lang: 'ja', t, off: !on,
       due: R.dueCount(store, list.map(kKey), sk),
       when: words || est.newDays == null ? '' : on ? `last new one ${P.dateText(est.newDays)}` : `${P.spanText(est.newDays)} of new kanji`,
       notes: [on && !words && t.counts[4] < t.total && est.doneDays != null ? `All mastered around ${P.dateText(est.doneDays)}.` : ''],
       actions: [
-        h('button', { class: 'btn-link', onclick: () => toggleSet(id) }, on ? 'Remove from selection' : 'Add to selection'),
+        h('button', { class: 'btn-link', onclick: () => toggleSet(id) }, on ? 'Stop studying' : 'Study this list'),
         left ? h('button', { class: 'btn-link', onclick: () => markKnown(id, name) }, 'Mark as known') : null],
     });
   };
   const out = [];
-  const group = (title, ids) => {
-    const rows = ids.filter(([id]) => all || settings.selection.includes(id)).map((a) => row(...a));
+  const group = (title, lists) => {
+    const rows = lists.filter(([id]) => ids.includes(id)).map((a) => row(...a));
     if (rows.length) out.push(all ? h('h3', { class: 'sp-deck-group' }, title) : null, ...rows);
   };
   for (const g of D.builtinGroups()) {
@@ -361,10 +392,10 @@ function renderGrid() {
   const sk = skills();
   const LIMIT = 360;
   const all = showAll();
-  const list = all ? scopeChars().filter((c) => !R.isNew(store, kKey(c))) : selChars;
+  const list = all ? scopeChars().filter((c) => !R.isNew(store, kKey(c))) : scopeChars();
   const shown = gridExpanded ? list : list.slice(0, LIMIT);
-  $('grid-title').textContent = all ? 'Every kanji you’ve started.' : 'Every kanji in your selection.';
-  $('grid-help').textContent = list.length ? 'Tap any kanji for readings, words and its stroke order.' : all ? 'Nothing started yet. Do a first review and they’ll show up here.' : 'Nothing selected yet.';
+  $('grid-title').textContent = all ? 'Every kanji you’ve started.' : scope() === 'pick' ? 'Every kanji in these lists.' : 'Every kanji you’re studying.';
+  $('grid-help').textContent = list.length ? 'Tap any kanji for readings, words and its stroke order.' : all ? 'Nothing started yet. Do a first review and they’ll show up here.' : 'No lists here yet.';
   grid.replaceChildren(...shown.map((c) => h('button', {
     class: `kj-cell m${R.mastery(store, kKey(c), sk)}`, lang: 'ja',
     title: D.known(c) ? shortMeaning(D.info(c).meaning) : '', onclick: async () => { await D.ensureChars([c]).catch(() => {}); openDetail(c); },
@@ -374,8 +405,8 @@ function renderGrid() {
   more.textContent = gridExpanded ? 'Show fewer' : `Show all ${fmt.format(list.length)}`;
 }
 
-// A word counts if any of its kanji are selected
-const inScope = (k) => showAll() || [...k.slice(2)].some((c) => selSet.has(c));
+// A word counts if any of its kanji do
+function inScope(k) { return showAll() || [...k.slice(2)].some((c) => scopeSet.has(c)); }
 
 function renderTrouble() {
   const box = $('trouble');
@@ -410,7 +441,7 @@ function renderStats() {
   const mastered = started.filter((k) => R.mastery(store, k, ['meaning', 'reading']) === 4).length;
   const mins = Math.round(g.studyTimeMs / 60000);
   drawStats($('stats'), {
-    global: g, items: memories(inScope), where: showAll() ? 'All lists' : 'Selected lists', whole: 'All lists', noun: 'kanji and words', unit: 'question',
+    global: g, items: memories(inScope), where: { all: 'All lists', pick: 'Chosen lists', selected: 'Lists you study' }[scope()], whole: 'All lists', noun: 'kanji and words', unit: 'question',
     goal: settings.scheduler === 'steps' ? 0 : settings.retention,
     head: [
       [`${streakDays()}d`, 'day streak'],
@@ -418,7 +449,7 @@ function renderStats() {
       [fmt.format(mastered), 'kanji mastered'],
       [mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`, 'study time'],
     ],
-    totals: `${fmt.format(g.reviewCount)} answers in all${g.reviewCount ? `, ${Math.round((g.totalCorrect / g.reviewCount) * 100)}% right` : ''}. ${fmt.format(started.length)} kanji and ${fmt.format(words.length)} words started${showAll() ? '' : ' in your selection'}.`,
+    totals: `${fmt.format(g.reviewCount)} answers in all${g.reviewCount ? `, ${Math.round((g.totalCorrect / g.reviewCount) * 100)}% right` : ''}. ${fmt.format(started.length)} kanji and ${fmt.format(words.length)} words started${{ all: '', pick: ' in these lists', selected: ' in what you’re studying' }[scope()]}.`,
   });
 }
 
