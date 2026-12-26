@@ -226,3 +226,5 @@
 .sr input[type="range"] { flex: 1; min-width: 90px; max-width: 280px; height: 32px; accent-color: var(--page-color); }
 .sr-num { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-soft); }
 .sr-num input { width: 64px; }
+.sp-board { margin: 28px 0 0; }
+.sp-board .btn-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }

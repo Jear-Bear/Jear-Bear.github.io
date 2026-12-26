@@ -71,3 +71,12 @@
 .tools-start dt { margin-top: 14px; font-weight: 700; color: var(--ink); }
 .tools-start dd { margin: 2px 0 0; }
 .tools-start p { margin: 12px 0 0; }
+
+/* The way to /tools/leaderboard/ */
+.board-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; max-width: 34rem; margin: 0 0 28px; padding: 14px 16px; border: 1px solid var(--rule-strong); background: var(--paper-light); color: var(--ink); text-decoration: none; transition: border-color .18s, transform .12s; }
+.board-link:hover { border-color: var(--ink); }
+.board-link:active { transform: scale(.985); }
+.board-link > span:first-child { writing-mode: vertical-rl; font: 700 1.05rem/1 var(--font-mincho); letter-spacing: .1em; }
+.board-link strong { display: block; font: 600 1.05rem/1.4 var(--font-mincho); }
+.board-link small { display: block; font-size: 14px; color: var(--muted); }
+.board-link svg { width: 18px; height: 18px; color: var(--muted); }

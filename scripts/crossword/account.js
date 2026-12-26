@@ -153,7 +153,11 @@ export const boardCall = (path, body, method = 'POST') => call(path, body, { met
 export const toolLoad = (game) => call('load', { game }, { base: `${ROOT}/tool` });
 // was: the updated_at that data was merged with (409 if another device saved since); leave out to just save
 export const toolSave = (game, data, was) => call('save', { game, data, was }, { base: `${ROOT}/tool` });
-export const toolVersions = async () => (await call('versions', {}, { base: `${ROOT}/tool` })).versions;
+export const toolVersions = async () => {
+  const r = await call('versions', {}, { base: `${ROOT}/tool` });
+  if (r.board) window.dispatchEvent(new CustomEvent('jd-board', { detail: r.board }));      // what's shared on the leaderboards (scripts/app/board.js)
+  return r.versions;
+};
 
 // The Crossword+ funnel in the Sponsor desk: a count of visit / solve / offer / plan, at most once
 // per step per browser per day. Just the step's name is sent: nothing about the person.

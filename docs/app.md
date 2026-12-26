@@ -48,6 +48,9 @@ device. A new thing to sync needs its name in `TOOLS` in the Worker's `plussync.
 - **When:** right after signing in, importing a backup, resetting or finishing a session, and before signing
   out; every 45 seconds during a session; and when a page opens or comes back to the front. `[data-sync]` is the
   Sync button.
+- The leaderboards (`/tools/leaderboard/`, `scripts/app/board.js`, Worker `board-site.js`) are opt-in and separate from the
+  Discord one. After a sync, a page sends totals for the tools an account shares, only if they changed. Hide someone
+  from the Sponsor desk's Crossword+ members list.
 - Importing a backup while signed in **adds** it (latest answer per card). `restoredAt` lets it outrank an earlier reset.
 - A save carries the version it was merged with; if another device got there first the Worker answers 409 and it merges again.
 

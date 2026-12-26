@@ -22,6 +22,7 @@
 // player's name and avatar on the leaderboard and in the Activity, never sold or shared,
 // and deleted when they unlink, delete the account, or the app is shut down.
 
+import { PURGE } from './board-site.js';
 import { HttpError } from './data.js';
 import { needUser, sessionUser, limit, issue, publicUser, sha256, randomToken } from './plus.js';
 import { hmacHex, text } from './public.js';
@@ -154,7 +155,7 @@ export async function unlink(request, env) {
   const at = new Date().toISOString();
   const off = Boolean(p && p.opt_in && !p.nickname);
   const stmts = [env.DB.prepare(`UPDATE board_profiles SET discord_id = NULL, discord_username = NULL, discord_avatar = NULL${off ? ', opt_in = 0' : ''}, updated_at = ? WHERE user_id = ?`).bind(at, u.id)];
-  if (off) stmts.push(env.DB.prepare('DELETE FROM game_results WHERE user_id = ?').bind(u.id));
+  if (off) stmts.push(env.DB.prepare(PURGE).bind(u.id));
   if (p && p.discord_id) stmts.push(env.DB.prepare('DELETE FROM activity_finishes WHERE discord_id = ?').bind(p.discord_id));
   await env.DB.batch(stmts);
   return { ok: true, leaderboardOff: off };

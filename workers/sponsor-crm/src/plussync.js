@@ -13,6 +13,7 @@
 
 import { needUser, isMember } from './plus.js';
 import { HttpError } from './data.js';
+import { siteProfile } from './board-site.js';
 
 const MAX_SAVE = 700 * 1024;          // about 60 deck puzzles plus every solve, with room to spare
 
@@ -91,5 +92,6 @@ export async function putTool(request, env) {
 export async function toolVersions(request, env) {
   const u = await needUser(request, env);
   const { results } = await env.DB.prepare('SELECT game, updated_at FROM tool_saves WHERE user_id = ?').bind(u.id).all();
-  return { versions: Object.fromEntries((results || []).map((r) => [r.game, r.updated_at])) };
+  // And what this account shares on the leaderboards, so a page knows whether to send its totals
+  return { versions: Object.fromEntries((results || []).map((r) => [r.game, r.updated_at])), board: await siteProfile(env.DB, u.id) };
 }
