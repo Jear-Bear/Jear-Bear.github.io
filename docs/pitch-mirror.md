@@ -14,19 +14,52 @@ the mic is analyzed frame by frame and nothing is uploaded.
 - `scripts/pitch/data/clips.js`: the clip library. **Generated**, don't edit.
 - `scripts/pitch/build/`: the scripts that build the library.
 
+## Dub a clip
+
+The "Dub a clip" mode (`scripts/pitch/dub.js` plus the editor in `app.js`):
+
+- **Upload media**: any audio or video file the browser can decode (the audio
+  track of mp4/webm/mov works too). Stays on the device.
+- **YouTube link**: the embed plays in the page; you set a start and end (max
+  60 s) and **Grab this part** asks the browser to share this tab's sound
+  (`getDisplayMedia`), records that span while it plays once, and opens it in
+  the editor. Pages can't read a YouTube embed's audio any other way, and
+  downloading it on a server would break YouTube's terms. Desktop Chrome/Edge.
+- **Roulette**: random clips from the library above. Gender/age filters use an
+  optional `speaker: { gender, age }` on each clip (Common Voice-style values:
+  `female`/`male`, `teens`, `twenties`… `nineties`); clips without it only
+  show under "Any".
+- **Editor**: waveform with the speaker's pitch on top; drag to select (or grab
+  an edge). Word/Phrase trims the selection to the speech; Sentence/Dialogue
+  split it into lines at pauses (≥0.45 s; "Split at pauses" uses 0.3 s).
+  Analysis runs on a 16 kHz mono copy so a 60-second selection stays quick.
+- **Practice**: each line becomes a clip (WAV slice, contour, waveform). Your
+  take is recorded too (MediaRecorder) for "Mine" and the theirs/yours waveform
+  strip. "Talk over it" records while the clip plays (headphones). Dialogue runs
+  the lines in order and ends with a per-line summary. "Save to Your clips"
+  keeps the lines in IndexedDB like other user clips.
+
 ## How it scores
 
-Every attempt gets a **shape match** from 0 to 100: the correlation between
-your pitch curve and the target's, so it only cares where your voice rises
-and falls, not how high it is. For words with a recording, the score is the
-average of your match against the native speaker and against the textbook
-pattern, so a quirk in one recording can't carry a wrong pattern. 40+ passes,
-75+ is "really close". (On the library, 40 lets about 77% of correct-pattern
-attempts through and about 6% of wrong-pattern ones.) Sentences and your own
-clips are scored against the recording alone.
+Every attempt gets a **rise & fall match** from 0 to 100 (`alignedScore` in
+`scoring.js`). Only where your voice goes up and down counts:
 
-The pitch detector (`pitch-detect.js`) and the trace cleanup in `contour.js`
-(octave-jump fixes) run the same way on the page, in the build and in tests.
+- Your pitch and the speaker's are each scaled to their own range, so how high
+  or low your voice is (or its Hz) never matters.
+- Your curve is lined up with theirs in time first (dynamic time warping within
+  ±10% of the clip), so saying a part faster or slower isn't marked down. With
+  "Auto-align timing" off you can drag your line left or right yourself.
+- The score is the correlation of the two lined-up curves. Under the chart, a
+  strip shows where your direction matched theirs (green) and went the other
+  way (red).
+
+For words, the score averages your match against the native recording and
+against the textbook pattern, so one speaker's quirk can't carry a wrong
+pattern. 70+ passes, 85+ is "really close". Calibrated on the word library:
+same-accent recordings score 94 (median), different accents 0; at 70, 98% of
+same-accent pairs pass and 7% of different-accent ones (heiban/odaka pairs,
+which sound alike in isolation, set aside). The old correlation without timing
+alignment passed 77%.
 
 ## Where the recordings come from
 
@@ -61,3 +94,62 @@ Commons title to the skip list in `make-clips.mjs`.
    `node scripts/pitch/build/make-clips.mjs /tmp/pitch-build`. That picks the
    clips, regenerates `clips.js` and copies the MP3s into `tools/pitch/audio/`.
    Bump the `?v=` numbers in `index.html` and the `app.js` imports.
+
+## Sentence library (roulette and shadowing)
+
+`tools/pitch/lib/index.json` + `tools/pitch/lib/a/*.mp3`, built by the
+**Pitch Mirror library** workflow (`.github/workflows/pitch-library.yml`):
+
+1. `scripts/pitch/build/library/tatoeba.mjs`: Japanese sentences with audio
+   from Tatoeba, only recordings their contributors licensed CC BY, CC BY-SA or
+   CC0 (no NC/ND, nothing unlicensed). At most 400 per voice so one speaker
+   can't dominate. Each clip keeps contributor, license and attribution URL; the
+   page shows them while you practice.
+2. `scripts/pitch/build/library/librivox.py`: Japanese LibriVox readings
+   (public domain), transcribed with faster-whisper (`small` by default), cut
+   into single sentences of 1.2–8 s. Kept only when Whisper is confident (no
+   low-probability words, no likely hallucinations or silence). To skip a
+   reader or book, add its archive.org identifier to `SKIP_ITEMS`.
+3. `scripts/pitch/build/library/finalize.mjs`: runs the page's pitch detector
+   on every clip, drops unreadable ones, and labels unit (phrase ≤ 7 characters,
+   else sentence) and voice (lower/higher, from the measured median pitch:
+   a measurement, not a gender guess).
+
+Runs resume where the last stopped and push to the throwaway branch
+`pitch-library-build`. Start one with Actions → Pitch Mirror library → Run
+workflow, or by pushing to the `pitch-library-run` branch. Then copy the
+branch's `lib/` folder into `tools/pitch/lib/`.
+
+## Random YouTube videos
+
+`data/pitch/youtube-pool.json`: embeddable Japanese videos (ID, title, channel,
+length; no audio), refreshed weekly by **Pitch Mirror YouTube pool**
+(`scripts/pitch/build/youtube-pool.mjs`, uses `YT_API_KEY`). "Random Japanese
+video" loads one at a random point; you grab a line with the tab-audio capture.
+
+## Whisper in the browser
+
+"Fill in text" in the clip editor runs Whisper (`onnx-community/whisper-base`,
+via transformers.js from jsDelivr) on each line in the browser. The model
+downloads once from Hugging Face and is cached; the audio stays on the page.
+
+## Minimal pairs (VOICEVOX)
+
+Most classic pairs have no native recording of both words, so
+`scripts/pitch/build/voicevox-pairs.mjs` (workflow **Pitch Mirror VOICEVOX
+pairs**) makes them with VOICEVOX in five voices (ずんだもん, 四国めたん,
+春日部つむぎ, 玄野武宏, 青山龍星; each character's terms allow this with a
+"VOICEVOX:<name>" credit). The accent is set by hand (AquesTalk kana, `'`
+after the drop mora). Nouns are said with が, since odaka and heiban only
+differ on a following particle; verbs (切る/着る) without. Every clip is
+scored against its pattern with the page's scorer and kept only at 70+;
+some voices don't drop clearly on が, and those clips are left out.
+Output: `tools/pitch/lib/pairs.json` + `tools/pitch/lib/vv/*.mp3`. Cards say
+"Synthetic voice". Only the Minimal pairs mode uses them.
+
+## Scrubbing and hearing the difference
+
+Drag on the waveform strip to move the playhead (top half = theirs, bottom =
+yours); release to play from there. Stretches where your direction went the
+other way get a red band; clicking one, or "Hear the difference", plays their
+version of that part and then yours (matched through the DTW path).

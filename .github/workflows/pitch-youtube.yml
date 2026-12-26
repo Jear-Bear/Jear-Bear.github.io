@@ -1,0 +1,37 @@
+# Refreshes data/pitch/youtube-pool.json: embeddable Japanese YouTube videos
+# (IDs, titles, lengths) for Pitch Mirror's "Random video" button. Weekly, so
+# stored YouTube data stays fresh. Uses the same YT_API_KEY as sponsor stats.
+name: Pitch Mirror YouTube pool
+
+on:
+  schedule:
+    - cron: '41 10 * * 1'   # Mondays, 10:41 UTC
+  push:
+    branches: [pitch-youtube-run]   # push here to refresh before this file is on main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pitch-youtube
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: node scripts/pitch/build/youtube-pool.mjs
+        env:
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+      - name: Commit if changed
+        run: |
+          git add data/pitch/youtube-pool.json
+          if git diff --cached --quiet; then echo "No changes."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh Pitch Mirror YouTube pool"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

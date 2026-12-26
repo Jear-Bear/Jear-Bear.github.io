@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="../../styles/base.css?v=4">
-  <link rel="stylesheet" href="../../styles/pitch.css?v=3">
+  <link rel="stylesheet" href="../../styles/pitch.css?v=7">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
 </head>
@@ -101,6 +101,10 @@
             <span class="pm-mode-name">Shadowing</span>
             <span class="pm-mode-desc">Match a full sentence line</span>
           </button>
+          <button class="pm-mode" data-mode="dub">
+            <span class="pm-mode-name">Dub a clip</span>
+            <span class="pm-mode-desc">YouTube, your own media, or roulette</span>
+          </button>
           <button class="pm-mode" data-mode="mine">
             <span class="pm-mode-name">Your clips</span>
             <span class="pm-mode-desc">Practice your own mined audio</span>
@@ -114,6 +118,79 @@
         <div class="pm-start-row">
           <button class="btn btn-primary" id="pm-start">Start</button>
         </div>
+
+        <!-- Dub a clip (only in dub mode) -->
+        <section class="pm-dub" id="pm-dub-section" hidden>
+          <div class="pm-dub-row">
+            <span class="pm-dub-label">Source</span>
+            <div class="pm-filter-group" role="group" aria-label="Source" id="pm-src-group">
+              <button class="pm-chip is-active" data-src="upload">Upload media</button>
+              <button class="pm-chip" data-src="youtube">YouTube link</button>
+              <button class="pm-chip" data-src="roulette">Roulette</button>
+            </div>
+          </div>
+          <div class="pm-dub-row">
+            <span class="pm-dub-label">Practice</span>
+            <div class="pm-filter-group" role="group" aria-label="Length" id="pm-unit-group">
+              <button class="pm-chip" data-unit="word">Word</button>
+              <button class="pm-chip" data-unit="phrase">Phrase</button>
+              <button class="pm-chip is-active" data-unit="sentence">Sentence</button>
+              <button class="pm-chip" data-unit="dialogue">Dialogue</button>
+            </div>
+          </div>
+          <p class="pm-unit-note" id="pm-unit-note"></p>
+
+          <!-- upload -->
+          <div class="pm-src-panel" data-panel="upload">
+            <label class="pm-drop" id="pm-drop">
+              <input type="file" id="pm-media" accept="audio/*,video/*" hidden>
+              <span class="pm-drop-big">Drop an audio or video file here</span>
+              <span class="pm-drop-small">or click to choose one · mp3, m4a, wav, mp4, webm… · stays on your device</span>
+            </label>
+          </div>
+
+          <!-- youtube -->
+          <div class="pm-src-panel" data-panel="youtube" hidden>
+            <div class="pm-import">
+              <input type="url" id="pm-yt-url" class="pm-text-input" placeholder="Paste a YouTube link (a t= start time works too)">
+              <button class="btn btn-primary" id="pm-yt-load">Load video</button>
+              <button class="btn-link" id="pm-yt-random">Random Japanese video</button>
+            </div>
+            <div class="pm-yt" id="pm-yt" hidden>
+              <div class="pm-yt-frame"><div id="pm-yt-player"></div></div>
+              <div class="pm-yt-marks">
+                <button class="pm-chip" id="pm-yt-start">Set start <span id="pm-yt-start-t">0:00.0</span></button>
+                <button class="pm-chip" id="pm-yt-end">Set end <span id="pm-yt-end-t">—</span></button>
+                <button class="btn btn-primary" id="pm-yt-capture">Grab this part</button>
+              </div>
+              <p class="pm-copy pm-small" id="pm-yt-help">
+                Play to the line you want, then set the start and end (up to 60 seconds).
+                <strong>Grab this part</strong> asks your browser to share this tab's sound:
+                choose <em>this tab</em> and keep <em>Share tab audio</em> on. The clip plays once while it's
+                captured, and nothing leaves your computer. Works in desktop Chrome and Edge.
+              </p>
+            </div>
+          </div>
+
+          <!-- roulette -->
+          <div class="pm-src-panel" data-panel="roulette" hidden>
+            <div class="pm-dub-row">
+              <span class="pm-dub-label">Voice</span>
+              <div class="pm-filter-group" role="group" aria-label="Voice" id="pm-g-group">
+                <button class="pm-chip is-active" data-g="any">Any</button>
+                <button class="pm-chip" data-g="lower">Lower voice</button>
+                <button class="pm-chip" data-g="higher">Higher voice</button>
+              </div>
+            </div>
+            <p class="pm-copy pm-small" id="pm-roulette-note"></p>
+            <button class="btn btn-primary" id="pm-spin">Spin</button>
+          </div>
+
+          <label class="pm-toggle">
+            <input type="checkbox" id="pm-talkover">
+            <span><strong>Talk over it.</strong> Record while the clip plays, like dubbing. Use headphones so the mic only hears you.</span>
+          </label>
+        </section>
 
         <!-- Your clips manager (only in mine mode) -->
         <section class="sec kt-section" id="pm-clips-section" hidden>
@@ -155,8 +232,12 @@
             on Wikimedia Commons. Every one was checked against the
             <a href="https://github.com/mifunetoshiro/kanjium" target="_blank" rel="noopener">Kanjium</a>
             accent dictionary (CC BY-SA 4.0), and only recordings whose pitch drop matched made it in.
-            A few classic minimal pairs nobody has recorded yet play a <em>guide tone</em>
-            instead: a hum that traces the pitch pattern, not a real voice.
+            Roulette and Shadowing also draw on a larger sentence library: recordings from
+            <a href="https://tatoeba.org/" target="_blank" rel="noopener">Tatoeba</a> contributors who
+            shared them under CC BY or CC0 (each clip shows its speaker and license while you practice),
+            and sentences cut from Japanese <a href="https://librivox.org/" target="_blank" rel="noopener">LibriVox</a>
+            readings (public domain), transcribed with Whisper. “Lower” and “higher” voice come from each
+            clip's measured pitch.
           </p>
           <details class="pm-credits">
             <summary id="pm-credits-sum">Recording credits</summary>
@@ -186,8 +267,17 @@
           <div class="pm-staff-wrap">
             <canvas id="pm-staff" class="pm-staff"></canvas>
           </div>
+          <div class="pm-wave-wrap" id="pm-wave-wrap" hidden>
+            <canvas id="pm-wave" class="pm-wave"></canvas>
+            <span class="pm-wave-key"><i class="pm-key-them"></i>theirs <i class="pm-key-you"></i>yours · drag to scrub</span>
+          </div>
 
           <div class="pm-verdict" id="pm-verdict" aria-live="polite"></div>
+          <label class="pm-align" id="pm-align-wrap" hidden>
+            <input type="checkbox" id="pm-align" checked>
+            <span>Auto-align timing</span>
+            <small id="pm-align-hint">Your line is lined up with theirs, so speed doesn't count.</small>
+          </label>
 
           <div class="pm-transport">
             <button class="pm-tbtn" id="pm-play" aria-label="Play target pitch">
@@ -196,9 +286,41 @@
             <button class="pm-tbtn pm-rec" id="pm-record" aria-label="Record your voice">
               <span class="pm-tbtn-ico">●</span> <span id="pm-rec-label">Record</span>
             </button>
+            <button class="pm-tbtn" id="pm-mine" aria-label="Play your last take" hidden><span class="pm-tbtn-ico">▶</span> Mine</button>
+            <button class="pm-tbtn" id="pm-diff" hidden title="Plays their version of a part that didn't match, then yours">Hear the difference</button>
             <button class="pm-tbtn" id="pm-next" aria-label="Next clip">Next →</button>
           </div>
-          <p class="pm-hint" id="pm-hint">Space to play · R to record · N for next · Esc to end</p>
+          <p class="pm-hint" id="pm-hint">Space to play · R to record · M for your take · N for next · Esc to end</p>
+          <div class="pm-summary" id="pm-summary" hidden></div>
+        </div>
+      </section>
+
+      <!-- ===================== CLIP EDITOR ===================== -->
+      <section id="pm-editor" hidden>
+        <div class="pm-hud">
+          <button class="btn-link" id="pm-ed-back">← Back</button>
+          <div class="pm-hud-stats">
+            <span class="pm-hud-mode" id="pm-ed-unit">Sentence</span>
+            <span id="pm-ed-len">0:00</span>
+          </div>
+        </div>
+        <h2 class="sec-title pm-ed-title">Pick the part to practice.</h2>
+        <p class="pm-copy pm-small" id="pm-ed-help">Drag across the waveform to choose a part. The line on top is the speaker's pitch.</p>
+        <div class="pm-ed-wrap"><canvas id="pm-ed-canvas" class="pm-ed-canvas"></canvas></div>
+        <div class="pm-ed-bar">
+          <span class="pm-ed-times" id="pm-ed-sel">Selection —</span>
+          <button class="pm-tbtn" id="pm-ed-play"><span class="pm-tbtn-ico">▶</span> Play selection</button>
+          <button class="pm-tbtn" id="pm-ed-all">Select all</button>
+          <button class="pm-tbtn" id="pm-ed-split">Split at pauses</button>
+          <button class="pm-tbtn" id="pm-ed-whisper" title="Runs Whisper in your browser; downloads the model once (~80 MB)">Fill in text</button>
+        </div>
+        <ol class="pm-lines" id="pm-ed-lines"></ol>
+        <div class="pm-import">
+          <input type="text" id="pm-ed-text" class="pm-text-input" placeholder="What's said (optional, shown while you practice)" lang="ja">
+        </div>
+        <div class="pm-start-row pm-ed-actions">
+          <button class="btn btn-primary" id="pm-ed-go">Practice</button>
+          <button class="btn-link" id="pm-ed-save">Save to Your clips</button>
         </div>
       </section>
 
@@ -258,6 +380,6 @@
   </footer>
 
   <script src="../../scripts/site.js?v=3"></script>
-  <script type="module" src="../../scripts/pitch/app.js?v=2"></script>
+  <script type="module" src="../../scripts/pitch/app.js?v=11"></script>
 </body>
 </html>
