@@ -1,7 +1,7 @@
 // leaderboard-page.js — /tools/leaderboard/: the boards, and joining them.
 import { signedIn, onAccount, refresh, boardCall } from '../crossword/account.js?v=11';
 import { heard, share } from './board.js?v=3';
-import { rankOf } from '../study-progress.js?v=4';
+import { TOOLS, nf } from './board-tools.js?v=1';
 import { ready } from './sync.js?v=5';
 
 const $ = (id) => document.getElementById(id);
@@ -14,33 +14,14 @@ function h(tag, attrs, ...kids) {
   n.append(...kids.flat().filter((c) => c != null && c !== false));
   return n;
 }
-const nf = new Intl.NumberFormat('en');
-const plural = (n, w) => [nf.format(n), n === 1 ? w : `${w}s`];
-const time = (m) => (m >= 60 ? plural(Math.floor(m / 60), 'hour') : plural(m, 'minute'));
-const MASTERED = (what) => ['mastered', 'Mastered', (n) => [nf.format(n), what], `Everything you’d remember for ${what === 'kana' ? 'three weeks' : 'two months'} or more.`];
-const LEVEL = ['level', 'Level', (n) => [`Lv ${rankOf(n).level}`, `${nf.format(n)} XP`], 'Your rank in the trainer, from XP.'];
-const HABITS = [
-  ['week', 'This week', (n) => plural(n, 'answer'), 'Answers since Monday.'],
-  ['streak', 'Streak', (n) => plural(n, 'day'), 'Days in a row, still going.'],
-  ['time', 'Study time', time, 'Time spent in sessions, all in all.']];
-const POINTS = [
-  ['week', 'This week', (n) => plural(n, 'point'), 'Points from daily puzzles since Monday.'],
-  ['month', 'This month', (n) => plural(n, 'point'), 'Points from this month’s daily puzzles.'],
-  ['solves', 'All time', (n) => plural(n, 'solve'), 'Daily puzzles solved since joining.']];
-const TOOLS = [
-  ['kanji', 'Kanji', '漢', '#42602d', [MASTERED('kanji'), LEVEL, ...HABITS], 'kanji mastered, level, streak, answers this week, study time'],
-  ['kana', 'Kana', 'あ', '#5b5bd6', [MASTERED('kana'), LEVEL, ...HABITS], 'kana mastered, level, streak, answers this week, study time'],
-  ['nandoku', 'Nandoku', '難', '#165e83', [MASTERED('words'), LEVEL, ...HABITS, ['best', 'Best run', (n) => plural(n, 'word'), 'Longest challenge run.']], 'words mastered, level, streak, answers this week, study time, best challenge run'],
-  ['crossword', 'Crossword', '十', '#4c6cb3', POINTS, 'points and solves from the daily puzzles'],
-  ['wordle', 'Wordle', '語', '#5d8a3a', POINTS, 'points and solves from the daily words'],
-  ['jis', 'JIS typing', 'ぬ', '#e4332b', [['best', 'Best streak', (n) => plural(n, 'key'), 'Most right keys in a row.'], ['total', 'Total', (n) => plural(n, 'key'), 'Right keys, all in all.']], 'best streak and total right keys']];
 // The top of a banzuke, the sumo ranking sheet
 const RANKS = [['横綱', 'yokozuna'], ['大関', 'ōzeki'], ['関脇', 'sekiwake']];
 
 const q = new URLSearchParams(location.search);
 let tool = TOOLS.find(([id]) => id === q.get('tool')) || TOOLS[0];
 let by = tool[4].find(([id]) => id === q.get('by')) || tool[4][0];
-const link = () => history.replaceState(null, '', `?tool=${tool[0]}&by=${by[0]}`);
+let who = q.get('who') === 'following' ? 'following' : 'all';
+const link = () => history.replaceState(null, '', `?tool=${tool[0]}&by=${by[0]}${who === 'following' ? '&who=following' : ''}`);
 
 // --- picking a board ------------------------------------------------------------------------
 function radios(root, list, on, pick, draw) {
@@ -59,16 +40,18 @@ function pickers() {
   $('lb').style.setProperty('--page-color', tool[3]);
   radios($('lb-tools'), TOOLS, tool, (x) => { tool = x; by = x[4].find(([id]) => id === by[0]) || x[4][0]; pickers(); board(); }, (x) => [h('span', { lang: 'ja', 'aria-hidden': 'true' }, x[2]), x[1]]);
   radios($('lb-by'), tool[4], by, (x) => { by = x; pickers(); board(); }, (x) => x[1]);
+  radios($('lb-who'), ['all', 'following'], who, (x) => { who = x; pickers(); board(); }, (x) => (x === 'all' ? 'Everyone' : 'Following'));
   link();
 }
 
 // --- the board ------------------------------------------------------------------------------
 let asked = 0;
 async function board() {
-  const n = ++asked, box = $('lb-board'), [id, , , , , ] = tool, how = by;
+  const n = ++asked, box = $('lb-board'), [id] = tool, how = by, mates = who === 'following';
+  if (mates && !signedIn()) { box.removeAttribute('aria-busy'); $('lb-what').textContent = how[3]; box.replaceChildren(h('p', { class: 'lb-empty' }, h('a', { class: 'inline-link', href: '../../account/' }, 'Sign in'), ' to see how you compare with people you follow.')); return; }
   box.setAttribute('aria-busy', 'true');
   let r = null, err = null;
-  try { r = await boardCall(`top?game=${id}&by=${how[0]}`, null, 'GET'); } catch (e) { err = e; }
+  try { r = await boardCall(`top?game=${id}&by=${how[0]}${mates ? '&who=following' : ''}`, null, 'GET'); } catch (e) { err = e; }
   if (n !== asked) return;
   box.removeAttribute('aria-busy');
   $('lb-what').textContent = how[3];
@@ -76,13 +59,15 @@ async function board() {
     box.replaceChildren(h('p', { class: 'lb-empty' }, err.status === 404 ? 'The leaderboards aren’t open yet. Check back soon.' : 'Couldn’t load this board. Check your connection.', ' ', err.status === 404 ? null : h('button', { type: 'button', class: 'btn-link', onclick: board }, 'Try again')));
     return;
   }
+  if (mates && !r.following) { box.replaceChildren(h('p', { class: 'lb-empty' }, 'You’re not following anyone yet. Tap an underlined name on the Everyone board to open their profile, then Follow.')); return; }
+  if (!r.rows.length && mates) { box.replaceChildren(h('p', { class: 'lb-empty' }, `Nobody you follow has anything on this board yet.`)); return; }
   if (!r.rows.length) { box.replaceChildren(h('p', { class: 'lb-empty' }, 'Nobody’s here yet. Join and the top spot is yours.')); return; }
   const most = r.rows[0].v;
   const row = (x, i, apart) => {
     const [v, unit] = how[2](x.v), rank = RANKS[x.rank - 1];
     const el = h('li', { class: `lb-row${x.me ? ' is-me' : ''}${rank && !apart ? ' is-top' : ''}${apart ? ' is-apart' : ''}` },
       h('span', { class: 'lb-rank' }, nf.format(x.rank)),
-      h('span', { class: 'lb-name' }, x.name, x.me ? h('small', {}, 'you') : null, rank ? h('small', { class: 'lb-title', lang: 'ja', title: rank[1] }, rank[0]) : null),
+      h('span', { class: 'lb-name' }, x.id ? h('a', { href: `../profile/?id=${x.id}` }, x.name) : x.name, x.me ? h('small', {}, 'you') : null, rank ? h('small', { class: 'lb-title', lang: 'ja', title: rank[1] }, rank[0]) : null),
       h('span', { class: 'lb-v' }, h('b', {}, v), ' ', h('small', {}, unit)),
       h('span', { class: 'lb-bar', 'aria-hidden': 'true' }));
     el.style.setProperty('--w', Math.max(0.01, x.v / most));
@@ -90,7 +75,7 @@ async function board() {
     return el;
   };
   box.replaceChildren(h('ol', { class: 'lb-list' }, r.rows.map((x, i) => row(x, i)), r.me && !r.rows.some((x) => x.me) ? row({ ...r.me, me: true }, 14, true) : null),
-    h('p', { class: 'lb-count' }, `${nf.format(r.players)} ${r.players === 1 ? 'person' : 'people'} on this board. Updated about every minute.`));
+    h('p', { class: 'lb-count' }, mates ? 'You and the people you follow.' : `${nf.format(r.players)} ${r.players === 1 ? 'person' : 'people'} on this board. Updated about every minute.`));
 }
 
 // --- joining --------------------------------------------------------------------------------
@@ -109,8 +94,10 @@ function join() {
   if (mine.games.length && !editing) {
     box.replaceChildren(h('h2', {}, 'You’re on the board'),
       h('p', {}, 'As ', h('strong', {}, mine.name), `, sharing ${TOOLS.filter(([id]) => mine.games.includes(id)).map((t) => t[1]).join(', ')}.`),
+      h('label', { class: 'lb-pick lb-profile' }, h('input', { type: 'checkbox', checked: mine.profile, onchange: (e) => { if (!e.target.checked && !confirm('Turn your profile off? The page goes away and your followers are cleared. You stay on the leaderboards.')) { e.target.checked = true; return; } msg.textContent = 'Saving…'; save(mine.games, mine.name, msg, e.target.checked); } }), h('span', {}, h('b', {}, 'Public profile'), h('small', {}, 'A page with your shared numbers that anyone can open and follow.'))),
+      mine.profile ? h('p', { class: 'lb-open' }, h('a', { class: 'inline-link', href: `../profile/?id=${mine.id}` }, 'See your profile')) : null,
       h('div', { class: 'lb-do' }, h('button', { type: 'button', class: 'btn-link', onclick: () => { editing = true; join(); $('lb-name').focus(); } }, 'Change'),
-        h('button', { type: 'button', class: 'btn-link', onclick: () => { if (confirm('Leave the leaderboards? Your name and numbers are removed from them right away. Your progress stays.')) save([], '', msg); } }, 'Leave')), msg);
+        h('button', { type: 'button', class: 'btn-link', onclick: () => { if (confirm('Leave the leaderboards? Your name, numbers, profile and follows are removed right away. Your progress stays.')) save([], '', msg); } }, 'Leave')), msg);
     return;
   }
   const name = h('input', { type: 'text', id: 'lb-name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false', value: mine.name || '', placeholder: '2 to 20 characters' });
@@ -130,12 +117,12 @@ function join() {
     h('fieldset', {}, h('legend', {}, 'What to share'), picks),
     h('div', { class: 'lb-do' }, go, mine.games.length ? h('button', { type: 'button', class: 'btn-link', onclick: () => { editing = false; join(); } }, 'Cancel') : null), msg));
 }
-async function save(games, name, msg) {
+async function save(games, name, msg, profile) {
   try {
-    mine = await boardCall('site', { games, name });
+    mine = await boardCall('site', { games, name, ...(typeof profile === 'boolean' ? { profile } : {}) });
     heard(mine); editing = false;
     if (games.length) { await ready; await share({ now: true }); }
-    said = games.length ? 'Saved. Your numbers update as you study.' : 'You’re off the leaderboards.';
+    said = typeof profile === 'boolean' ? (mine.profile ? 'Your profile is on.' : 'Your profile is off.') : games.length ? 'Saved. Your numbers update as you study.' : 'You’re off the leaderboards.';
     join(); board();
   } catch (e) { msg.textContent = e.status ? e.message : 'Couldn’t save that. Check your connection.'; }
 }
