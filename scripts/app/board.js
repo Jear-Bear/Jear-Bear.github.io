@@ -1,19 +1,20 @@
 // board.js — sends your totals to the leaderboards (/tools/leaderboard/), for the tools you
-// chose to share there and nothing else. Loaded by sync.js; the page is leaderboard-page.js,
+// chose to share there or on your profile (/tools/profile/), and nothing else. Loaded by sync.js; the page is leaderboard-page.js,
 // the server is workers/sponsor-crm/src/board-site.js. The crossword and Wordle send each
 // daily result themselves (scripts/games/board.js).
-import { signedIn, accountId, boardCall } from '../crossword/account.js?v=11';
+import { signedIn, accountId, boardCall } from '../crossword/account.js?v=12';
 
 const KEY = 'jareddesu.board.v1';
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const write = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private mode */ } };
 // What this account shares, as last heard from the server: { uid, name, games, sent }
 const state = () => { const s = read(KEY); return s && s.uid && s.uid === accountId() ? s : null; };
-export const sharing = () => (state() && state().games) || [];
+export const sharing = () => (state() && state().games) || [];           // on the leaderboards
+const sending = () => { const s = state(); return s ? [...new Set([...(s.games || []), ...(s.show || [])])] : []; };
 export function heard(b) {
   if (!b || !accountId()) return;
   const s = state();
-  write({ uid: accountId(), name: b.name || null, games: b.games || [], sent: (s && s.sent) || {} });
+  write({ uid: accountId(), name: b.name || null, games: b.games || [], show: b.show || [], sent: (s && s.sent) || {} });
 }
 addEventListener('jd-board', (e) => heard(e.detail));
 
@@ -60,18 +61,18 @@ export async function totals(app) {
 const GAP = 30000;
 let last = 0, timer = null, going = null;
 export function share({ now = false } = {}) {
-  if (!signedIn() || !sharing().length) return Promise.resolve();
+  if (!signedIn() || !sending().length) return Promise.resolve();
   if (going) return going.then(() => share({ now }));
   const wait = last + GAP - Date.now();
   if (!now && wait > 0) { if (!timer) timer = setTimeout(() => { timer = null; share(); }, wait); return Promise.resolve(); }
   going = (async () => {
     const s = state(), stats = {};
-    for (const app of s.games) { const t = await totals(app); if (t && JSON.stringify(t) !== s.sent[app]) stats[app] = t; }
+    for (const app of sending()) { const t = await totals(app); if (t && JSON.stringify(t) !== s.sent[app]) stats[app] = t; }
     if (!Object.keys(stats).length) return;
     last = Date.now();
     const r = await boardCall('stats', { stats });
     const cur = state();
-    if (cur) write({ ...cur, games: r.games || cur.games, sent: { ...cur.sent, ...Object.fromEntries((r.saved || []).map((a) => [a, JSON.stringify(stats[a])])) } });
+    if (cur) write({ ...cur, games: r.games || cur.games, show: r.show || cur.show, sent: { ...cur.sent, ...Object.fromEntries((r.saved || []).map((a) => [a, JSON.stringify(stats[a])])) } });
   })().catch(() => {}).finally(() => { going = null; });
   return going;
 }

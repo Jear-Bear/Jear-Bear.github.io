@@ -352,6 +352,7 @@ function membersSection(m, reload) {
   const paid = users.filter((u) => u.member && u.paid && u.status !== 'trialing');
   // The free week (no card): on now, ended, and how many of those who had one went on to pay
   const inWeek = users.filter((u) => u.in_week && !u.revoked);
+  const reported = users.filter((u) => u.profile && (u.profile.reports || u.profile.held));
   const hadWeek = users.filter((u) => u.free_week_until);
   const keptIt = hadWeek.filter((u) => u.paid && u.member);
   const monthly = paid.filter((u) => u.plan === 'month').length;
@@ -371,6 +372,12 @@ function membersSection(m, reload) {
     h('div', { class: 'crm-traffic-bar' },
       h('span', { class: st.connected ? 'crm-muted' : 'crm-note is-error' }, !st.key ? 'Stripe: add the STRIPE_SECRET_KEY GitHub secret, then run the deploy.' : st.connected ? `Stripe: connected (${st.mode} mode)` : `Stripe: key found (${st.mode} mode), not connected yet`),
       connect, resync),
+    reported.length ? h('div', {}, h('h3', {}, 'Reported profiles'), h('ul', { class: 'crm-waitlist' }, reported.map((u) => h('li', {},
+      h('a', { href: `https://www.jareddesu.com/tools/profile/?id=${u.profile.id}`, target: '_blank', rel: 'noopener' }, u.profile.name),
+      h('span', { class: 'crm-muted' }, ` · ${u.profile.reports} ${u.profile.reports === 1 ? 'person' : 'people'}: ${u.profile.reasons || 'other'}${u.profile.held ? ' · pictures hidden for now' : ''} `),
+      act(u, 'It’s fine', { profile: 'ok' }),
+      act(u, 'Clear pictures and words', { profile: 'clear' }),
+      act(u, u.board_hidden ? 'Unhide' : 'Hide', { boardHidden: !u.board_hidden }))))) : null,
     h('div', { class: 'crm-traffic-bar' }, email, note, give),
     users.length ? h('ul', { class: 'crm-waitlist' }, users.map((u) => h('li', {},
       h('span', {}, u.email, u.google ? h('span', { class: 'crm-muted' }, ' · Google') : null),
@@ -378,7 +385,8 @@ function membersSection(m, reload) {
       u.granted && !u.revoked ? act(u, 'Remove free access', { granted: false }) : null,
       act(u, u.revoked ? 'Turn back on' : 'Turn off', { revoked: !u.revoked }),
       act(u, 'Sign out everywhere', { signOut: true }),
-      u.board_name ? act(u, u.board_hidden ? 'Show on leaderboard' : 'Hide from leaderboard', { boardHidden: !u.board_hidden }) : null,
+      u.board_name || u.profile ? act(u, u.board_hidden ? 'Show on leaderboard and profile' : 'Hide from leaderboard and profile', { boardHidden: !u.board_hidden }) : null,
+      u.profile && u.profile.on ? h('a', { href: `https://www.jareddesu.com/tools/profile/?id=${u.profile.id}`, target: '_blank', rel: 'noopener' }, 'Profile') : null,
       button('Delete', async (ev) => {
         if (!window.confirm(`Delete ${u.email}? Their account and saved progress go for good. (They can still sign in again later as a new account.)`)) return;
         try { await busy(ev.currentTarget, () => request('DELETE', `plus/${u.id}`)); toast('Deleted', { kind: 'ok', ms: 2000 }); reload(false); } catch { /* busy() showed the error */ }

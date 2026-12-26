@@ -72,7 +72,7 @@ window.observeReveal = function () {};
   const base = new URL('../', document.currentScript.src).href;
   const BRUSH = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>';
   const PERSON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.6 20c.6-4 3.6-6 7.4-6s6.8 2 7.4 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>';
-  const looks = () => import(`${base}scripts/app/look.js?v=1`);
+  const looks = () => import(`${base}scripts/app/look.js?v=2`);
 
   const navList = document.querySelector('.masthead-nav ul');
   const sheetNav = document.querySelector('.menu-sheet nav');

@@ -73,7 +73,12 @@
 .lb-name a { color: inherit; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .lb-name a:hover { text-decoration-color: currentColor; }
 .lb-name a::after { content: ""; position: absolute; inset: 0; }
-.lb-profile { margin-top: 14px; border-top: 1px solid var(--rule); }
-.lb-open { margin-top: 10px; }
 .lb-join .btn-link { position: relative; min-height: 0; }
 .lb-join .btn-link::after { content: ""; position: absolute; inset: -12px -8px; }
+
+/* Tick boxes in the page's own colors, in every theme */
+.lb-pick input { appearance: none; -webkit-appearance: none; display: grid; place-items: center; border: 1px solid var(--muted); border-radius: 2px; background: var(--paper); }
+.lb-pick input::before { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid var(--paper); border-width: 0 2px 2px 0; rotate: 45deg; opacity: 0; }
+.lb-pick input:checked { background: var(--page-ink); border-color: var(--page-ink); }
+.lb-pick input:checked::before { opacity: 1; }
+.lb-pic { display: inline-block; width: 32px; height: 32px; margin-right: 10px; border-radius: 2px; object-fit: cover; vertical-align: middle; }

@@ -77,6 +77,16 @@ export function surprise() {
   return { paper: dark ? hsl(h, 0.3, 0.08) : hsl(h, 0.55, 0.94), ink: dark ? hsl(h, 0.3, 0.92) : hsl(h, 0.4, 0.13), water: hsl((h + turn) % 360, 0.5, dark ? 0.45 : 0.55), accent: hsl((h + turn + 25) % 360, 0.6, 0.45), pages: {} };
 }
 
+// Someone's profile in their colours (scripts/app/profile-card.js), whatever theme the visitor uses.
+// look: { id, mode: 'auto' | 'light' | 'dark', accent, paper, ink } → { mode, vars }
+export const accentOf = (l) => (l.light ? l.light[2][0] : '#95483f');
+export function dress(look, dark) {
+  const own = look.id === 'own', l = LOOKS.find((x) => x.id === look.id) || LOOKS[0];
+  const mode = own ? (isDark(look.paper) ? 'dark' : 'light') : look.mode === 'light' || look.mode === 'dark' ? look.mode : dark ? 'dark' : 'light';
+  const [paper, ink] = own ? [look.paper, look.ink] : (l[mode] || l.swatch[mode]);
+  return { mode, vars: { ...sheet(paper, ink), ...accent(look.accent || (own ? '#95483f' : accentOf(l)), paper) } };
+}
+
 // ------------------------------------------------------------------ using one
 const T = window.jdTheme;
 export const canLook = Boolean(T && T.setLook);

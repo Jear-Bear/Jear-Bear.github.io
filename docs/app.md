@@ -51,8 +51,10 @@ device. A new thing to sync needs its name in `TOOLS` in the Worker's `plussync.
 - The leaderboards (`/tools/leaderboard/`, `scripts/app/board.js`, Worker `board-site.js`) are opt-in and separate from the
   Discord one. After a sync, a page sends totals for the tools an account shares, only if they changed. Hide someone
   from the Sponsor desk's Crossword+ members list.
-- Profiles (`/tools/profile/`) are a second opt-in on top of the leaderboards, at a random `site_id`. Following needs a name
-  on the boards, because the person followed sees it. Removing a follower blocks them (`board_follows.blocked`).
+- Profiles (`/tools/profile/`, `profile-site.js`) don't need the leaderboards, and all their settings live on the profile page;
+  the two share one name (`board_profiles.site_name`). `profile_games` NULL = no profile made. Off keeps everything. Pictures
+  are base64 in D1 (`profile_media_parts`), 250 MB in all (`ROOM`), 2 MB a GIF. Three reports hide a profile's pictures until
+  it's looked at in the Sponsor desk (Traffic → Crossword+ members). Removing a follower blocks them (`board_follows.blocked`).
 - Importing a backup while signed in **adds** it (latest answer per card). `restoredAt` lets it outrank an earlier reset.
 - A save carries the version it was merged with; if another device got there first the Worker answers 409 and it merges again.
 

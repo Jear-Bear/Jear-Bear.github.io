@@ -8,8 +8,8 @@
 // (discord.js): then the leaderboard shows the Discord name and avatar instead of the nickname.
 
 import { translator } from './i18n.js?v=1';
-import { signedIn, onAccount, accountId, boardCall } from '../crossword/account.js?v=11';
-import { discordConfig, startDiscord, unlinkDiscord, discordAvatar } from './discord.js?v=4';
+import { signedIn, onAccount, accountId, boardCall } from '../crossword/account.js?v=12';
+import { discordConfig, startDiscord, unlinkDiscord, discordAvatar } from './discord.js?v=5';
 
 const DISCORD = 'https://discord.gg/SqeuUd39sJ';
 const INVITED = 'jareddesu.board.invited';      // accounts this browser has shown the invite to

@@ -149,6 +149,20 @@ export const putSave = (data) => call('save', { data });
 export const archiveDay = (date) => call('day', { date });
 // The Discord leaderboard (scripts/games/board.js): same account, its own endpoints
 export const boardCall = (path, body, method = 'POST') => call(path, body, { method, base: `${ROOT}/board` });
+// A profile's pictures: the file itself going up, and where one is shown from
+export async function sendPicture(query, blob) {
+  const res = await fetch(`${ROOT}/board/pic?${query}`, { method: 'POST', headers: { 'Content-Type': blob.type, Authorization: `Bearer ${read().token}` }, body: blob });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(json.error || `HTTP ${res.status}`); e.status = res.status; throw e; }
+  return json;
+}
+export const pictureUrl = (id, still) => `${ROOT}/board/pic/${id}${still ? '?s=1' : ''}`;
+// Your own, while nobody else can see it
+export async function ownPicture(id) {
+  const res = await fetch(pictureUrl(id), { headers: { Authorization: `Bearer ${read().token}` } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return URL.createObjectURL(await res.blob());
+}
 // Another game's progress synced between devices (Kana Wordle: scripts/wordle/sync.js)
 export const toolLoad = (game) => call('load', { game }, { base: `${ROOT}/tool` });
 // was: the updated_at that data was merged with (409 if another device saved since); leave out to just save

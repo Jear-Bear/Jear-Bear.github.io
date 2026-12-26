@@ -5,9 +5,9 @@
 // The page passes its strings (t) and, if it isn't the crossword, its class names; the
 // defaults are the crossword's, so it looks the same there as it always has.
 
-import { info, googleButton, sendEmailLink } from '../crossword/account.js?v=11';
+import { info, googleButton, sendEmailLink } from '../crossword/account.js?v=12';
 import { translator } from './i18n.js?v=1';
-import { discordConfig, startDiscord } from './discord.js?v=4';
+import { discordConfig, startDiscord } from './discord.js?v=5';
 
 // Signing in with Discord: only an account that has Discord linked already (Settings)
 const dt = translator({
