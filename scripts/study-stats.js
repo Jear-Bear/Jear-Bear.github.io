@@ -21,7 +21,7 @@ const shift = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); ret
 const nice = (d) => `${WD[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
 const times = (n, w) => `${nf.format(n)} ${w}${n === 1 ? '' : 's'}`;
 
-function block(title, ...kids) { return el('section', { class: 'ss-block' }, el('h3', { class: 'ss-title' }, title), kids); }
+function block([title, where], ...kids) { return el('section', { class: 'ss-block' }, el('h3', { class: 'ss-title' }, title, where ? el('small', null, where) : null), kids); }
 
 // Point at, tap or arrow through the marks; the line under the chart says what each is
 function readout(marks, line, rest) {
@@ -123,15 +123,17 @@ function strength(items) {
   return el('div', null, bar, el('ul', { class: 'ss-keys' }, BANDS.map(([l], i) => el('li', null, el('i', { class: `h${i + 1}` }), l, el('b', null, nf.format(n[i]))))));
 }
 
+// where: which decks items covers; whole: what to call everything (the calendar and
+// retention logs aren't kept per deck).
 // items: every started question, { s: memory strength in days, due }
-export function renderStats(root, { global, items, goal, head, totals, noun, unit }) {
+export function renderStats(root, { global, items, goal, head, totals, noun, unit, where, whole }) {
   root.className = 'ss';
   root.replaceChildren(
     el('dl', { class: 'ss-head' }, head.map(([v, l]) => el('div', null, el('dt', null, l), el('dd', null, v)))),
-    block('Are you keeping up?', heatmap(global.dailyCounts || {})),
-    block('What’s coming?', forecast(items, noun)),
-    block('Is it sticking?', retention(global.ret, goal)),
-    block('How long would it last?', strength(items), items.length ? el('p', { class: 'ss-read' }, `How long each ${unit} should stay in memory without a review.`) : null),
+    block(['Are you keeping up?', whole], heatmap(global.dailyCounts || {})),
+    block(['What’s coming?', where], forecast(items, noun)),
+    block(['Is it sticking?', whole], retention(global.ret, goal)),
+    block(['How long would it last?', where], strength(items), items.length ? el('p', { class: 'ss-read' }, `How long each ${unit} should stay in memory without a review.`) : null),
     el('p', { class: 'ss-totals' }, totals));
 }
 

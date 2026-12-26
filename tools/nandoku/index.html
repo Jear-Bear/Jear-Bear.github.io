@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="../../data/nandoku/fonts/fonts.css?v=3">
   <link rel="stylesheet" href="../../styles/kanji.css?v=5">
   <link rel="stylesheet" href="../../styles/nandoku.css?v=3">
-  <link rel="stylesheet" href="../../styles/study-progress.css?v=3">
+  <link rel="stylesheet" href="../../styles/study-progress.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
   <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
@@ -174,24 +174,20 @@
 
         <!-- Progress -->
         <section data-pane="progress" class="sec kj-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
-          <h2 class="sec-title">How it’s going.</h2>
-          <div id="rank-card"></div>
-          <div id="stats"></div>
+          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Progress / <span lang="ja"><ruby>進<rt>すす</rt></ruby>み<ruby>具合<rt>ぐあい</rt></ruby></span></span></p>
+          <h2 class="sec-title">What’s left.</h2>
+          <div id="scope"></div>
+          <div id="left-board"></div>
+          <div id="level-progress" class="sp-decks"></div>
+          <p class="sp-pace" id="pace-note"></p>
+          <p class="sp-place-cta">Played Kanji de Go before? <button class="btn-link" id="btn-place">Find my level <span class="arrow">→</span></button></p>
         </section>
 
         <section data-pane="progress" class="sec kj-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Progress / <span lang="ja"><ruby>進<rt>すす</rt></ruby>み<ruby>具合<rt>ぐあい</rt></ruby></span></span></p>
-          <h2 class="sec-title">Level by level.</h2>
-          <p class="kj-legend" aria-hidden="true">
-            <span class="kj-cell-demo m1"></span> learning
-            <span class="kj-cell-demo m2"></span> familiar
-            <span class="kj-cell-demo m3"></span> strong
-            <span class="kj-cell-demo m4"></span> mastered
-          </p>
-          <p class="sp-place-cta">Played Kanji de Go before? <button class="btn-link" id="btn-place">Find my level <span class="arrow">→</span></button></p>
-          <div id="level-progress" class="sp-levels"></div>
-          <p class="sp-pace" id="pace-note"></p>
+          <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
+          <h2 class="sec-title">How it’s going.</h2>
+          <div id="rank-card"></div>
+          <div id="stats"></div>
         </section>
 
         <section data-pane="progress" class="sec kj-section">
@@ -322,7 +318,7 @@
   </footer>
 
   <script src="../../scripts/site.js?v=6"></script>
-  <script type="module" src="../../scripts/nandoku/app.js?v=10"></script>
+  <script type="module" src="../../scripts/nandoku/app.js?v=11"></script>
   <nav class="app-tabs" aria-label="Trainer">
     <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>

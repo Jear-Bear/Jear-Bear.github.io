@@ -12,10 +12,10 @@ import * as S from './storage.js?v=4';
 import * as R from '../kanji/srs.js?v=2';
 import { toHiragana, finalize } from '../kanji/romaji.js?v=1';
 import { requestPersistence, backupStatus, describeBackup, storageWorks, readFileText } from '../study-backup.js';
-import * as P from '../study-progress.js?v=3';
+import * as P from '../study-progress.js?v=4';
 import * as F from '../fsrs.js?v=1';
-import { finish as finishCard, dayBar, markSessionEnd } from '../study-finish.js?v=1';
-import { renderStats as drawStats, retentionNote, cleanRetention } from '../study-stats.js?v=1';
+import { finish as finishCard, dayBar, markSessionEnd } from '../study-finish.js?v=2';
+import { renderStats as drawStats, retentionNote, cleanRetention } from '../study-stats.js?v=2';
 import * as L from '../study-placement.js?v=1';
 
 const $ = (id) => document.getElementById(id);
@@ -23,6 +23,7 @@ const store = S.load();
 S.flushOnHide(store);
 const settings = store.settings;
 
+let selSet = new Set();
 let selIds = [];            // term ids in the selected levels
 let persisted = false;
 const FONT = '"Nandoku Pop"';
@@ -104,6 +105,7 @@ function refreshSelection() {
   settings.levels = settings.levels.filter((l) => have.includes(l));
   if (!settings.levels.length && have.length) settings.levels = [have[0]];
   selIds = settings.levels.flatMap((l) => D.inLevel(l).map((t) => t.id));
+  selSet = new Set(selIds);
 }
 
 function skills() {
@@ -164,7 +166,7 @@ function renderOptions() {
 }
 
 // Every started question: how strong the memory is and when it's due
-const memories = () => Object.entries(store.cards).flatMap(([k, c]) => (D.get(k) ? ['meaning', 'reading', 'writing'] : [])
+const memories = (has = () => true) => Object.entries(store.cards).flatMap(([k, c]) => (D.get(k) && has(k) ? ['meaning', 'reading', 'writing'] : [])
   .filter((s) => c[s] && c[s].box).map((s) => ({ s: R.memory(c[s]).s, due: c[s].due })));
 
 function renderSchedule() {
@@ -195,7 +197,7 @@ function renderDashboard() {
 
 function renderSummary() {
   const n = started(selIds).length;
-  $('selection-summary').textContent = `${fmt.format(selIds.length)} words selected · ${fmt.format(n)} started.`;
+  $('selection-summary').textContent = `${fmt.format(selIds.length)} words selected, ${n === selIds.length ? 'all started' : `${fmt.format(selIds.length - n)} still new`}.`;
 }
 
 function newAllowance() {
@@ -265,43 +267,52 @@ function afterCredit(n) {
 
 const xpNow = () => P.totalXp(store.global, P.tally(Object.keys(store.cards).filter((id) => D.get(id)).map((id) => R.mastery(store, id, skills()))).xp);
 
+// The Progress page covers the selected levels, or all of them
+const showAll = () => settings.scope === 'all';
+const inScope = (id) => { const t = D.get(id); return Boolean(t) && (showAll() || selSet.has(id)); };
+
 function renderProgress() {
   const sk = skills();
-  const p = P.pace(store.global);
+  const all = showAll();
+  const pl = P.plan(store.global, settings.newPerDay);
+  P.scopeSwitch($('scope'), { value: all ? 'all' : 'selected', options: [['selected', 'Selected'], ['all', 'All levels']], onpick: (v) => { settings.scope = v; S.save(store); renderDashboard(); } });
+  const avgBox = (id) => { const c = store.cards[id] || {}; return sk.reduce((t, s) => t + (c[s] ? c[s].box : 0), 0) / sk.length; };
+  const growing = (ids) => ids.filter((id) => !R.isNew(store, id) && R.mastery(store, id, sk) !== 4).map(avgBox);
+  const levels = all ? D.levelList() : D.levelList().filter((lv) => settings.levels.includes(lv));
+  const ids = [...new Set(levels.flatMap((lv) => D.inLevel(lv).map((t) => t.id)))];
+  const left = ids.filter((id) => R.isNew(store, id)).length;
+  P.board($('left-board'), {
+    total: ids.length, left, mastered: ids.filter((id) => R.mastery(store, id, sk) === 4).length, noun: 'words', plan: pl,
+    today: R.newToday(store), outlook: P.outlook({ left, plan: pl, boxes: growing(ids) }),
+  });
   // New words arrive in the order of your selected levels
   const queue = new Map();
   selIds.filter((id) => R.isNew(store, id)).forEach((id, i) => queue.set(id, i + 1));
-  const avgBox = (id) => {
-    const c = store.cards[id] || {};
-    return sk.reduce((t, s) => t + (c[s] ? c[s].box : 0), 0) / sk.length;
-  };
-  $('level-progress').replaceChildren(...D.levelList().map((lv) => {
-    const ids = D.inLevel(lv).map((t) => t.id);
-    const levels = ids.map((id) => R.mastery(store, id, sk));
-    const t = P.tally(levels);
-    const boxes = [];
-    let unstarted = 0, queued = 0, unqueued = false;
-    ids.forEach((id, i) => {
-      if (levels[i] === 4) return;
-      if (R.isNew(store, id)) {
-        unstarted++;
-        if (queue.has(id)) queued = Math.max(queued, queue.get(id)); else unqueued = true;
-      } else boxes.push(avgBox(id));
-    });
-    const est = P.srsEstimate({ boxes, unstarted, queued: unqueued ? null : queued, pace: p, newCap: settings.newPerDay, noun: 'words' });
+  $('level-progress').replaceChildren(P.deckHead(), ...levels.map((lv) => {
+    const on = settings.levels.includes(lv);
+    const mine = D.inLevel(lv).map((t) => t.id);
+    const t = P.tally(mine.map((id) => (R.isNew(store, id) ? 0 : Math.max(1, R.mastery(store, id, sk)))));
+    const n = t.counts[0];
+    const est = P.outlook({ left: n, plan: pl, queued: on ? Math.max(0, ...mine.map((id) => queue.get(id) || 0)) : n, boxes: growing(mine) });
     const best = store.best[lv];
-    const action = unstarted ? h('button', { class: 'btn-link', onclick: () => markKnown(lv) }, 'Mark as known') : null;
-    return P.levelRow({ name: D.levelName(lv), t, eta: P.etaText(est), extra: best ? `best run ${best.score}` : '', action });
+    return P.deckRow({
+      id: lv, name: D.levelName(lv), t, off: all && !on, due: R.dueCount(store, mine, sk),
+      when: est.newDays == null ? '' : on ? `last new one ${P.dateText(est.newDays)}` : `${P.spanText(est.newDays)} of new words`,
+      notes: [on && t.counts[4] < t.total && est.doneDays != null ? `All mastered around ${P.dateText(est.doneDays)}.` : '', best ? `Best challenge run: ${best.score}.` : ''],
+      actions: [
+        on && settings.levels.length === 1 ? null : h('button', { class: 'btn-link', onclick: () => toggleLevel(lv) }, on ? 'Remove from selection' : 'Add to selection'),
+        n ? h('button', { class: 'btn-link', onclick: () => markKnown(lv) }, 'Mark as known') : null],
+    });
   }));
   const xp = xpNow();
   const { today, levelUp } = P.trackXp('nandoku', xp);
   $('rank-card').replaceChildren(P.rankCard({ xp, today, title: 'Nandoku rank' }));
   if (levelUp) toast(`Level up! Nandoku rank ${levelUp}.`);
-  $('pace-note').textContent = `${P.paceText(p, 'words')} Mastered means you’d remember it for two months or more, in every question type you study.`;
+  $('pace-note').textContent = `${P.paceText(pl.pace, 'words')} Mastered means you’d remember it for two months or more, in every question type you study.`;
 }
 
 function renderTrouble() {
-  const list = Object.entries(store.misses).filter(([id, n]) => n > 0 && D.get(id)).sort((a, b) => b[1] - a[1]).slice(0, 30);
+  const list = Object.entries(store.misses).filter(([id, n]) => n > 0 && inScope(id)).sort((a, b) => b[1] - a[1]).slice(0, 30);
   $('trouble').replaceChildren(list.length
     ? h('div', { class: 'kj-trouble' }, list.map(([id, n]) => h('button', { class: 'kj-trouble-item nd-pop', lang: 'ja', onclick: () => openDetail(id) },
       D.get(id).term, h('span', { class: 'kj-trouble-n' }, `×${n}`))))
@@ -319,12 +330,12 @@ function streakDays() {
 
 function renderStats() {
   const g = store.global;
-  const ids = Object.keys(store.cards).filter((id) => D.get(id) && !R.isNew(store, id));
+  const ids = Object.keys(store.cards).filter((id) => inScope(id) && !R.isNew(store, id));
   const mastered = ids.filter((id) => R.mastery(store, id, skills()) === 4).length;
   const mins = Math.round(g.studyTimeMs / 60000);
   const best = store.best[bestKey()];
   drawStats($('stats'), {
-    global: g, items: memories(), noun: 'words', unit: 'question',
+    global: g, items: memories(inScope), where: showAll() ? 'All levels' : 'Selected levels', whole: 'All levels', noun: 'words', unit: 'question',
     goal: settings.scheduler === 'steps' ? 0 : settings.retention,
     head: [
       [`${streakDays()}d`, 'day streak'],
@@ -332,7 +343,7 @@ function renderStats() {
       [fmt.format(mastered), 'words mastered'],
       [mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`, 'study time'],
     ],
-    totals: `${fmt.format(g.reviewCount)} answers in all${g.reviewCount ? `, ${Math.round((g.totalCorrect / g.reviewCount) * 100)}% right` : ''}. ${fmt.format(ids.length)} words started.${best ? ` Best challenge run: ${best.score}.` : ''}`,
+    totals: `${fmt.format(g.reviewCount)} answers in all${g.reviewCount ? `, ${Math.round((g.totalCorrect / g.reviewCount) * 100)}% right` : ''}. ${fmt.format(ids.length)} words started${showAll() ? '' : ' in your selection'}.${best ? ` Best challenge run: ${best.score}.` : ''}`,
   });
 }
 
@@ -376,6 +387,7 @@ $('opt-new').addEventListener('change', (e) => {
   e.target.value = settings.newPerDay;
   S.save(store);
   renderContinue();
+  renderProgress();
 });
 $('opt-size').addEventListener('change', (e) => { settings.sessionSize = parseInt(e.target.value, 10) || 20; S.save(store); renderContinue(); });
 $('opt-auto').addEventListener('change', (e) => { settings.autoAdvance = e.target.checked; S.save(store); });

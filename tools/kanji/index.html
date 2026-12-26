@@ -19,7 +19,7 @@
 
   <link rel="stylesheet" href="../../styles/tool-about.css?v=1">
   <link rel="stylesheet" href="../../styles/kanji.css?v=5">
-  <link rel="stylesheet" href="../../styles/study-progress.css?v=3">
+  <link rel="stylesheet" href="../../styles/study-progress.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
   <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
@@ -192,21 +192,27 @@
 
         <!-- Mastery -->
         <section data-pane="progress" class="sec kj-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
+          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Progress / <span lang="ja"><ruby>進<rt>すす</rt></ruby>み<ruby>具合<rt>ぐあい</rt></ruby></span></span></p>
+          <h2 class="sec-title">What’s left.</h2>
+          <div id="scope"></div>
+          <div id="left-board"></div>
+          <p class="kj-empty" id="scope-none" hidden>No lists selected. Pick one on the Study page, or switch to All lists.</p>
+          <div id="level-progress" class="sp-decks"></div>
+          <p class="sp-pace" id="pace-note"></p>
+          <p class="sp-place-cta">Studied kanji before? <button class="btn-link" id="btn-place">Find my level <span class="arrow">→</span></button></p>
+        </section>
+
+        <section data-pane="progress" class="sec kj-section">
+          <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Stats / <span lang="ja"><ruby>記録<rt>きろく</rt></ruby></span></span></p>
           <h2 class="sec-title">How it’s going.</h2>
           <div id="rank-card"></div>
           <div id="stats"></div>
         </section>
 
         <section data-pane="progress" class="sec kj-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Progress / <span lang="ja"><ruby>進<rt>すす</rt></ruby>み<ruby>具合<rt>ぐあい</rt></ruby></span></span></p>
-          <h2 class="sec-title">Level by level.</h2>
-          <p class="sp-place-cta">Studied kanji before? <button class="btn-link" id="btn-place">Find my level <span class="arrow">→</span></button></p>
-          <div id="level-progress" class="sp-levels"></div>
-          <button class="btn-link sp-more" id="btn-levels-more" hidden></button>
-          <p class="sp-pace" id="pace-note"></p>
-          <p class="kj-set-title">Every kanji in your selection</p>
-          <p class="kj-help">Tap any kanji for readings, words and its stroke order.</p>
+          <p class="sec-mark"><span class="sec-num" lang="ja">五</span><span class="sec-label">Kanji / <span lang="ja"><ruby>漢字<rt>かんじ</rt></ruby><ruby>一覧<rt>いちらん</rt></ruby></span></span></p>
+          <h2 class="sec-title" id="grid-title">Every kanji in your selection.</h2>
+          <p class="kj-help" id="grid-help">Tap any kanji for readings, words and its stroke order.</p>
           <p class="kj-legend" aria-hidden="true">
             <span class="kj-cell-demo m0"></span> new
             <span class="kj-cell-demo m1"></span> learning
@@ -219,13 +225,13 @@
         </section>
 
         <section data-pane="progress" class="sec kj-section">
-          <p class="sec-mark"><span class="sec-num" lang="ja">五</span><span class="sec-label">Trouble spots / <span lang="ja"><ruby>苦手<rt>にがて</rt></ruby></span></span></p>
+          <p class="sec-mark"><span class="sec-num" lang="ja">六</span><span class="sec-label">Trouble spots / <span lang="ja"><ruby>苦手<rt>にがて</rt></ruby></span></span></p>
           <h2 class="sec-title">What you miss most.</h2>
           <div id="trouble"></div>
         </section>
 
         <section data-pane="settings" class="sec kj-section" id="data">
-          <p class="sec-mark"><span class="sec-num" lang="ja">六</span><span class="sec-label">Data / <span lang="ja">データ</span></span></p>
+          <p class="sec-mark"><span class="sec-num" lang="ja">七</span><span class="sec-label">Data / <span lang="ja">データ</span></span></p>
           <h2 class="sec-title">Your progress, yours.</h2>
           <div class="kj-data">
             <p class="sync-note"><a class="inline-link" href="../../account/">Sign in</a> to have your progress on all your devices.</p>
@@ -368,7 +374,7 @@
   </footer>
 
   <script src="../../scripts/site.js?v=6"></script>
-  <script type="module" src="../../scripts/kanji/app.js?v=10"></script>
+  <script type="module" src="../../scripts/kanji/app.js?v=11"></script>
   <nav class="app-tabs" aria-label="Trainer">
     <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>

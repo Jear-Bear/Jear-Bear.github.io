@@ -3,10 +3,10 @@ import { KANA, BY_CHAR, STAGES, stageItems } from './data.js?v=12';
 import * as E from './engine.js?v=13';
 import * as S from './storage.js?v=16';
 import { requestPersistence, backupStatus, describeBackup, storageWorks } from '../study-backup.js';
-import * as P from '../study-progress.js?v=3';
+import * as P from '../study-progress.js?v=4';
 import * as F from '../fsrs.js?v=1';
-import { finish as finishCard, dayBar, markSessionEnd } from '../study-finish.js?v=1';
-import { renderStats as drawStats, cleanRetention } from '../study-stats.js?v=1';
+import { finish as finishCard, dayBar, markSessionEnd } from '../study-finish.js?v=2';
+import { renderStats as drawStats, cleanRetention } from '../study-stats.js?v=2';
 
 const KT_VERSION = 13;
 console.info(`[Kana Trainer] v${KT_VERSION}`);
@@ -214,12 +214,11 @@ function nextStepHint() {
 // last new kana has been introduced at your pace and then remembered for long
 // enough, and so has everything before it.
 function stageEstimates() {
-  const p = P.pace(store.global);
+  const p = P.plan(store.global, batchSize.newPerDay());
   const out = {};
-  if (!p) { STAGES.forEach((s) => { out[s.id] = { note: 'Study for a few days to see an estimate.' }; }); return { out, p }; }
   const goal = F.target(store.settings);
   const slip = 1 / Math.max(0.6, Math.min(1, p.accuracy));       // misses cost time
-  const newRate = Math.min(p.newPerDay, batchSize.newPerDay());
+  const newRate = p.rate;
   const newItemDays = E.daysToMaster(null, goal) * slip;
   let fresh = 0, last = 0;
   for (const s of STAGES.filter((x) => x.id < 8)) {
@@ -235,7 +234,7 @@ function stageEstimates() {
     left.sort((x, y) => x - y);
     let days = left.length ? left[Math.min(left.length - 1, Math.floor(left.length * 0.9))] : 0;
     if (unstarted) {
-      if (newRate <= 0) { out[s.id] = { note: `No new kana in the last ${p.span} days, so no estimate yet.` }; last = Infinity; continue; }
+      if (newRate <= 0) { out[s.id] = { note: 'New per day is 0, so there’s no date.' }; last = Infinity; continue; }
       days = Math.max(days, fresh / newRate + newItemDays);
     }
     last = Math.max(last, days);
@@ -246,6 +245,10 @@ function stageEstimates() {
 }
 
 const xpNow = () => P.totalXp(store.global, P.tally(KANA.map((k) => (store.kana[k.char] ? E.masteryLevel(store.kana[k.char]) : 0))).xp);
+
+const showAll = () => store.settings.scope === 'all';
+const isNewKana = (k) => !(store.kana[k.char] && store.kana[k.char].reviews);
+const scopeKana = () => { if (showAll()) return KANA; const on = E.unlockedStageIds(store); return KANA.filter((k) => on.has(k.stage)); };
 
 function renderRank(p) {
   const xp = xpNow();
@@ -258,9 +261,20 @@ function renderRank(p) {
 function renderStages() {
   const unlocked = E.unlockedStageIds(store);
   const frontier = Math.max(...unlocked);
-  const { out: eta, p: pace } = stageEstimates();
-  renderRank(pace);
-  $('stage-track').innerHTML = STAGES.map((s) => {
+  const { out: eta, p: plan } = stageEstimates();
+  renderRank(plan.pace);
+  // Unlocked stages (and the next one, to unlock early), or the whole path
+  const all = showAll();
+  P.scopeSwitch($('scope'), { value: all ? 'all' : 'selected', options: [['selected', 'Unlocked'], ['all', 'All stages']], onpick: (v) => { store.settings.scope = v; S.save(store); renderDashboard(); } });
+  const items = scopeKana(), left = items.filter(isNewKana).length;
+  const last = eta[Math.max(...items.map((k) => k.stage))];
+  P.board($('left-board'), {
+    total: items.length, left, mastered: items.filter((k) => store.kana[k.char] && E.masteryLevel(store.kana[k.char]) === 4).length, noun: 'kana', plan,
+    today: E.newSeenToday(store),
+    outlook: { newDays: !left ? 0 : plan.rate > 0 ? Math.max(1, Math.ceil(left / plan.rate)) : null, doneDays: last && last.days != null && Number.isFinite(last.days) ? last.days : null },
+  });
+  $('stage-track').innerHTML = STAGES.filter((s) => all || unlocked.has(s.id) || s.id === frontier + 1).map((s) => {
+    const fresh = s.id < 8 ? stageItems(s.id).filter(isNewKana).length : 0;
     const p = E.stageProgress(store, s.id);
     const isOpen = unlocked.has(s.id);
     const isFrontier = s.id === frontier;
@@ -274,7 +288,7 @@ function renderStages() {
         <div class="kt-bar"><div class="kt-bar-fill" style="--w:${p.pct}%"></div></div>
         <div class="kt-stage-meta">
           ${isOpen
-            ? `<span>${p.pct}% · ${p.mastered}/${p.total} mastered</span><button class="kt-stage-go" data-go="${s.id}">Review →</button>`
+            ? `<span>${p.pct}% · ${p.mastered}/${p.total} mastered${fresh ? ` · ${fresh} new` : ''}</span><button class="kt-stage-go" data-go="${s.id}">Review →</button>`
             : `<span>Locked</span><button class="kt-stage-go" data-unlock="${s.id}">Unlock early</button>`}
         </div>
         <p class="kt-stage-eta">${escapeHTML(P.etaText(eta[s.id]))}</p>
@@ -340,20 +354,21 @@ function renderTrouble() {
 function renderStats() {
   const g = store.global;
   const today = E.isoDay();
-  const reviewedKana = Object.values(store.kana).filter((r) => r.reviews > 0);
-  const mastered = Object.entries(store.kana).filter(([, r]) => E.masteryLevel(r) === 4).length;
+  const kana = scopeKana(), all = showAll();
+  const reviewedKana = kana.map((k) => store.kana[k.char]).filter((r) => r && r.reviews > 0);
+  const mastered = reviewedKana.filter((r) => E.masteryLevel(r) === 4).length;
   const acc = g.reviewCount ? Math.round((g.totalCorrect / g.reviewCount) * 100) : 0;
   const mins = Math.round(g.studyTimeMs / 60000);
   drawStats($('stats-panel'), {
-    global: g, goal: store.settings.retention, noun: 'kana', unit: 'kana',
-    items: Object.values(store.kana).filter((r) => r.reviews > 0).map((r) => {
+    global: g, goal: store.settings.retention, noun: 'kana', unit: 'kana', where: all ? 'All stages' : 'Unlocked stages', whole: 'All stages',
+    items: reviewedKana.map((r) => {
       const s = E.memory(r).s;
       return { s, due: r.due ?? (r.lastReviewed || 0) + F.interval(s, 0.9) * 86400000 };
     }),
     head: [
       [`${E.dayStreak(store)}d`, 'day streak'],
       [g.dailyCounts[today] || 0, 'answers today'],
-      [`${mastered}/${KANA.length}`, 'mastered'],
+      [`${mastered}/${kana.length}`, 'mastered'],
       [mins >= 60 ? `${(mins / 60).toFixed(1)}h` : `${mins}m`, 'study time'],
     ],
     totals: `${g.reviewCount.toLocaleString('en')} answers in all${g.reviewCount ? `, ${acc}% right` : ''}. ${reviewedKana.length} kana seen, longest run of right answers on one kana: ${Math.max(0, ...reviewedKana.map((r) => r.bestStreak))}.`,

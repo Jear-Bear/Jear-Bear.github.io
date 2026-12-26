@@ -67,21 +67,27 @@ const reach = (box) => {
 };
 const missFactor = (p) => 1 / Math.max(0.6, Math.min(1, p.accuracy)) ** 2;
 
-// boxes: average box of each started, not-yet-mastered item in the level.
-// queued: new items that come before (and including) this level's last new
-// item in your queue; 0 when everything is started, null when the level
-// isn't selected. Returns { days } or { note }.
-export function srsEstimate({ boxes, unstarted, queued, pace: p, newCap = Infinity, noun = 'items' }) {
-  if (!boxes.length && !unstarted) return { days: 0 };
-  if (!p) return { note: 'Study for a few days to see an estimate.' };
-  const f = missFactor(p);
-  const left = boxes.map((b) => (55 - reach(b)) * f).sort((a, b) => a - b);
-  const startedDays = left.length ? left[Math.min(left.length - 1, Math.floor(left.length * 0.9))] : 0;
-  if (!unstarted) return { days: startedDays };
-  if (queued == null) return { note: boxes.length ? 'Select it to get an estimate.' : '' };
-  const rate = Math.min(p.newPerDay, newCap);
-  if (rate <= 0) return { note: `No new ${noun} in the last ${p.span} days, so no estimate yet.` };
-  return { days: Math.max(startedDays, queued / rate + 55 * f) };
+// How many new items a day to count on: your own recent pace, or the New per
+// day setting until there's a pace to go by.
+export function plan(global, cap) {
+  const p = pace(global);
+  const own = Boolean(p && p.newPerDay > 0);
+  return { pace: p, own, rate: own ? Math.min(p.newPerDay, cap) : cap, accuracy: p ? p.accuracy : 0.85 };
+}
+const perDay = (n) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10);
+export const rateText = (pl) => (pl.own ? `at your pace, ${perDay(pl.rate)} a day` : `at ${pl.rate} a day`);
+
+// boxes: average box of each started, not-yet-mastered item. left: how many are
+// still new. queued: where the last of those sits in your queue (left if omitted).
+// Returns days until the last new one, and until everything is mastered; null = can't say.
+export function outlook({ boxes, left, queued = left, plan: pl }) {
+  const f = missFactor(pl);
+  const wait = boxes.map((b) => (55 - reach(b)) * f).sort((a, b) => a - b);
+  const started = wait.length ? wait[Math.min(wait.length - 1, Math.floor(wait.length * 0.9))] : 0;
+  if (!left) return { newDays: 0, doneDays: started };
+  if (pl.rate <= 0) return { newDays: null, doneDays: null };
+  const newDays = Math.max(1, Math.ceil(queued / pl.rate));
+  return { newDays, doneDays: Math.max(started, newDays + 55 * f) };
 }
 
 // --- Review-count mastery (Kana) --------------------------------------------------------
@@ -111,10 +117,22 @@ export function etaText(est, { now = Date.now() } = {}) {
   return `${span} left · around ${date}`;
 }
 
+// "Mar 14", or "Mar 2028" once it's most of a year away
+export function dateText(days, { now = Date.now() } = {}) {
+  const d = new Date(now + days * DAY);
+  return days < 300 ? `${MONTHS[d.getMonth()]} ${d.getDate()}` : `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+export function spanText(d) {
+  if (d < 1.5) return '1 day';
+  if (d < 100) return `${Math.round(d)} days`;
+  if (d < 730) return `${Math.round(d / 30.4)} months`;
+  return `${(d / 365).toFixed(1).replace('.0', '')} years`;
+}
+
 export function paceText(p, noun) {
-  if (!p) return 'Estimates appear after a few days of study.';
+  if (!p) return 'Dates use your New per day setting for now, and your own pace after a few days of study.';
   const r = (n) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10);
-  return `Estimates use your last ${p.span} days: ${r(p.newPerDay)} new ${noun} and ${r(p.answersPerDay)} answers a day, ${Math.round(p.accuracy * 100)}% right.`;
+  return `Dates use your last ${p.span} days: ${r(p.newPerDay)} new ${noun} and ${r(p.answersPerDay)} answers a day, ${Math.round(p.accuracy * 100)}% right.`;
 }
 
 // --- Total XP -------------------------------------------------------------------------------
@@ -170,8 +188,95 @@ export function rankCard({ xp, today = 0, title }) {
         today ? el('span', 'sp-rank-today', ` · +${nf.format(today)} today`) : null)));
 }
 
-// One level: name, segmented bar (mastered → learning), XP, time left
-export function levelRow({ name, sub, t, eta, extra, lang, action }) {
+// --- What's left (the top of the Progress page) ------------------------------------------
+// Selected decks or everything
+export function scopeSwitch(root, { value, options, onpick }) {
+  root.className = 'sp-scope';
+  root.setAttribute('role', 'radiogroup');
+  root.setAttribute('aria-label', 'Show progress for');
+  if (!root.firstChild) {
+    root.append(el('span', 'sp-scope-thumb'), ...options.map(([v, label]) => {
+      const b = el('button', '', label);
+      b.type = 'button'; b.dataset.value = v; b.setAttribute('role', 'radio');
+      return b;
+    }));
+    const go = (v) => { if (v !== root.dataset.value) onpick(v); };
+    root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(b.dataset.value); });
+    root.addEventListener('keydown', (e) => {
+      if (!/^Arrow/.test(e.key)) return;
+      e.preventDefault();
+      go(options.find(([v]) => v !== root.dataset.value)[0]);
+      root.querySelector('[aria-checked="true"]').focus();
+    });
+  }
+  root.dataset.value = value;
+  root.style.setProperty('--at', options.findIndex(([v]) => v === value));
+  root.querySelectorAll('button').forEach((b) => { const on = b.dataset.value === value; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+}
+
+const RING = 2 * Math.PI * 52;
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Rounded down, so it only says 100% when nothing is left
+const startedPct = (total, left) => (total ? Math.floor(((total - left) / total) * 100) : 0);
+const pctText = (total, left) => (left < total && !startedPct(total, left) ? '<1' : startedPct(total, left));
+
+// The big number of new items left, a ring of how much is started, and when it ends.
+// It counts from what you last saw to what's true now, once it's on screen.
+export function board(root, d) {
+  let b = root._board;
+  if (!b) {
+    root.className = 'sp-left';
+    root.innerHTML = `<div class="sp-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="sp-ring-on" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="${RING}" stroke-dashoffset="${RING}"/></svg><p class="sp-ring-in"><b></b><span>started</span></p><span class="sp-ring-seal" lang="ja" aria-hidden="true">済</span></div>
+      <div class="sp-left-main"><p class="sp-left-n"><b aria-hidden="true"></b><span class="visually-hidden"></span><small></small></p><p class="sp-left-sub"></p></div><dl class="sp-when"></dl>`;
+    b = root._board = { n: null, pct: 0, raf: 0 };
+    b.play = () => {
+      const to = b.d, from = b.n == null ? to.total : b.n, fromPct = b.pct;
+      const pct = to.total ? (to.total - to.left) / to.total : 0;
+      b.n = to.left; b.pct = pct;
+      cancelAnimationFrame(b.raf);
+      const num = root.querySelector('.sp-left-n b'), arc = root.querySelector('.sp-ring-on'), inner = root.querySelector('.sp-ring-in b');
+      const paint = (t) => {
+        const at = fromPct + (pct - fromPct) * t;
+        num.textContent = nf.format(Math.round(from + (to.left - from) * t));
+        arc.style.strokeDashoffset = RING * (1 - at);
+        inner.textContent = `${t === 1 ? pctText(to.total, to.left) : Math.floor(at * 100)}%`;
+      };
+      root.classList.toggle('is-done', Boolean(to.total) && !to.left);
+      if (still() || (from === to.left && fromPct === pct)) { paint(1); return; }
+      const t0 = performance.now();
+      const step = (now) => {
+        const x = Math.min(1, Math.max(0, now - t0) / 1100);
+        paint(x === 1 ? 1 : x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+        if (x < 1) b.raf = requestAnimationFrame(step);
+      };
+      paint(0);
+      b.raf = requestAnimationFrame(step);
+    };
+    b.io = new IntersectionObserver((es) => { b.seen = es.at(-1).isIntersecting; if (b.seen && b.d) b.play(); }, { threshold: 0.3 });
+    b.io.observe(root);
+  }
+  b.d = d;
+  root.hidden = !d.total;
+  root.querySelector('.visually-hidden').textContent = nf.format(d.left);
+  root.querySelector('.sp-left-n small').textContent = `new ${d.noun} left`;
+  root.querySelector('.sp-left-sub').textContent = d.left
+    ? `${Math.max(1, 100 - startedPct(d.total, d.left))}% of ${nf.format(d.total)}${d.today ? ` · ${nf.format(d.today)} started today` : ''}`
+    : `All ${nf.format(d.total)} started${d.mastered === d.total ? ' and mastered' : ''}.`;
+  const cell = (label, value, sub) => el('div', '', el('dt', '', label), el('dd', '', value, sub ? el('small', '', sub) : null));
+  const { newDays, doneDays } = d.outlook || {};
+  root.querySelector('.sp-when').replaceChildren(...(d.note ? [el('p', 'sp-when-note', d.note)] : [
+    cell('Last new one', !d.left ? 'Done' : newDays == null ? 'Not set' : dateText(newDays),
+      !d.left ? 'nothing new left' : newDays == null ? 'New per day is 0' : `${spanText(newDays)} ${rateText(d.plan)}`),
+    cell('All mastered', d.mastered === d.total ? 'Done' : doneDays == null ? 'Not set' : `~${dateText(doneDays)}`,
+      `${nf.format(d.mastered)} of ${nf.format(d.total)} so far`),
+  ]));
+  if (b.seen && root.offsetParent) b.play();
+}
+
+// Decks as rows: name, due and new, a slim bar. Tap one for the rest.
+export const deckHead = () => el('div', 'sp-deck-cols', el('span', '', 'Due'), el('span', '', 'New'));
+const open = new Set();
+export function deckRow({ id, name, sub, lang, t, due, when, notes = [], actions = [], off }) {
   const bar = el('div', 'sp-bar');
   [4, 3, 2, 1].forEach((m) => {
     if (!t.counts[m]) return;
@@ -182,15 +287,21 @@ export function levelRow({ name, sub, t, eta, extra, lang, action }) {
   const rest = el('span', 'sp-rest');
   rest.style.flexGrow = t.counts[0];
   bar.append(rest);
-  bar.setAttribute('role', 'img');
-  bar.setAttribute('aria-label', `${name}: ${t.counts[4]} mastered, ${t.counts[3]} strong, ${t.counts[2]} familiar, ${t.counts[1]} learning, ${t.counts[0]} new, of ${t.total}`);
-  const pct = Math.floor(t.pct * 100);
-  const nameEl = el('span', 'sp-level-name', name, sub ? el('span', 'sp-level-sub', sub) : null);
-  if (lang) nameEl.lastChild.lang = lang;
-  return el('div', `sp-level${t.pct >= 1 ? ' is-done' : ''}`,
-    el('div', 'sp-level-head', nameEl, el('span', 'sp-level-pct', `${pct}%`)),
-    bar,
-    el('p', 'sp-level-meta',
-      `${nf.format(t.counts[4])} / ${nf.format(t.total)} mastered · ${nf.format(t.xp)} / ${nf.format(t.max)} XP${extra ? ` · ${extra}` : ''}`),
-    eta || action ? el('p', 'sp-level-eta', eta, action ? el('span', 'sp-level-action', action) : null) : null);
+  bar.setAttribute('aria-hidden', 'true');
+  const left = t.counts[0], num = (n, cls, what) => {
+    const c = el('span', `${cls}${n ? '' : ' is-zero'}`, nf.format(n), el('span', 'visually-hidden', ` ${what}`));
+    return c;
+  };
+  const nameEl = el('span', 'sp-deck-name', name, sub ? el('span', 'sp-level-sub', sub) : null);
+  if (lang && sub) nameEl.lastChild.lang = lang;
+  const row = el('details', `sp-deck${off ? ' is-off' : ''}${left ? '' : ' is-started'}`,
+    el('summary', '', nameEl, num(due, 'sp-deck-due', 'due'), num(left, 'sp-deck-new', 'new'), bar,
+      el('span', 'sp-deck-meta', left ? `${pctText(t.total, left)}% started${when ? ` · ${when}` : ''}` : t.counts[4] === t.total ? 'All mastered' : `All started · ${Math.floor(t.pct * 100)}% of the way to mastered`)),
+    el('div', 'sp-deck-more',
+      el('ul', 'sp-deck-counts', [['mastered', 4], ['strong', 3], ['familiar', 2], ['learning', 1], ['new', 0]].map(([w, m]) => el('li', '', el('i', `m${m}`), `${nf.format(t.counts[m])} ${w}`))),
+      notes.filter(Boolean).map((x) => el('p', 'sp-deck-note', x)),
+      actions.filter(Boolean).length ? el('p', 'sp-deck-actions', actions.filter(Boolean)) : null));
+  row.open = open.has(id);
+  row.addEventListener('toggle', () => { if (row.open) open.add(id); else open.delete(id); });
+  return row;
 }

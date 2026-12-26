@@ -4,7 +4,7 @@
 //             new level is stamped with a seal
 //   dayBar()  today's queue on the dashboard, which glides to its new place
 //             after you leave a session
-import { rankOf } from './study-progress.js?v=3';
+import { rankOf } from './study-progress.js?v=4';
 
 const nf = new Intl.NumberFormat('en');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
