@@ -1,6 +1,6 @@
 // hub.js — the line under each tool that says what's waiting today. It only
 // reads the progress each tool already saves in this browser; it never writes.
-import { dueQueue } from '../kana/engine.js?v=13';
+import { dueQueue } from '../kana/engine.js?v=14';
 
 const read = (k) => { try { return JSON.parse(localStorage.getItem(`jareddesu.${k}.v1`) || 'null'); } catch { return null; } };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

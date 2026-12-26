@@ -220,7 +220,7 @@ function renderContinue() {
   $('btn-start').textContent = done && left ? 'Continue' : 'Start review';
   $('btn-start').disabled = !left;
   dayBar($('today-bar'), { done, left });
-  $('btn-practice').disabled = !selIds.length;
+  $('btn-practice').disabled = !started(selIds).length;
   $('btn-challenge').disabled = !selIds.length;
   const best = store.best[bestKey()];
   $('btn-challenge').firstChild.textContent = best ? `Challenge run (best ${best.score}) ` : 'Challenge run ';
@@ -427,8 +427,7 @@ function startSession(mode) {
   if (mode === 'challenge') {
     queue = shuffle([...selIds]).map((key) => ({ key, skill: 'reading', isNew: false }));
   } else if (mode === 'practice') {
-    const pool = started(selIds);
-    queue = R.practiceQueue(store, pool.length >= 8 ? pool : selIds, sk, settings.sessionSize);
+    queue = R.practiceQueue(store, started(selIds), sk, settings.sessionSize);      // only words you've met
   } else {
     const newKeys = selIds.filter((id) => R.isNew(store, id));
     queue = R.smartQueue(store, selIds, sk, { newAllowance: newAllowance(), newKeys });

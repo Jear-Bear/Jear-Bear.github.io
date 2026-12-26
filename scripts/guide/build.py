@@ -362,7 +362,7 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
   <script src="{root}scripts/site.js?v=6"></script>
   <script type="module" src="{root}scripts/guide/guide.js?v=5"></script>
   <script src="{root}scripts/partner.js?v=6"></script>
-  <script src="{root}scripts/app/shell.js?v=6" defer></script>
+  <script src="{root}scripts/app/shell.js?v=7" defer></script>
 </body>
 </html>
 """

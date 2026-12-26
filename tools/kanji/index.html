@@ -18,7 +18,8 @@
   <link rel="stylesheet" href="../../styles/base.css?v=9">
 
   <link rel="stylesheet" href="../../styles/tool-about.css?v=1">
-  <link rel="stylesheet" href="../../styles/kanji.css?v=5">
+  <link rel="stylesheet" href="../../styles/kanji.css?v=6">
+  <link rel="stylesheet" href="../../styles/writing.css?v=1">
   <link rel="stylesheet" href="../../styles/study-progress.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
@@ -143,11 +144,18 @@
                 <label class="kj-check"><input type="checkbox" data-question="reading"><span>Reading <small>multiple choice</small></span></label>
                 <label class="kj-check"><input type="checkbox" data-question="reverse"><span>Meaning → kanji <small>multiple choice</small></span></label>
                 <label class="kj-check"><input type="checkbox" data-question="typed"><span>Type the reading <small>romaji or kana</small></span></label>
-                <label class="kj-check"><input type="checkbox" data-question="writing"><span>Writing <small>stroke by stroke</small></span></label>
+                <label class="kj-check"><input type="checkbox" data-question="writing"><span>Writing <small>on screen or paper</small></span></label>
               </div>
             </div>
             <div class="kj-opt" id="opt-writing-level">
-              <p class="kj-opt-label" id="lbl-w">Writing help</p>
+              <p class="kj-opt-label" id="lbl-wo">Write on</p>
+              <div class="kj-seg" role="radiogroup" aria-labelledby="lbl-wo" data-setting="writeOn">
+                <button role="radio" data-value="screen">Screen</button>
+                <button role="radio" data-value="paper">Paper</button>
+              </div>
+              <p class="kj-opt-note" id="write-on-note"></p>
+              <div id="opt-on-screen">
+              <p class="kj-opt-label kj-opt-label-2" id="lbl-w">Writing help</p>
               <div class="kj-seg" role="radiogroup" aria-labelledby="lbl-w" data-setting="writingLevel">
                 <button role="radio" data-value="trace">Trace</button>
                 <button role="radio" data-value="guided">Guided</button>
@@ -161,6 +169,7 @@
                 <button role="radio" data-value="strict">Strict</button>
               </div>
               <p class="kj-opt-note" id="stroke-check-note"></p>
+              </div>
             </div>
             <div class="kj-opt">
               <p class="kj-opt-label" id="lbl-sch">Scheduling</p>
@@ -375,12 +384,12 @@
   </footer>
 
   <script src="../../scripts/site.js?v=6"></script>
-  <script type="module" src="../../scripts/kanji/app.js?v=11"></script>
+  <script type="module" src="../../scripts/kanji/app.js?v=12"></script>
   <nav class="app-tabs" aria-label="Trainer">
     <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>
     <button type="button" data-tab="settings"><span lang="ja" aria-hidden="true">設</span>Settings</button>
   </nav>
-  <script src="../../scripts/app/shell.js?v=6" defer></script>
+  <script src="../../scripts/app/shell.js?v=7" defer></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 // account-page.js — /account/: signing in and what's synced, themes, offline downloads.
 import { info, googleButton, sendEmailLink, verifyCode, handleReturn, refresh, currentUser, signedIn, onAccount, logout, deleteAccount } from '../crossword/account.js?v=11';
-import { APPS, meta, problem, syncAll, ready, ago } from './sync.js?v=3';
+import { APPS, meta, problem, syncAll, ready, ago } from './sync.js?v=4';
 import { lookPanel, canLook } from './look.js?v=1';
-import { sharing } from './board.js?v=1';
+import { sharing } from './board.js?v=2';
 import * as O from './offline.js?v=1';
 
 const $ = (id) => document.getElementById(id);

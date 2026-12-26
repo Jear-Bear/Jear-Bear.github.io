@@ -16,6 +16,7 @@ export function defaultStore() {
       lastExportAt: 0, reviewsAtExport: 0,   // backup reminders
     },
     kana: {},
+    write: {},           // writing each kana from memory, same records as kana (engine.js)
     confusions: {},
     recentMisses: [],
     log: [],

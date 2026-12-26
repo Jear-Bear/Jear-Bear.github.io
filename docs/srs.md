@@ -24,3 +24,12 @@ in today's queue until you get them right.
 answers are kept in `store.log`, enough to tune the FSRS weights to a person later.
 
 **XP** is mastery XP plus 2 for each right answer in the queue (1 in practice). It never goes down.
+
+## Extra practice and writing
+
+- Extra practice (Kanji, Nandoku) and Custom study (Kana) only use what's already been started. New items come from
+  the daily queue, where they're introduced first. A single kanji opened from its detail card is introduced too.
+- Writing questions (`scripts/study-writing.js`) are answered on screen or on paper: `settings.writeOn` is `screen`,
+  `paper` or unset (ask the first time). On paper you grade yourself: pass counts as good, again as again.
+- Kana writing is its own Custom study mode. It keeps its own records in `store.write` (same shape as `store.kana`),
+  so it never moves a kana's reading schedule, mastery or stage unlocks.
