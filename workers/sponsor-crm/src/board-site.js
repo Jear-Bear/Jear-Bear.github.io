@@ -19,7 +19,7 @@ const DAY = 86400000;
 const iso = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 export const monday = (day = iso()) => { const d = new Date(`${day}T12:00:00Z`); return iso(d.getTime() - ((d.getUTCDay() + 6) % 7) * DAY); };
 
-const TRAINER = { mastered: 'mastered', streak: 'streak', week: 'reps', time: 'minutes' };
+const TRAINER = { mastered: 'mastered', level: 'xp', streak: 'streak', week: 'reps', time: 'minutes' };
 export const BOARDS = {
   kana: TRAINER,
   kanji: TRAINER,
@@ -33,7 +33,7 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // More than these isn't studying: every kana, kanji or word there is; a week of nonstop answers…
 const MAX = {
   kana: { mastered: 250 }, kanji: { mastered: 7000 }, nandoku: { mastered: 13000 }, jis: {},
-  all: { streak: 3650, reps: 20000, minutes: 600000, best: 20000, total: 5000000 },
+  all: { streak: 3650, reps: 20000, minutes: 600000, best: 20000, total: 5000000, xp: 5000000 },
 };
 
 // --- names ----------------------------------------------------------------------------------------
@@ -100,9 +100,10 @@ export async function putStats(request, env) {
     const s = b.stats[g], M = { ...MAX.all, ...MAX[g] };
     // The typing trainer isn't synced between devices, so it keeps the higher of two
     const keep = (c) => (g === 'jis' ? `${c} = MAX(${c}, excluded.${c})` : `${c} = excluded.${c}`);
-    return env.DB.prepare(`INSERT INTO board_stats (game, user_id, mastered, streak, streak_day, reps, week, minutes, best, total, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(game, user_id) DO UPDATE SET mastered = excluded.mastered, streak = excluded.streak, streak_day = excluded.streak_day, reps = excluded.reps, week = excluded.week, minutes = excluded.minutes, ${keep('best')}, ${keep('total')}, updated_at = excluded.updated_at`)
-      .bind(g, u.id, num(s.mastered, M.mastered || 0), num(s.streak, M.streak), date(s.day), num(s.reps, M.reps), date(s.week), num(s.minutes, M.minutes), num(s.best, M.best), num(s.total, M.total), at);
+    return env.DB.prepare(`INSERT INTO board_stats (game, user_id, mastered, streak, streak_day, reps, week, minutes, best, total, xp, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(game, user_id) DO UPDATE SET mastered = excluded.mastered, streak = excluded.streak, streak_day = excluded.streak_day, reps = excluded.reps, week = excluded.week, minutes = excluded.minutes, ${keep('best')}, ${keep('total')},
+      xp = CASE WHEN excluded.xp < 0 THEN board_stats.xp ELSE excluded.xp END, updated_at = excluded.updated_at`)
+      .bind(g, u.id, num(s.mastered, M.mastered || 0), num(s.streak, M.streak), date(s.day), num(s.reps, M.reps), date(s.week), num(s.minutes, M.minutes), num(s.best, M.best), num(s.total, M.total), s.xp == null ? -1 : num(s.xp, M.xp), at);      // -1: a page from before levels, keep what's there
   });
   if (stmts.length) await env.DB.batch(stmts);
   list.forEach((g) => { for (const k of cache.keys()) if (k.startsWith(`${g}:`)) cache.delete(k); });

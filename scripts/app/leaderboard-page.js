@@ -1,7 +1,8 @@
 // leaderboard-page.js — /tools/leaderboard/: the boards, and joining them.
 import { signedIn, onAccount, refresh, boardCall } from '../crossword/account.js?v=11';
-import { heard, share } from './board.js?v=2';
-import { ready } from './sync.js?v=4';
+import { heard, share } from './board.js?v=3';
+import { rankOf } from '../study-progress.js?v=4';
+import { ready } from './sync.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 function h(tag, attrs, ...kids) {
@@ -17,6 +18,7 @@ const nf = new Intl.NumberFormat('en');
 const plural = (n, w) => [nf.format(n), n === 1 ? w : `${w}s`];
 const time = (m) => (m >= 60 ? plural(Math.floor(m / 60), 'hour') : plural(m, 'minute'));
 const MASTERED = (what) => ['mastered', 'Mastered', (n) => [nf.format(n), what], `Everything you’d remember for ${what === 'kana' ? 'three weeks' : 'two months'} or more.`];
+const LEVEL = ['level', 'Level', (n) => [`Lv ${rankOf(n).level}`, `${nf.format(n)} XP`], 'Your rank in the trainer, from XP.'];
 const HABITS = [
   ['week', 'This week', (n) => plural(n, 'answer'), 'Answers since Monday.'],
   ['streak', 'Streak', (n) => plural(n, 'day'), 'Days in a row, still going.'],
@@ -26,9 +28,9 @@ const POINTS = [
   ['month', 'This month', (n) => plural(n, 'point'), 'Points from this month’s daily puzzles.'],
   ['solves', 'All time', (n) => plural(n, 'solve'), 'Daily puzzles solved since joining.']];
 const TOOLS = [
-  ['kanji', 'Kanji', '漢', '#42602d', [MASTERED('kanji'), ...HABITS], 'kanji mastered, streak, answers this week, study time'],
-  ['kana', 'Kana', 'あ', '#5b5bd6', [MASTERED('kana'), ...HABITS], 'kana mastered, streak, answers this week, study time'],
-  ['nandoku', 'Nandoku', '難', '#165e83', [MASTERED('words'), ...HABITS, ['best', 'Best run', (n) => plural(n, 'word'), 'Longest challenge run.']], 'words mastered, streak, answers this week, study time, best challenge run'],
+  ['kanji', 'Kanji', '漢', '#42602d', [MASTERED('kanji'), LEVEL, ...HABITS], 'kanji mastered, level, streak, answers this week, study time'],
+  ['kana', 'Kana', 'あ', '#5b5bd6', [MASTERED('kana'), LEVEL, ...HABITS], 'kana mastered, level, streak, answers this week, study time'],
+  ['nandoku', 'Nandoku', '難', '#165e83', [MASTERED('words'), LEVEL, ...HABITS, ['best', 'Best run', (n) => plural(n, 'word'), 'Longest challenge run.']], 'words mastered, level, streak, answers this week, study time, best challenge run'],
   ['crossword', 'Crossword', '十', '#4c6cb3', POINTS, 'points and solves from the daily puzzles'],
   ['wordle', 'Wordle', '語', '#5d8a3a', POINTS, 'points and solves from the daily words'],
   ['jis', 'JIS typing', 'ぬ', '#e4332b', [['best', 'Best streak', (n) => plural(n, 'key'), 'Most right keys in a row.'], ['total', 'Total', (n) => plural(n, 'key'), 'Right keys, all in all.']], 'best streak and total right keys']];

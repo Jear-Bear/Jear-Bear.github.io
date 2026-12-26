@@ -12,7 +12,7 @@
 // A trainer that's open keeps its progress in memory, so it says how to reach it: window.jdStudy.
 
 import { signedIn, onAccount, accountId, toolLoad, toolSave, toolVersions, beforeLogout, refresh } from '../crossword/account.js?v=11';
-import { share } from './board.js?v=2';
+import { share } from './board.js?v=3';
 import { mergeTrainer, mergeGuide, baseOf, isFresh, addBackup } from './merge.js?v=3';
 
 export const APPS = ['kana', 'kanji', 'nandoku', 'guide'];
