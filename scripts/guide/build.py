@@ -358,7 +358,7 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
 {fix(footer)}
 
 {tabs}
-  <script src="{root}scripts/site.js?v=7"></script>
+  <script src="{root}scripts/site.js?v=8"></script>
   <script type="module" src="{root}scripts/guide/guide.js?v=5"></script>
   <script src="{root}scripts/partner.js?v=6"></script>
   <script src="{root}scripts/app/shell.js?v=9" defer></script>

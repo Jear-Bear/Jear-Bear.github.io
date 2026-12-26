@@ -132,7 +132,6 @@
 @media (min-width: 900px) { body[data-page="home"] .masthead { position: absolute; left: 0; right: 0; } }
 
 @media (max-width: 899px) {
-  .hero-play { bottom: 44px; }      /* clear of the Tools seal */
   .hero { height: calc(100svh - var(--bar, 52px) - var(--tabs, 58px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: 480px; }
   .hero-in { padding-top: 34px; }
   .hero-name { font-size: min(25vw, 17vh, 9rem); line-height: 1.02; white-space: normal; }
@@ -142,7 +141,7 @@
   .hero-do .btn { min-height: 50px; padding: 0 22px; }
   .hero-do .text-link { min-height: 44px; align-items: center; border: 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .35em; }
   .hero-v { position: absolute; right: var(--gutter); top: 38px; font-size: 1.05rem; }
-  .hero-play { left: 50%; right: auto; bottom: 10px; translate: -50% 0; white-space: nowrap; }
+  .hero-play { left: 50%; right: auto; bottom: 46px; translate: -50% 0; white-space: nowrap; }
   .hero-play button, .hero-play label { padding: 0 10px; min-height: 44px; }
   .hero-play input { width: 84px; }
   .no-sim .float { width: 68px; height: 68px; } .no-sim .floats { gap: 12px; }
