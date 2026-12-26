@@ -289,10 +289,9 @@ def app_bar(title, back=False):
 
 
 def site_tabs(root):
-    items = [("", "家", "Home"), ("guide/", "本", "Guide"), ("tools/", "具", "Tools"),
-             ("projects/", "作", "Projects"), ("about/", "人", "About")]
+    items = [("", "家", "Home"), ("tools/", "具", "Tools"), ("guide/", "本", "Guide")]
     links = "".join(
-        f'\n    <a href="{root}{path}"' + (' aria-current="page"' if label == "Guide" else "")
+        f'\n    <a' + (' class="tab-main"' if label == "Tools" else "") + f' href="{root}{path}"' + (' aria-current="page"' if label == "Guide" else "")
         + f'><span lang="ja" aria-hidden="true">{glyph}</span>{label}</a>'
         for path, glyph, label in items)
     return f'  <nav class="app-tabs site-tabs" aria-label="Main">{links}\n  </nav>\n'

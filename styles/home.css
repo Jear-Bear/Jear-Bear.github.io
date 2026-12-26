@@ -132,6 +132,7 @@
 @media (min-width: 900px) { body[data-page="home"] .masthead { position: absolute; left: 0; right: 0; } }
 
 @media (max-width: 899px) {
+  .hero-play { bottom: 44px; }      /* clear of the Tools seal */
   .hero { height: calc(100svh - var(--bar, 52px) - var(--tabs, 58px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: 480px; }
   .hero-in { padding-top: 34px; }
   .hero-name { font-size: min(25vw, 17vh, 9rem); line-height: 1.02; white-space: normal; }
