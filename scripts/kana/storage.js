@@ -136,6 +136,6 @@ export function reset() {
   localStorage.removeItem(KEY);
   const fresh = defaultStore();
   // Synced to an account: say when, so the account's older copy doesn't bring it all back
-  try { if ((JSON.parse(localStorage.getItem('jareddesu.sync.v1') || '{}') || {}).owner) { fresh.resetAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(fresh)); window.dispatchEvent(new CustomEvent('jd-saved', { detail: 'kana' })); } } catch { /* private mode */ }
+  try { if ((JSON.parse(localStorage.getItem('jareddesu.sync.v1') || '{}') || {}).owner) { fresh.resetAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(fresh)); window.dispatchEvent(new CustomEvent('jd-sync-now', { detail: 'kana' })); } } catch { /* private mode */ }
   return fresh;
 }

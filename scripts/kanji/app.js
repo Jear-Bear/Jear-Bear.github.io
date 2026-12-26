@@ -7,7 +7,7 @@
 // =====================================================================
 
 import * as D from './data.js?v=2';
-import * as S from './storage.js?v=5';
+import * as S from './storage.js?v=6';
 import * as R from './srs.js?v=2';
 import { toHiragana, finalize } from './romaji.js?v=1';
 import { WritingPad, strokeAnimation, gradeWriting } from './writing.js?v=2';
@@ -1251,11 +1251,13 @@ $('import-file').addEventListener('change', async (e) => {
   if (!file) return;
   try {
     const backup = S.parseImport(await readFileText(file));
+    const synced = window.jdSync;                                  // signed in: add to what's there (scripts/app/sync.js)
     const current = store.global.reviewCount || 0;
-    if (current > 0 && !confirm(
-      `Replace your current progress (${current} reviews) with ${describeBackup(backup)}?\n\n` +
+    if (current > 0 && !confirm(synced
+      ? `Add ${describeBackup(backup)} to your current progress (${current} reviews)?\n\nYou’re signed in, so nothing is replaced: for each card, the latest answer is kept, and it goes to all your devices.`
+      : `Replace your current progress (${current} reviews) with ${describeBackup(backup)}?\n\n` +
       'Tip: export your current progress first if you might want it back.')) return;
-    const restored = S.commitImport(backup.store);
+    const restored = S.commitImport(synced ? synced.add(store, backup.store) : { ...backup.store, restoredAt: Date.now() });
     Object.keys(store).forEach((k) => delete store[k]);
     Object.assign(store, restored);
     Object.assign(settings, store.settings);
@@ -1264,7 +1266,8 @@ $('import-file').addEventListener('change', async (e) => {
     renderOptions();
     renderSets();
     renderDashboard();
-    toast('Progress restored from backup.');
+    toast(synced ? 'Backup added to your progress.' : 'Progress restored from backup.');
+    window.dispatchEvent(new CustomEvent('jd-sync-now', { detail: 'kanji' }));
   } catch (err) {
     toast(`Import failed: ${err.message}`, 'error');
   }

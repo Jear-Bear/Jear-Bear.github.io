@@ -213,9 +213,19 @@ async function sendEmail(env, { to, subject, text: body, html }) {
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: fromEmail(env), reply_to: supportEmail(env), to: [to], subject, text: body, html }),
   });
-  if (!res.ok) { console.error('Resend', res.status, await res.text().catch(() => '')); return false; }
+  if (!res.ok) {
+    const why = await res.text().catch(() => '');
+    console.error('Resend', res.status, why);
+    lastMailError = res.status === 429 && /quota/i.test(why) ? 'full' : 'failed';
+    return false;
+  }
   return true;
 }
+// The email service's plan has a daily limit: say so, and point to the way in that still works
+let lastMailError = '';
+const mailError = (env) => (lastMailError === 'full'
+  ? new HttpError(503, `A lot of people are signing in today, and the emails have run out.${env.GOOGLE_CLIENT_ID ? ' Use Continue with Google with the same address, or try again tomorrow.' : ' Please try again tomorrow.'}`)
+  : new HttpError(502, 'Couldn’t send the email. Please try again in a bit.'));
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -316,7 +326,7 @@ export async function loginEmail(request, env, origin) {
 <p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#1f1c18;color:#fff;text-decoration:none;border-radius:4px">${ja ? 'ログイン' : 'Sign in'}</a></p>
 <p style="color:#6b6358;font-size:13px">${ja ? '心当たりがなければ、このメールは無視してください。' : 'If you didn’t ask for this, you can ignore this email.'}</p>`,
   });
-  if (!sent) throw new HttpError(502, 'Couldn’t send the email. Please try again in a bit.');
+  if (!sent) throw mailError(env);
   return { ok: true };
 }
 
@@ -338,7 +348,7 @@ async function accountEmail(env, email, link, now) {
 <p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#1f1c18;color:#fff;text-decoration:none">Sign in</a></p>
 <p style="color:#6b6358;font-size:13px">Both work for ${LOGIN_MINUTES} minutes. If you didn’t ask for this, you can ignore this email.</p>`,
   });
-  if (!sent) throw new HttpError(502, 'Couldn’t send the email. Please try again in a bit.');
+  if (!sent) throw mailError(env);
   return { ok: true, code: true };
 }
 

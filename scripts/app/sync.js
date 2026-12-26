@@ -2,22 +2,24 @@
 // signed in. The crossword and Wordle have their own (scripts/crossword/sync.js, scripts/wordle/sync.js).
 //
 // Everything still lives in this browser first, so nothing here can stop a study session:
-// a copy goes to the account (POST /public/tool/save) a little after each change, and the
-// account's copy is merged in (merge.js) when a page opens. Signing out leaves this
+// a copy goes to the account (POST /public/tool/save) right after signing in, importing,
+// resetting or finishing a session, before signing out, and every 45 seconds while studying.
+// The account's copy is merged in (merge.js) when a page opens or comes back to the front.
+// Each page first asks what changed (tool/versions), so usually that's one small request. Signing out leaves this
 // browser's progress where it is. If someone else signs in here, the first person's copy is
 // set aside and comes back when they do.
 //
 // A trainer that's open keeps its progress in memory, so it says how to reach it: window.jdStudy.
 
-import { signedIn, onAccount, accountId, toolLoad, toolSave, refresh } from '../crossword/account.js?v=9';
-import { mergeTrainer, mergeGuide, baseOf, isFresh } from './merge.js?v=1';
+import { signedIn, onAccount, accountId, toolLoad, toolSave, toolVersions, beforeLogout, refresh } from '../crossword/account.js?v=10';
+import { mergeTrainer, mergeGuide, baseOf, isFresh, addBackup } from './merge.js?v=2';
 
 export const APPS = ['kana', 'kanji', 'nandoku', 'guide'];
 const KEY = (app) => `jareddesu.${app}.v1`;
 const META = 'jareddesu.sync.v1';
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-export const meta = () => ({ owner: null, at: {}, base: {}, sent: {}, ...(read(META) || {}) });
+export const meta = () => ({ owner: null, at: {}, base: {}, sent: {}, v: {}, ...(read(META) || {}) });
 const note = (f) => { const m = meta(); f(m); write(META, m); dispatchEvent(new CustomEvent('jd-synced')); };
 export const problem = {};                       // app -> why its last sync didn't work
 
@@ -50,48 +52,79 @@ function put(app, data) {
 }
 
 const running = {};
-export function sync(app) {
-  if (running[app]) return running[app];
-  running[app] = one(app).catch((e) => { problem[app] = e.status === 400 ? 'soon' : e.status ? e.message : 'offline'; return false; })
-    .then((ok) => { if (ok) delete problem[app]; delete running[app]; dispatchEvent(new CustomEvent('jd-synced')); return ok; });
+const again = {};
+const waiting = new Set();                       // saved to the account, but still to be shown here once the session ends
+const tell = () => dispatchEvent(new CustomEvent('jd-synced'));
+const failed = (app, e) => { problem[app] = e.status === 400 || e.status === 404 ? 'soon' : e.status ? e.message : 'offline'; return false; };
+const known = async () => { try { return await toolVersions(); } catch { return null; } };   // no answer: load each one, and say what's wrong there
+
+// force: look even if nothing seems to have changed. Asked for while it's running, it goes once more.
+export function sync(app, { force = false, versions } = {}) {
+  if (running[app]) { again[app] = true; return running[app]; }
+  running[app] = (async () => {
+    let ok, v = versions;
+    do { again[app] = false; try { ok = await one(app, force ? null : v || await known()); v = null; if (ok) delete problem[app]; } catch (e) { ok = failed(app, e); } } while (again[app] && ok);
+    delete running[app];
+    tell();
+    return ok;
+  })();
+  tell();
   return running[app];
 }
-async function one(app) {
-  if (!signedIn() || !accountId()) return false;
-  if (open(app) && open(app).busy()) return false;
+async function one(app, versions) {
   const uid = accountId();
-  const theirs = await unpack((await toolLoad(app)).data);
-  if (accountId() !== uid || meta().owner !== uid) return false;          // signed out or switched meanwhile
-  const mine = local(app), base = meta().base[app];
-  let next;
-  if (app === 'guide') next = mine || theirs ? mergeGuide(mine, theirs, base) : null;
-  else next = isFresh(mine) && !(mine && mine.resetAt) && !theirs ? null : mergeTrainer(mine, theirs, base);
-  if (!next) { note((m) => { m.at[app] = Date.now(); }); return true; }
-  next = JSON.parse(JSON.stringify(next));
-  if (canon(next) !== canon(mine) && !put(app, next)) return false;
-  const h = hash(canon(next));
-  if (!theirs || h !== hash(canon(theirs))) await toolSave(app, await pack(next));
-  note((m) => { m.at[app] = Date.now(); m.base[app] = baseOf(app, next); m.sent[app] = h; });
-  return true;
+  if (!signedIn() || !uid || meta().owner !== uid) return false;
+  const m0 = meta();
+  const same = versions && app in m0.v && (versions[app] || null) === m0.v[app];
+  if (same && !waiting.has(app) && hash(canon(local(app) || null)) === m0.sent[app]) { note((m) => { m.at[app] = Date.now(); }); return true; }
+  for (let tries = 0; ; tries++) {
+    const got = await toolLoad(app), theirs = await unpack(got.data), was = got.updated_at || null;
+    if (accountId() !== uid || meta().owner !== uid) return false;        // signed out or switched meanwhile
+    const mine = local(app), base = meta().base[app];
+    let next;
+    if (app === 'guide') next = mine || theirs ? mergeGuide(mine, theirs, base) : null;
+    else next = isFresh(mine) && !(mine && mine.resetAt) && !theirs ? null : mergeTrainer(mine, theirs, base);
+    if (!next) { note((m) => { m.at[app] = Date.now(); m.v[app] = was; m.sent[app] = hash(canon(mine || null)); }); return true; }
+    next = JSON.parse(JSON.stringify(next));
+    // In the middle of a session the account still gets a copy; what came from it is shown afterwards
+    const shown = canon(next) === canon(mine) || put(app, next);
+    let v = was;
+    if (!theirs || canon(next) !== canon(theirs)) {
+      try { v = (await toolSave(app, await pack(next), was)).updated_at; } catch (e) { if (e.status === 409 && tries < 4) continue; throw e; }
+    }
+    if (accountId() !== uid) return false;
+    if (shown) waiting.delete(app); else { waiting.add(app); if (!watch) watch = setInterval(() => { if (!busy()) now(app); }, 800); }
+    const h = hash(canon(next));
+    note((m) => { m.at[app] = Date.now(); if (shown) { m.v[app] = v; m.base[app] = baseOf(app, next); m.sent[app] = h; } });
+    return true;
+  }
 }
-export const syncAll = async () => { for (const app of APPS) await sync(app); await syncLook(); };
+export async function syncAll({ force = true } = {}) {
+  const v = await known();
+  const oks = [];
+  for (const app of APPS) oks.push(await sync(app, { force: force && !v, versions: v }));
+  await syncLook(v);
+  return oks.every(Boolean);
+}
 
 // --- The theme: the most recent choice wins
 const lookNow = () => ({ pref: window.jdTheme ? window.jdTheme.get() : 'auto', look: read('jareddesu.look'), own: read('jareddesu.look.own') });
-async function syncLook() {
+async function syncLook(versions) {
   if (!signedIn() || !window.jdTheme || !window.jdTheme.setLook) return;
   try {
-    const d = (await toolLoad('look')).data, mine = lookNow(), m = meta();
-    const changed = hash(JSON.stringify(mine)) !== m.sent.look;
+    const mine = lookNow(), m = meta(), changed = hash(JSON.stringify(mine)) !== m.sent.look;
+    if (!changed && versions && 'look' in m.v && (versions.look || null) === m.v.look) return;
+    const got = await toolLoad('look'), d = got.data;
+    note((x) => { x.v.look = got.updated_at || null; });
     const at = changed ? m.lookAt || 0 : 0;
     if (d && d.at > at) {
       write('jareddesu.look.own', d.own); window.jdTheme.setLook(d.look); window.jdTheme.set(d.pref || 'auto');
       note((x) => { x.sent.look = hash(JSON.stringify(lookNow())); });
       dispatchEvent(new CustomEvent('jd-look', { detail: 'synced' }));
     } else if (changed && (mine.look || mine.own || d)) {
-      await toolSave('look', { ...mine, at: at || Date.now() });
-      note((x) => { x.sent.look = hash(JSON.stringify(mine)); });
-    }
+      const r = await toolSave('look', { ...mine, at: at || Date.now() });
+      note((x) => { x.v.look = r.updated_at; x.sent.look = hash(JSON.stringify(mine)); });
+    } else if (changed) note((x) => { x.sent.look = hash(JSON.stringify(mine)); });
   } catch { /* next time */ }
 }
 
@@ -106,34 +139,75 @@ function settle() {
     APPS.forEach((app) => { const o = open(app); if (o && back[app]) o.set(back[app]); else if (o) o.reset(); write(KEY(app), back[app] || null); });
     write(`jareddesu.stash.${id}`, null);
   }
-  write(META, { owner: id, at: {}, base: {}, sent: {} });
+  write(META, { owner: id, at: {}, base: {}, sent: {}, v: {} });
 }
 
 // --- When
-let timer = null;
-const page = () => (window.jdStudy ? window.jdStudy.app : document.body.dataset.chapter || document.body.dataset.hub ? 'guide' : null);
-const stale = (app) => Date.now() - (meta().at[app] || 0);
-async function onOpen() {
-  if (!signedIn()) return;
-  document.querySelectorAll('.sync-note').forEach((n) => { const a = n.querySelector('a'); a.textContent = 'your account'; n.replaceChildren('Your progress syncs with ', a, '.'); });
-  settle();
-  const here = page();
-  if (here) await sync(here);
-  for (const app of APPS) if (app !== here && stale(app) > 10 * 60000) await sync(app);
-  await syncLook();
-}
+const here = () => (window.jdStudy ? window.jdStudy.app : null);
+const busy = () => Boolean(window.jdStudy && window.jdStudy.busy());
+let timer = null, watch = null, looked = 0;
+function now(app) { clearTimeout(timer); timer = null; clearInterval(watch); watch = null; return signedIn() ? sync(app, { force: true }) : false; }
+
+// An answer or a change: a moment later, or every 45 seconds during a session and once more as it ends
 function soon(app) {
-  if (!signedIn() || timer) return;
-  timer = setTimeout(() => { timer = null; sync(app); }, 12000);
+  if (!signedIn()) return;
+  if (busy()) {
+    if (!timer) timer = setTimeout(() => { timer = null; sync(app, { force: true }); }, 45000);
+    if (!watch) watch = setInterval(() => { if (!busy()) now(app); }, 800);
+  } else { clearTimeout(timer); timer = setTimeout(() => now(app), 1200); }
 }
 addEventListener('jd-saved', (e) => soon(e.detail));
-addEventListener('jd-look', (e) => { if (e.detail === 'synced') return; const m = meta(); m.lookAt = Date.now(); write(META, m); clearTimeout(syncLook.t); syncLook.t = setTimeout(syncLook, 4000); });
+addEventListener('jd-sync-now', (e) => now(e.detail));                    // a backup was imported, or progress reset
+addEventListener('jd-look', (e) => { if (e.detail === 'synced') return; const m = meta(); m.lookAt = Date.now(); write(META, m); clearTimeout(syncLook.t); syncLook.t = setTimeout(syncLook, 1500); });
+addEventListener('online', () => { if (signedIn()) syncAll({ force: false }); });
 document.addEventListener('visibilitychange', () => {
-  const here = page();
-  if (!here || !signedIn()) return;
-  if (document.visibilityState === 'hidden' && timer) { clearTimeout(timer); timer = null; sync(here); }
-  if (document.visibilityState === 'visible' && stale(here) > 60000) sync(here);
+  if (!signedIn()) return;
+  if (document.visibilityState === 'hidden') { if (timer && here()) { clearTimeout(timer); timer = null; sync(here(), { force: true }); } } else if (Date.now() - looked > 15000) { looked = Date.now(); syncAll({ force: false }); }
 });
-onAccount(() => { if (signedIn() && accountId() !== meta().owner) onOpen(); });
+beforeLogout(() => (meta().owner === accountId() ? syncAll({ force: false }) : null));
 
-export const ready = (async () => { if (signedIn() && !accountId()) await refresh(); await onOpen(); })();
+async function onOpen() {
+  if (!signedIn()) return;
+  document.querySelectorAll('.sync-note').forEach((n) => { const a = n.querySelector('a'); if (!a) return; a.textContent = 'your account'; n.replaceChildren('Your progress syncs with ', a, '.'); });
+  looked = Date.now();
+  settle();
+  await syncAll({ force: false });
+}
+
+// --- The line under Start (data-sync): when it last synced, and a button to do it now
+const TURN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10a8 8 0 0 1 14.2-2.8M19.5 14a8 8 0 0 1-14.2 2.8M19 3v4.5h-4.5M5 21v-4.5h4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>';
+export const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+let pressed = 0;
+function lines() {
+  document.querySelectorAll('[data-sync]').forEach((box) => {
+    if (!box.dataset.out) box.dataset.out = box.innerHTML;
+    if (!signedIn()) { if (box.querySelector('.sync-now')) box.innerHTML = box.dataset.out; return; }
+    let b = box.querySelector('.sync-now');
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.className = 'sync-now';
+      b.innerHTML = `${TURN}<strong>Sync</strong><span role="status"></span>`;
+      b.addEventListener('click', async () => { if (pressed) return; pressed = Date.now(); lines(); await Promise.all([syncAll(), new Promise((r) => setTimeout(r, 600))]); pressed = 0; lines(); });
+      box.replaceChildren(b);
+    }
+    const apps = here() ? [here()] : APPS, bad = apps.find((a) => problem[a]), at = Math.min(...apps.map((a) => meta().at[a] || 0));
+    const on = pressed || apps.some((a) => running[a]);
+    const text = on ? 'Syncing…' : bad ? (problem[bad] === 'offline' ? 'No connection. Saved on this device.' : 'Couldn’t sync. Tap to try again.') : at ? `Synced ${ago(at)}` : 'Not synced yet';
+    b.classList.toggle('is-on', Boolean(on)); b.classList.toggle('is-bad', Boolean(bad && !on));
+    const s = b.querySelector('span'); if (s.textContent !== text) s.textContent = text;
+  });
+}
+addEventListener('jd-synced', lines);
+setInterval(() => { if (!document.hidden) lines(); }, 30000);
+
+// --- Signing in and out, here or in another tab
+let was = signedIn() ? accountId() : null;
+function changed() {
+  const id = signedIn() ? accountId() : null;
+  window.jdSync = signedIn() ? { add: addBackup } : null;
+  if (id && id !== was) { was = id; onOpen(); } else if (!id) was = null;
+  lines();
+}
+onAccount(changed);
+addEventListener('storage', (e) => { if (e.key === 'jareddesu.crossword.account') changed(); });
+
+export const ready = (async () => { changed(); if (signedIn() && !accountId()) await refresh(); else await onOpen(); })();

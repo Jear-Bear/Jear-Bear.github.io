@@ -45,12 +45,15 @@ export const isFresh = (s) => !s || !((s.global && s.global.reviewCount) || (s.c
 export function mergeTrainer(mine, theirs, base) {
   if (!theirs) return mine;
   if (!mine) return theirs;
-  const t = max(mine.resetAt, theirs.resetAt);
+  const back = max(mine.restoredAt, theirs.restoredAt);
+  const last = max(mine.resetAt, theirs.resetAt);
+  const t = back > last ? 0 : last;                    // a backup was imported after the reset: keep it all
   const a = (mine.resetAt || 0) < t ? since(mine, t) : mine;
   const b = (theirs.resetAt || 0) < t ? since(theirs, t) : theirs;
   const more = max(a.global && a.global.reviewCount) >= max(b.global && b.global.reviewCount) ? a : b;
   const out = { ...b, ...a, settings: isFresh(mine) && !mine.resetAt ? b.settings || a.settings : a.settings, global: globals(a.global, b.global) };
-  if (t) out.resetAt = t;
+  delete out.resetAt; delete out.restoredAt;
+  if (t) out.resetAt = t; else if (back) out.restoredAt = back;
   if (a.cards || b.cards) out.cards = map(a.cards, b.cards, card);
   if (a.kana || b.kana) out.kana = map(a.kana, b.kana, newer);
   if (a.misses || b.misses) out.misses = obj(more.misses);
@@ -67,6 +70,12 @@ export function mergeTrainer(mine, theirs, base) {
   out.createdAt = Math.min(a.createdAt || Infinity, b.createdAt || Infinity);
   if (!Number.isFinite(out.createdAt)) delete out.createdAt;
   return out;
+}
+
+// Importing a backup while signed in adds it to what's there, like another device would
+export function addBackup(mine, backup) {
+  const { resetAt, ...now } = JSON.parse(JSON.stringify(mine || {}));   // a copy: the trainers empty and refill their own objects
+  return { ...mergeTrainer(now, backup), restoredAt: Date.now() };
 }
 
 // The guide: chapters read, boxes ticked, the "why". Something unticked since the last sync stays unticked.

@@ -117,6 +117,7 @@ function paintDone() {
     $$('.g-hero-done').forEach((el) => { el.hidden = !done; });
   }
 }
+document.addEventListener('guide-synced', () => { paintDone(); $$('.g-check input, [data-id] input[type=checkbox]').forEach((c) => { const li = c.closest('[data-id]'); if (li) c.checked = Boolean(store.checks[li.dataset.id]); }); });
 $$('.g-done-btn').forEach((b) => b.addEventListener('click', () => {
   const slug = b.dataset.done;
   store.done[slug] = !store.done[slug];

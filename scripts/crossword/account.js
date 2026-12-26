@@ -47,6 +47,7 @@ function signIn(r) {
   write({ token: r.token, uid: r.user && r.user.email ? r.user.email.toLowerCase() : undefined });
   user = r.user;
   emit();
+  window.dispatchEvent(new CustomEvent('jd-signed-in'));      // scripts/app/shell.js starts the sync
   return user;
 }
 
@@ -75,7 +76,11 @@ export async function startWeek() {
   if (r.user) { user = r.user; emit(); }
   return r;
 }
+// Anything not yet saved to the account goes up before signing out (scripts/app/sync.js)
+const leaving = new Set();
+export const beforeLogout = (f) => leaving.add(f);
 export async function logout() {
+  if (leaving.size) await Promise.race([Promise.allSettled([...leaving].map((f) => f())), new Promise((r) => setTimeout(r, 8000))]);
   try { await call('logout'); } catch { /* signed out here either way */ }
   write({});
   user = null;
@@ -146,7 +151,9 @@ export const archiveDay = (date) => call('day', { date });
 export const boardCall = (path, body, method = 'POST') => call(path, body, { method, base: `${ROOT}/board` });
 // Another game's progress synced between devices (Kana Wordle: scripts/wordle/sync.js)
 export const toolLoad = (game) => call('load', { game }, { base: `${ROOT}/tool` });
-export const toolSave = (game, data) => call('save', { game, data }, { base: `${ROOT}/tool` });
+// was: the updated_at that data was merged with (409 if another device saved since); leave out to just save
+export const toolSave = (game, data, was) => call('save', { game, data, was }, { base: `${ROOT}/tool` });
+export const toolVersions = async () => (await call('versions', {}, { base: `${ROOT}/tool` })).versions;
 
 // The Crossword+ funnel in the Sponsor desk: a count of visit / solve / offer / plan, at most once
 // per step per browser per day. Just the step's name is sent: nothing about the person.

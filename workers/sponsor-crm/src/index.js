@@ -72,7 +72,7 @@ import { listDrafts, requestDraft, closeDraft } from './drafts.js';
 import { availability, inquiry } from './public.js';
 import { joinWaitlist, leaveWaitlist, listWaitlist } from './waitlist.js';
 import { loginGoogle, loginEmail, loginVerify, deleteMe, me as plusMe, logout as plusLogout, startWeek, dayArchive, bonusPuzzle, listPlus, grantPlus, updatePlus, deletePlus, trackEvent, funnelReport } from './plus.js';
-import { deckUse, loadSave, putSave, loadTool, putTool } from './plussync.js';
+import { deckUse, loadSave, putSave, loadTool, putTool, toolVersions } from './plussync.js';
 import { plusInfo, plusCheckout, plusSync, plusPortal, stripeWebhook, stripeSetup, stripeStatus, stripeResync } from './stripe.js';
 import { publicKey, bonusBacklog, openSealed } from './sealed.js';
 import { pullTraffic, loadTraffic, trafficConfigured } from './traffic.js';
@@ -353,11 +353,11 @@ const app = {
         return json({ error: 'Something went wrong' }, 500, origin);
       }
     }
-    if (url.pathname === '/public/tool/load' || url.pathname === '/public/tool/save') {
+    if (url.pathname === '/public/tool/load' || url.pathname === '/public/tool/save' || url.pathname === '/public/tool/versions') {
       if (!origin && !sameSite) return json({ error: 'Origin not allowed' }, 403);
       if (!configured(env)) return json({ error: 'Not configured' }, 503, origin);
       if (request.method !== 'POST') return json({ error: 'Not found' }, 404, origin);
-      try { return json(await (url.pathname.endsWith('/load') ? loadTool : putTool)(request, env), 200, origin); } catch (err) {
+      try { return json(await (url.pathname.endsWith('/load') ? loadTool : url.pathname.endsWith('/versions') ? toolVersions : putTool)(request, env), 200, origin); } catch (err) {
         if (err instanceof HttpError) return json({ error: err.message }, err.status, origin);
         console.error(err);
         return json({ error: 'Something went wrong' }, 500, origin);
