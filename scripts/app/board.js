@@ -32,7 +32,7 @@ function habits(g) {
   };
 }
 const TOTALS = {
-  async kana(s) { const E = await import('../kana/engine.js?v=13'); return { ...habits(s.global), mastered: Object.values(s.kana || {}).filter((r) => r && E.masteryLevel(r) === 4).length }; },
+  async kana(s) { const E = await import('../kana/engine.js?v=14'); return { ...habits(s.global), mastered: Object.values(s.kana || {}).filter((r) => r && E.masteryLevel(r) === 4).length }; },
   // Everyone's counted the same way, whatever question types they have on: meaning and reading
   async kanji(s) { const R = await import('../kanji/srs.js?v=2'); return { ...habits(s.global), mastered: Object.keys(s.cards || {}).filter((k) => k.startsWith('k:') && R.mastery(s, k, ['meaning', 'reading']) === 4).length }; },
   async nandoku(s) { const R = await import('../kanji/srs.js?v=2'); return { ...habits(s.global), mastered: Object.keys(s.cards || {}).filter((k) => R.mastery(s, k, ['reading', 'meaning']) === 4).length, best: Math.max(0, ...Object.values(s.best || {}).map((b) => (b && b.score) || 0)) }; },

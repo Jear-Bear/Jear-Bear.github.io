@@ -80,14 +80,14 @@ export function isDue(rec, now = Date.now()) {
   return rec.due <= now || (!rec.streak && rec.due <= now + 1.5 * MISSED);
 }
 
-export function applyAnswer(store, kana, correct, now = Date.now()) {
+export function applyAnswer(store, kana, correct, now = Date.now(), skill = 'r') {
   const rec = getRecord(store, kana.char);
   const days = rec.lastReviewed ? F.daysBetween(rec.lastReviewed, now) : null;
   const mem = F.next(memory(rec), days || 0, correct ? F.GOOD : F.AGAIN);
   rec.s = Math.round(mem.s * 1000) / 1000;
   rec.d = Math.round(mem.d * 1000) / 1000;
   rec.due = correct ? F.dueAt(rec.s, F.target(store.settings), now) : now + MISSED;
-  F.record(store, kana.char, 'r', correct ? F.GOOD : F.AGAIN, days, now);
+  F.record(store, kana.char, skill, correct ? F.GOOD : F.AGAIN, days, now);
   rec.reviews++;
   rec.lastReviewed = now;
   rec.recent = (rec.recent + (correct ? '1' : '0')).slice(-20);
@@ -107,6 +107,28 @@ export function applyAnswer(store, kana, correct, now = Date.now()) {
   rec.duePosition = store.global.reviewCount + rec.interval;
   store.global.reviewCount++;
   return rec;
+}
+
+// ---------- writing ----------
+// Kept apart from reading (store.write, same records), so a kana you can read but not
+// write yet doesn't lose its place. Only kana you've already met come up.
+export const seenKana = (store) => KANA.filter((k) => store.kana[k.char] && store.kana[k.char].reviews > 0);
+
+export function applyWriting(store, kana, correct, now = Date.now()) {
+  const w = { ...store, kana: (store.write = store.write || {}) };
+  applyAnswer(w, kana, correct, now, 'w');
+  store.log = w.log;
+}
+
+// What to write now: what's due, then ones you've never written, up to `size`.
+// With nothing due and nothing new, the shakiest ones again.
+export function writeQueue(store, size = 20) {
+  const w = store.write || {}, seen = seenKana(store);
+  const due = seen.filter((k) => isDue(w[k.char])).sort((a, b) => (w[a.char].due || 0) - (w[b.char].due || 0));
+  const fresh = seen.filter((k) => !w[k.char] || !w[k.char].reviews).sort((a, b) => a.stage - b.stage || a.row - b.row);
+  const now = [...due, ...fresh.slice(0, Math.max(0, size - due.length))];
+  if (now.length) return now;
+  return [...seen].sort((a, b) => memory(w[a.char]).s - memory(w[b.char]).s).slice(0, size);
 }
 
 function weight(store, kana, recentMissSet, newDrawShare) {

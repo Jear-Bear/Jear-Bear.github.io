@@ -1,0 +1,95 @@
+/* Writing questions in the Kanji and Kana trainers (scripts/study-writing.js) */
+:root, .wr-zone { --wr-ok: var(--kj-ok, var(--kt-ok)); --wr-no: var(--kj-no, var(--kt-no)); }
+
+/* --- On screen: the pad, and stroke order playing ------------------------------------ */
+.kj-pad-holder { width: min(84vw, calc(var(--vvh, 100vh) * 0.42), 340px); }
+.kj-pad {
+  display: block; width: 100%; aspect-ratio: 1; touch-action: none; cursor: crosshair;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 2px; user-select: none;
+}
+.kj-pad.is-finished { cursor: default; }
+.kj-guides line, .kj-anim .kj-guides line { stroke: var(--border); stroke-width: 0.6; stroke-dasharray: 2 3; }
+.kj-pad path, .kj-anim path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 4; }
+.kj-outline path { stroke: var(--ink); stroke-opacity: 0; }
+.kj-pad.level-trace .kj-outline path { stroke-opacity: 0.13; }
+.kj-ink-done path { stroke: var(--ink); }
+.kj-ink-done path.just-done { animation: kj-settle .25s ease-out; }
+.kj-ink-done path.revealed { stroke: var(--wr-no); }
+@keyframes kj-settle { from { stroke: var(--page-color); } }
+.kj-live { stroke: var(--page-color); fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; transition: opacity .4s; }
+.kj-live.miss { stroke: var(--wr-no); opacity: 0.2; }
+.kj-hint path { stroke: var(--page-color); stroke-opacity: 0.45; }
+.kj-hint-start { fill: var(--page-color); }
+.kj-pad-tools { display: flex; gap: 22px; }
+.kj-word-slots { display: flex; gap: 6px; font: 400 1.6rem 'Noto Sans JP', sans-serif; }
+.kj-slot { min-width: 1.4em; padding: 2px 4px; border-bottom: 2px solid var(--border); color: var(--ink); }
+.kj-slot.is-current { border-color: var(--page-color); }
+
+/* stroke-order animation */
+.kj-anim { display: block; width: 100%; aspect-ratio: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; }
+.kj-anim .kj-ghost path { stroke: var(--ink); stroke-opacity: 0.08; }
+.kj-anim .kj-ink-done path { stroke: var(--ink); }
+.kj-nums text { font: 500 6px var(--font-gothic); fill: var(--page-color); }
+.kj-pad-holder { transition: width .3s ease; }
+.kj-pad-holder.is-done { width: min(46vw, calc(var(--vvh, 100vh) * 0.24), 170px); }
+
+/* --- Choosing how, the first time ----------------------------------------------------- */
+.wr-ways { display: grid; gap: 10px; width: 100%; max-width: 420px; }
+.wr-way { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 16px; min-height: 88px; padding: 14px 18px; border: 1px solid var(--rule-strong); border-radius: 2px; background: var(--paper-light); color: var(--ink); text-align: left; cursor: pointer; transition: border-color .18s, transform .12s; }
+.wr-way:hover { border-color: var(--ink); }
+.wr-way:active { transform: scale(.98); }
+.wr-way-mark { font: 700 1.55rem/1 var(--font-mincho); color: var(--page-ink); text-align: center; }
+.wr-way strong { display: block; font: 600 1.12rem/1.4 var(--font-mincho); }
+.wr-way small { display: block; margin-top: 2px; font: 400 14px/1.5 var(--font-gothic); color: var(--ink-soft); }
+.wr-note { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); text-align: center; }
+
+/* --- On paper ----------------------------------------------------------------------------- */
+.wr-area { touch-action: pan-y; }
+.wr-card { position: relative; width: min(100%, 420px); padding: 20px 18px; border: 1px solid var(--rule-strong); border-radius: 2px; background: var(--paper-light); transition: transform .3s cubic-bezier(.2, 1.2, .4, 1), opacity .2s; }
+.wr-card:focus { outline: 0; }
+.wr-card.is-open { cursor: grab; user-select: none; -webkit-user-select: none; }
+.wr-card.is-dragging { cursor: grabbing; transition: none; }
+.wr-card.is-leaving { transition: transform .24s cubic-bezier(.5, 0, .9, .6), opacity .24s; }
+.wr-boxes { display: flex; justify-content: center; gap: 8px; }
+.wr-box { position: relative; flex: 0 1 calc(var(--vvh, 100vh) * .3); max-width: 230px; min-width: 0; aspect-ratio: 1; display: grid; place-items: center; border: 1px solid var(--border, var(--rule)); background: var(--paper);
+  background-image: repeating-linear-gradient(90deg, var(--rule) 0 4px, transparent 4px 9px), repeating-linear-gradient(0deg, var(--rule) 0 4px, transparent 4px 9px); background-size: 100% 1px, 1px 100%; background-position: 0 50%, 50% 0; background-repeat: no-repeat; }
+.wr-boxes.is-many .wr-box { flex-basis: calc(100% / var(--n)); max-width: 132px; }
+.wr-box.is-given { border-color: transparent; background: none; }
+.wr-box .kj-anim { position: absolute; inset: 0; height: 100%; border: 0; background: none; }
+.wr-box .kj-guides { display: none; }
+.wr-glyph { font: 400 clamp(1.8rem, 11vw, 3.4rem)/1 var(--font-gothic); color: var(--ink); }
+.wr-box:not(.is-given) .wr-glyph { font-size: clamp(3rem, 22vw, 7rem); }
+.wr-boxes.is-many .wr-box:not(.is-given) .wr-glyph { font-size: clamp(2rem, 14vw, 4rem); }
+.wr-card > :is(dl, p, div):not(.wr-boxes) { margin: 14px auto 0; }
+.wr-stamp { position: absolute; top: 14px; z-index: 1; display: grid; place-items: center; width: 62px; height: 62px; border: 3px solid currentColor; border-radius: 50%; background: var(--paper-light); font: 700 30px/1 var(--font-mincho); opacity: 0; pointer-events: none; }
+.wr-stamp.is-pass { left: 14px; color: var(--wr-ok); rotate: -12deg; }
+.wr-stamp.is-again { right: 14px; color: var(--wr-no); rotate: 12deg; }
+.wr-foot { display: grid; justify-items: center; gap: 12px; width: min(100%, 420px); }
+.wr-show { width: 100%; justify-content: center; min-height: 54px; }
+.wr-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.wr-btn { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 56px; border: 1px solid currentColor; border-radius: 2px; background: var(--paper-light); font: 500 16px var(--font-gothic); cursor: pointer; transition: transform .12s, background-color .15s; }
+.wr-btn span { font: 700 1.2rem/1 var(--font-mincho); }
+.wr-btn.is-again { color: var(--wr-no); }
+.wr-btn.is-pass { color: var(--wr-ok); }
+.wr-btn:hover { background: color-mix(in srgb, currentColor 9%, var(--paper-light)); }
+.wr-btn:active { transform: scale(.97); }
+.wr-swap { min-height: 44px; font-size: 14px; }
+
+/* --- Kana Trainer's writing question ------------------------------------------------------ */
+.wr-zone { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(8px, calc(var(--vvh, 100vh) * .02), 18px); width: 100%; overflow-x: clip; overflow-y: auto; }
+.wr-zone[hidden] { display: none !important; }
+.wr-body { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+#kana-display[hidden], #feedback[hidden], #answer-form[hidden], #hint-line[hidden] { display: none !important; }
+.wr-ask { margin: 0; font-size: 14px; color: var(--muted); }
+.wr-sound { margin: 0; font: 600 clamp(2.4rem, 11vw, 3.6rem)/1.1 var(--font-mincho); color: var(--ink); }
+.wr-sound small { display: block; margin-top: 6px; font: 400 14px/1.5 var(--font-gothic); color: var(--ink-soft); }
+.wr-said { min-height: 1.6em; margin: 0; font-size: 15px; color: var(--muted); }
+.wr-said.is-ok { color: var(--wr-ok); font-weight: 500; }
+.wr-said.is-miss { color: var(--wr-no); }
+@media (prefers-reduced-motion: no-preference) { .wr-card { animation: wr-in .26s cubic-bezier(.2, .8, .3, 1); } }
+@media (prefers-reduced-motion: reduce) { .wr-card { transition: none; } }
+@keyframes wr-in { from { opacity: 0; translate: 0 14px; } }
+
+/* Very small phones: keep the top row on one line */
+.kj-hud-stats, .kt-hud-stats, .kj-hud-back, .kt-hud-back { white-space: nowrap; }
+@media (max-width: 359px) { .kj-hud-mode, .kt-hud-mode { display: none; } }

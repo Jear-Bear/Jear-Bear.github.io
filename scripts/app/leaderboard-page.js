@@ -1,7 +1,7 @@
 // leaderboard-page.js — /tools/leaderboard/: the boards, and joining them.
 import { signedIn, onAccount, refresh, boardCall } from '../crossword/account.js?v=11';
-import { heard, share } from './board.js?v=1';
-import { ready } from './sync.js?v=3';
+import { heard, share } from './board.js?v=2';
+import { ready } from './sync.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 function h(tag, attrs, ...kids) {

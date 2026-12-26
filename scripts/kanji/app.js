@@ -10,7 +10,8 @@ import * as D from './data.js?v=2';
 import * as S from './storage.js?v=6';
 import * as R from './srs.js?v=2';
 import { toHiragana, finalize } from './romaji.js?v=1';
-import { WritingPad, strokeAnimation, gradeWriting } from './writing.js?v=2';
+import { strokeAnimation, gradeWriting } from './writing.js?v=2';
+import * as W from '../study-writing.js?v=1';
 import { parseFile, parseText } from './importer.js?v=1';
 import { requestPersistence, backupStatus, describeBackup, storageWorks, readFileText } from '../study-backup.js';
 import * as P from '../study-progress.js?v=4';
@@ -161,6 +162,8 @@ function renderOptions() {
   $('opt-auto').checked = settings.autoAdvance;
   renderSchedule();
   $('opt-writing-level').hidden = !settings.questions.writing;
+  $('opt-on-screen').hidden = onPaper();
+  $('write-on-note').textContent = { screen: 'Draw each stroke on the pad. It’s checked as you go.', paper: 'Write it by hand, check the answer, then swipe left for again or right for pass.' }[settings.writeOn] || 'You’ll be asked on your first writing card.';
   $('stroke-check-note').textContent = {
     lenient: 'Rough shapes pass. Wrong direction or order is pointed out but still counts.',
     standard: 'Shape and placement need to be close. Wrong direction or order counts as a miss.',
@@ -208,7 +211,7 @@ function renderSummary() {
   const el = $('selection-summary');
   if (!settings.selection.length) { el.textContent = 'Nothing selected yet. Pick a list above.'; return; }
   const names = settings.selection.map((id) => D.setLabel(id, store.custom)).join(' + ');
-  const noStrokes = settings.questions.writing ? selChars.filter((c) => !D.info(c).hasStrokes).length : 0;
+  const noStrokes = settings.questions.writing && !onPaper() ? selChars.filter((c) => !D.info(c).hasStrokes).length : 0;
   const left = selChars.filter((c) => R.isNew(store, kKey(c))).length;
   el.textContent = `${names}: ${fmt.format(selChars.length)} kanji, ${left ? `${fmt.format(left)} still new` : 'all started'}` +
     (noStrokes ? ` (${noStrokes} without stroke data, skipped for writing)` : '') + '.';
@@ -219,7 +222,7 @@ function renderContinue() {
   const sub = $('continue-sub');
   const has = selChars.length > 0;
   $('btn-start').disabled = !has;
-  $('btn-practice').disabled = !has;
+  $('btn-practice').disabled = !has || !seenKeys().length;
   if (!has) {
     line.textContent = 'Choose what to study below.';
     sub.textContent = '';
@@ -241,7 +244,7 @@ function renderContinue() {
 
 // What's left today. New words are only looked up when a session starts, so
 // until then the queue counts your daily allowance of them.
-const canAsk = (key, skill) => skill !== 'writing' || key.startsWith('w:') || D.info(key.slice(2)).hasStrokes;
+const canAsk = (key, skill) => skill !== 'writing' || onPaper() || key.startsWith('w:') || D.info(key.slice(2)).hasStrokes;
 const newAllowance = () => Math.max(0, settings.newPerDay - R.newToday(store));
 function todayPlan() {
   const sk = skills();
@@ -556,12 +559,16 @@ async function newWordCandidates(limit) {
 let session = null;
 const AHEAD = 24;            // cards to download ahead
 
+// Extra practice only brings back what you've already met
+const seenKeys = () => (settings.itemType === 'words' ? wordKeysInSelection() : selChars.map(kKey)).filter((k) => !R.isNew(store, k));
+
 async function startSession(mode, keysOverride) {
   if (!selChars.length && !keysOverride) { toast('Pick a list to study first.'); return; }
   const sk = skills();
   let queue;
   if (keysOverride) {
-    queue = R.practiceQueue(store, keysOverride, sk, Math.max(settings.sessionSize, keysOverride.length));
+    // One you picked yourself may be new: then it's introduced first
+    queue = R.practiceQueue(store, keysOverride, sk, Math.max(settings.sessionSize, keysOverride.length)).map((q) => ({ ...q, isNew: R.isNew(store, q.key) }));
   } else if (settings.itemType === 'words') {
     const allowance = newAllowance();
     const known = wordKeysInSelection();
@@ -569,19 +576,18 @@ async function startSession(mode, keysOverride) {
     if (mode === 'smart') {
       queue = R.smartQueue(store, known, sk, { newAllowance: allowance, newKeys: fresh });
     } else {
-      const pool = known.length >= 8 ? known : [...known, ...(await newWordCandidates(20))];
-      queue = R.practiceQueue(store, pool, sk, settings.sessionSize);
+      queue = R.practiceQueue(store, seenKeys(), sk, settings.sessionSize);
     }
   } else {
     const keys = selChars.map(kKey);
     queue = mode === 'smart'
       ? R.smartQueue(store, keys, sk, { newAllowance: newAllowance(), newKeys: keys.filter((k) => R.isNew(store, k)), can: canAsk })
-      : R.practiceQueue(store, keys, sk, settings.sessionSize);
+      : R.practiceQueue(store, seenKeys(), sk, settings.sessionSize);
   }
-  // Writing needs stroke data
-  queue = queue.filter((q) => q.skill !== 'writing' || q.key.startsWith('w:') || D.info(q.key.slice(2)).hasStrokes);
+  // Drawing on screen needs stroke data
+  queue = queue.filter((q) => canAsk(q.key, q.skill));
   if (!queue.length) {
-    toast(mode === 'smart' ? 'Nothing due right now. Try Extra practice, or raise New per day.' : 'Nothing to practice in this selection yet.');
+    toast(mode === 'smart' ? 'Nothing due right now. Try Extra practice, or raise New per day.' : 'Nothing to practice yet. Extra practice uses what you’ve already started.');
     return;
   }
   // Download every card's stroke/word file in the background, in order.
@@ -612,7 +618,8 @@ let pad = null;
 let current = null;   // { q, type, ... }
 
 function clearCard() {
-  if (pad) pad = null;
+  pad = null;
+  if (current && current.stop) { current.stop(); current.stop = null; }
   ['q-label', 'q-sub', 'feedback'].forEach((id) => { $(id).textContent = ''; });
   $('q-prompt').replaceChildren();
   $('q-prompt').className = 'kj-prompt';
@@ -806,7 +813,7 @@ async function askKanji(q, type) {
     $('q-sub').textContent = [inf.on[0], inf.kun[0] && inf.kun[0].replace('.', '')].filter(Boolean).join(' · ');
     const det = await loading(D.detail(c));
     if (!stillAsking(q)) return;
-    writing([c], [det.s]);
+    writing([c], [det.s], readingsBlock(inf));
   }
 }
 
@@ -852,8 +859,9 @@ async function askWord(q, type) {
     $('q-sub').textContent = reading;
     const dets = await loading(Promise.all(kanji.map((c) => D.detail(c))));
     if (!stillAsking(q)) return;
-    if (dets.some((d) => !d.s.length)) { skip(); return; }
-    writing([...word], dets.map((d) => d.s));
+    if (!onPaper() && dets.some((d) => !d.s.length)) { skip(); return; }
+    let n = 0;
+    writing([...word], [...word].map((c) => (D.isKanji(c) ? dets[n++].s : null)));
   }
 }
 
@@ -925,52 +933,42 @@ function typedInput(accepted) {
 }
 
 // ---------------------------------------------------------------- writing
-function writing(chars, strokeSets) {
+// How: on screen or on paper (settings.writeOn). Asked the first time, then remembered.
+const onPaper = () => settings.writeOn === 'paper';
+function setWriteOn(how) {
+  settings.writeOn = how;
+  S.save(store);
+  renderOptions();
+  const q = current && current.q;
+  if (q && !current.answered) { clearCard(); ask(q); }
+}
+// strokeSets: one list per character, null for the kana already given in a word
+function writing(chars, strokeSets, info) {
   const body = $('q-body');
-  const slots = h('div', { class: 'kj-word-slots', lang: 'ja' });
-  const holder = h('div', { class: 'kj-pad-holder' });
-  const tools = h('div', { class: 'kj-pad-tools' },
-    h('button', { class: 'btn-link', onclick: () => pad && pad.showHint(true) }, 'Hint'),
-    h('button', { class: 'btn-link', onclick: () => pad && pad.reveal() }, 'Show me'));
-  if (chars.length > 1) body.append(slots);
-  body.append(holder, tools);
-
-  const kanjiIdx = chars.map((c, i) => (D.isKanji(c) ? i : -1)).filter((i) => i >= 0);
-  let k = 0;
-  let totalMisses = 0;
-  let totalSlips = 0;
-  let revealed = false;
-  const drawSlots = () => {
-    slots.replaceChildren(...chars.map((c, i) => h('span', {
-      class: `kj-slot${i === kanjiIdx[k] ? ' is-current' : ''}${!D.isKanji(c) || kanjiIdx.indexOf(i) < k ? ' is-done' : ''}`,
-    }, !D.isKanji(c) || kanjiIdx.indexOf(i) < k ? c : '　')));
-  };
-  const loadNext = () => {
-    drawSlots();
-    pad = new WritingPad(holder, {
-      level: settings.writingLevel,
-      checking: settings.strokeCheck,
-      onFeedback: (msg, kind) => {
-        const f = $('feedback');
-        f.textContent = msg;
-        f.className = `kj-feedback${kind === 'miss' ? ' is-miss' : kind === 'note' ? ' is-hard' : ''}`;
-      },
-      onDone: (r) => {
-        totalMisses += r.misses;
-        totalSlips += r.slips || 0;
-        revealed = revealed || r.revealed;
-        k++;
-        if (k < kanjiIdx.length) { setTimeout(loadNext, 350); return; }
-        drawSlots();
-        tools.hidden = true;
-        holder.classList.add('is-done');   // shrink the finished drawing so Continue fits on screen
-        current.answered = true;
-        settle(gradeWriting({ misses: totalMisses, revealed }), { misses: totalMisses, revealed, slips: totalSlips });
-      },
+  if (!settings.writeOn) {
+    ['q-label', 'q-sub'].forEach((id) => { $(id).textContent = ''; });
+    $('q-prompt').textContent = 'How do you want to write?';
+    W.chooseHow(body, setWriteOn);
+    return;
+  }
+  if (onPaper()) {
+    current.stop = W.onPaper(body, {
+      area: $('card-zone'), chars, strokes: strokeSets, info,
+      onSwitch: () => setWriteOn('screen'),
+      onGrade: (passed) => { current.answered = true; settle(passed ? 'good' : 'again', { quiet: true }); advance(); },
     });
-    pad.load(strokeSets[k]);
-  };
-  loadNext();
+    return;
+  }
+  pad = W.onScreen(body, {
+    chars, strokes: strokeSets, level: settings.writingLevel, checking: settings.strokeCheck,
+    onSwitch: () => setWriteOn('paper'),
+    onFeedback: (msg, kind) => {
+      const f = $('feedback');
+      f.textContent = msg;
+      f.className = `kj-feedback${kind === 'miss' ? ' is-miss' : kind === 'note' ? ' is-hard' : ''}`;
+    },
+    onDone: (r) => { current.answered = true; settle(gradeWriting(r), r); },
+  });
 }
 
 // ---------------------------------------------------------------- grading
@@ -995,6 +993,7 @@ function settle(result, extra = {}) {
   }
   S.save(store);
   updateHud();
+  if (extra.quiet) return;             // graded by hand, with the answer already on screen
 
   const f = $('feedback');
   if (current.type === 'writing') {
@@ -1051,6 +1050,7 @@ function finish() {
   const s = session;
   if (!s || s.finished) return;
   s.finished = true;
+  if (current && current.stop) current.stop();      // no swiping behind the summary
   if (current) clearTimeout(current.autoTimer);
   const ms = Date.now() - s.startedAt;
   store.global.studyTimeMs += Math.min(ms, 2 * 3600000);
@@ -1087,6 +1087,7 @@ function endSession() {
   }
   S.save(store, { now: true });
   if (session) markSessionEnd();
+  if (current && current.stop) current.stop();
   session = null;
   current = null;
   $('summary-overlay').hidden = true;
@@ -1150,7 +1151,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Enter' && !typing && current.answered) { e.preventDefault(); advance(); return; }
   if (current.type === 'writing' && !typing && pad) {
-    if (e.key === 'h') pad.showHint(true);
+    if (e.key === 'h') pad.showHint();
     if (e.key === '?') pad.reveal();
   }
 });

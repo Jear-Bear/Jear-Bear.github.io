@@ -28,7 +28,7 @@ bundle = ROOT / "data/kanji/strokes-core.json"
 bundle.write_text(json.dumps(strokes, ensure_ascii=False, separators=(",", ":")))
 
 lists = {
-    "trainers": files("data/kanji/meta.json", "data/kanji/index-*.json", "data/nandoku/terms.json", "data/nandoku/fonts/*.woff2"),
+    "trainers": files("data/kanji/meta.json", "data/kanji/index-*.json", "data/kana/*.json", "data/nandoku/terms.json", "data/nandoku/fonts/*.woff2"),
     "games": files("data/crossword/index.json", "data/wordle/*.json", "data/wordle/v2/*.json"),
     "guide": files("guide/chapters.json", "guide/audio/*", "images/guide/*"),
 }

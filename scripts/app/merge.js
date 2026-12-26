@@ -35,7 +35,8 @@ function since(s, t) {
   const cards = {};
   Object.entries(obj(s.cards)).forEach(([k, c]) => { const left = Object.fromEntries(Object.entries(c).filter(([, v]) => !isSkill(v) || !old(v))); if (Object.values(left).some(isSkill)) cards[k] = left; });
   const kana = Object.fromEntries(Object.entries(obj(s.kana)).filter(([, r]) => !old(r)));
-  return { ...s, cards, kana, confusions: {}, recentMisses: [], misses: {}, best: {}, custom: [], overrides: {}, log: (s.log || []).filter((l) => l[0] * 60000 > t), global: {} };
+  const write = Object.fromEntries(Object.entries(obj(s.write)).filter(([, r]) => !old(r)));
+  return { ...s, cards, kana, write, confusions: {}, recentMisses: [], misses: {}, best: {}, custom: [], overrides: {}, log: (s.log || []).filter((l) => l[0] * 60000 > t), global: {} };
 }
 
 export const isFresh = (s) => !s || !((s.global && s.global.reviewCount) || (s.custom && s.custom.length));
@@ -56,6 +57,7 @@ export function mergeTrainer(mine, theirs, base) {
   if (t) out.resetAt = t; else if (back) out.restoredAt = back;
   if (a.cards || b.cards) out.cards = map(a.cards, b.cards, card);
   if (a.kana || b.kana) out.kana = map(a.kana, b.kana, newer);
+  if (a.write || b.write) out.write = map(a.write, b.write, newer);
   if (a.misses || b.misses) out.misses = obj(more.misses);
   if (a.confusions || b.confusions) { out.confusions = obj(more.confusions); out.recentMisses = more.recentMisses || []; }
   if (a.best || b.best) out.best = map(a.best, b.best, (x, y) => (!x ? y : !y ? x : y.score > x.score ? y : x));

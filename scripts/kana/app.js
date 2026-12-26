@@ -1,12 +1,14 @@
 // app.js — UI orchestration for the Kana Trainer.
 import { KANA, BY_CHAR, STAGES, stageItems } from './data.js?v=12';
-import * as E from './engine.js?v=13';
-import * as S from './storage.js?v=16';
+import * as E from './engine.js?v=14';
+import * as S from './storage.js?v=17';
 import { requestPersistence, backupStatus, describeBackup, storageWorks } from '../study-backup.js';
 import * as P from '../study-progress.js?v=4';
 import * as F from '../fsrs.js?v=1';
 import { finish as finishCard, dayBar, markSessionEnd } from '../study-finish.js?v=2';
 import { renderStats as drawStats, cleanRetention } from '../study-stats.js?v=2';
+import { gradeWriting } from '../kanji/writing.js?v=2';
+import * as W from '../study-writing.js?v=1';
 
 const KT_VERSION = 13;
 console.info(`[Kana Trainer] v${KT_VERSION}`);
@@ -26,15 +28,18 @@ function buzz(correct) {
 S.flushOnHide(store);
 
 // ---------------------------------------------------------------- state
+// Custom study only brings back kana you've already met; Smart review is what introduces new ones
+const seen = () => E.seenKana(store);
 const MODES = {
   smart:       { name: 'Smart review',    pool: () => E.unlockedKana(store) },
-  hiragana:    { name: 'Hiragana',        pool: () => E.unlockedKana(store).filter((k) => k.script === 'hiragana') },
-  katakana:    { name: 'Katakana',        pool: () => E.unlockedKana(store).filter((k) => k.script === 'katakana') },
+  hiragana:    { name: 'Hiragana',        pool: () => seen().filter((k) => k.script === 'hiragana') },
+  writing:     { name: 'Writing',         pool: () => E.writeQueue(store) },
+  katakana:    { name: 'Katakana',        pool: () => seen().filter((k) => k.script === 'katakana') },
   weak:        { name: 'Weak kana',       pool: () => weakPool() },
   missed:      { name: 'Recently missed', pool: () => store.recentMisses.map((c) => BY_CHAR[c]).filter(Boolean) },
-  confusables: { name: 'Confusables',     pool: () => E.confusablePool(store, new Set(E.unlockedKana(store).map((k) => k.char))) },
-  speed:       { name: 'Speed',           pool: () => E.unlockedKana(store), uniform: true, speed: true },
-  random:      { name: 'Random',          pool: () => E.unlockedKana(store), uniform: true },
+  confusables: { name: 'Confusables',     pool: () => E.confusablePool(store, new Set(seen().map((k) => k.char))) },
+  speed:       { name: 'Speed',           pool: seen, uniform: true, speed: true },
+  random:      { name: 'Random',          pool: seen, uniform: true },
 };
 
 let session = null; // { mode, pool, history[], current, answered, shownAt, count, correct, combo, bestCombo, placement }
@@ -173,10 +178,17 @@ function renderContinue() {
   const done = F.clearedToday(store.global);
   dayBar($('today-bar'), { done, left: queueSize });
 
+  if (selectedMode === 'writing') {
+    const n = seen().length ? E.writeQueue(store).length : 0;
+    line.textContent = n ? `${n} kana to write.` : 'Nothing to write yet.';
+    sub.textContent = n ? 'From memory, on screen or on paper. Only kana you’ve already seen.' : 'Writing uses kana you’ve already seen. Do a Smart review first.';
+    $('btn-start').textContent = 'Start writing';
+    return;
+  }
   if (selectedMode !== 'smart') {
     // a practice (endless) mode is selected — keep it simple
     line.textContent = `${MODES[selectedMode].name} — practice mode.`;
-    sub.textContent = 'Endless reps until you stop. No daily limit.';
+    sub.textContent = 'Kana you’ve already seen, until you stop. No daily limit.';
     $('btn-start').textContent = `Start: ${MODES[selectedMode].name}`;
     return;
   }
@@ -395,16 +407,18 @@ function startSession(modeKey, poolOverride = null, label = null) {
   const mode = MODES[modeKey];
   let pool = poolOverride || mode.pool();
   if (!pool.length) {
-    toast(modeKey === 'weak' ? 'No weak kana yet — review a bit first.' : 'Nothing to review in that mode yet.');
+    toast(modeKey === 'weak' ? 'No weak kana yet. Review a bit first.' : 'Nothing here yet. This only uses kana you’ve already seen, so start with Smart review.');
     return;
   }
 
   // Smart review is FINITE: a daily queue of due + new kana that ends when
   // worked down. Misses get re-queued (they're still "due"). Other modes
   // (weak/speed/random/row drills) stay endless practice grinds.
-  const finite = modeKey === 'smart' && !poolOverride;
+  const write = modeKey === 'writing';
+  const finite = write || (modeKey === 'smart' && !poolOverride);
   let queue = null, newSet = null;
-  if (finite) {
+  if (write) queue = pool.map((k) => k.char);
+  else if (finite) {
     const dq = E.dueQueue(store, batchSize.newPerDay());
     pool = dq.pool;
     queue = dq.pool.map((k) => k.char);          // remaining chars to clear
@@ -414,8 +428,8 @@ function startSession(modeKey, poolOverride = null, label = null) {
   session = {
     modeKey, pool, history: [], current: null, answered: false,
     shownAt: 0, count: 0, correct: 0, combo: 0, bestCombo: 0, placement: null,
-    finite, queue, newSet, cleared: 0, total: queue ? queue.length : 0,
-    base: finite ? F.clearedToday(store.global) : 0, xp: xpNow(), earned: store.global.earned || 0,
+    finite, write, queue, newSet, cleared: 0, total: queue ? queue.length : 0,
+    base: finite && !write ? F.clearedToday(store.global) : 0, xp: xpNow(), earned: store.global.earned || 0,
   };
   $('hud-mode').textContent = label || mode.name;
   $('speedbar').hidden = !mode.speed;
@@ -424,6 +438,7 @@ function startSession(modeKey, poolOverride = null, label = null) {
   $('placement-progress').hidden = true;
   markSessionDay();
   syncHint();
+  setWriteView(write);
   show('view-review');
   nextCard();
 }
@@ -434,6 +449,7 @@ function markSessionDay() {
 }
 
 function nextCard() {
+  if (session.write) { nextWriting(); return; }
   const mode = MODES[session.modeKey];
 
   // Finite session: pick from the remaining queue; finish when empty.
@@ -473,6 +489,110 @@ function nextCard() {
   input.focus();
 
   if (mode.speed) restartSpeedbar();
+}
+
+// ---------------------------------------------------------------- writing
+// The sound is shown, you write the kana: on screen or on paper (settings.writeOn).
+let strokeData = null;
+const loadStrokes = () => (strokeData = strokeData || fetch('../../data/kana/strokes.json?v=1').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { strokeData = null; throw e; }));
+function setWriteView(on) {
+  $('write-zone').hidden = !on;
+  ['kana-display', 'feedback', 'answer-form', 'hint-line'].forEach((id) => { $(id).hidden = on; });
+  if (on) $('answer-input').blur();
+}
+// じ and ぢ sound the same, so say which one is meant
+function soundOf(k) {
+  const same = KANA.filter((x) => x.script === k.script && x.reading === k.reading && x !== k);
+  const own = same.length ? k.accepted.find((a) => !same.some((x) => x.accepted.includes(a))) : null;
+  return { reading: k.reading, note: `${k.script}${own && own !== k.reading ? `, the one typed “${own}”` : ''}` };
+}
+let stopPaper = null;
+function dropPaper() { if (stopPaper) { stopPaper(); stopPaper = null; } }
+
+async function nextWriting() {
+  dropPaper();
+  if (!session.queue.length) { finishSession(); return; }
+  const s = session, k = (s.current = BY_CHAR[s.queue[0]]);
+  s.answered = false;
+  s.awaitingAdvance = false;
+  const token = (s.cardToken = (s.cardToken || 0) + 1);
+  const zone = $('write-zone'), body = document.createElement('div'), said = document.createElement('p');
+  updateHUD();
+  zone.scrollTop = 0;
+  const how = store.settings.writeOn;
+  const put = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; return p; };
+  body.className = 'wr-body';
+  if (!how) { zone.replaceChildren(put('wr-sound', 'How do you want to write?'), body); W.chooseHow(body, setWriteOn); return; }
+  let strokes;
+  try { strokes = await loadStrokes(); } catch {
+    if (session !== s || s.cardToken !== token) return;
+    zone.replaceChildren(put('wr-ask', 'Couldn’t load the stroke order. Check your connection.'));
+    const retry = document.createElement('button');
+    retry.className = 'btn btn-primary'; retry.type = 'button'; retry.textContent = 'Try again';
+    retry.addEventListener('click', nextWriting);
+    zone.append(retry);
+    return;
+  }
+  if (session !== s || s.finished || s.cardToken !== token) return;
+  s.shownAt = performance.now();
+  const { reading, note } = soundOf(k), sound = put('wr-sound', reading), small = document.createElement('small');
+  small.textContent = note;
+  sound.append(small);
+  said.className = 'wr-said';
+  said.setAttribute('role', 'status');
+  zone.replaceChildren(put('wr-ask', 'Write the kana for…'), sound, body);
+  const chars = [...k.char], paths = chars.map((c) => strokes[c] || []);
+  if (how === 'paper') {
+    stopPaper = W.onPaper(body, { area: zone, chars, strokes: paths, onSwitch: () => setWriteOn('screen'), onGrade: (ok) => { gradeKana(k, ok); nextWriting(); } });
+    return;
+  }
+  zone.append(said);
+  W.onScreen(body, {
+    chars, strokes: paths, level: 'guided', checking: 'standard', onSwitch: () => setWriteOn('paper'),
+    onFeedback: (msg, kind) => { said.textContent = msg; said.className = `wr-said${kind === 'miss' ? ' is-miss' : ''}`; },
+    onDone: (r) => {
+      const ok = gradeWriting(r) !== 'again', clean = ok && !r.misses && !r.slips;
+      gradeKana(k, ok);
+      said.className = `wr-said ${ok ? 'is-ok' : 'is-miss'}`;
+      said.textContent = r.revealed ? 'Shown. You’ll see it again soon.' : clean ? 'Clean. Every stroke right.' : ok ? `Done, with ${r.misses} miss${r.misses === 1 ? '' : 'es'}.` : 'Keep practicing this one.';
+      const next = document.createElement('button');
+      next.className = 'btn btn-primary'; next.type = 'button'; next.textContent = 'Continue';
+      const go = () => { if (session === s && !s.finished && s.cardToken === token) nextWriting(); };
+      next.addEventListener('click', go);
+      zone.append(next);
+      next.focus({ preventScroll: true });
+      requestAnimationFrame(() => next.scrollIntoView({ block: 'nearest' }));
+      if (clean) setTimeout(go, 1300);
+    },
+  });
+}
+function setWriteOn(how) {
+  store.settings.writeOn = how;
+  S.save(store);
+  if ($('opt-write')) $('opt-write').value = how;
+  if (session && session.write && !session.finished) nextWriting();
+}
+function gradeKana(k, ok) {
+  const s = session, today = E.isoDay();
+  E.applyWriting(store, k, ok);
+  store.global.dailyCounts[today] = (store.global.dailyCounts[today] || 0) + 1;
+  store.global.studyTimeMs += Math.min(40000, performance.now() - s.shownAt);
+  s.count++;
+  s.queue.shift();
+  buzz(ok);
+  if (ok) {
+    s.correct++; s.combo++; s.cleared++;
+    s.bestCombo = Math.max(s.bestCombo, s.combo);
+    P.earn(store.global, 1);
+    comboFeedback();
+  } else {
+    s.combo = 0;
+    s.requeues = s.requeues || {};
+    const n = s.requeues[k.char] || 0;
+    if (n < 2) { s.requeues[k.char] = n + 1; s.queue.splice(Math.min(3, s.queue.length), 0, k.char); } else s.cleared++;
+  }
+  updateHUD();
+  S.save(store);
 }
 
 function pickFont() {
@@ -610,6 +730,7 @@ function finishSession() {
   if (!session || session.finished) return;
   session.finished = true;
   session.awaitingAdvance = false;
+  dropPaper();
   S.save(store, { now: true });
   const { count, correct, finite, bestCombo } = session;
   const left = finite ? session.queue.length : 0;
@@ -700,6 +821,8 @@ function endSession() {
     requestPersistence().then((p) => { persisted = p; renderBackup(); });
   }
   if (session) markSessionEnd();
+  dropPaper();
+  setWriteView(false);
   session = null;
   $('summary-overlay').hidden = true;
   show('view-dashboard');
@@ -722,6 +845,7 @@ function startPlacement() {
       stageCorrect: 0, results: new Map(), passedThrough: 0, perStage: [],
     },
   };
+  setWriteView(false);
   $('hud-mode').textContent = 'Placement test';
   syncHint();
   $('speedbar').hidden = true;
@@ -894,13 +1018,13 @@ document.addEventListener('keydown', (e) => {
 // touches pan the visual viewport even over non-scrollable content. The
 // checkpoint summary is exempt so it can scroll internally if needed.
 $('view-review').addEventListener('touchmove', (e) => {
-  if (!e.target.closest('.kt-summary')) e.preventDefault();
+  if (!e.target.closest('.kt-summary, .wr-zone')) e.preventDefault();
 }, { passive: false });
 
 // keep the input owning the keyboard during review
-window.addEventListener('focus', () => { if (session && !session.finished) $('answer-input').focus(); });
+window.addEventListener('focus', () => { if (session && !session.finished && !session.write) $('answer-input').focus(); });
 document.addEventListener('click', (e) => {
-  if (session && !session.finished && !e.target.closest('button, a, input')) $('answer-input').focus();
+  if (session && !session.finished && !session.write && !e.target.closest('button, a, input')) $('answer-input').focus();
 });
 
 $('mode-chips').addEventListener('click', (e) => {
@@ -910,7 +1034,7 @@ $('mode-chips').addEventListener('click', (e) => {
   store.settings.lastMode = selectedMode;
   S.save(store);
   $('mode-chips').querySelectorAll('.kt-chip').forEach((c) => c.classList.toggle('is-active', c === chip));
-  if (selectedMode === 'smart') renderContinue();
+  if (selectedMode === 'smart' || selectedMode === 'writing') renderContinue();
   else $('btn-start').textContent = `Start: ${MODES[selectedMode].name}`;
 });
 
@@ -969,6 +1093,11 @@ wire('opt-batch', (el) => {
   });
 });
 
+wire('opt-write', (el) => {
+  el.value = store.settings.writeOn || '';
+  el.addEventListener('change', () => { store.settings.writeOn = el.value || undefined; S.save(store); });
+});
+
 wire('opt-ret', (el) => {
   el.value = String(cleanRetention(store.settings.retention));
   el.addEventListener('change', (e) => {
@@ -997,7 +1126,8 @@ wire('opt-new', (el) => {
 function rowPool(kana) {
   let pool = KANA.filter((x) => x.stage === kana.stage && x.script === kana.script && x.row === kana.row);
   if (pool.length < 4) pool = KANA.filter((x) => x.stage === kana.stage);
-  return pool;
+  // Kana you've met, plus the one you tapped
+  return pool.filter((x) => x === kana || (store.kana[x.char] && store.kana[x.char].reviews > 0));
 }
 $('mastery-grid').addEventListener('click', (e) => {
   const cell = e.target.closest('.kt-cell');

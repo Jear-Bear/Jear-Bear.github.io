@@ -20,6 +20,7 @@
 
   <link rel="stylesheet" href="../../styles/tool-about.css?v=1">
   <link rel="stylesheet" href="../../styles/kana.css?v=17">
+  <link rel="stylesheet" href="../../styles/writing.css?v=1">
   <link rel="stylesheet" href="../../styles/study-progress.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
@@ -115,6 +116,7 @@
         <div data-pane="study" class="kt-modes" id="mode-chips" role="group" aria-label="Review modes">
           <button class="kt-chip is-active" data-mode="smart">Smart review</button>
           <span class="kt-modes-sep" aria-hidden="true">custom study:</span>
+          <button class="kt-chip" data-mode="writing">Writing</button>
           <button class="kt-chip" data-mode="hiragana">Hiragana</button>
           <button class="kt-chip" data-mode="katakana">Katakana</button>
           <button class="kt-chip" data-mode="weak">Weak kana</button>
@@ -134,6 +136,14 @@
           <label class="kt-toggle" title="How much you want to remember when a kana comes back. Higher means more reviews.">
             <span>Target retention <small>80–95%</small></span>
             <input type="number" id="opt-ret" class="kt-num" min="80" max="95" step="1" value="90" aria-label="Target retention, percent" inputmode="numeric">
+          </label>
+          <label class="kt-toggle">
+            <span>Write kana on</span>
+            <select id="opt-write" class="kt-select" aria-label="Write kana on screen or on paper">
+              <option value="">Ask me</option>
+              <option value="screen">Screen</option>
+              <option value="paper">Paper</option>
+            </select>
           </label>
           <label class="kt-toggle">
             <input type="checkbox" id="opt-auto" checked>
@@ -220,9 +230,10 @@
           <p class="sec-mark"><span class="sec-num" lang="ja">案</span><span class="sec-label">About this tool / <span lang="ja"><ruby>案内<rt>あんない</rt></ruby></span></span></p>
           <h2 class="sec-title">Learn hiragana and katakana until you read them without thinking.</h2>
           <div class="prose">
-            <p>Kana is the first wall in Japanese, and it’s worth getting over properly: every word you look up, every Anki card and every manga panel starts here. This trainer uses spaced repetition, so kana you know come back less often and the ones you keep missing come back sooner.</p>
+            <p>Kana is the first wall in Japanese, and it’s worth getting over properly: every word you look up, every Anki card and every manga panel starts here. You can also practice <strong>writing</strong> them, on screen or on paper. This trainer uses spaced repetition, so kana you know come back less often and the ones you keep missing come back sooner.</p>
             <p>It walks you through eight stages, from basic hiragana to extended katakana. If you already know some kana, the <strong>placement test</strong> takes two to four minutes and skips you past what you know. <strong>Trouble spots</strong> tracks your personal confusions (<span lang="ja">シ</span> and <span lang="ja">ツ</span>, <span lang="ja">れ</span> and <span lang="ja">わ</span>), and the Confusables mode drills exactly those. Font rotation shows each kana in several typefaces, so you learn the shape, not one font’s version of it.</p>
             <p>Progress stays in your browser. Export a backup if you switch devices.</p>
+            <p>Stroke order from <a class="inline-link" href="https://kanjivg.tagaini.net" target="_blank" rel="noopener">KanjiVG</a>, shared under <a class="inline-link" href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>.</p>
           </div>
         </section>
 
@@ -254,6 +265,7 @@
                    autocorrect="off" spellcheck="false" placeholder="reading…"
                    aria-label="Type the romaji reading" />
           </form>
+          <div class="wr-zone" id="write-zone" hidden></div>
           <p class="kt-hint" id="hint-line">Enter to answer · ? to · Esc to end</p>
         </div>
 
@@ -338,12 +350,12 @@
   </footer>
 
   <script src="../../scripts/site.js?v=6"></script>
-  <script type="module" src="../../scripts/kana/app.js?v=19"></script>
+  <script type="module" src="../../scripts/kana/app.js?v=20"></script>
   <nav class="app-tabs" aria-label="Trainer">
     <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>
     <button type="button" data-tab="settings"><span lang="ja" aria-hidden="true">設</span>Settings</button>
   </nav>
-  <script src="../../scripts/app/shell.js?v=6" defer></script>
+  <script src="../../scripts/app/shell.js?v=7" defer></script>
 </body>
 </html>

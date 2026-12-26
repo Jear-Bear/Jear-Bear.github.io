@@ -222,34 +222,6 @@ body.kj-focus main, body.kj-focus .container.kj { margin: 0; padding: 0; max-wid
 .kj-word-m { color: var(--ink-soft); }
 
 /* ---------------------------------------------------------------- writing */
-.kj-pad-holder { width: min(84vw, calc(var(--vvh, 100vh) * 0.42), 340px); }
-.kj-pad {
-  display: block; width: 100%; aspect-ratio: 1; touch-action: none; cursor: crosshair;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 2px; user-select: none;
-}
-.kj-pad.is-finished { cursor: default; }
-.kj-guides line, .kj-anim .kj-guides line { stroke: var(--border); stroke-width: 0.6; stroke-dasharray: 2 3; }
-.kj-pad path, .kj-anim path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 4; }
-.kj-outline path { stroke: var(--ink); stroke-opacity: 0; }
-.kj-pad.level-trace .kj-outline path { stroke-opacity: 0.13; }
-.kj-ink-done path { stroke: var(--ink); }
-.kj-ink-done path.just-done { animation: kj-settle .25s ease-out; }
-.kj-ink-done path.revealed { stroke: var(--kj-no); }
-@keyframes kj-settle { from { stroke: var(--page-color); } }
-.kj-live { stroke: var(--page-color); fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; transition: opacity .4s; }
-.kj-live.miss { stroke: var(--kj-no); opacity: 0.2; }
-.kj-hint path { stroke: var(--page-color); stroke-opacity: 0.45; }
-.kj-hint-start { fill: var(--page-color); }
-.kj-pad-tools { display: flex; gap: 22px; }
-.kj-word-slots { display: flex; gap: 6px; font: 400 1.6rem 'Noto Sans JP', sans-serif; }
-.kj-slot { min-width: 1.4em; padding: 2px 4px; border-bottom: 2px solid var(--border); color: var(--ink); }
-.kj-slot.is-current { border-color: var(--page-color); }
-
-/* stroke-order animation */
-.kj-anim { display: block; width: 100%; aspect-ratio: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; }
-.kj-anim .kj-ghost path { stroke: var(--ink); stroke-opacity: 0.08; }
-.kj-anim .kj-ink-done path { stroke: var(--ink); }
-.kj-nums text { font: 500 6px var(--font-gothic); fill: var(--page-color); }
 
 /* ---------------------------------------------------------------- overlays */
 .kj-overlay {
@@ -326,6 +298,4 @@ body.kj-compact .kj-intro-anim { display: none; }
 .kj-loading { color: var(--muted); font-size: 0.9rem; margin: 0; }
 
 /* Finished drawing shrinks so the answer and Continue fit on screen */
-.kj-pad-holder { transition: width .3s ease; }
-.kj-pad-holder.is-done { width: min(46vw, calc(var(--vvh, 100vh) * 0.24), 170px); }
 @media (hover: none) { .kj-hint-key { display: none; } }   /* no Enter key on phones */
