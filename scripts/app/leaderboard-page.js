@@ -59,7 +59,7 @@ async function board() {
     box.replaceChildren(h('p', { class: 'lb-empty' }, err.status === 404 ? 'The leaderboards aren’t open yet. Check back soon.' : 'Couldn’t load this board. Check your connection.', ' ', err.status === 404 ? null : h('button', { type: 'button', class: 'btn-link', onclick: board }, 'Try again')));
     return;
   }
-  if (mates && !r.following) { box.replaceChildren(h('p', { class: 'lb-empty' }, 'You’re not following anyone yet. Tap an underlined name on the Everyone board to open their profile, then Follow.')); return; }
+  if (mates && !r.following) { box.replaceChildren(h('p', { class: 'lb-empty' }, 'You’re not following anyone yet. ', h('a', { class: 'inline-link', href: '../profile/#find' }, 'Find people by name'), ', or tap an underlined name on the Everyone board.')); return; }
   if (!r.rows.length && mates) { box.replaceChildren(h('p', { class: 'lb-empty' }, `Nobody you follow has anything on this board yet.`)); return; }
   if (!r.rows.length) { box.replaceChildren(h('p', { class: 'lb-empty' }, 'Nobody’s here yet. Join and the top spot is yours.')); return; }
   const most = r.rows[0].v;

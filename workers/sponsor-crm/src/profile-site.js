@@ -8,6 +8,7 @@
 //   POST /public/board/pic?still=<id>     a small frame of it that doesn't move
 //   GET  /public/board/pic/<id>[?s=1]     a picture (or its still)
 //   POST /public/board/report { id, reason }
+//   GET  /public/board/find?q=…           people by name, if they chose to be found (signed in only)
 //   POST /public/board/follow { id, on }, GET follows, POST follower { id, remove }
 //
 // Separate from the leaderboards (board-site.js): either works without the other, and they
@@ -30,7 +31,7 @@ const PART = 1400000;                  // base64 characters a row
 const ROOM = 250000000;                // all pictures together: they share the database with everything else
 const REASONS = ['picture', 'words', 'pretending', 'other'];
 const HOLD_AT = 3;
-const COLS = 'user_id, site_name, site_games, site_since, site_id, site_hidden, profile_on, profile_games, bio, now_text, kanji, jlpt, look, avatar, banner, backdrop, pics_held';
+const COLS = 'user_id, site_name, site_games, site_since, site_id, site_hidden, profile_on, profile_games, bio, now_text, kanji, jlpt, look, avatar, banner, backdrop, pics_held, findable';
 
 async function readBody(request) { try { return JSON.parse((await request.text()).slice(0, 8000)) || {}; } catch { return {}; } }
 const row = (env, id) => env.DB.prepare(`SELECT ${COLS} FROM board_profiles WHERE user_id = ?`).bind(id).first();
@@ -86,7 +87,7 @@ export async function getMe(request, env) {
   const u = await needUser(request, env);
   const p = await row(env, u.id);
   if (!p || p.profile_games == null) return { made: false, name: (p && p.site_games && p.site_name) || '', onBoards: Boolean(p && p.site_games) };
-  return { ...(await view(env, p, true)), made: true, me: true, on: Boolean(p.profile_on), onBoards: Boolean(p.site_games), held: Boolean(p.pics_held), hidden: Boolean(p.site_hidden) };
+  return { ...(await view(env, p, true)), made: true, me: true, on: Boolean(p.profile_on), findable: Boolean(p.findable), onBoards: Boolean(p.site_games), held: Boolean(p.pics_held), hidden: Boolean(p.site_hidden) };
 }
 
 export async function putMe(request, env) {
@@ -108,6 +109,7 @@ export async function putMe(request, env) {
   if ('look' in b) set.look = lookOf(b.look);
   if (making || Array.isArray(b.show)) set.profile_games = Object.keys(BOARDS).filter((g) => Array.isArray(b.show) && b.show.includes(g)).join(',');
   if (making || typeof b.on === 'boolean') set.profile_on = b.on === false ? 0 : 1;
+  if (making || typeof b.findable === 'boolean') set.findable = b.findable === false ? 0 : 1;      // the page says so when making one
   for (const kind of Object.keys(KINDS)) {
     if (!(kind in b)) continue;
     const v = String(b[kind] || '');
@@ -126,7 +128,7 @@ export async function putMe(request, env) {
   return { ok: true, ...(await getMe(request, env)), share: (await siteProfile(env.DB, u.id)) };
 }
 
-const EMPTY = 'profile_games = NULL, profile_on = 0, bio = NULL, now_text = NULL, kanji = NULL, jlpt = NULL, look = NULL, avatar = NULL, banner = NULL, backdrop = NULL';
+const EMPTY = 'profile_games = NULL, profile_on = 0, findable = 0, bio = NULL, now_text = NULL, kanji = NULL, jlpt = NULL, look = NULL, avatar = NULL, banner = NULL, backdrop = NULL';
 // Off the boards too: nothing left to show a name on, so the name and who they follow go as well
 async function removeProfile(db, id, onBoards) {
   await db.prepare(`UPDATE board_profiles SET ${EMPTY}${onBoards ? '' : ', site_name = NULL, site_id = NULL, site_since = NULL'} WHERE user_id = ?`).bind(id).run();
@@ -260,6 +262,22 @@ export async function follow(request, env) {
   if (!was && n.n >= MOST) throw new HttpError(400, `You can follow up to ${MOST} people. Unfollow someone first.`);
   await env.DB.prepare('INSERT INTO board_follows (follower, followed, blocked, at) VALUES (?, ?, 0, ?) ON CONFLICT(follower, followed) DO NOTHING').bind(u.id, p.user_id, new Date().toISOString()).run();
   return { ok: true, following: true };
+}
+
+// Part of a name is enough. Nobody who turned it off, is hidden, or removed you as a follower.
+export async function find(request, env) {
+  const u = await needUser(request, env);
+  await limit(request, env, 'profile-find', 300);
+  const q = text(new URL(request.url).searchParams.get('q'), 60).normalize('NFKC').replace(/\s+/g, ' ').trim();
+  if ([...q].length < (/^[\x20-\x7e]*$/.test(q) ? 2 : 1)) return { people: [] };
+  const like = q.replace(/[\\%_]/g, '\\$&');
+  const { results } = await env.DB.prepare(`SELECT p.site_id AS id, p.site_name AS name, p.jlpt, CASE WHEN p.pics_held = 0 THEN p.avatar END AS pic,
+    EXISTS (SELECT 1 FROM board_follows f WHERE f.follower = ?1 AND f.followed = p.user_id AND f.blocked = 0) AS following,
+    EXISTS (SELECT 1 FROM board_follows f WHERE f.follower = p.user_id AND f.followed = ?1 AND f.blocked = 0) AS follows
+    FROM board_profiles p WHERE p.site_name LIKE ?2 ESCAPE '\\' AND p.findable = 1 AND p.profile_on = 1 AND p.site_hidden = 0 AND p.profile_games IS NOT NULL AND p.user_id <> ?1
+    AND NOT EXISTS (SELECT 1 FROM board_follows f WHERE f.follower = ?1 AND f.followed = p.user_id AND f.blocked = 1)
+    ORDER BY (lower(p.site_name) = lower(?3)) DESC, (p.site_name LIKE ?4 ESCAPE '\\') DESC, length(p.site_name), p.site_name LIMIT 20`).bind(u.id, `%${like}%`, q, `${like}%`).all();
+  return { people: results.map((r) => ({ id: r.id, name: r.name, open: true, jlpt: r.jlpt || '', ...(r.pic ? { pic: r.pic } : {}), following: Boolean(r.following), follows: Boolean(r.follows) })) };
 }
 
 export async function follows(request, env) {

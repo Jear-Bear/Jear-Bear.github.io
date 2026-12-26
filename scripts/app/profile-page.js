@@ -79,15 +79,15 @@ function make(name, inn) {
       own(m); scrollTo({ top: 0, behavior: 'instant' }); say('Your profile is on. Tap Customize to make it yours.');
     } catch (err) { say(failed(err)); go.disabled = false; go.textContent = 'Create my profile'; }
   } }, h('label', { class: 'pf-field' }, h('span', {}, 'Your name'), input), go),
-  h('p', { class: 'pf-small' }, 'Anyone with the link can see it, with your study numbers. Your email never shows. You can choose what’s on it, or turn it off, whenever you like.'));
+  h('p', { class: 'pf-small' }, 'Anyone can find it by your name and see your study numbers. Your email never shows. You can choose what’s on it, or turn it off, whenever you like.'));
 }
 
 function own(m) {
   document.title = 'Your profile · Jared P.';
   document.body.classList.remove('is-editing');
   wear(m.look); backdrop(m, true);
-  const words = () => (m.hidden ? 'Hidden by Jared for now' : m.on ? 'Anyone with the link can see it' : 'Only you can see it');
-  const state = h('small', {}, words());
+  const words = () => (m.hidden ? 'Hidden by Jared for now' : m.on ? (m.findable ? 'Anyone can find it and see it' : 'Anyone with the link can see it') : 'Only you can see it');
+  const state = h('small', { id: 'pf-state' }, words());
   const sw = h('input', { type: 'checkbox', role: 'switch', id: 'pf-on', checked: m.on, onchange: async () => {
     const on = sw.checked; sw.disabled = true;
     try { m = { ...m, ...(await save({ on })) }; state.textContent = words(); shareBtn.hidden = !m.on; say(on ? 'Your profile is on.' : 'Your profile is off. Everything’s kept for when you turn it back on.'); } catch (e) { sw.checked = !on; say(failed(e)); }
@@ -96,11 +96,11 @@ function own(m) {
   const shareBtn = h('button', { type: 'button', class: 'btn-link', hidden: !m.on, onclick: () => send(m) }, 'Share');
   box.replaceChildren(...[
     h('label', { class: 'pf-switch' }, h('span', {}, h('b', {}, 'Public profile'), state), sw),
-    card(m, { own: true, actions: h('div', { class: 'pf-do' }, h('button', { type: 'button', class: 'btn pf-edit-go', onclick: () => edit(m) }, 'Customize'), shareBtn) }),
+    card(m, { own: true, actions: h('div', { class: 'pf-do' }, h('button', { type: 'button', class: 'btn pf-edit-go', onclick: () => edit(m) }, 'Customize'), shareBtn, h('button', { type: 'button', class: 'btn-link', onclick: () => { const i = $('pf-find'); if (i) { i.closest('.pf-panel').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); i.focus({ preventScroll: true }); } } }, 'Find people')) }),
     line,
     m.held ? h('p', { class: 'pf-held' }, 'Your pictures are hidden from others until I’ve had a look, because a few people reported them.') : null,
     sealsOf(m, true), numbers(m, true)].filter(Boolean));
-  people(m);
+  people(m, (findable) => { m.findable = findable; state.textContent = words(); });
 }
 async function edit(m) {
   const { editor } = await import('./profile-edit.js?v=2');
@@ -115,16 +115,30 @@ async function edit(m) {
 
 // --- who you follow, and who follows you ---------------------------------------------------------------
 function person(x, action) {
-  const name = [h('span', { class: 'pf-mini', 'aria-hidden': 'true' }, [...x.name][0].toUpperCase(), x.pic ? h('img', { src: pictureUrl(x.pic, true), alt: '', loading: 'lazy' }) : null), x.name];
+  const name = [h('span', { class: 'pf-mini', 'aria-hidden': 'true' }, [...x.name][0].toUpperCase(), x.pic ? h('img', { src: pictureUrl(x.pic, true), alt: '', loading: 'lazy' }) : null), h('span', {}, x.name, x.tag ? h('small', { class: 'pf-tag' }, x.tag) : null)];
   return h('li', {}, x.open ? h('a', { href: `?id=${x.id}` }, name) : h('span', {}, name), action);
 }
-async function people(m) {
+let jump = location.hash === '#find';
+async function people(m, onFindable) {
   const at = $('pf-people');
+  const lists = h('div', { class: 'pf-lists' });
+  if (!(await fillLists(lists)) || document.body.classList.contains('is-editing')) return;
+  const search = finder(m, onFindable, () => fillLists(lists));
+  at.hidden = false;
+  at.replaceChildren(search, lists, h('p', { class: 'pf-foot' }, h('button', { type: 'button', class: 'btn-link', onclick: async () => {
+    if (!confirm(`Delete your profile? Your pictures, bio and colors${m.onBoards ? '' : ', name'} and followers are gone for good. Your study progress stays${m.onBoards ? ', and so does your place on the leaderboards' : ''}.\n\nTo hide it for a while, turn it off instead.`)) return;
+    try { await save({ remove: true }); await open(); scrollTo({ top: 0, behavior: 'instant' }); say('Your profile is deleted.'); } catch (e) { say(failed(e)); line.scrollIntoView({ block: 'center' }); }
+  } }, 'Delete my profile')));
+  if (jump) { jump = false; search.scrollIntoView({ behavior: 'instant' }); }
+}
+// Friends: you follow each other
+async function fillLists(lists) {
   let r;
   try { r = await boardCall('follows', null, 'GET'); } catch { r = { following: [], followers: [] }; }
-  if (document.body.classList.contains('is-editing')) return;
-  at.hidden = false;
-  const unfollow = (x) => { const b = h('button', { type: 'button', class: 'btn-link', onclick: async () => { b.disabled = true; try { await boardCall('follow', { id: x.id, on: false }); b.closest('li').remove(); } catch { b.disabled = false; } } }, 'Unfollow'); return b; };
+  const mine = new Set(r.following.map((x) => x.id)), theirs = new Set(r.followers.map((x) => x.id));
+  r.following.forEach((x) => { if (theirs.has(x.id)) x.tag = 'Friends'; });
+  r.followers.forEach((x) => { if (mine.has(x.id)) x.tag = 'Friends'; });
+  const unfollow = (x) => { const b = h('button', { type: 'button', class: 'btn-link', onclick: async () => { b.disabled = true; try { await boardCall('follow', { id: x.id, on: false }); fillLists(lists); } catch { b.disabled = false; } } }, 'Unfollow'); return b; };
   const remove = (x) => {
     let off = false;
     const b = h('button', { type: 'button', class: 'btn-link', onclick: async () => {
@@ -136,12 +150,49 @@ async function people(m) {
     return b;
   };
   const list = (title, rows, act, none) => h('div', { class: 'pf-panel' }, h('h2', {}, title, rows.length ? h('small', {}, nf.format(rows.length)) : null), rows.length ? h('ul', { class: 'pf-list' }, rows.map((x) => person(x, act(x)))) : h('p', { class: 'pf-none' }, none));
-  at.replaceChildren(list('Following', r.following, unfollow, 'Nobody yet. Open someone’s profile and tap Follow.'),
-    list('Followers', r.followers, remove, 'Nobody yet. Share your profile to get some.'),
-    h('p', { class: 'pf-foot' }, h('button', { type: 'button', class: 'btn-link', onclick: async () => {
-      if (!confirm(`Delete your profile? Your pictures, bio and colors${m.onBoards ? '' : ', name'} and followers are gone for good. Your study progress stays${m.onBoards ? ', and so does your place on the leaderboards' : ''}.\n\nTo hide it for a while, turn it off instead.`)) return;
-      try { await save({ remove: true }); await open(); scrollTo({ top: 0, behavior: 'instant' }); say('Your profile is deleted.'); } catch (e) { say(failed(e)); line.scrollIntoView({ block: 'center' }); }
-    } }, 'Delete my profile')));
+  lists.replaceChildren(list('Following', r.following, unfollow, 'Nobody yet. Find someone by name, or tap a name on the leaderboard.'),
+    list('Followers', r.followers, remove, 'Nobody yet. Share your profile to get some.'));
+  return true;
+}
+
+// --- finding people by name -----------------------------------------------------------------------------
+function finder(m, onFindable, changed) {
+  const out = h('div', { class: 'pf-found' }), note = h('p', { class: 'pf-none', role: 'status' });
+  const input = h('input', { type: 'search', id: 'pf-find', maxlength: '20', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', placeholder: 'Search by name' });
+  let asked = 0, wait = 0, typing = false;
+  const follow = (x) => {
+    const b = h('button', { type: 'button', class: `btn pf-add ${x.following ? 'is-on' : ''}`, 'aria-pressed': String(x.following) }, x.following ? 'Following' : 'Follow');
+    b.addEventListener('click', async () => {
+      b.disabled = true; note.textContent = '';
+      try {
+        x.following = (await boardCall('follow', { id: x.id, on: !x.following })).following;
+        b.textContent = x.following ? 'Following' : 'Follow'; b.classList.toggle('is-on', x.following); b.setAttribute('aria-pressed', String(x.following)); changed();
+      } catch (e) { note.textContent = failed(e); }
+      b.disabled = false;
+    });
+    return b;
+  };
+  async function look() {
+    const q = input.value.trim(), n = ++asked;
+    if ([...q].length < (/^[\x20-\x7e]*$/.test(q) ? 2 : 1)) { out.replaceChildren(); note.textContent = ''; return; }
+    let r;
+    try { r = await boardCall(`find?q=${encodeURIComponent(q)}`, null, 'GET'); } catch (e) { if (n === asked) { out.replaceChildren(); note.textContent = failed(e); } return; }
+    if (n !== asked) return;
+    note.textContent = r.people.length ? (r.people.length === 20 ? 'Showing the first 20. Type more of the name to narrow it down.' : '') : `Nobody called “${q}”. They may have search turned off; ask them for their link.`;
+    out.replaceChildren(...(r.people.length ? [h('ul', { class: 'pf-list' }, r.people.map((x) => { x.tag = x.follows ? 'Follows you' : x.jlpt; return person(x, follow(x)); }))] : []));
+  }
+  const soon = () => { clearTimeout(wait); if (!typing) wait = setTimeout(look, 300); };
+  input.addEventListener('compositionstart', () => { typing = true; });
+  input.addEventListener('compositionend', () => { typing = false; soon(); });
+  input.addEventListener('input', soon);
+  const own = h('input', { type: 'checkbox', role: 'switch', checked: m.findable, onchange: async () => {
+    const on = own.checked; own.disabled = true;
+    try { await save({ findable: on }); onFindable(on); } catch (e) { own.checked = !on; note.textContent = failed(e); }
+    own.disabled = false;
+  } });
+  return h('div', { class: 'pf-panel pf-search' }, h('h2', {}, h('label', { for: 'pf-find' }, 'Find people')),
+    h('form', { class: 'pf-field', role: 'search', onsubmit: (e) => { e.preventDefault(); clearTimeout(wait); look(); } }, input), note, out,
+    h('label', { class: 'pf-switch' }, h('span', {}, h('b', {}, 'Let people find me by name'), h('small', {}, 'While your profile is on')), own));
 }
 
 async function open() {
