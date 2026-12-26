@@ -25,7 +25,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="../styles/base.css?v=8">
+  <link rel="stylesheet" href="../styles/base.css?v=9">
   <link rel="stylesheet" href="../styles/tools.css?v=4">
   <link rel="stylesheet" href="../styles/partner.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
@@ -105,6 +105,7 @@
 
       <!-- To add a tool: copy an entry (the glyph is shown large; --tile-color is the tool's own colour) -->
       <div class="app-row" data-install hidden><button type="button"><img src="../images/app/icon-192.png" alt="" width="48" height="48"><span><strong>Add to Home Screen</strong><small>Full screen, one tap away, opens offline.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
+      <div class="sync-line" data-sync><a class="inline-link" href="../account/">Sign in</a> to sync your progress between devices.</div>
       <ul class="tools-grid" id="tools-grid">
         <li class="tool-entry" style="--tile-color:#4c6cb3">
           <a class="tool-link" href="./crossword/">
@@ -255,7 +256,7 @@
 
   <script src="../scripts/site.js?v=6"></script>
   <script src="../scripts/partner.js?v=6"></script>
-  <script src="../scripts/app/shell.js?v=4" defer></script>
+  <script src="../scripts/app/shell.js?v=5" defer></script>
   <script src="../scripts/ink.js?v=2" defer></script>
   <script type="module" src="../scripts/app/hub.js?v=2"></script>
 </body>

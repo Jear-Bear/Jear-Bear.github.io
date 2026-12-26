@@ -1,6 +1,6 @@
 // account-page.js — /account/: signing in and what's synced, themes, offline downloads.
-import { info, googleButton, sendEmailLink, verifyCode, handleReturn, refresh, currentUser, signedIn, onAccount, logout, deleteAccount } from '../crossword/account.js?v=9';
-import { APPS, meta, problem, syncAll, ready } from './sync.js?v=1';
+import { info, googleButton, sendEmailLink, verifyCode, handleReturn, refresh, currentUser, signedIn, onAccount, logout, deleteAccount } from '../crossword/account.js?v=10';
+import { APPS, meta, problem, syncAll, ready, ago } from './sync.js?v=2';
 import { lookPanel, canLook } from './look.js?v=1';
 import * as O from './offline.js?v=1';
 
@@ -14,7 +14,6 @@ function h(tag, attrs, ...kids) {
   n.append(...kids.flat().filter((c) => c != null && c !== false));
   return n;
 }
-const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
 
 // ------------------------------------------------------------------ the account
 const box = $('ac-account');
@@ -56,7 +55,7 @@ async function drawSignIn() {
 
 function drawAccount() {
   const u = currentUser(), m = meta(), bad = Object.keys(problem);
-  const why = bad.length ? (problem[bad[0]] === 'offline' ? 'Couldn’t reach the account. It tries again next time you open the site.' : problem[bad[0]] === 'soon' ? 'Trainer sync isn’t switched on yet.' : problem[bad[0]]) : '';
+  const why = bad.length ? (problem[bad[0]] === 'offline' ? 'Couldn’t reach the account. It tries again as soon as you’re back online.' : problem[bad[0]] === 'soon' ? 'Sync isn’t available right now. Your progress is safe in this browser.' : problem[bad[0]]) : '';
   const msg = h('p', { class: 'ac-msg', role: 'status' }, flash || why);
   const again = h('button', { type: 'button', class: 'btn', onclick: async () => { again.disabled = true; again.textContent = 'Syncing…'; await syncAll(); drawAccount(); } }, 'Sync now');
   const plan = u && u.member ? (u.freeWeek ? 'Crossword+ free week' : 'Crossword+ member') : null;
@@ -68,7 +67,7 @@ function drawAccount() {
       h('li', {}, h('b', {}, 'Crossword and Wordle'), h('span', {}, 'Sync when you open them'))),
     msg,
     h('div', { class: 'ac-do' }, again,
-      h('button', { type: 'button', class: 'btn-link', onclick: async () => { if (confirm('Sign out on all your devices? Trainer and guide progress stays in this browser. Crossword and Wordle progress is cleared here, and comes back when you sign in.')) { flash = 'You’re signed out.'; await logout(); } } }, 'Sign out everywhere'),
+      h('button', { type: 'button', class: 'btn-link', onclick: async () => { if (confirm('Sign out on all your devices? Trainer and guide progress stays in this browser. Crossword and Wordle progress is cleared here, and comes back when you sign in.')) { msg.textContent = 'Saving your latest progress, then signing out…'; flash = 'You’re signed out.'; await logout(); } } }, 'Sign out everywhere'),
       h('button', { type: 'button', class: 'btn-link', onclick: async () => {
         if (!confirm('Delete your account and everything saved in it, including crossword and Wordle progress? This can’t be undone. Progress in this browser’s trainers stays.')) return;
         try { flash = 'Your account is deleted.'; await deleteAccount(); localStorage.removeItem('jareddesu.sync.v1'); } catch (e) { flash = ''; msg.textContent = e.message; msg.classList.add('is-error'); }

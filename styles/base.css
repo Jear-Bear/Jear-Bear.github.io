@@ -898,3 +898,15 @@ section + section { margin-top: clamp(72px, 12vh, 160px); }
 form.is-sent .form-actions::after { content: "済"; display: grid; place-items: center; width: 64px; height: 64px; border: 2px solid var(--page-color); border-radius: 50%; color: var(--page-ink); font: 700 26px/1 var(--font-mincho); transform: rotate(-10deg); }
 @media (prefers-reduced-motion: no-preference) { form.is-sent .form-actions::after { animation: hanko .36s cubic-bezier(.2,.9,.3,1) both; } }
 @keyframes hanko { from { opacity: 0; transform: rotate(-22deg) scale(1.9); } }
+
+/* --- When things last synced, and a button to do it now (scripts/app/sync.js) ------- */
+.sync-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35em; min-height: 44px; margin: 10px 0 14px; font-size: 14px; color: var(--muted); }
+.sync-line .inline-link { padding: 10px 0; margin: -10px 0; }
+.sync-now { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 12px; border: 1px solid var(--rule-strong); border-radius: 0; background: var(--paper-light); color: var(--ink); font: 500 14px var(--font-gothic); cursor: pointer; transition: border-color .18s, transform .12s; }
+.sync-now:hover { border-color: var(--ink); }
+.sync-now:active { transform: scale(.97); }
+.sync-now svg { width: 18px; height: 18px; color: var(--page-ink); }
+.sync-now span { color: var(--muted); font-weight: 400; }
+.sync-now.is-bad span { color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) { .sync-now.is-on svg { animation: sync-turn .9s linear infinite; } }
+@keyframes sync-turn { to { transform: rotate(-360deg); } }

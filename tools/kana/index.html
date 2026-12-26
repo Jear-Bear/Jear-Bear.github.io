@@ -16,7 +16,7 @@
   <!-- Japanese display faces (Google Fonts serves kana subsets via unicode-range, so only small slices load) -->
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500&family=M+PLUS+Rounded+1c:wght@400&family=Shippori+Mincho:wght@500&family=Klee+One:wght@600&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="../../styles/base.css?v=8">
+  <link rel="stylesheet" href="../../styles/base.css?v=9">
 
   <link rel="stylesheet" href="../../styles/tool-about.css?v=1">
   <link rel="stylesheet" href="../../styles/kana.css?v=17">
@@ -109,6 +109,7 @@
             <button class="btn-link" id="btn-placement">Test my level <span class="arrow">→</span></button>
           </div>
         </div>
+        <div class="sync-line" data-sync data-pane="study"><a class="inline-link" href="../../account/">Sign in</a> to sync your progress between devices.</div>
 
         <!-- Mode chips: Smart review (daily) + Custom study (extra practice) -->
         <div data-pane="study" class="kt-modes" id="mode-chips" role="group" aria-label="Review modes">
@@ -334,12 +335,12 @@
   </footer>
 
   <script src="../../scripts/site.js?v=6"></script>
-  <script type="module" src="../../scripts/kana/app.js?v=17"></script>
+  <script type="module" src="../../scripts/kana/app.js?v=18"></script>
   <nav class="app-tabs" aria-label="Trainer">
     <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>
     <button type="button" data-tab="settings"><span lang="ja" aria-hidden="true">設</span>Settings</button>
   </nav>
-  <script src="../../scripts/app/shell.js?v=4" defer></script>
+  <script src="../../scripts/app/shell.js?v=5" defer></script>
 </body>
 </html>

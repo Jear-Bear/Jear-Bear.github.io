@@ -4,7 +4,10 @@
 //   POST /public/plus/save      { data }       replace it (the page merges before saving)
 //   POST /public/tool/load      { game }       another tool's saved progress: Kana Wordle, the trainers,
 //                                              the guide and the colour theme (scripts/app/sync.js)
-//   POST /public/tool/save      { game, data } replace it, like plus/save (table tool_saves)
+//   POST /public/tool/save      { game, data, was } replace it, like plus/save (table tool_saves). was: the
+//                                              updated_at it was merged with (null: nothing yet). If another
+//                                              device saved since, 409, and the page merges again
+//   POST /public/tool/versions                 when each tool was last saved, so a page only loads what changed
 // The page builds deck puzzles itself, so this is a fair-use check (no more resetting the
 // count in a private window), not a lock: it's tied to the email instead of the browser.
 
@@ -74,6 +77,19 @@ export async function putTool(request, env) {
   const data = JSON.stringify(b.data);
   if (data.length > MAX_SAVE) throw new HttpError(413, 'That’s too much to save.');
   const at = new Date().toISOString();
+  if (b.was !== undefined) {
+    const done = b.was === null
+      ? await env.DB.prepare('INSERT INTO tool_saves (user_id, game, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, game) DO NOTHING RETURNING updated_at').bind(u.id, b.game, data, at).first()
+      : await env.DB.prepare('UPDATE tool_saves SET data = ?, updated_at = ? WHERE user_id = ? AND game = ? AND updated_at = ? RETURNING updated_at').bind(data, at, u.id, b.game, String(b.was)).first();
+    if (!done) throw new HttpError(409, 'Another device saved first');
+    return { ok: true, updated_at: at };
+  }
   await env.DB.prepare('INSERT INTO tool_saves (user_id, game, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, game) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').bind(u.id, b.game, data, at).run();
   return { ok: true, updated_at: at };
+}
+
+export async function toolVersions(request, env) {
+  const u = await needUser(request, env);
+  const { results } = await env.DB.prepare('SELECT game, updated_at FROM tool_saves WHERE user_id = ?').bind(u.id).all();
+  return { versions: Object.fromEntries((results || []).map((r) => [r.game, r.updated_at])) };
 }

@@ -163,7 +163,7 @@ async function connect() {
   say('');
   activity.name = nameOf(me);
   // A linked account: the game picks up its session (sync, leaderboard) through account.js
-  const { refresh } = await import('../crossword/account.js?v=9');
+  const { refresh } = await import('../crossword/account.js?v=10');
   await refresh();
   drawLinkNote(Boolean(r.account));
   pending.splice(0).forEach((x) => activity.finished(x));

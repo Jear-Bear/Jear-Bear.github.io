@@ -8,7 +8,7 @@
 // =====================================================================
 
 import * as D from './data.js?v=4';
-import * as S from './storage.js?v=3';
+import * as S from './storage.js?v=4';
 import * as R from '../kanji/srs.js?v=2';
 import { toHiragana, finalize } from '../kanji/romaji.js?v=1';
 import { requestPersistence, backupStatus, describeBackup, storageWorks, readFileText } from '../study-backup.js';
@@ -904,12 +904,15 @@ $('import-file').addEventListener('change', async (e) => {
   if (!file) return;
   try {
     const backup = S.parseImport(await readFileText(file));
+    const synced = window.jdSync;                                  // signed in: add to what's there (scripts/app/sync.js)
     const count = store.global.reviewCount || 0;
-    if (count > 0 && !confirm(
-      `Replace your current progress (${count} answers) with ${describeBackup(backup)}?\n\n` +
+    if (count > 0 && !confirm(synced
+      ? `Add ${describeBackup(backup)} to your current progress (${count} answers)?\n\nYou’re signed in, so nothing is replaced: for each card, the latest answer is kept, and it goes to all your devices.`
+      : `Replace your current progress (${count} answers) with ${describeBackup(backup)}?\n\n` +
       'Tip: export your current progress first if you might want it back.')) return;
-    replaceStore(S.commitImport(backup.store));
-    toast('Progress restored from backup.');
+    replaceStore(S.commitImport(synced ? synced.add(store, backup.store) : { ...backup.store, restoredAt: Date.now() }));
+    toast(synced ? 'Backup added to your progress.' : 'Progress restored from backup.');
+    window.dispatchEvent(new CustomEvent('jd-sync-now', { detail: 'nandoku' }));
   } catch (err) {
     toast(`Import failed: ${err.message}`, 'error');
   }
@@ -921,6 +924,7 @@ $('btn-reset').addEventListener('click', () => {
 });
 
 function replaceStore(next) {
+  next = JSON.parse(JSON.stringify(next));                       // may share objects with store, which is emptied first
   Object.keys(store).forEach((k) => delete store[k]);
   Object.assign(store, next);
   Object.keys(settings).forEach((k) => delete settings[k]);

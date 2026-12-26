@@ -45,6 +45,12 @@ where people sign in, see what's synced, pick a theme, download for offline and 
 merged per card: whichever was answered last wins, so nothing is lost. Trainer settings stay on each
 device. A new thing to sync needs its name in `TOOLS` in the Worker's `plussync.js`.
 
+- **When:** right after signing in, importing a backup, resetting or finishing a session, and before signing
+  out; every 45 seconds during a session; and when a page opens or comes back to the front. `[data-sync]` is the
+  Sync button.
+- Importing a backup while signed in **adds** it (latest answer per card). `restoredAt` lets it outrank an earlier reset.
+- A save carries the version it was merged with; if another device got there first the Worker answers 409 and it merges again.
+
 - The email from `/account/` has a **six-digit code** as well as a link, because links open in Safari
   and never in an app on the iPhone Home Screen. Five tries an hour per address.
 - An account made on `/account/` doesn't start the Crossword+ free week. They can start it later.

@@ -20,11 +20,11 @@
 
 import { lang } from '../games/i18n.js?v=1';
 import { gridKana, toHira } from './kana.js?v=1';
-import { info, refresh, currentUser, onAccount, signedIn, checkout, portal, bonusPuzzle, deckUse, deckKey, accountId, track, startWeek } from './account.js?v=9';
-import { schedulePush } from './sync.js?v=7';
-import { plusPerks, plusPrice, plusBadge, supportLine, nudge, weekOffered } from './plus.js?v=25';
+import { info, refresh, currentUser, onAccount, signedIn, checkout, portal, bonusPuzzle, deckUse, deckKey, accountId, track, startWeek } from './account.js?v=10';
+import { schedulePush } from './sync.js?v=8';
+import { plusPerks, plusPrice, plusBadge, supportLine, nudge, weekOffered } from './plus.js?v=26';
 import { openBrowse } from './browse.js?v=2';
-import { openSignIn as openSharedSignIn, closeSignIn, legalLine as sharedLegalLine } from '../games/signin.js?v=3';
+import { openSignIn as openSharedSignIn, closeSignIn, legalLine as sharedLegalLine } from '../games/signin.js?v=4';
 
 const PENDING = 'jareddesu.crossword.pendingPlan';   // a plan picked before signing in ('week': the free week)
 const WEEK_SEEN = 'jareddesu.crossword.week';         // which free-week messages each account has seen here

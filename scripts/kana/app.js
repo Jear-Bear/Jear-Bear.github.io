@@ -1,7 +1,7 @@
 // app.js — UI orchestration for the Kana Trainer.
 import { KANA, BY_CHAR, STAGES, stageItems } from './data.js?v=12';
 import * as E from './engine.js?v=13';
-import * as S from './storage.js?v=15';
+import * as S from './storage.js?v=16';
 import { requestPersistence, backupStatus, describeBackup, storageWorks } from '../study-backup.js';
 import * as P from '../study-progress.js?v=3';
 import * as F from '../fsrs.js?v=1';
@@ -988,15 +988,20 @@ $('import-file').addEventListener('change', async (e) => {
   if (!file) return;
   try {
     const backup = S.parseImport(await file.text());
+    const synced = window.jdSync;                                  // signed in: add to what's there (scripts/app/sync.js)
     const current = store.global.reviewCount || 0;
-    if (current > 0 && !confirm(
-      `Replace your current progress (${current} reviews) with ${describeBackup(backup)}?\n\n` +
+    if (current > 0 && !confirm(synced
+      ? `Add ${describeBackup(backup)} to your current progress (${current} reviews)?\n\nYou’re signed in, so nothing is replaced: for each card, the latest answer is kept, and it goes to all your devices.`
+      : `Replace your current progress (${current} reviews) with ${describeBackup(backup)}?\n\n` +
       'Tip: export your current progress first if you might want it back.')) {
       e.target.value = '';
       return;
     }
-    Object.assign(store, S.commitImport(backup.store));
-    toast('Progress restored from backup.');
+    const restored = S.commitImport(synced ? synced.add(store, backup.store) : { ...backup.store, restoredAt: Date.now() });
+    Object.keys(store).forEach((k) => delete store[k]);
+    Object.assign(store, restored);
+    toast(synced ? 'Backup added to your progress.' : 'Progress restored from backup.');
+    window.dispatchEvent(new CustomEvent('jd-sync-now', { detail: 'kana' }));
     renderDashboard();
   } catch (err) {
     toast(`Import failed: ${escapeHTML(err.message)}`, 'kt-toast-error');

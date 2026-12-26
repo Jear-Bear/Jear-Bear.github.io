@@ -8,7 +8,7 @@
 // signs out or another one signs in; someone who played signed out keeps it, and it joins the
 // first account they sign in with.
 
-import { signedIn, onAccount, accountId, toolLoad, toolSave } from '../crossword/account.js?v=9';
+import { signedIn, onAccount, accountId, toolLoad, toolSave } from '../crossword/account.js?v=10';
 
 const OWNER = 'jareddesu.wordle.owner';     // whose dailies this browser holds
 const GAME = 'wordle';
