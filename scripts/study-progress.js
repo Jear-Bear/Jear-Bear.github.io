@@ -189,29 +189,82 @@ export function rankCard({ xp, today = 0, title }) {
 }
 
 // --- What's left (the top of the Progress page) ------------------------------------------
-// Selected decks or everything
-export function scopeSwitch(root, { value, options, onpick }) {
-  root.className = 'sp-scope';
-  root.setAttribute('role', 'radiogroup');
-  root.setAttribute('aria-label', 'Show progress for');
-  if (!root.firstChild) {
-    root.append(el('span', 'sp-scope-thumb'), ...options.map(([v, label]) => {
-      const b = el('button', '', label);
+// What the page covers: what you're studying, everything, or decks you tick here.
+// The ticks only change what's shown, never what you study (unless you press Study these).
+// options: [[value, label]…]; 'pick' is the one that opens the list of decks.
+// groups: [{ title, items: [{ id, label, sub, lang }] }]; onticks(ids); study: { label, go }
+export function scopeSwitch(root, { value, options, onpick, groups, picked = [], onticks, study }) {
+  let s = root._scope;
+  if (!s) {
+    s = root._scope = { open: false };
+    const bar = el('div', 'sp-scope');
+    bar.setAttribute('role', 'radiogroup');
+    bar.setAttribute('aria-label', 'Show progress for');
+    bar.style.setProperty('--n', options.length);
+    bar.append(el('span', 'sp-scope-thumb'), ...options.map(([v, label]) => {
+      const b = el('button', '', el('span', '', label));
       b.type = 'button'; b.dataset.value = v; b.setAttribute('role', 'radio');
       return b;
     }));
-    const go = (v) => { if (v !== root.dataset.value) onpick(v); };
-    root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(b.dataset.value); });
-    root.addEventListener('keydown', (e) => {
-      if (!/^Arrow/.test(e.key)) return;
+    const panel = el('div', 'sp-pick');
+    panel.id = `${root.id}-pick`;
+    const chooser = bar.querySelector('[data-value="pick"]');
+    chooser.setAttribute('aria-controls', panel.id);
+    s.show = (on) => { s.open = on; panel.hidden = !on; chooser.setAttribute('aria-expanded', String(on)); };
+    const go = (v) => {
+      if (v === 'pick') s.show(s.value !== 'pick' || !s.open); else s.show(false);
+      if (v !== s.value) s.d.onpick(v);
+    };
+    bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(b.dataset.value); });
+    bar.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!d) return;
       e.preventDefault();
-      go(options.find(([v]) => v !== root.dataset.value)[0]);
-      root.querySelector('[aria-checked="true"]').focus();
+      go(options[(options.findIndex(([v]) => v === s.value) + d + options.length) % options.length][0]);
+      bar.querySelector('[aria-checked="true"]').focus();
     });
+    panel.addEventListener('change', () => s.d.onticks([...panel.querySelectorAll('input:checked')].map((x) => x.value)));
+    root.className = 'sp-scope-wrap';
+    root.append(bar, panel);
+    Object.assign(s, { bar, panel });
+    s.show(false);
   }
+  const { bar, panel } = s;
+  s.d = { onpick, onticks, study };
+  s.value = value;
   root.dataset.value = value;
-  root.style.setProperty('--at', options.findIndex(([v]) => v === value));
-  root.querySelectorAll('button').forEach((b) => { const on = b.dataset.value === value; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+  bar.style.setProperty('--at', options.findIndex(([v]) => v === value));
+  bar.querySelectorAll('button').forEach((b) => { const on = b.dataset.value === value; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+  bar.querySelector('button[data-value="pick"] span').textContent = value === 'pick' && picked.length ? `${picked.length} chosen` : 'Choose';
+  // Rebuilt only when the decks themselves change, so ticking keeps your place
+  const key = JSON.stringify(groups);
+  if (s.key !== key) {
+    s.key = key;
+    const all = el('button', 'btn-link', ''), these = el('button', 'btn-link', ''), done = el('button', 'btn-link', 'Done');
+    [all, these, done].forEach((b) => { b.type = 'button'; });
+    const boxes = () => [...panel.querySelectorAll('input')];
+    all.addEventListener('click', () => { const on = boxes().some((x) => !x.checked); boxes().forEach((x) => { x.checked = on; }); s.d.onticks(on ? boxes().map((x) => x.value) : []); });
+    these.addEventListener('click', () => { s.show(false); s.d.study.go(); });
+    done.addEventListener('click', () => { s.show(false); bar.querySelector('[data-value="pick"]').focus({ preventScroll: true }); });
+    s.paint = () => {
+      const on = boxes().filter((x) => x.checked).length;
+      all.textContent = on === boxes().length ? 'Clear all' : 'Tick all';
+      these.hidden = !s.d.study || !on;
+      if (s.d.study) these.textContent = s.d.study.label;
+    };
+    panel.replaceChildren(...groups.map((g) => {
+      const f = el('fieldset', '', el('legend', g.title ? '' : 'visually-hidden', g.title || 'Decks'),
+        el('div', `sp-ticks${g.items.some((it) => it.sub || it.label.length > 6) ? ' is-wide' : ''}`, g.items.map((it) => {
+          const box = el('input'), sub = it.sub ? el('small', '', it.sub) : null;
+          box.type = 'checkbox'; box.value = it.id;
+          if (sub && it.lang) sub.lang = it.lang;
+          return el('label', 'sp-tick', box, el('span', '', it.label, sub));
+        })));
+      return f;
+    }), el('p', 'sp-pick-do', all, these, done));
+  }
+  panel.querySelectorAll('input').forEach((x) => { x.checked = picked.includes(x.value); });
+  s.paint();
 }
 
 const RING = 2 * Math.PI * 52;

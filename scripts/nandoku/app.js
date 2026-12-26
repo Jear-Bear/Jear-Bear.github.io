@@ -267,28 +267,53 @@ function afterCredit(n) {
 
 const xpNow = () => P.totalXp(store.global, P.tally(Object.keys(store.cards).filter((id) => D.get(id)).map((id) => R.mastery(store, id, skills()))).xp);
 
-// The Progress page covers the selected levels, or all of them
-const showAll = () => settings.scope === 'all';
-const inScope = (id) => { const t = D.get(id); return Boolean(t) && (showAll() || selSet.has(id)); };
+// The Progress page covers the levels you study, all of them, or ones ticked there (scopePicks)
+const scope = () => (['all', 'pick'].includes(settings.scope) ? settings.scope : 'selected');
+const showAll = () => scope() === 'all';
+const picks = () => D.levelList().filter((lv) => (settings.scopePicks || settings.levels).map(String).includes(String(lv)));
+let scopeSet = new Set();       // words the Progress page covers, set as it's drawn
+const inScope = (id) => Boolean(D.get(id)) && (showAll() || scopeSet.has(id));
+function setScope(v, ids) {
+  settings.scope = v;
+  if (v === 'pick') settings.scopePicks = ids || picks();
+  S.save(store);
+  renderDashboard();
+}
+function studyThese() {
+  settings.levels = [...picks()].sort();
+  settings.scope = 'selected';
+  S.save(store);
+  refreshSelection();
+  renderLevels();
+  renderDashboard();
+  toast('Now studying these levels.');
+}
 
 function renderProgress() {
   const sk = skills();
   const all = showAll();
   const pl = P.plan(store.global, settings.newPerDay);
-  P.scopeSwitch($('scope'), { value: all ? 'all' : 'selected', options: [['selected', 'Selected'], ['all', 'All levels']], onpick: (v) => { settings.scope = v; S.save(store); renderDashboard(); } });
+  P.scopeSwitch($('scope'), {
+    value: scope(), options: [['selected', 'Studying'], ['all', 'All levels'], ['pick', 'Choose']], onpick: (v) => setScope(v),
+    groups: [{ title: 'Levels', items: D.levelList().map((lv) => ({ id: String(lv), label: D.levelName(lv) })) }],
+    picked: picks().map(String), onticks: (t) => setScope('pick', t), study: { label: 'Study these', go: studyThese },
+  });
   const avgBox = (id) => { const c = store.cards[id] || {}; return sk.reduce((t, s) => t + (c[s] ? c[s].box : 0), 0) / sk.length; };
   const growing = (ids) => ids.filter((id) => !R.isNew(store, id) && R.mastery(store, id, sk) !== 4).map(avgBox);
-  const levels = all ? D.levelList() : D.levelList().filter((lv) => settings.levels.includes(lv));
+  const levels = all ? D.levelList() : scope() === 'pick' ? picks() : D.levelList().filter((lv) => settings.levels.includes(lv));
   const ids = [...new Set(levels.flatMap((lv) => D.inLevel(lv).map((t) => t.id)))];
-  const left = ids.filter((id) => R.isNew(store, id)).length;
-  P.board($('left-board'), {
-    total: ids.length, left, mastered: ids.filter((id) => R.mastery(store, id, sk) === 4).length, noun: 'words', plan: pl,
-    today: R.newToday(store), outlook: P.outlook({ left, plan: pl, boxes: growing(ids) }),
-  });
+  scopeSet = new Set(ids);
+  $('scope-none').hidden = ids.length > 0;
+  const fresh = ids.filter((id) => R.isNew(store, id)), left = fresh.length;
   // New words arrive in the order of your selected levels
   const queue = new Map();
   selIds.filter((id) => R.isNew(store, id)).forEach((id, i) => queue.set(id, i + 1));
-  $('level-progress').replaceChildren(P.deckHead(), ...levels.map((lv) => {
+  const studied = levels.every((lv) => settings.levels.includes(lv));
+  P.board($('left-board'), {
+    total: ids.length, left, mastered: ids.filter((id) => R.mastery(store, id, sk) === 4).length, noun: 'words', plan: pl,
+    today: R.newToday(store), outlook: P.outlook({ left, plan: pl, queued: studied ? Math.max(0, ...fresh.map((id) => queue.get(id) || 0)) || left : left, boxes: growing(ids) }),
+  });
+  $('level-progress').replaceChildren(...(levels.length ? [P.deckHead()] : []), ...levels.map((lv) => {
     const on = settings.levels.includes(lv);
     const mine = D.inLevel(lv).map((t) => t.id);
     const t = P.tally(mine.map((id) => (R.isNew(store, id) ? 0 : Math.max(1, R.mastery(store, id, sk)))));
@@ -296,11 +321,11 @@ function renderProgress() {
     const est = P.outlook({ left: n, plan: pl, queued: on ? Math.max(0, ...mine.map((id) => queue.get(id) || 0)) : n, boxes: growing(mine) });
     const best = store.best[lv];
     return P.deckRow({
-      id: lv, name: D.levelName(lv), t, off: all && !on, due: R.dueCount(store, mine, sk),
+      id: lv, name: D.levelName(lv), t, off: !on, due: R.dueCount(store, mine, sk),
       when: est.newDays == null ? '' : on ? `last new one ${P.dateText(est.newDays)}` : `${P.spanText(est.newDays)} of new words`,
       notes: [on && t.counts[4] < t.total && est.doneDays != null ? `All mastered around ${P.dateText(est.doneDays)}.` : '', best ? `Best challenge run: ${best.score}.` : ''],
       actions: [
-        on && settings.levels.length === 1 ? null : h('button', { class: 'btn-link', onclick: () => toggleLevel(lv) }, on ? 'Remove from selection' : 'Add to selection'),
+        on && settings.levels.length === 1 ? null : h('button', { class: 'btn-link', onclick: () => toggleLevel(lv) }, on ? 'Stop studying' : 'Study this level'),
         n ? h('button', { class: 'btn-link', onclick: () => markKnown(lv) }, 'Mark as known') : null],
     });
   }));
@@ -335,7 +360,7 @@ function renderStats() {
   const mins = Math.round(g.studyTimeMs / 60000);
   const best = store.best[bestKey()];
   drawStats($('stats'), {
-    global: g, items: memories(inScope), where: showAll() ? 'All levels' : 'Selected levels', whole: 'All levels', noun: 'words', unit: 'question',
+    global: g, items: memories(inScope), where: { all: 'All levels', pick: 'Chosen levels', selected: 'Levels you study' }[scope()], whole: 'All levels', noun: 'words', unit: 'question',
     goal: settings.scheduler === 'steps' ? 0 : settings.retention,
     head: [
       [`${streakDays()}d`, 'day streak'],
@@ -343,7 +368,7 @@ function renderStats() {
       [fmt.format(mastered), 'words mastered'],
       [mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`, 'study time'],
     ],
-    totals: `${fmt.format(g.reviewCount)} answers in all${g.reviewCount ? `, ${Math.round((g.totalCorrect / g.reviewCount) * 100)}% right` : ''}. ${fmt.format(ids.length)} words started${showAll() ? '' : ' in your selection'}.${best ? ` Best challenge run: ${best.score}.` : ''}`,
+    totals: `${fmt.format(g.reviewCount)} answers in all${g.reviewCount ? `, ${Math.round((g.totalCorrect / g.reviewCount) * 100)}% right` : ''}. ${fmt.format(ids.length)} words started${{ all: '', pick: ' in these levels', selected: ' in what you’re studying' }[scope()]}.${best ? ` Best challenge run: ${best.score}.` : ''}`,
   });
 }
 
