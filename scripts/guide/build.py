@@ -109,6 +109,27 @@ def kanji_num(n):
     return "十" + KANJI_NUM[n - 10]
 
 
+def picture_size(path):
+    """Width and height of a .webp, .png or .jpg, so the page doesn't jump as it loads."""
+    b = path.read_bytes()
+    le = lambda i, n: int.from_bytes(b[i:i + n], "little")
+    be = lambda i, n: int.from_bytes(b[i:i + n], "big")
+    if b[:4] == b"RIFF":
+        if b[12:16] == b"VP8X":
+            return le(24, 3) + 1, le(27, 3) + 1
+        if b[12:16] == b"VP8L":
+            return (le(21, 4) & 0x3FFF) + 1, (le(21, 4) >> 14 & 0x3FFF) + 1
+        return le(26, 2) & 0x3FFF, le(28, 2) & 0x3FFF
+    if b[:4] == b"\x89PNG":
+        return be(16, 4), be(20, 4)
+    i = 2
+    while i < len(b):                       # JPEG: walk to the frame header
+        if 0xC0 <= b[i + 1] <= 0xCF and b[i + 1] not in (0xC4, 0xC8, 0xCC):
+            return be(i + 7, 2), be(i + 5, 2)
+        i += 2 + be(i + 2, 2)
+    raise ValueError(f"can't read the size of {path.name}")
+
+
 MISSING = []   # pictures the chapters ask for that aren't in images/guide/ yet
 
 
@@ -125,19 +146,21 @@ def expand(body, root):
 
     # Pictures only show once the file is in images/guide/ (then rebuild)
     def pic(m):
-        name, cap = m.group(1), m.group(3).strip()
-        if not (ROOT / "images" / "guide" / name).exists():
+        name, cap = m.group(1), m.group(2).strip()
+        path = ROOT / "images" / "guide" / name
+        if not path.exists():
             MISSING.append(name)
             return ""
-        alt = html.escape(re.sub(r"<[^>]+>", "", cap), quote=True)
-        return (
-            f'<figure class="g-shot"><img src="{root}images/guide/{name}" alt="{alt}" loading="lazy">'
-            f'<figcaption>{cap}</figcaption></figure>'
-        )
+        w, h = picture_size(path)
+        alt = html.escape(re.sub(r"<small>.*?</small>|<[^>]+>", "", cap, flags=re.S).strip(), quote=True)
+        img = f'<img src="{root}images/guide/{name}" alt="{alt}" width="{w}" height="{h}" loading="lazy">'
+        if w >= 700:                        # small on a phone, so it opens larger (guide.js)
+            img = f'<a class="g-shot-open" href="{root}images/guide/{name}">{img}</a>'
+        return f'<figure class="g-shot">{img}<figcaption>{cap}</figcaption></figure>'
 
     body = re.sub(r'<yt id="([\w-]+)">(.*?)</yt>', yt, body, flags=re.S)
-    body = re.sub(r'<shot name="([^"]+)"(?: ratio="([^"]+)")?>(.*?)</shot>', pic, body, flags=re.S)
-    body = re.sub(r'<photo name="([^"]+)"(?: ratio="([^"]+)")?>(.*?)</photo>', pic, body, flags=re.S)
+    body = re.sub(r'<shot name="([^"]+)">(.*?)</shot>', pic, body, flags=re.S)
+    body = re.sub(r'<photo name="([^"]+)">(.*?)</photo>', pic, body, flags=re.S)
     body = re.sub(r"\{\{link:(\w+)\}\}", lambda m: LINKS[m.group(1)], body)
     body = body.replace("{{root}}", root)
     return body
@@ -343,7 +366,7 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="{root}styles/base.css?v=9">
-  <link rel="stylesheet" href="{root}styles/guide.css?v=6">
+  <link rel="stylesheet" href="{root}styles/guide.css?v=7">
   <link rel="stylesheet" href="{root}styles/partner.css?v=4">
 {fix(beacon)}
 {fix(app_head)}
@@ -361,7 +384,7 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
 
 {tabs}
   <script src="{root}scripts/site.js?v=8"></script>
-  <script type="module" src="{root}scripts/guide/guide.js?v=6"></script>
+  <script type="module" src="{root}scripts/guide/guide.js?v=7"></script>
   <script src="{root}scripts/partner.js?v=6"></script>
   <script src="{root}scripts/app/shell.js?v=10" defer></script>
 </body>

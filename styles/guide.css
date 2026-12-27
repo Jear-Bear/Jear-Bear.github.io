@@ -183,10 +183,22 @@ html.no-js .g-reveal { opacity: 1; transform: none; }
 .g-table th { color: var(--muted); font-weight: 500; }
 .g-table td.num, .g-table th.num { text-align: right; }
 
-/* --- Screenshot / photo placeholders ------------------------------------ */
+/* --- Pictures ------------------------------------------------------------- */
 .g-shot { max-width: var(--g-wide); margin: 2em 0; }
-.g-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
-.g-shot figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.g-shot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule); }
+.g-shot figcaption { font-size: 13px; line-height: 1.6; color: var(--muted); margin-top: 8px; }
+.g-shot figcaption small { font-size: 12px; }
+.g-shot > img { max-width: min(100%, 15rem); }          /* a small crop, like a menu */
+.g-shot-open { display: block; width: fit-content; cursor: zoom-in; }
+/* One picture, larger: it fills the height and scrolls sideways on a phone */
+.g-zoom { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: color-mix(in srgb, #000 88%, transparent); }
+.g-zoom::backdrop { background: none; }
+.g-zoom[open] { display: flex; animation: g-zoom-in .22s ease-out; }
+.g-zoom div { flex: 1; display: flex; overflow: auto; overscroll-behavior: contain; padding: calc(60px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom)); }
+.g-zoom img { display: block; margin: auto; flex: none; max-width: none; }
+.g-zoom button { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border: 0; background: #0009; color: #fff; font-size: 26px; line-height: 1; cursor: pointer; }
+@keyframes g-zoom-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .g-zoom[open] { animation: none; } }
 
 /* --- YouTube --------------------------------------------------------------- */
 .g-yt { max-width: var(--g-wide); margin: 2em 0; }
