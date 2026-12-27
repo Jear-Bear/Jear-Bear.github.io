@@ -132,7 +132,7 @@
     o.innerHTML = `<div class="app-sheet" role="dialog" aria-modal="true" aria-labelledby="app-sheet-title" tabindex="-1">
       <button type="button" class="app-sheet-close" aria-label="Close">×</button>
       <div class="app-sheet-head"><img src="${root}images/app/icon-192.png" alt="" width="60" height="60"><h2 id="app-sheet-title">Add まだまだ to your Home Screen</h2></div>
-      <p class="app-sheet-lede">Your daily practice, one tap away. It opens full screen and keeps working offline.</p>
+      <p class="app-sheet-lede">It opens full screen and works offline.</p>
       ${prompt ? '' : `<ol>${steps()}</ol>`}${note}
       <div class="app-sheet-go">${prompt ? '<button type="button" class="btn" data-add>Install</button>' : ''}<button type="button" class="app-later">${opener ? 'Close' : 'Not now'}</button></div></div>`;
     const shut = () => {

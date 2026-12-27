@@ -90,8 +90,8 @@
           <h1 class="page-title">Kanji <em>Trainer</em>.</h1>
           <p class="page-intro">
             Pick a list (jōyō, JLPT, Kanken or your own), then practice meanings,
-            readings, common words and handwriting. It remembers what you miss
-            and brings it back before you forget.
+            readings, common words and handwriting. It uses spaced repetition (SRS), so it knows when you’re
+            about to forget something and shows it to you just in time.
           </p>
           </div>
           <p class="page-v"><span class="page-v-ja" lang="ja">漢字</span><span class="page-v-en">Kanji</span></p>
@@ -242,7 +242,7 @@
 
         <section data-pane="settings" class="sec kj-section" id="data">
           <p class="sec-mark"><span class="sec-num" lang="ja">七</span><span class="sec-label">Data / <span lang="ja">データ</span></span></p>
-          <h2 class="sec-title">Your progress, yours.</h2>
+          <h2 class="sec-title">Backup and sync.</h2>
           <div class="kj-data">
             <p class="sync-note"><a class="inline-link" href="../../account/">Sign in</a> to have your progress on all your devices.</p>
             <div class="kj-data-actions">
@@ -252,7 +252,7 @@
               <input type="file" id="import-file" accept="application/json,.json" hidden>
             </div>
             <p class="kj-backup" id="backup-status" aria-live="polite"></p>
-            <p class="kj-help">Progress stays in this browser only. Export a backup now and then, and import it here on any device to pick up where you left off.</p>
+            <p class="kj-help">Without an account, progress stays in this browser only. Export a backup now and then, and import it here on any device to pick up where you left off.</p>
           </div>
         </section>
 
@@ -274,7 +274,7 @@
           Data shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.
         </p>
 
-        <div class="app-row" data-install hidden data-pane="settings"><button type="button"><img src="../../images/app/icon-192.png" alt="" width="48" height="48"><span><strong>Add to Home Screen</strong><small>Full screen, one tap away, opens offline.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
+        <div class="app-row" data-install hidden data-pane="settings"><button type="button"><img src="../../images/app/icon-192.png" alt="" width="48" height="48"><span><strong>Add to Home Screen</strong><small>Opens full screen and works offline.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
       </section>
 
       <!-- ===================== REVIEW ===================== -->
@@ -390,6 +390,6 @@
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>
     <button type="button" data-tab="settings"><span lang="ja" aria-hidden="true">設</span>Settings</button>
   </nav>
-  <script src="../../scripts/app/shell.js?v=9" defer></script>
+  <script src="../../scripts/app/shell.js?v=10" defer></script>
 </body>
 </html>

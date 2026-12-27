@@ -135,7 +135,7 @@ function renderClipList() {
 async function startSession() {
   pool = buildPool();
   if (!pool.length) {
-    toast(mode === 'mine' ? 'Add a clip first — see "Your clips" below.' : 'No clips match those filters.');
+    toast(mode === 'mine' ? 'Add a clip first, see "Your clips" below.' : 'No clips match those filters.');
     return;
   }
   // mic needed for everything except pure listening; ask once up front
@@ -156,7 +156,7 @@ async function grantMic() {
     audio(); // unlock AudioContext within the user gesture
     if (pendingStart) { pendingStart = false; idx = 0; setModeLabel(); show('pm-review'); loadClip(); }
   } catch {
-    toast('Microphone access denied — you can still play targets, but not record.', 'kt-toast-error');
+    toast('Microphone access denied. You can still play targets, but not record.', 'kt-toast-error');
     show('pm-dashboard');
   }
 }
@@ -268,7 +268,7 @@ function stopRecord() {
 function score() {
   const norm = normalizeTrace(liveSamples);
   if (norm.points.length < 3) {
-    $('pm-verdict').innerHTML = `<span class="pm-v-miss">Didn't catch much — try again, a little louder.</span>`;
+    $('pm-verdict').innerHTML = `<span class="pm-v-miss">Didn't catch much, try again, a little louder.</span>`;
     drawStaff(true);
     return;
   }
@@ -280,7 +280,7 @@ function score() {
   const pass = c >= PASS;
   Store.recordAttempt(store, current.id, pass, c);
   const tip = c >= GREAT ? 'really close'
-    : pass ? 'close — keep shadowing it'
+    : pass ? 'close, keep shadowing it'
     : current.type === 'word' && current.pattern.kind ? `listen again: ${TIP[current.pattern.kind]}`
     : 'listen again and copy the rises and falls';
   $('pm-verdict').innerHTML = `<span class="pm-v-pattern ${pass ? 'ok' : 'miss'}">${pass ? '✓' : '✗'} shape match <strong>${c}</strong> / 100</span>

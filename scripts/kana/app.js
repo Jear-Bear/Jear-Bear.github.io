@@ -187,14 +187,14 @@ function renderContinue() {
   }
   if (selectedMode !== 'smart') {
     // a practice (endless) mode is selected — keep it simple
-    line.textContent = `${MODES[selectedMode].name} — practice mode.`;
+    line.textContent = `${MODES[selectedMode].name}, practice mode.`;
     sub.textContent = 'Kana you’ve already seen, until you stop. No daily limit.';
     $('btn-start').textContent = `Start: ${MODES[selectedMode].name}`;
     return;
   }
 
   if (total === 0) {
-    line.textContent = 'Start with hiragana — or test into your level.';
+    line.textContent = 'Start with hiragana, or test into your level.';
     sub.textContent = `${freshAvailable} new kana ready today. The first session takes a few minutes.`;
     $('btn-start').textContent = 'Start reviewing';
   } else if (queueSize > 0) {
@@ -202,7 +202,7 @@ function renderContinue() {
     if (due > 0) bits.push(`${due} due`);
     if (freshAvailable > 0) bits.push(`${freshAvailable} new`);
     line.textContent = `${queueSize} kana ${done ? 'left ' : ''}in today’s queue.`;
-    sub.textContent = `${bits.join(' · ')}${nextStepHint() ? ' — ' + nextStepHint() : ''}`;
+    sub.textContent = `${bits.join(' · ')}${nextStepHint() ? '. ' + nextStepHint() : ''}`;
     $('btn-start').textContent = done ? 'Continue' : 'Start';
   } else {
     line.textContent = 'Queue clear for today. Nicely done.';
@@ -215,7 +215,7 @@ function nextStepHint() {
   const pairs = E.troublePairs(store);
   if (pairs.length) {
     const p = pairs[0];
-    return `Watch out for ${p.a} ↔ ${p.b} — it keeps tripping you up.`;
+    return `Watch out for ${p.a} ↔ ${p.b}, it keeps tripping you up.`;
   }
   const near = E.nearlyMastered(store);
   if (near.length) return `${near.slice(0, 3).join(' ')} ${near.length > 3 ? 'and more ' : ''}are close to mastered.`;
@@ -332,7 +332,7 @@ function renderStages() {
         if (!store.overrides.unlockedStages.includes(s)) store.overrides.unlockedStages.push(s);
       }
       S.save(store);
-      toast(`Stage ${id} unlocked — new kana will start appearing.`);
+      toast(`Stage ${id} unlocked. New kana will start appearing.`);
       renderDashboard();
     }));
 }
@@ -352,7 +352,7 @@ function renderGrid() {
           const rec = store.kana[k.char];
           const lvl = rec ? E.masteryLevel(rec) : 0;
           const acc = rec && rec.reviews ? Math.round(E.recentAccuracy(rec) * 100) : null;
-          const title = `${k.char} · ${k.reading}${acc != null ? ` · ${acc}% · ${E.LEVEL_NAMES[lvl]}` : ' · not yet reviewed'} — tap to drill this row`;
+          const title = `${k.char} · ${k.reading}${acc != null ? ` · ${acc}% · ${E.LEVEL_NAMES[lvl]}` : ' · not yet reviewed'}. Tap to drill this row`;
           return `<button class="kt-cell m${lvl}" lang="ja" data-char="${k.char}" title="${title}" aria-label="${title}">${k.char}</button>`;
         }).join('')}
       </div>
@@ -363,7 +363,7 @@ function renderTrouble() {
   const pairs = E.troublePairs(store);
   const el = $('trouble-spots');
   if (!pairs.length) {
-    el.innerHTML = `<p class="kt-empty">No confusion pairs yet — that's a good sign. If patterns emerge (シ↔ツ, ぬ↔め…), they'll show up here with a way to drill them.</p>`;
+    el.innerHTML = `<p class="kt-empty">No confusion pairs yet, and that's a good sign. If patterns emerge (シ↔ツ, ぬ↔め…), they'll show up here with a way to drill them.</p>`;
     return;
   }
   el.innerHTML = `
@@ -766,7 +766,7 @@ function comboFeedback() {
   if (session.combo >= 25) el.classList.add('blazing');
   else if (session.combo >= 10) el.classList.add('hot');
   if ([10, 25, 50, 100].includes(session.combo)) {
-    toast(`<strong>×${session.combo} streak</strong> — locked in.`, 'kt-toast-combo');
+    toast(`<strong>×${session.combo} streak</strong>, locked in.`, 'kt-toast-combo');
   }
 }
 
@@ -782,7 +782,7 @@ function unlockCheck(before) {
   for (const id of after) {
     if (!before.has(id)) {
       const s = STAGES.find((x) => x.id === id);
-      toast(`<strong>Stage ${id} unlocked</strong> — ${s.name}`, 'kt-toast-unlock');
+      toast(`<strong>Stage ${id} unlocked</strong>. ${s.name}`, 'kt-toast-unlock');
     }
   }
 }
@@ -934,12 +934,12 @@ function finishPlacement() {
       ${p.perStage.map((s) => `
         <li class="${s.passed ? 'pass' : 'fail'}">
           <span>${STAGES[s.stage - 1].name}</span>
-          <span>${s.correct}/${E.PLACEMENT_SAMPLE} ${s.passed ? '· passed' : '· your frontier'}</span>
+          <span>${s.correct}/${E.PLACEMENT_SAMPLE} ${s.passed ? '· passed' : '· start here'}</span>
         </li>`).join('')}
     </ul>
     <p class="kt-placement-copy">${passed >= 1
-      ? `Stages 1–${passed} are seeded as known and Stage ${Math.min(passed + 1, 8)} is unlocked. Smart review will mix light maintenance of what you know with new material at your frontier.`
-      : 'No stages cleared — which is exactly what this trainer is for. Smart review will start you on basic hiragana.'}</p>`;
+      ? `Nice, you already know ${passed >= 8 ? 'all 8 stages' : passed === 1 ? 'stage 1' : `stages 1–${passed}`}. ${passed >= 8 ? '' : `Stage ${passed + 1} is open now. `}Smart review will still quiz you on the old ones once in a while.`
+      : 'All good! Let’s get grinding. Smart review will start you on basic hiragana.'}</p>`;
   show('view-placement');
   renderDashboard();
 }

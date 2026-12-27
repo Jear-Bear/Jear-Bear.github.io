@@ -93,9 +93,10 @@ of how he learned, not a course pitch. When adding or editing text:
 
 ## Screenshots and photos to add
 
-Each placeholder shows a dashed box until the image exists. Drop the file
-at `images/guide/<name>` and it replaces the box automatically. No rebuild
-is needed.
+Visitors see nothing where a picture is missing. Put the file at
+`images/guide/<name>` and rebuild (pushing to main does it) and it shows, with
+the text inside `<shot>`/`<photo>` as its caption, so check that text reads as
+a caption first. The build prints the ones still missing.
 
 | File | Chapter | What |
 |---|---|---|

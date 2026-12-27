@@ -274,7 +274,7 @@
 
   <div class="startveil" id="veil">
     <h2>Grind the JIS layout</h2>
-    <p>A kana appears. Hit the matching key on your physical board. It reads the <em>key position</em>, not the character your OS types — so leave your IME wherever it is. Wrong key shows you the right one.</p>
+    <p>A kana appears. Hit the matching key on your physical board. It reads the <em>key position</em>, not the character your OS types, so leave your IME wherever it is. Wrong key shows you the right one.</p>
     <button class="startbtn" id="start">Start &nbsp;<span class="kbd">Enter</span></button>
     <p style="font-size:12px"><span class="kbd">Esc</span> pause &middot; <span class="kbd">Space</span> skip a kana</p>
   </div>
@@ -295,7 +295,7 @@
 <p style="margin:14px 0 0;font-size:14px"><a class="inline-link" href="../leaderboard/?tool=jis">See the leaderboard</a></p>
 
 <div class="mastery">
-  <h3>Mastery — weak kana surface more often</h3>
+  <h3>Mastery (weak kana come up more often)</h3>
   <div class="grid" id="grid"></div>
   <div class="legend">
     <span><span class="swatch" style="background:var(--paper-light);border:1px dashed var(--rule-strong)"></span>unseen</span>
@@ -310,7 +310,7 @@
     <span>physical-key detection via <code>event.code</code></span>
     <span>scoped to your Keychron JIS legends</span>
   </div>
-  <div style="margin-top:6px">ー (¥ key) and ろ register as <code>IntlYen</code> / <code>IntlRo</code> — these only fire if your OS sees the board as JIS. If they don't, skip those two with <span class="kbd">Space</span>.</div>
+  <div style="margin-top:6px">ー (¥ key) and ろ register as <code>IntlYen</code> / <code>IntlRo</code>. These only fire if your OS sees the board as JIS. If they don't, skip those two with <span class="kbd">Space</span>.</div>
 </div>
 </div>
 <div class="container">
@@ -721,6 +721,6 @@ window.addEventListener("keydown", e=>{
 
 paint();
 </script>
-  <script src="../../scripts/app/shell.js?v=9" defer></script>
+  <script src="../../scripts/app/shell.js?v=10" defer></script>
 </body>
 </html>

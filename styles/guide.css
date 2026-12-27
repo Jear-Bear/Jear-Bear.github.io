@@ -185,13 +185,8 @@ html.no-js .g-reveal { opacity: 1; transform: none; }
 
 /* --- Screenshot / photo placeholders ------------------------------------ */
 .g-shot { max-width: var(--g-wide); margin: 2em 0; }
-.g-shot-ph { aspect-ratio: var(--r, 16/9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 20px; border: 2px dashed var(--rule-strong); background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--faint) 10%, transparent) 14px 15px); color: var(--muted); }
-.g-shot-label { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--page-ink); }
-.g-shot-what { max-width: 30em; color: var(--ink-soft); line-height: 1.6; }
-.g-shot-ph code { font-size: 11px; background: none; color: var(--muted); }
 .g-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
 .g-shot figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
-.g-shot:not(.has-img) figcaption { display: none; }
 
 /* --- YouTube --------------------------------------------------------------- */
 .g-yt { max-width: var(--g-wide); margin: 2em 0; }

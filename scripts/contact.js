@@ -7,7 +7,7 @@
 // comma-separated value. A filled-in honeypot field ("website") drops the send.
 (function () {
   const ACCESS_KEY = '7137a0ba-b831-4c6d-9f6c-3b04fffbae4c'; // free key from web3forms.com
-  const DEFAULT_SUBJECT = 'New message from {name} — jareddesu.com';
+  const DEFAULT_SUBJECT = 'New message from {name}, jareddesu.com';
 
   function fillTemplate(template, fd) {
     return template.replace(/\{(\w+)\}/g, (_, key) => String(fd.get(key) || '').trim() || '—');
@@ -52,12 +52,12 @@
         form.reset();
         form.classList.add('is-sent');
         if (btnText) btnText.textContent = 'Sent ✓';
-        if (meta) meta.textContent = form.dataset.success || "Thanks — I'll reply within 48 hours.";
+        if (meta) meta.textContent = form.dataset.success || "Thanks, I'll reply within 48 hours.";
       } catch (err) {
         console.error('Contact form error:', err);
         if (btnText) btnText.textContent = idleText;
         if (btn) btn.disabled = false;
-        if (meta) meta.textContent = 'Something went wrong — email Jared@jareddesu.com directly.';
+        if (meta) meta.textContent = 'Something went wrong. Email Jared@jareddesu.com directly.';
       }
     });
   });

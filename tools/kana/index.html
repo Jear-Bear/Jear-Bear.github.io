@@ -92,7 +92,8 @@
           <h1 class="page-title">Kana <em>Trainer</em>.</h1>
           <p class="page-intro">
             Fast, adaptive kana recognition. Type the reading, hit Enter, repeat.
-            It learns what you miss and feeds it back to you.
+            It uses spaced repetition (SRS), so it knows when you’re
+            about to forget something and shows it to you just in time.
           </p>
           </div>
           <p class="page-v"><span class="page-v-ja" lang="ja">かな</span><span class="page-v-en">Kana</span></p>
@@ -172,7 +173,7 @@
         <!-- Stats -->
         <section data-pane="progress" class="sec kt-section">
           <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">Progress / <span lang="ja"><ruby>進<rt>すす</rt></ruby>み<ruby>具合<rt>ぐあい</rt></ruby></span></span></p>
-          <h2 class="sec-title">Your path through the kana.</h2>
+          <h2 class="sec-title">Stages.</h2>
           <div id="scope"></div>
           <div id="left-board"></div>
           <p class="sp-none" id="scope-none" hidden>Tick a stage above to see where you stand on it.</p>
@@ -191,7 +192,7 @@
         <!-- Mastery grid -->
         <section data-pane="progress" class="sec kt-section">
           <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Mastery / <span lang="ja"><ruby>習熟度<rt>しゅうじゅくど</rt></ruby></span></span></p>
-          <h2 class="sec-title">Every kana, at a glance.</h2>
+          <h2 class="sec-title">All kana.</h2>
           <p class="kt-grid-hint">Tap any kana to drill its row.</p>
           <p class="kt-grid-legend" aria-hidden="true">
             <span class="kt-cell-demo m0"></span> new
@@ -206,14 +207,14 @@
         <!-- Trouble spots -->
         <section data-pane="progress" class="sec kt-section">
           <p class="sec-mark"><span class="sec-num" lang="ja">四</span><span class="sec-label">Trouble spots / <span lang="ja"><ruby>苦手<rt>にがて</rt></ruby></span></span></p>
-          <h2 class="sec-title">Your personal confusions.</h2>
+          <h2 class="sec-title">Kana you mix up.</h2>
           <div id="trouble-spots"></div>
         </section>
 
         <!-- Settings -->
         <section data-pane="settings" class="sec kt-section" id="data">
           <p class="sec-mark"><span class="sec-num" lang="ja">五</span><span class="sec-label">Data / <span lang="ja">データ</span></span></p>
-          <h2 class="sec-title">Your progress, yours.</h2>
+          <h2 class="sec-title">Backup and sync.</h2>
           <div class="kt-settings">
             <p class="sync-note"><a class="inline-link" href="../../account/">Sign in</a> to have your progress on all your devices.</p>
             <div class="kt-data-actions">
@@ -231,13 +232,13 @@
           <h2 class="sec-title">Learn hiragana and katakana until you read them without thinking.</h2>
           <div class="prose">
             <p>Kana is the first wall in Japanese, and it’s worth getting over properly: every word you look up, every Anki card and every manga panel starts here. You can also practice <strong>writing</strong> them, on screen or on paper. This trainer uses spaced repetition, so kana you know come back less often and the ones you keep missing come back sooner.</p>
-            <p>It walks you through eight stages, from basic hiragana to extended katakana. If you already know some kana, the <strong>placement test</strong> takes two to four minutes and skips you past what you know. <strong>Trouble spots</strong> tracks your personal confusions (<span lang="ja">シ</span> and <span lang="ja">ツ</span>, <span lang="ja">れ</span> and <span lang="ja">わ</span>), and the Confusables mode drills exactly those. Font rotation shows each kana in several typefaces, so you learn the shape, not one font’s version of it.</p>
-            <p>Progress stays in your browser. Export a backup if you switch devices.</p>
+            <p>It walks you through eight stages, from basic hiragana to extended katakana. If you already know some kana, the <strong>placement test</strong> takes two to four minutes and skips you past what you know. <strong>Trouble spots</strong> shows the kana you mix up (<span lang="ja">シ</span> and <span lang="ja">ツ</span>, <span lang="ja">れ</span> and <span lang="ja">わ</span>), and the Confusables mode drills exactly those. Font rotation shows each kana in several typefaces, so you learn the shape, not one font’s version of it.</p>
+            <p>Without an account, progress stays in this browser only. Sign in to sync it between devices, or export a backup.</p>
             <p>Stroke order from <a class="inline-link" href="https://kanjivg.tagaini.net" target="_blank" rel="noopener">KanjiVG</a>, shared under <a class="inline-link" href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>.</p>
           </div>
         </section>
 
-        <div class="app-row" data-install hidden data-pane="settings"><button type="button"><img src="../../images/app/icon-192.png" alt="" width="48" height="48"><span><strong>Add to Home Screen</strong><small>Full screen, one tap away, opens offline.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
+        <div class="app-row" data-install hidden data-pane="settings"><button type="button"><img src="../../images/app/icon-192.png" alt="" width="48" height="48"><span><strong>Add to Home Screen</strong><small>Opens full screen and works offline.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
       </section>
 
       <!-- ===================== REVIEW ===================== -->
@@ -290,7 +291,7 @@
           <p class="eyebrow">placement</p>
           <h2 class="sec-title">Find your level.</h2>
           <p class="kt-placement-copy">
-            A short test — six kana per stage, hiragana through extended katakana.
+            A short test, six kana per stage, from hiragana to extended katakana.
             Keep a stage above 5/6 and you move up; the test stops where you stop.
             Stages you pass unlock instantly and count as known.
           </p>
@@ -350,12 +351,12 @@
   </footer>
 
   <script src="../../scripts/site.js?v=8"></script>
-  <script type="module" src="../../scripts/kana/app.js?v=20"></script>
+  <script type="module" src="../../scripts/kana/app.js?v=21"></script>
   <nav class="app-tabs" aria-label="Trainer">
     <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>
     <button type="button" data-tab="settings"><span lang="ja" aria-hidden="true">設</span>Settings</button>
   </nav>
-  <script src="../../scripts/app/shell.js?v=9" defer></script>
+  <script src="../../scripts/app/shell.js?v=10" defer></script>
 </body>
 </html>

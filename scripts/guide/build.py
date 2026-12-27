@@ -109,6 +109,9 @@ def kanji_num(n):
     return "十" + KANJI_NUM[n - 10]
 
 
+MISSING = []   # pictures the chapters ask for that aren't in images/guide/ yet
+
+
 def expand(body, root):
     def yt(m):
         vid, title = m.group(1), m.group(2).strip()
@@ -120,22 +123,21 @@ def expand(body, root):
             f'<p class="g-yt-cap"><span class="g-yt-tag">Video</span> {title}</p></div>'
         )
 
-    def shot(kind):
-        def f(m):
-            name, ratio, cap = m.group(1), m.group(2) or "16/9", m.group(3).strip()
-            label = "Screenshot needed" if kind == "shot" else "Photo needed"
-            icon = "▢" if kind == "shot" else "◎"
-            return (
-                f'<figure class="g-shot" data-src="{root}images/guide/{name}" style="--r:{ratio}">'
-                f'<div class="g-shot-ph"><span class="g-shot-label">{icon} {label}</span>'
-                f'<span class="g-shot-what">{cap}</span><code>images/guide/{name}</code></div>'
-                f'<figcaption>{cap}</figcaption></figure>'
-            )
-        return f
+    # Pictures only show once the file is in images/guide/ (then rebuild)
+    def pic(m):
+        name, cap = m.group(1), m.group(3).strip()
+        if not (ROOT / "images" / "guide" / name).exists():
+            MISSING.append(name)
+            return ""
+        alt = html.escape(re.sub(r"<[^>]+>", "", cap), quote=True)
+        return (
+            f'<figure class="g-shot"><img src="{root}images/guide/{name}" alt="{alt}" loading="lazy">'
+            f'<figcaption>{cap}</figcaption></figure>'
+        )
 
     body = re.sub(r'<yt id="([\w-]+)">(.*?)</yt>', yt, body, flags=re.S)
-    body = re.sub(r'<shot name="([^"]+)"(?: ratio="([^"]+)")?>(.*?)</shot>', shot("shot"), body, flags=re.S)
-    body = re.sub(r'<photo name="([^"]+)"(?: ratio="([^"]+)")?>(.*?)</photo>', shot("photo"), body, flags=re.S)
+    body = re.sub(r'<shot name="([^"]+)"(?: ratio="([^"]+)")?>(.*?)</shot>', pic, body, flags=re.S)
+    body = re.sub(r'<photo name="([^"]+)"(?: ratio="([^"]+)")?>(.*?)</photo>', pic, body, flags=re.S)
     body = re.sub(r"\{\{link:(\w+)\}\}", lambda m: LINKS[m.group(1)], body)
     body = body.replace("{{root}}", root)
     return body
@@ -341,7 +343,7 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="{root}styles/base.css?v=9">
-  <link rel="stylesheet" href="{root}styles/guide.css?v=5">
+  <link rel="stylesheet" href="{root}styles/guide.css?v=6">
   <link rel="stylesheet" href="{root}styles/partner.css?v=4">
 {fix(beacon)}
 {fix(app_head)}
@@ -359,9 +361,9 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
 
 {tabs}
   <script src="{root}scripts/site.js?v=8"></script>
-  <script type="module" src="{root}scripts/guide/guide.js?v=5"></script>
+  <script type="module" src="{root}scripts/guide/guide.js?v=6"></script>
   <script src="{root}scripts/partner.js?v=6"></script>
-  <script src="{root}scripts/app/shell.js?v=9" defer></script>
+  <script src="{root}scripts/app/shell.js?v=10" defer></script>
 </body>
 </html>
 """
@@ -475,6 +477,8 @@ def main():
         [{"slug": c["slug"], "title": c["title"], "kanji": c["kanji"], "num": c["num"]} for c in chapters],
         ensure_ascii=False), encoding="utf-8")
     print(f"Built hub + {len(chapters)} chapters")
+    if MISSING:
+        print(f"  {len(MISSING)} pictures not shown yet (not in images/guide/): {', '.join(MISSING)}")
 
 
 if __name__ == "__main__":

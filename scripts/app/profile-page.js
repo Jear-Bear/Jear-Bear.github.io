@@ -65,7 +65,7 @@ function reportSheet(p) {
 async function save(change) { const r = await boardCall('me', change); if (r.share) heard(r.share); return r; }
 
 function make(name, inn) {
-  const pitch = 'Your picture, your favorite kanji, your colors, and how far you’ve come, on a page you can share.';
+  const pitch = 'Set up your profile and connect with friends.';
   if (!inn) { gone('Make your profile', pitch, h('a', { class: 'btn pf-big', href: SIGN_IN }, 'Sign in to start')); return; }
   const input = h('input', { type: 'text', id: 'pf-name', maxlength: '20', autocomplete: 'nickname', spellcheck: 'false', value: name || '', placeholder: '2 to 20 characters', required: true });
   const go = h('button', { type: 'submit', class: 'btn pf-big' }, 'Create my profile');

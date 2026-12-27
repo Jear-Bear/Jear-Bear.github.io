@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'guide/_chapters/**'
+      - 'images/guide/**'
       - 'guide/audio/**'
       - 'scripts/guide/**'
   workflow_dispatch:
