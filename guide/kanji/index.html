@@ -5,10 +5,10 @@
   <script>/* theme: set before paint. Light/dark follows the system unless chosen; jareddesu.look holds a colour theme's variables (scripts/app/look.js) */(function(){var d=document.documentElement,k='jareddesu.theme',K='jareddesu.look',m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)'),on=[];function p(){try{return localStorage.getItem(k)||'auto'}catch(e){return'auto'}}function l(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}}function key(){var s=location.pathname.split('/').filter(Boolean);return!s[0]?'home':s[0]==='tools'&&s[1]?s[1]:s[0]}function a(){var t=p(),L=l(),o=L&&L.fix||(t==='light'||t==='dark'?t:(m&&m.matches?'dark':'light')),v,n;d.dataset.theme=o;d.dataset.themePref=t;while(n=on.pop())d.style.removeProperty(n);if(L){v=Object.assign({},L[o],L.accent&&L.accent[o],L.pages&&L.pages[key()]&&L.pages[key()][o]);for(n in v)if(/^--[a-z-]+$/.test(n)){d.style.setProperty(n,v[n]);on.push(n)}}d.dataset.look=L?L.id:'sumi'}a();if(m&&m.addEventListener)m.addEventListener('change',a);addEventListener('storage',function(e){if(e.key===k||e.key===K)a()});window.jdTheme={get:p,set:function(t){try{t==='auto'?localStorage.removeItem(k):localStorage.setItem(k,t)}catch(e){}a()},look:l,setLook:function(L){try{L?localStorage.setItem(K,JSON.stringify(L)):localStorage.removeItem(K)}catch(e){}a()}}})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Kanji without the wall · Jared’s Ultimate Japanese Guide</title>
-  <meta name="description" content="Two thousand-ish characters look like a wall. Learn them through words, in context, and they turn into a toolbox instead." />
+  <meta name="description" content="Two thousand-ish characters seems like a mountain... and it is, but one you can climb with consistent study. It really doesn’t take as long as you think." />
   <link rel="canonical" href="https://www.jareddesu.com/guide/kanji/" />
   <meta property="og:title" content="Kanji without the wall · Jared’s Ultimate Japanese Guide" />
-  <meta property="og:description" content="Two thousand-ish characters look like a wall. Learn them through words, in context, and they turn into a toolbox instead." />
+  <meta property="og:description" content="Two thousand-ish characters seems like a mountain... and it is, but one you can climb with consistent study. It really doesn’t take as long as you think." />
   <meta property="og:type" content="article" />
 
   <link rel="icon" href="../../images/logo.png">
@@ -18,7 +18,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="../../styles/base.css?v=9">
-  <link rel="stylesheet" href="../../styles/guide.css?v=5">
+  <link rel="stylesheet" href="../../styles/guide.css?v=6">
   <link rel="stylesheet" href="../../styles/partner.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
@@ -110,7 +110,7 @@
           <p class="g-hero-kicker"><a href="../">Jared’s Ultimate Japanese Guide</a> <span aria-hidden="true">·</span> Chapter 9 <span lang="ja">第九章</span></p>
           <h1 class="g-hero-title">Kanji without the wall</h1>
           <p class="g-hero-ja" lang="ja">漢字</p>
-          <p class="g-hero-lede">Two thousand-ish characters look like a wall. Learn them through words, in context, and they turn into a toolbox instead.</p>
+          <p class="g-hero-lede">Two thousand-ish characters seems like a mountain... and it is, but one you can climb with consistent study. It really doesn’t take as long as you think.</p>
           <p class="g-hero-meta"><span>7 min read</span><span>Beginner → Intermediate</span><span class="g-hero-done" hidden>✓ Read</span></p>
           
           <span class="g-hero-kanji" aria-hidden="true" lang="ja">字</span>
@@ -146,7 +146,7 @@
 
 <h2>What about RTK?</h2>
 
-<p>Full transparency: I did <em>Remembering the Kanji</em> myself, pretty late. I could follow most easy anime, but my reading was so bad. Look-alike kanji kept tripping me up, because to me each one was just a lump of lines. So I made a physical box of flashcards and did 20 kanji a day. Write them on cards. Review the paper two days later. Into Anki five days after that. It took about six months, and watching that box fill up was weirdly motivating.</p>
+<p>Full transparency: I did <em>Remembering the Kanji</em> myself, pretty late. I could follow most easy anime, but my reading was so bad. Look-alike kanji kept tripping me up, because to me each one was just a lump of lines. So I made a physical box of flashcards and did 20 kanji a day: write them on cards, review the paper two days later, then into Anki five days after that. It took about six months, and watching that box fill up was weirdly motivating.</p>
 
 <p>But what made them stick was running into the same kanji that same day, in a visual novel or a chat with a friend. Later I suspended most of those RTK cards and only turned one back on when I met that kanji in the wild. Would I start with RTK if I were beginning today? Probably not. Learning words in context gets you the same “oh, that’s 氵 plus 羊” feeling, and you spend the time reading real Japanese instead. If seeing kanji as parts would help you, or kanji is just your hobby, it’s a fine tool. RRTK, the recognition-only version where you look at a kanji and go “yep, that means stop,” is a lighter way to do it. SevenStop says you acquire kanji by seeing them in lots of different words, and that it’s not a race. I’m with him.</p>
 
@@ -154,7 +154,7 @@
 
 <h2>The genuinely hard parts</h2>
 
-<p>I won’t pretend it’s all easy. If you asked me the hardest part of Japanese, I’d cheat and say two things: kanji and pitch accent. What still gets me is words that sound the same, like 後悔 (こうかい, regret) and 公開 (こうかい, publishing something, like a video). “I regret publishing that video” is a thought I’ve had more than once. Only the kanji and the pitch tell them apart. Then there are the weird readings. 行う. 行方. Or お開き, which uses the kanji for “open” to mean the <em>end</em> of a wedding or a banquet. What the heck? That’s just exposure, though. See them enough and they stop being weird.</p>
+<p>I won’t pretend it’s all easy. If you asked me the hardest part of Japanese, I’d cheat and say two things: kanji and pitch accent. What still gets me is words that sound the same, like 後悔 (こうかい, regret) and 公開 (こうかい, publishing something, like a video). “I regret publishing that video” is a thought I’ve had more than once. Only the kanji and the pitch tell them apart. Then there are the weird readings, like 行う, 行方, or お開き, which uses the kanji for “open” to mean the <em>end</em> of a wedding or a banquet. What the heck? That’s just exposure, though. See them enough and they stop being weird.</p>
 
 <p>If kanji turns into a hobby for you (it happens), I built a <a href="../../tools/kanji/">Kanji trainer</a> and a <a href="../../tools/nandoku/">難読 board</a> of hard-to-read kanji on this site. Writing them by hand is optional (chapter 3). Reading and writing are separate skills, and you can read thousands and write fifty, like me. Next time you review a card, take two extra seconds and look at the parts of the kanji. That’s all it takes to start.</p>
 
@@ -211,8 +211,8 @@
   </nav>
 
   <script src="../../scripts/site.js?v=8"></script>
-  <script type="module" src="../../scripts/guide/guide.js?v=5"></script>
+  <script type="module" src="../../scripts/guide/guide.js?v=6"></script>
   <script src="../../scripts/partner.js?v=6"></script>
-  <script src="../../scripts/app/shell.js?v=9" defer></script>
+  <script src="../../scripts/app/shell.js?v=10" defer></script>
 </body>
 </html>

@@ -149,18 +149,6 @@ if (IS_HUB) {
 }
 
 // --------------------------------------------------------------- media
-// Screenshot / photo placeholders: if the real image exists, show it
-$$('.g-shot[data-src]').forEach((fig) => {
-  const img = new Image();
-  img.onload = () => {
-    img.alt = $('figcaption', fig)?.textContent || '';
-    img.loading = 'lazy';
-    $('.g-shot-ph', fig).replaceWith(img);
-    fig.classList.add('has-img');
-  };
-  img.src = fig.dataset.src;
-});
-
 // YouTube: load the player only when asked
 $$('.g-yt').forEach((box) => {
   const btn = $('.g-yt-btn', box);
@@ -663,7 +651,7 @@ W.picture = (el) => {
     btn.disabled = true;
     let n = 3;
     msg.textContent = 'Eyes closed… 3';
-    const t = setInterval(() => { n--; if (n > 0) msg.textContent = `Eyes closed… ${n}`; else { clearInterval(t); scene.classList.remove('hidden'); msg.textContent = 'Was that roughly what you saw? That’s the Japanese → picture path. No English stop in the middle.'; btn.disabled = false; } }, 900);
+    const t = setInterval(() => { n--; if (n > 0) msg.textContent = `Eyes closed… ${n}`; else { clearInterval(t); scene.classList.remove('hidden'); msg.textContent = 'Was that roughly what you saw? If you associate Japanese words with an image or idea instead of an English word, you don’t have to translate everything from JP to EN, think of a response, and translate that back into JP. It removes that “buffer.”'; btn.disabled = false; } }, 900);
   } }, 'Close your eyes (3 s)');
   el.append(h('p', { class: 'g-br-sent', lang: 'ja' }, '犬に足を噛まれた。'), scene, h('div', { class: 'g-btn-row' }, btn, h('button', { type: 'button', class: 'g-btn', onclick: () => { scene.classList.add('hidden'); msg.textContent = 'Read it again, then try.'; } }, 'Reset')), msg);
 };
@@ -792,7 +780,7 @@ W.scared = (el) => {
   const out = h('p', { class: 'g-verdict', 'aria-live': 'polite' }, 'There’s a Japanese person at the next table reading Hunter × Hunter. If you were the most confident person in the world, would you go say hi?');
   el.append(out, h('div', { class: 'g-btn-row', style: 'margin-top:12px' },
     h('button', { type: 'button', class: 'g-btn g-btn-primary', onclick: () => { out.className = 'g-verdict is-good'; out.textContent = 'Then go do it, even though you’re terrified. 「ハンターハンター、日本語で読んでるんですか？」 and let whatever happens happen.'; } }, 'Yes'),
-    h('button', { type: 'button', class: 'g-btn', onclick: () => { out.className = 'g-verdict'; out.textContent = 'Fair. Not every moment is the moment. But be honest: was that “no” you, or the nerves talking?'; } }, 'No')));
+    h('button', { type: 'button', class: 'g-btn', onclick: () => { out.className = 'g-verdict'; out.textContent = 'That’s fair. If you wouldn’t say hi even with all the confidence in the world, you don’t have to.'; } }, 'No')));
 };
 
 // Quick yes / no quiz

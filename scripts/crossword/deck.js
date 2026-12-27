@@ -80,7 +80,7 @@ const T = {
     recent: 'Your deck puzzles', solved: 'solved',
     replace: 'Import a different deck', confirmReplace: 'Replace this deck? Your deck puzzles stay.', words: '{n} words',
     weekBtn: 'Start my free week', weekBtnOut: 'Sign in to start your free week',
-    weekLine: 'A week of everything in Crossword+, no card needed. When it ends, it just ends: nothing to cancel.',
+    weekLine: 'A week of everything in Crossword+, no card needed. No need to cancel, it cancels itself after one week.',
     weekOr: 'Or subscribe now:',
     weekPopTitle: 'Start your free week', weekPop1: 'Sign in (it’s free), so it works on all your devices', weekPop2: 'Your free week starts: no card, nothing to cancel',
     sentWeek: 'Check your inbox for a sign-in link (it works for 20 minutes; check spam too). Open it on this device and your free week starts.',
@@ -90,7 +90,7 @@ const T = {
     weekHad: 'You’ve already had your free week, but you can still subscribe.',
     memberWeek: 'Crossword+ · free week', weekUntil: 'Until {date} · no card',
     keepTitle: 'Keep Crossword+ after {date}?',
-    keepLine: 'Your free week just ends; nothing is charged. To keep it, pick a plan (it starts the day you pay).',
+    keepLine: 'Your free week cancels itself and nothing is charged. To keep it, pick a plan (it starts the day you pay).',
     weekEnded: 'Your free week ended on {date}.',
   },
   ja: {

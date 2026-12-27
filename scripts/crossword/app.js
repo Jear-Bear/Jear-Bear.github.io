@@ -18,7 +18,7 @@ import { gridKana, cycleDakuten, romaji } from './kana.js?v=1';
 import { translator, lang, setLang, dateLocale } from '../games/i18n.js?v=1';
 import { plusEligible, plusNudge, mountPlusSection, plusCta } from './plus.js?v=28';
 import { mountAds } from './ads.js?v=10';
-import { mountDeck } from './deck.js?v=28';
+import { mountDeck } from './deck.js?v=29';
 import { openBrowse } from './browse.js?v=2';
 import { initSync, schedulePush, flush } from './sync.js?v=10';
 import { handleReturn, refresh, isMember, onAccount, archiveDay, currentUser, signedIn, logout, track, info as plusInfo } from './account.js?v=12';
@@ -67,7 +67,7 @@ const t = translator({
     'empty.fail': 'Couldn’t load this puzzle. Try again in a moment.',
     'toast.newDay': 'A new day, a new puzzle.',
     'toast.out': 'Today’s puzzle is out. Use › to go to it.',
-    'toast.off': 'Not quite. Something’s off — try Check.',
+    'toast.off': 'Not quite. Something’s off, so try Check.',
     'confirm.clear': 'Clear this puzzle and start over? Your time resets too.',
     copied: 'Copied.',
     stats: ({ level, size, solved, best, streak, longest }) => `${level} ${size}: ${solved} solved · best ${best} · daily streak ${streak} (longest ${longest}).`,
