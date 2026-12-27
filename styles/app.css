@@ -62,19 +62,16 @@ button, a, label, summary, select { -webkit-tap-highlight-color: transparent; to
   .app-tabs :is(button, a)[aria-current]::before { transform: none; }
   .app-tabs :is(button, a):active span { transform: scale(.88); }
   .app-tabs :is(button, a) span { transition: transform .15s ease-out; }
-  /* Tools, in the middle: a seal (判子) pressed over the edge of the bar */
-  .site-tabs .tab-main { align-content: end; gap: 7px; padding-bottom: 10px; color: var(--ink-soft); }
-  .site-tabs .tab-main[aria-current] { font-weight: 700; }
-  .site-tabs .tab-main span {
-    display: grid; place-items: center; width: 54px; height: 54px; border-radius: 6px;
-    background: var(--page-ink); color: var(--paper); font-size: 27px;
-    box-shadow: inset 0 0 0 3px var(--page-ink), inset 0 0 0 4px color-mix(in srgb, var(--paper) 65%, transparent), 0 0 0 4px var(--paper), 0 0 0 5px var(--rule);
-    transition: transform .22s cubic-bezier(.2, 1.4, .4, 1);
+  /* Tools, in the middle: the same size and place as the others, in the page's color, with a
+     slow sheen across it like wet ink */
+  .site-tabs .tab-main {
+    color: var(--page-ink); font-weight: 700;
+    background: linear-gradient(105deg, var(--page-ink) 42%, color-mix(in srgb, var(--page-ink) 55%, var(--sheen)) 50%, var(--page-ink) 58%) 100% 0 / 300% 100%;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   }
-  .site-tabs .tab-main::before { display: none; }
-  .site-tabs .tab-main:active span { transform: scale(.9) rotate(-3deg); }
+  .site-tabs { --sheen: #fff; }
+  [data-theme="light"] .site-tabs, :root:not([data-theme]) .site-tabs { --sheen: var(--paper); }
   body:has(.app-tabs) { padding-bottom: calc(var(--tabs) + var(--safe-b)); }
-  body:has(.site-tabs) { padding-bottom: calc(var(--tabs) + 26px + var(--safe-b)); }
   body.kt-focus, body.kj-focus { padding-bottom: 0; }
   body.kt-focus .app-bar, body.kj-focus .app-bar, body.kt-focus .app-tabs, body.kj-focus .app-tabs,
   body:has(#view-dashboard[hidden]) .app-tabs { display: none; }
@@ -273,3 +270,8 @@ button, a, label, summary, select { -webkit-tap-highlight-color: transparent; to
   .menu-sheet .look-tile { flex: 0 0 72px; }
   .look-slot { min-height: 166px; margin-top: 10px; }
 }
+
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  .site-tabs .tab-main { animation: ink-sheen 7s ease-in-out infinite; }
+}
+@keyframes ink-sheen { 0%, 62% { background-position: 100% 0; } 92%, 100% { background-position: 0 0; } }

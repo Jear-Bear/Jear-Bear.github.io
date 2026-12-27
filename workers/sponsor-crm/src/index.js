@@ -40,7 +40,7 @@
 //   /public/plus/deck-use|load|save  the free deck puzzle per account, progress synced between devices (plussync.js)
 //   /public/board/profile|result      the Discord leaderboard: opt-in and results (board.js)
 //   /public/board/top|site|stats   the site's leaderboards (board-site.js)
-//   /public/board/person|me|pic|report|follow|follows|follower   profiles and following (profile-site.js)
+//   /public/board/person|me|pic|report|find|follow|follows|follower   profiles and following (profile-site.js)
 //   /public/board/discord/*, activity/*  Discord linking and the Kana Wordle Activity (discord.js)
 //   /public/tool/load|save          another game's progress synced between devices (Kana Wordle; plussync.js)
 //   GET  /api/board/preview?day=…[&game=…][&format=png]   the day's Discord post (or its picture), built but not sent
@@ -80,7 +80,7 @@ import { publicKey, bonusBacklog, openSealed } from './sealed.js';
 import { pullTraffic, loadTraffic, trafficConfigured } from './traffic.js';
 import { getProfile, putProfile, postResult, previewPost, dailyPost } from './board.js';
 import { getSite, putSite, putStats, top } from './board-site.js';
-import { person, getMe, putMe, putPic, getPic, report, follow, follows, follower } from './profile-site.js';
+import { person, getMe, putMe, putPic, getPic, report, find, follow, follows, follower } from './profile-site.js';
 import { route as discordRoute, activityOrigins } from './discord.js';
 
 const TYPES = {
@@ -382,6 +382,7 @@ const app = {
         if (what === 'pic' && m === 'POST') return json(await putPic(request, env), 200, origin);
         if (what.startsWith('pic/') && m === 'GET') return await getPic(request, env, what.slice(4), origin);
         if (what === 'report' && m === 'POST') return json(await report(request, env), 200, origin);
+        if (what === 'find' && m === 'GET') return json(await find(request, env), 200, origin);
         if (what === 'follows' && m === 'GET') return json(await follows(request, env), 200, origin);
         if (what === 'follow' && m === 'POST') return json(await follow(request, env), 200, origin);
         if (what === 'follower' && m === 'POST') return json(await follower(request, env), 200, origin);

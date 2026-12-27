@@ -141,7 +141,7 @@
   .hero-do .btn { min-height: 50px; padding: 0 22px; }
   .hero-do .text-link { min-height: 44px; align-items: center; border: 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .35em; }
   .hero-v { position: absolute; right: var(--gutter); top: 38px; font-size: 1.05rem; }
-  .hero-play { left: 50%; right: auto; bottom: 46px; translate: -50% 0; white-space: nowrap; }
+  .hero-play { left: 50%; right: auto; bottom: 10px; translate: -50% 0; white-space: nowrap; }
   .hero-play button, .hero-play label { padding: 0 10px; min-height: 44px; }
   .hero-play input { width: 84px; }
   .no-sim .float { width: 68px; height: 68px; } .no-sim .floats { gap: 12px; }
