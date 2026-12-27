@@ -98,19 +98,17 @@ Visitors see nothing where a picture is missing. Put the file at
 the text inside `<shot>`/`<photo>` as its caption, so check that text reads as
 a caption first. The build prints the ones still missing.
 
-| File | Chapter | What |
+Pictures 700 px or wider open larger when tapped. Anything that isn't Jared's own
+gets a credit in `<small>` in its caption. In place: `ime-conversion`, `kaishi-card`,
+`yomitan-popup`, `gsm-overlay`, `praat`, `toggl-three-months` (.webp).
+
+| Still missing | Chapter | What |
 |---|---|---|
-| `host-family.jpg` | 1 · Find your why | Morioka / the trip back to see the host family |
-| `ime-conversion.png` | 2 · Kana and typing | IME converting にほんご → 日本語 with the candidate list |
-| `kaishi-card.png` | 3 · Starter kit | A Kaishi 1.5K card, front and back |
-| `anki-card-front.png` | 4 · Toolbox | A mined sentence card, front and back |
-| `yomitan-popup.png` | 4 · Toolbox | Yomitan popup with the add button and frequency |
-| `asbplayer-crunchyroll.png` | 4 · Toolbox | asbplayer subtitles on an anime with a Yomitan popup |
-| `gsm-setup.png` | 6 · Immersion | Game Sentence Miner over a visual novel |
-| `bookshelf.jpg` | 7 · Reading | Japanese bookshelf / Bookworm volumes |
-| `praat-ohayou.png` | 10 · Speaking | Praat: your おはようございます vs a native speaker |
-| `toggl-week.png` | 11 · Your life in Japanese | A week of immersion hours |
-| `japan-trip.jpg` | 11 · Your life in Japanese | A recent Japan trip |
+| `anki-card.webp` | 5 · Toolbox | A mined sentence card, front and back |
+| `asbplayer.webp` | 5 · Toolbox | asbplayer subtitles on a video with a Yomitan popup (his own, or one with a known source) |
+| `host-family.jpg` | 2 · Find your why | Morioka / the trip back to see the host family |
+| `bookshelf.jpg` | 8 · Reading | Japanese bookshelf / Bookworm volumes |
+| `japan-trip.jpg` | 12 · Your life in Japanese | A recent Japan trip |
 
 ## Still to fill in
 

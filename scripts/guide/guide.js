@@ -149,6 +149,23 @@ if (IS_HUB) {
 }
 
 // --------------------------------------------------------------- media
+// Pictures open larger: as tall as fits, and you scroll sideways to see the rest
+$$('.g-shot-open').forEach((a) => a.addEventListener('click', (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || !window.HTMLDialogElement) return;
+  e.preventDefault();
+  const pic = $('img', a), w = pic.naturalWidth, hgt = pic.naturalHeight;
+  const fit = Math.min(innerWidth / w, (innerHeight - 90) / hgt, 1);      // all of it on screen
+  const scale = Math.max(fit, Math.min((innerHeight - 90) / hgt, 0.85));  // or readable, if that's larger
+  const d = h('dialog', { class: 'g-zoom', 'aria-label': pic.alt },
+    h('div', {}, h('img', { src: a.href, alt: pic.alt, width: Math.round(w * scale), height: Math.round(hgt * scale) })),
+    h('button', { type: 'button', 'aria-label': 'Close' }, '×'));
+  d.addEventListener('click', (ev) => { if (ev.target.tagName !== 'IMG') d.close(); });
+  d.addEventListener('close', () => { d.remove(); document.documentElement.style.overflow = ''; });
+  document.documentElement.style.overflow = 'hidden';
+  document.body.append(d); d.showModal();
+  const box = d.firstChild; box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+}));
+
 // YouTube: load the player only when asked
 $$('.g-yt').forEach((box) => {
   const btn = $('.g-yt-btn', box);
