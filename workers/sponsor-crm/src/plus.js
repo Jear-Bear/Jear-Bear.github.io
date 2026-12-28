@@ -41,7 +41,7 @@
 import { HttpError } from './data.js';
 import { isUuid } from '../../../scripts/manage/schema.js';
 import { hmacHex, bump, text } from './public.js';
-import { setHidden } from './board-site.js';
+import { setHidden, forget } from './board-site.js';
 import { reviewProfile } from './profile-site.js';
 
 const SESSION_DAYS = 90;
@@ -507,5 +507,6 @@ export async function deletePlus(db, id) {
     db.prepare('DELETE FROM plus_logins WHERE email = ?').bind(u.email),
     db.prepare('DELETE FROM plus_users WHERE id = ?').bind(id),
   ]);
+  await forget(db);
   return { ok: true };
 }

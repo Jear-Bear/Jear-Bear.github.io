@@ -124,7 +124,8 @@ export async function putMe(request, env) {
   if (keys.length) await env.DB.prepare(`UPDATE board_profiles SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE user_id = ?`).bind(...keys.map((k) => set[k]), at, u.id).run();
   if (Object.keys(KINDS).some((k) => k in b)) await dropMedia(env.DB, u.id, true);
   if ('profile_games' in set) await tidy(env.DB, u.id);
-  forget();
+  // Only what the boards show: a new bio doesn't change them
+  if (!p || ['site_name', 'site_id', 'avatar', 'profile_on'].some((k) => k in set && String(set[k] ?? '') !== String(p[k] ?? ''))) await forget(env.DB);
   return { ok: true, ...(await getMe(request, env)), share: (await siteProfile(env.DB, u.id)) };
 }
 
@@ -135,7 +136,7 @@ async function removeProfile(db, id, onBoards) {
   await db.prepare(`DELETE FROM board_follows WHERE blocked = 0 AND (followed = ?${onBoards ? '' : ' OR follower = ?'})`).bind(...(onBoards ? [id] : [id, id])).run();
   await dropMedia(db, id);
   await tidy(db, id);
-  forget();
+  await forget(db);
 }
 
 // --- pictures ------------------------------------------------------------------------------------------
@@ -222,7 +223,7 @@ export async function report(request, env) {
   await env.DB.prepare('INSERT INTO profile_reports (user_id, reporter, reason, at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, reporter) DO UPDATE SET reason = excluded.reason').bind(p.user_id, u.id, reason, new Date().toISOString()).run();
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM profile_reports WHERE user_id = ?').bind(p.user_id).first();
   const hold = n >= HOLD_AT && !p.pics_held;
-  if (hold) { await env.DB.prepare('UPDATE board_profiles SET pics_held = 1 WHERE user_id = ?').bind(p.user_id).run(); forget(); }
+  if (hold) { await env.DB.prepare('UPDATE board_profiles SET pics_held = 1 WHERE user_id = ?').bind(p.user_id).run(); await forget(env.DB); }
   if (again) return { ok: true };
   // At most ten of these a day: they come out of the same daily allowance as the sign-in emails
   const today = await env.DB.prepare('SELECT COUNT(DISTINCT user_id) AS n FROM profile_reports WHERE at >= ?').bind(new Date(Date.now() - 86400000).toISOString()).first();
@@ -241,7 +242,7 @@ export async function reviewProfile(db, id, what) {
   }
   await db.prepare('UPDATE board_profiles SET pics_held = 0 WHERE user_id = ?').bind(id).run();
   await db.prepare('DELETE FROM profile_reports WHERE user_id = ?').bind(id).run();
-  forget();
+  await forget(db);
 }
 
 // --- following --------------------------------------------------------------------------------------------
