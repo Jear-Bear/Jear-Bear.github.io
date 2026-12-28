@@ -75,7 +75,7 @@ async function board() {
     return el;
   };
   box.replaceChildren(h('ol', { class: 'lb-list' }, r.rows.map((x, i) => row(x, i)), r.me && !r.rows.some((x) => x.me) ? row({ ...r.me, me: true }, 14, true) : null),
-    h('p', { class: 'lb-count' }, mates ? 'You and the people you follow.' : `${nf.format(r.players)} ${r.players === 1 ? 'person' : 'people'} on this board. Updated about every minute.`));
+    h('p', { class: 'lb-count' }, mates ? 'You and the people you follow.' : `${nf.format(r.players)} ${r.players === 1 ? 'person' : 'people'} on this board. Updated about every ${!r.every || r.every < 2 ? 'minute' : r.every < 90 ? `${r.every} minutes` : `${Math.round(r.every / 60)} hours`}.`));
 }
 
 // --- joining --------------------------------------------------------------------------------

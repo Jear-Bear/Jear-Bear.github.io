@@ -9,6 +9,9 @@
 //   [data-solid]     text the water runs into (its real letter shapes)
 //   .float           links that bob on the water; you can throw them
 //   [data-jelly] [data-clear] [data-gravity]   the controls
+//
+// Hold down anywhere that isn't a jelly and swipe to slice them (hands, slice); press on a jelly to
+// drag it. On a phone an up or down swipe still scrolls: slice sideways, or hold still for a moment first.
 (function () {
   const hero = document.querySelector('.hero');
   const canvas = hero && hero.querySelector('.hero-water');
@@ -32,10 +35,11 @@
   const theme = () => { if (!tint) dye(); return tint; };
   const LETTER = 2;              // water and jellies land on the letters; the links fall past them
 
-  let W = 16, S = 80, R = 0.08, world, system, ground, floats = [], jellies = [];
+  let W = 16, S = 80, R = 0.08, world, system, ground, lid = null, walls = [], chutes = [], floats = [], jellies = [];
   let raf = 0, last = 0, acc = 0, onScreen = true, still = 0, steps = 0, epoch = 0, size = '';
   const mouse = { x: 0, y: 0, vx: 0, vy: 0, t: 0, on: false };
   let held = null;               // { joint } or { group, ox, oy }
+  let blade = null, swipes = []; // the pointer while it's slicing, and where it's been since the last step
 
   const sx = (x) => (x + W / 2) * S;
   const sy = (y) => (TALL - y) * S;
@@ -161,6 +165,79 @@
     };
   }
 
+  // ------------------------------------------------------------- the blade
+  // Its own canvas over everything, only drawn on while there's a swipe or juice in the air
+  const edge = (() => {
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.className = 'hero-blade'; c.setAttribute('aria-hidden', 'true');
+    hero.append(c);
+    const LIFE = 190;            // how long a bit of the trail lasts, ms
+    let trail = [], drops = [], frame = 0, before = 0, d = 1, w = 0, h = 0, wide = 17;
+    const rgb = (a, o = 1) => `rgba(${a.map(Math.round).join(',')},${o})`;
+    const go = () => { if (!frame) { before = 0; frame = requestAnimationFrame(run); } };
+    // A smooth line through the last few points, the same distance apart
+    function path(now) {
+      trail = trail.filter((p) => now - p.t < LIFE);
+      const pts = [];
+      for (let i = 0; i < trail.length - 1; i++) {
+        const a = trail[Math.max(0, i - 1)], b = trail[i], e = trail[i + 1], f = trail[Math.min(trail.length - 1, i + 2)], n = Math.max(1, Math.ceil(Math.hypot(e.x - b.x, e.y - b.y) / 6));
+        for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t, q = (m) => 0.5 * (2 * b[m] + (e[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * e[m] - f[m]) * t2 + (3 * b[m] - a[m] - 3 * e[m] + f[m]) * t3); pts.push([q('x'), q('y')]); }
+      }
+      if (trail.length) { const l = trail[trail.length - 1]; pts.push([l.x, l.y]); }
+      return pts;
+    }
+    // Thin at the tail, widest near the hand, and a point at the front
+    function sword(pts, width) {
+      const n = pts.length - 1, one = [], two = [];
+      pts.forEach(([x, y], i) => {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = i / n;
+        const k = width / 2 * (u < 0.8 ? (u / 0.8) ** 1.15 : Math.sqrt(Math.max(0, 1 - ((u - 0.8) / 0.2) ** 2))), nx = -(b[1] - a[1]) / l * k, ny = (b[0] - a[0]) / l * k;
+        one.push([x + nx, y + ny]); two.push([x - nx, y - ny]);
+      });
+      g.beginPath(); one.concat(two.reverse()).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+    }
+    function run(now) {
+      frame = 0;
+      const dt = Math.min(0.04, before ? (now - before) / 1000 : 0.016), t = theme(); before = now;
+      g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+      drops = drops.filter((p) => (p.life -= dt) > 0);
+      drops.forEach((p) => {
+        p.vy += 1500 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        const k = Math.min(1, p.life / p.of * 1.8), v = Math.min(1.5, 1 + Math.hypot(p.vx, p.vy) / 1600);
+        g.save(); g.translate(p.x, p.y); g.rotate(Math.atan2(p.vy, p.vx)); g.fillStyle = rgb(p.c); g.beginPath(); g.ellipse(0, 0, p.r * k * v, p.r * k / Math.sqrt(v), 0, 0, Math.PI * 2); g.fill(); g.restore();
+      });
+      const pts = path(now);
+      let long = 0; for (let i = 1; i < pts.length; i++) long += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (long > 10) {
+        const size = wide * Math.min(1, 0.35 + long / 160), [tx, ty] = pts[0], [hx, hy] = pts[pts.length - 1];
+        g.save(); g.shadowColor = rgb(t.top, 0.75); g.shadowBlur = 16 * d; g.fillStyle = rgb(t.deep); sword(pts, size); g.fill(); g.restore();
+        const steel = g.createLinearGradient(tx, ty, hx, hy); steel.addColorStop(0, rgb(t.foam, 0.4)); steel.addColorStop(0.45, rgb(t.foam)); steel.addColorStop(0.8, '#fff');
+        g.fillStyle = steel; sword(pts, size - Math.min(4.5, size * 0.4)); g.fill();
+      }
+      // Held still: a glint, so there's something to aim with while the cursor's hidden
+      if (blade && blade.on) {
+        const a = 1 - Math.min(1, long / 40), z = wide * 0.85 * a, x = blade.x, y = blade.y;
+        if (z > 1) { g.beginPath(); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, m = i % 2 ? z * 0.3 : z; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(q) * m, y + Math.sin(q) * m); } g.closePath(); g.fillStyle = '#fff'; g.strokeStyle = rgb(t.deep); g.lineWidth = 1.6; g.lineJoin = 'round'; g.shadowColor = rgb(t.top, 0.7); g.shadowBlur = 10 * d; g.stroke(); g.shadowBlur = 0; g.fill(); }
+      }
+      if (trail.length || drops.length || (blade && blade.on)) frame = requestAnimationFrame(run);
+      else g.clearRect(0, 0, w, h);
+    }
+    return {
+      size(W_, H_) { d = Math.min(devicePixelRatio || 1, 2); w = W_; h = H_; c.width = Math.round(w * d); c.height = Math.round(h * d); trail = []; drops = []; },
+      start(touch) { wide = touch ? 20 : 17; trail = []; go(); },
+      add(x, y, t) { trail.push({ x, y, t }); go(); },
+      // Which way it's going: from a little way back, so a shaky hand doesn't matter
+      way() { const l = trail[trail.length - 1]; for (let i = trail.length - 2; i >= 0; i--) { const x = l.x - trail[i].x, y = l.y - trail[i].y, n = Math.hypot(x, y); if (n > 14 || (!i && n > 3)) return [x / n, y / n]; } return null; },
+      juice(x, y, dx, dy, colour, n) {
+        if (calm.matches) return;
+        for (let i = 0; i < n; i++) {
+          const side = i % 2 ? 1 : -1, out = 40 + Math.random() ** 1.5 * 420, on = -60 + Math.random() * 520, life = 0.4 + Math.random() * 0.45, back = (Math.random() - 0.5) * 0.9;
+          drops.push({ x: sx(x + dx * back), y: sy(y + dy * back), vx: dx * on - dy * side * out, vy: -(dy * on + dx * side * out) - 90, r: (1.8 + Math.random() ** 2 * 8) * (W > 11 ? 1.15 : 1), c: colour.map((v) => v + (255 - v) * (i % 3 ? 0 : 0.35)), life, of: life });
+        }
+        go();
+      },
+    };
+  })();
+
   // ------------------------------------------------------------- the world
   const box = (body, x0, y0, x1, y1, letter) => {
     // Box2D swaps shapes thinner than 0.05 for a 2×2 box at the origin: keep strokes above that
@@ -194,7 +271,7 @@
       const px = x.getImageData(0, 0, c.width, c.height).data, open = new Map();
       const put = (k, y1) => { const [x0, x1] = k.split(',').map(Number), y0 = open.get(k); open.delete(k);
         const L = (b.left - cr.left) / S - W / 2, T = TALL - (b.top - cr.top) / S, u = cell / S;
-        box(body, L + x0 * u, T - y1 * u, L + x1 * u, T - y0 * u, true); };
+        walls.push({ f: box(body, L + x0 * u, T - y1 * u, L + x1 * u, T - y0 * u, true), x0: L + x0 * u, x1: L + x1 * u, y0: T - y1 * u, open: 0 }); };
       for (let y = 0; y <= c.height; y++) {
         const runs = new Set();
         for (let i = 0, from = -1; y < c.height && i <= c.width; i++) {
@@ -223,7 +300,7 @@
     while (world.joints.length) world.DestroyJoint(world.joints[0]);
     while (world.particleSystems.length) world.DestroyParticleSystem(world.particleSystems[0]);
     while (world.bodies.length) world.DestroyBody(world.bodies[0]);
-    held = null; jellies = [];
+    held = null; jellies = []; walls = []; chutes = []; swipes = []; lid = null;
   }
 
   function build(first) {
@@ -233,7 +310,7 @@
     clearWorld();
     S = h / TALL; W = w / S; R = W > 11 ? 0.084 : 0.07;
     canvas.style.height = `${h}px`;
-    draw.size(w, h);
+    draw.size(w, h); edge.size(w, h);
     if (!world) window.world = world = new b2World(new b2Vec2(0, -G));      // liquidfun.js looks the global up by name
     setGravity();
     ground = world.CreateBody(new b2BodyDef());
@@ -268,41 +345,142 @@
       if (still_) add(); else after(150 + i * 22, add);         // they surface once the pool has filled
     });
     // Once the pour is through, close the top so the water stays in when gravity flips
-    after(still_ ? 0 : 300, () => box(ground, -W, TALL + 0.1, W, TALL + 1));
+    after(still_ ? 0 : 300, () => { lid = box(ground, -W, TALL + 0.1, W, TALL + 1); });
     if (!still_) { after(200, jelly); after(235, jelly); }
     wake();
   }
 
   // ------------------------------------------------------------- jellies
+  // One jelly, or a piece of one: { g: its particles, make: fills its whole shape, ids: which of those
+  // particles this piece has, in order, drop: the way down it's using, cutAt: the step it was last cut }
+  const solid = (kind, q) => {
+    // liquidfun.js can only fill circles and shapes with exactly four corners
+    if (kind === 0) { const c = new b2CircleShape(); c.position.Set(0, 0); c.radius = 0.66 * q; return c; }
+    const s = new b2PolygonShape();
+    [null,
+      [[-0.55, -0.55], [0.55, -0.55], [0.55, 0.55], [-0.55, 0.55]],       // block
+      [[-0.24, -1.2], [0.24, -1.2], [0.24, 1.2], [-0.24, 1.2]],           // stick
+      [[-0.8, -0.55], [0.8, -0.55], [0.16, 0.75], [-0.16, 0.75]],         // onigiri
+      [[-0.8, -0.4], [0.8, -0.4], [0.5, 0.45], [-0.5, 0.45]],             // pudding
+    ][kind].forEach(([x, y]) => s.vertices.push(new b2Vec2(x * q, y * q)));
+    return s;
+  };
+  function mold(shape, c, x, y, angle, vy, spin, firm = 1) {
+    const g = new b2ParticleGroupDef(); g.strength = firm;
+    g.flags = b2_elasticParticle; g.groupFlags = b2_solidParticleGroup; g.shape = shape;
+    g.position.Set(x, y); g.angle = angle; g.linearVelocity.Set(0, vy); g.angularVelocity = spin;
+    g.color.Set(c[0], c[1], c[2], JELLY);
+    return system.CreateParticleGroup(g);
+  }
+
   function jelly() {
     if (!system) return;
-    if (jellies.length >= 14) jellies.shift().DestroyParticles(false);
-    // liquidfun.js can only fill circles and shapes with exactly four corners
-    const q = W > 11 ? 1 : 0.8, kind = Math.floor(Math.random() * 5);
-    let s;
-    if (kind === 0) { s = new b2CircleShape(); s.position.Set(0, 0); s.radius = 0.66 * q; }
-    else {
-      s = new b2PolygonShape();
-      [null,
-        [[-0.55, -0.55], [0.55, -0.55], [0.55, 0.55], [-0.55, 0.55]],       // block
-        [[-0.24, -1.2], [0.24, -1.2], [0.24, 1.2], [-0.24, 1.2]],           // stick
-        [[-0.8, -0.55], [0.8, -0.55], [0.16, 0.75], [-0.16, 0.75]],         // onigiri
-        [[-0.8, -0.4], [0.8, -0.4], [0.5, 0.45], [-0.5, 0.45]],             // pudding
-      ][kind].forEach(([x, y]) => s.vertices.push(new b2Vec2(x * q, y * q)));
-    }
-    const g = new b2ParticleGroupDef(), c = JELLIES[Math.floor(Math.random() * JELLIES.length)];
-    g.flags = b2_elasticParticle; g.groupFlags = b2_solidParticleGroup; g.shape = s;
-    g.position.Set(W > 11 ? W * (0.27 + Math.random() * 0.14) : (Math.random() - 0.5) * W * 0.6, TALL - 1.2); g.angle = Math.random() * 3; g.angularVelocity = 2;
-    g.color.Set(c[0], c[1], c[2], JELLY);
-    jellies.push(system.CreateParticleGroup(g));
+    let all = jellies.reduce((n, j) => n + j.ids.length, 0);
+    while (jellies.length && all > 1100) { const j = jellies.shift(); all -= j.ids.length; j.g.DestroyParticles(false); }
+    const q = W > 11 ? 1 : 0.8, shape = solid(Math.floor(Math.random() * 5), q), c = JELLIES[Math.floor(Math.random() * JELLIES.length)];
+    const x = W > 11 ? W * (0.27 + Math.random() * 0.14) : (Math.random() - 0.5) * W * 0.6, falls = !dial || Number(dial.value) > 0.08;
+    // It comes in over the top edge, and the letters under it let it through (like the links), or on a
+    // phone it would land inside the title and hang there
+    const y = falls ? TALL + 1.1 : W > 11 ? TALL - 1.2 : TALL * 0.42;
+    const g = mold(shape, c, x, y, Math.random() * 3, falls ? -4 : 0, 2);
+    jellies.push({ g, shape, color: c, ids: Array.from({ length: g.GetParticleCount() }, (_, i) => i), drop: falls ? chute(x) : null, cutAt: -99 });
     const clear = hero.querySelector('[data-clear]'); if (clear) clear.hidden = false;
     wake();
   }
 
+  // The way down: the lid, and the letters in its path, stop being solid until it's through
+  function chute(x) {
+    const w = 1.05 * (W > 11 ? 1.25 : 1), mine = walls.filter((k) => k.x1 > x - w && k.x0 < x + w);
+    mine.forEach((k) => { if (!k.open++) k.f.SetSensor(true); });
+    const c = { mine, under: mine.reduce((y, k) => Math.min(y, k.y0), TALL) - 0.12, from: steps, lid: true };
+    if (lid) lid.SetSensor(true);
+    chutes.push(c);
+    return c;
+  }
+  function chuteCheck() {
+    const pos = system.GetPositionBuffer(), top = new Map();
+    jellies.forEach((j) => { if (!j.drop) return; const a = j.g.GetBufferIndex(); let y = top.has(j.drop) ? top.get(j.drop) : -99; for (let i = a; i < a + j.ids.length; i++) y = Math.max(y, pos[i * 2 + 1]); top.set(j.drop, y); });
+    chutes = chutes.filter((c) => {
+      const y = top.has(c) ? top.get(c) : -99, old = steps - c.from > 480;
+      if (c.lid && (y < TALL || old)) c.lid = false;
+      if (y > c.under && !old) return true;
+      c.lid = false;
+      c.mine.forEach((k) => { if (!--k.open) k.f.SetSensor(false); });
+      jellies.forEach((j) => { if (j.drop === c) j.drop = null; });
+      return false;
+    });
+    if (lid && !chutes.some((c) => c.lid)) lid.SetSensor(false);
+  }
+
+  // Cut a jelly along the line through (px, py) going (dx, dy). The physics can't split a soft body, so
+  // each side is made again: the whole shape is filled somewhere out of sight (its springs remember the
+  // uncut shape), the particles this side doesn't have are taken out, and the rest go where they just were.
+  // Has to happen right before a step, which is when the taken-out ones really go.
+  function cut(j, px, py, dx, dy) {
+    const a = j.g.GetBufferIndex(), n = j.ids.length, nx = -dy, ny = dx;
+    let pos = system.GetPositionBuffer(), vel = system.GetVelocityBuffer(), col = system.GetColorBuffer();
+    const was = j.ids.map((id, i) => ({ id, x: pos[(a + i) * 2], y: pos[(a + i) * 2 + 1], vx: vel[(a + i) * 2], vy: vel[(a + i) * 2 + 1], c: [col[(a + i) * 4], col[(a + i) * 4 + 1], col[(a + i) * 4 + 2]] }));
+    was.forEach((p) => { p.d = (p.x - px) * nx + (p.y - py) * ny; });
+    const touched = Math.min(was.filter((p) => p.d > 0).length, was.filter((p) => p.d <= 0).length);
+    // Off to one side, the cut moves over a little, so it's two good pieces and never a sliver
+    const order = was.map((p) => p.d).sort((l, m) => l - m), shift = Math.max(order[Math.floor(n * 0.36)], Math.min(order[Math.floor(n * 0.64)], 0));
+    was.forEach((p) => { p.d -= shift; });
+    const sides = [was.filter((p) => p.d > 0), was.filter((p) => p.d <= 0)], bit = n < 13;
+    if (!bit && touched < 3) return false;      // only a graze
+    const mx = was.reduce((v, p) => v + p.x, 0) / n, my = was.reduce((v, p) => v + p.y, 0) / n;
+    if (held && held.group === j.g) held = null;
+    j.g.DestroyParticles(false);
+    jellies.splice(jellies.indexOf(j), 1);
+    edge.juice(mx, my, dx, dy, j.color, bit ? 14 : 24);
+    if (bit) return true;                            // too small to halve: it just bursts
+    const dot = new b2CircleShape(); dot.radius = 0.02; dot.position.Set(0, 0);
+    const xf = new b2Transform(); xf.SetIdentity();
+    sides.forEach((side, k) => {
+      const g = mold(j.shape, j.color, 0, 60, 0, 0, 0, 2.4), at0 = g.GetBufferIndex(), all = g.GetParticleCount(), mine = new Map(side.map((p) => [p.id, p]));
+      pos = system.GetPositionBuffer();
+      const gone = [];
+      for (let i = 0; i < all; i++) if (!mine.has(i)) gone.push([pos[(at0 + i) * 2], pos[(at0 + i) * 2 + 1]]);
+      gone.forEach(([x, y]) => { xf.p.Set(x, y); system.DestroyParticlesInShape(dot, xf); });
+      pos = system.GetPositionBuffer(); vel = system.GetVelocityBuffer(); col = system.GetColorBuffer();
+      const s = k ? -1 : 1, cx = side.reduce((v, p) => v + p.x, 0) / side.length, cy = side.reduce((v, p) => v + p.y, 0) / side.length;
+      side.forEach((p) => {
+        const i = at0 + p.id, spin = s * 1.9, on = k ? -1.1 : 1.9;      // one half goes with the blade, the other against it
+        pos[i * 2] = p.x + nx * s * R * 0.7; pos[i * 2 + 1] = p.y + ny * s * R * 0.7;
+        vel[i * 2] = p.vx + nx * s * 2.4 + dx * on - (p.y - cy) * spin; vel[i * 2 + 1] = p.vy + ny * s * 2.4 + dy * on + 1.9 + (p.x - cx) * spin;
+        const f = Math.abs(p.d) < R * 1.9 ? 0.52 : 0;                 // the inside is paler
+        for (let q = 0; q < 3; q++) col[i * 4 + q] = Math.round((p.c[q] + (255 - p.c[q]) * f) * (k ? 0.94 : 1));      // and a shade apart, so they read as two when they touch
+        col[i * 4 + 3] = JELLY;
+      });
+      jellies.push({ g, shape: j.shape, color: j.color, ids: side.map((p) => p.id), drop: j.drop, cutAt: steps });
+    });
+    while (jellies.length > 44) { const i = jellies.reduce((m, x, k) => (x.ids.length < jellies[m].ids.length ? k : m), 0); jellies[i].g.DestroyParticles(false); jellies.splice(i, 1); }
+    return true;
+  }
+
+  // Everything the blade went through, just now or a moment ago: a jelly falling into a fresh swipe counts
+  function slice() {
+    swipes = swipes.filter((w) => steps - w.at < 6);
+    const pos = system.GetPositionBuffer().slice(), hits = [];
+    jellies.forEach((j) => {
+      if (steps - j.cutAt < 15) return;              // the same swipe doesn't cut the halves again on its way out
+      const a = j.g.GetBufferIndex(), near = (R * 1.7) ** 2;
+      for (const w of swipes) {
+        const lx = w.x1 - w.x0, ly = w.y1 - w.y0, len = lx * lx + ly * ly || 1e-6;
+        let best = near, hx = 0, hy = 0;
+        for (let i = a; i < a + j.ids.length; i++) {
+          const t = Math.max(0, Math.min(1, ((pos[i * 2] - w.x0) * lx + (pos[i * 2 + 1] - w.y0) * ly) / len)), qx = w.x0 + lx * t, qy = w.y0 + ly * t, d = (pos[i * 2] - qx) ** 2 + (pos[i * 2 + 1] - qy) ** 2;
+          if (d < best) { best = d; hx = qx; hy = qy; }
+        }
+        if (best < near) { hits.push([j, hx, hy, w]); break; }
+      }
+    });
+    hits.forEach(([j, x, y, w]) => cut(j, x, y, w.dx, w.dy));
+  }
+
   function grab(p) {
     const pos = system.GetPositionBuffer(); let best = null, near = 0.07;
-    jellies.forEach((g) => {
-      const n = g.GetParticleCount(), at0 = g.GetBufferIndex(); let cx = 0, cy = 0, hit = false;
+    jellies.forEach(({ g, ids }) => {
+      const n = ids.length, at0 = g.GetBufferIndex(); let cx = 0, cy = 0, hit = false;
       for (let i = at0; i < at0 + n; i++) { const dx = pos[i * 2] - p.x, dy = pos[i * 2 + 1] - p.y, d = dx * dx + dy * dy; cx += pos[i * 2]; cy += pos[i * 2 + 1]; if (d < near) { near = d; hit = true; } }
       if (hit) best = { group: g, ox: p.x - cx / n, oy: p.y - cy / n };
     });
@@ -364,6 +542,8 @@
     while (acc >= STEP) {
       acc -= STEP; steps++; moved = true;
       if (todo.length) { const now = todo.filter((x) => x.n <= steps); todo = todo.filter((x) => x.n > steps); now.forEach((x) => x.run()); }
+      if (chutes.length && steps % 4 === 0) chuteCheck();
+      if (swipes.length) slice();
       if (held && held.group) pull();
       else if (mouse.on && Math.abs(mouse.vx) + Math.abs(mouse.vy) > 0.4) stir();
       mouse.vx *= 0.86; mouse.vy *= 0.86;
@@ -397,8 +577,39 @@
     mouse.x = p.x; mouse.y = p.y; mouse.t = t; mouse.on = true;
     if (held && held.joint) held.joint.SetTarget(new b2Vec2(p.x, p.y));
     if (held || p.y < TALL * 0.5) wake();
+    if (blade) swing(e);
   }
-  function release() {
+  // Slicing. The blade cuts while it's moving at a decent speed; slower than that it only stirs the water
+  function trace(e) {
+    const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = performance.now();
+    edge.add(x, y, t);
+    const dx = x - blade.x, dy = y - blade.y, far = Math.hypot(dx, dy), way = edge.way();
+    if (far > 1 && way && far / Math.max(4, e.timeStamp - blade.t) > 0.22) swipes.push({ x0: blade.x / S - W / 2, y0: TALL - blade.y / S, x1: x / S - W / 2, y1: TALL - y / S, dx: way[0], dy: -way[1], at: steps });
+    blade.x = x; blade.y = y; blade.t = e.timeStamp;
+  }
+  function unsheathe() {
+    blade.on = true; clearTimeout(blade.wait);
+    hero.classList.add('is-slicing');
+    edge.start(blade.touch); edge.add(blade.x, blade.y, performance.now());
+    try { hero.setPointerCapture(blade.id); } catch { /* already up */ }
+    wake();
+  }
+  function swing(e) {
+    if (e.pointerId !== blade.id) return;
+    if (!blade.on) {                                  // a finger: sideways is a slice, up or down scrolls the page
+      const dx = Math.abs(e.clientX - blade.px), dy = Math.abs(e.clientY - blade.py);
+      if (Math.max(dx, dy) < 8) return;
+      if (dy > dx) { sheathe(); return; }
+      unsheathe();
+    }
+    const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    (all.length ? all : [e]).forEach(trace);
+    wake();
+  }
+  function sheathe() { if (!blade) return; clearTimeout(blade.wait); blade = null; hero.classList.remove('is-slicing'); }
+
+  function release(e) {
+    if (blade && (!e || e.pointerId === blade.id)) sheathe();
     if (held && held.joint) { world.DestroyJoint(held.joint); held.el.classList.remove('is-held'); }
     held = null; wake();
   }
@@ -412,10 +623,16 @@
       if (e.button || e.target.closest('a, button, input')) return;
       move(e); mouse.vx = mouse.vy = 0;
       held = grab(mouse); wake();
-      if (held) e.preventDefault();
+      if (held) { e.preventDefault(); return; }
+      if (!e.isPrimary) return;
+      const r = canvas.getBoundingClientRect(), touch = e.pointerType === 'touch';
+      blade = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top, px: e.clientX, py: e.clientY, t: e.timeStamp, touch, on: false, wait: 0 };
+      if (touch) blade.wait = setTimeout(() => { if (blade && !blade.on) unsheathe(); }, 150);      // held still: now any direction slices
+      else { e.preventDefault(); unsheathe(); }
     });
-    // While a finger holds a jelly or a float, it moves that, not the page
-    hero.addEventListener('touchmove', (e) => { if (held && e.cancelable) e.preventDefault(); }, { passive: false });
+    hero.addEventListener('contextmenu', (e) => { if (blade && blade.touch) e.preventDefault(); });
+    // While a finger holds a jelly or a float, or is slicing, it does that and the page stays put
+    hero.addEventListener('touchmove', (e) => { if ((held || (blade && blade.on)) && e.cancelable) e.preventDefault(); }, { passive: false });
 
     hero.querySelectorAll('.float').forEach((el) => {
       let from = null, dragged = false;
@@ -439,7 +656,7 @@
 
     const add = hero.querySelector('[data-jelly]'), clear = hero.querySelector('[data-clear]');
     if (add) add.addEventListener('click', jelly);
-    if (clear) clear.addEventListener('click', () => { jellies.forEach((g) => g.DestroyParticles(false)); jellies = []; held = null; clear.hidden = true; wake(); });
+    if (clear) clear.addEventListener('click', () => { jellies.forEach((j) => j.g.DestroyParticles(false)); jellies = []; held = null; clear.hidden = true; wake(); });
 
     new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; if (onScreen) wake(); }).observe(hero);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });

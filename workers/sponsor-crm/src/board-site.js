@@ -60,7 +60,8 @@ export async function siteProfile(db, id) {
 }
 export const newId = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((x) => x.toString(16).padStart(2, '0')).join('');
 export const nameTaken = (db, name, id) => db.prepare('SELECT 1 AS x FROM board_profiles WHERE lower(site_name) = lower(?) AND user_id <> ?').bind(name, id).first();
-export const forget = () => cache.clear();
+// Someone left, was hidden, or changed what the boards show of them: make them all again on the next visit
+export async function forget(db) { cache.clear(); await db.prepare('DELETE FROM board_cache').run(); }
 // Numbers neither the leaderboards nor the profile shows any more
 export async function tidy(db, id) {
   const p = await siteProfile(db, id), keep = [...new Set([...p.games, ...p.show])];
@@ -96,7 +97,7 @@ export async function putSite(request, env) {
     }
   }
   await tidy(env.DB, u.id);
-  cache.clear();
+  await forget(env.DB);
   return { ok: true, ...(await siteProfile(env.DB, u.id)) };
 }
 
@@ -121,14 +122,18 @@ export async function putStats(request, env) {
       .bind(g, u.id, num(s.mastered, M.mastered || 0), num(s.streak, M.streak), date(s.day), num(s.reps, M.reps), date(s.week), num(s.minutes, M.minutes), num(s.best, M.best), num(s.total, M.total), s.xp == null ? -1 : num(s.xp, M.xp), at);      // -1: a page from before levels, keep what's there
   });
   if (stmts.length) await env.DB.batch(stmts);
-  list.forEach((g) => { for (const k of cache.keys()) if (k.startsWith(`${g}:`)) cache.delete(k); });
   return { ok: true, saved: list, games, show };
 }
 
 // --- a board --------------------------------------------------------------------------------------
 const TOP = 100;
-const FRESH_MS = 60000;
-const cache = new Map();             // per running copy of the Worker: many people look at the same board
+// Everyone sees the same board, so each one is kept ready-made in the database (board_cache) and a visit
+// reads that one row. Making one reads everybody on it, and the free plan stops at 5 million rows a day, so
+// the more it reads the longer it's kept: a minute while it’s small, about 13 at 1,000 people, 6 hours at most.
+// Your own row is always looked up fresh.
+const KEEP = { least: 60000, most: 6 * 3600000, row: 200 };
+const HERE_MS = 15000;
+const cache = new Map();             // per running copy of the Worker, for a few seconds: many people look at the same board
 
 function query(game, by, among = '') {
   const col = BOARDS[game][by];
@@ -144,19 +149,48 @@ function query(game, by, among = '') {
   return { sql: `SELECT s.user_id, p.site_name AS name, CASE WHEN p.profile_on = 1 THEN p.site_id END AS pid, CASE WHEN p.profile_on = 1 AND p.pics_held = 0 THEN p.avatar END AS pic, s.${col} AS v, s.updated_at AS at FROM board_stats s JOIN board_profiles p ON p.user_id = s.user_id WHERE s.game = ? AND s.${col} > 0${extra} AND ${on}`, args };
 }
 
-function ranked(results) {
-  const rows = results.map((r) => ({ id: r.user_id, pid: r.pid, pic: r.pic, name: r.name, v: r.v }));
-  rows.forEach((r, i) => { r.rank = i && rows[i - 1].v === r.v ? rows[i - 1].rank : i + 1; });
-  return rows;
-}
+const rank = (rows) => { rows.forEach((r, i) => { r.rank = i && rows[i - 1].v === r.v ? rows[i - 1].rank : i + 1; }); return rows; };
+const ranked = (results) => rank(results.map((r) => ({ id: r.user_id, pid: r.pid, pic: r.pic, name: r.name, v: r.v })));
+const who = (game) => `${DAILY.has(game) ? 'r' : 's'}.user_id`;        // on the table with the numbers, so its index does the work
+const read = (meta, n) => (meta && meta.rows_read) || n * 2;
 
 // The same board, only you and the people you follow
 async function topFollowing(request, env, game, by) {
   const u = await needUser(request, env);
-  const { sql, args } = query(game, by, ' AND (p.user_id = ? OR p.user_id IN (SELECT followed FROM board_follows WHERE follower = ? AND blocked = 0))');
+  const { sql, args } = query(game, by, ` AND ${who(game)} IN (SELECT ? UNION SELECT followed FROM board_follows WHERE follower = ? AND blocked = 0)`);
   const { results } = await env.DB.prepare(`SELECT * FROM (${sql}) ORDER BY v DESC, at LIMIT ${TOP}`).bind(...args, u.id, u.id).all();
   const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM board_follows WHERE follower = ? AND blocked = 0').bind(u.id).first();
   return { players: results.length, following: n.n, rows: ranked(results).map((r) => ({ rank: r.rank, name: r.name, v: r.v, ...(r.pid ? { id: r.pid } : {}), ...(r.pic ? { pic: r.pic } : {}), ...(r.id === u.id ? { me: true } : {}) })), me: null };
+}
+
+async function make(env, game, by) {
+  const { sql, args } = query(game, by);
+  const { results, meta } = await env.DB.prepare(`SELECT *, COUNT(*) OVER () AS n FROM (${sql}) ORDER BY v DESC, at LIMIT ${TOP}`).bind(...args).all();
+  const players = results.length ? results[0].n : 0;
+  let cost = read(meta, players), all = '';
+  if (players > TOP) {                // everybody's number, so anyone further down can be told their place
+    const r = await env.DB.prepare(`SELECT group_concat(v) AS vs FROM (${sql})`).bind(...args).all();
+    all = r.results[0].vs; cost += read(r.meta, players);
+  }
+  return { every: Math.min(KEEP.most, Math.max(KEEP.least, cost * KEEP.row)), players, rows: ranked(results), all };
+}
+async function board(env, game, by) {
+  const key = `${game}:${by}${by === 'week' ? `:${monday()}` : by === 'month' ? `:${iso().slice(0, 7)}` : ''}`, now = Date.now();
+  const here = cache.get(key);
+  if (here && here.read > now - HERE_MS) return here.hit;
+  const keep = (hit) => { cache.set(key, { read: now, hit }); return hit; };
+  const kept = await env.DB.prepare('SELECT at, data FROM board_cache WHERE key = ?').bind(key).first();
+  if (kept) {
+    const hit = JSON.parse(kept.data);
+    if (kept.at + hit.every > now) return keep(hit);
+    // Time for a new one. Whoever gets here first makes it; anyone else meanwhile sees the old one
+    const mine = await env.DB.prepare('UPDATE board_cache SET at = ? WHERE key = ? AND at = ?').bind(now, key, kept.at).run();
+    if (!mine.meta.changes) return keep(hit);
+  }
+  const hit = await make(env, game, by);
+  await env.DB.prepare('INSERT INTO board_cache (key, at, data) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET at = excluded.at, data = excluded.data').bind(key, now, JSON.stringify(hit)).run();
+  if (by === 'week') await env.DB.prepare('DELETE FROM board_cache WHERE at < ?').bind(now - 40 * DAY).run();       // past weeks and months
+  return keep(hit);
 }
 
 export async function top(request, env) {
@@ -164,26 +198,22 @@ export async function top(request, env) {
   const game = q.get('game') || '', by = q.get('by') || '';
   if (!has(BOARDS, game) || !has(BOARDS[game], by)) throw new HttpError(400, 'Unknown leaderboard');
   if (q.get('who') === 'following') return topFollowing(request, env, game, by);
-  const { sql, args } = query(game, by);
-  const key = `${game}:${by}`;
-  let hit = cache.get(key);
-  if (!hit || hit.at < Date.now() - FRESH_MS) {
-    const [{ results }, count] = [await env.DB.prepare(`SELECT * FROM (${sql}) ORDER BY v DESC, at LIMIT ${TOP}`).bind(...args).all(), await env.DB.prepare(`SELECT COUNT(*) AS n FROM (${sql})`).bind(...args).first()];
-    hit = { at: Date.now(), players: count ? count.n : 0, rows: ranked(results) };
-    cache.set(key, hit);
-  }
-  const u = request.headers.get('Authorization') ? await sessionUser(request, env) : null;
-  let me = null;
+  const hit = await board(env, game, by), u = request.headers.get('Authorization') ? await sessionUser(request, env) : null;
+  let rows = hit.rows, me = null;
   if (u) {
-    me = hit.rows.find((r) => r.id === u.id) || null;
-    if (!me && hit.players > TOP) {
-      const mine = await env.DB.prepare(`SELECT * FROM (${sql}) WHERE user_id = ?`).bind(...args, u.id).first();
-      if (mine) { const above = await env.DB.prepare(`SELECT COUNT(*) AS n FROM (${sql}) WHERE v > ?`).bind(...args, mine.v).first(); me = { name: mine.name, v: mine.v, rank: above.n + 1 }; }
-    }
+    const { sql, args } = query(game, by, ` AND ${who(game)} = ?`);
+    const mine = await env.DB.prepare(sql).bind(...args, u.id).first();
+    rows = rows.filter((r) => r.id !== u.id).map((r) => ({ ...r }));
+    if (mine) {
+      const below = rows.findIndex((r) => r.v < mine.v), i = below < 0 ? rows.length : below;
+      if (i < TOP) { rows.splice(i, 0, ...ranked([mine])); rows.length = Math.min(rows.length, TOP); rank(rows); me = rows[i]; }
+      else me = { name: mine.name, v: mine.v, rank: hit.all.split(',').filter((v) => Number(v) > mine.v).length + 1 };
+    } else rank(rows);
   }
   return {
-    players: hit.players,
-    rows: hit.rows.map((r) => ({ rank: r.rank, name: r.name, v: r.v, ...(r.pid ? { id: r.pid } : {}), ...(r.pic ? { pic: r.pic } : {}), ...(u && r.id === u.id ? { me: true } : {}) })),
+    players: Math.max(hit.players, rows.length),
+    every: Math.round(hit.every / 60000),
+    rows: rows.map((r) => ({ rank: r.rank, name: r.name, v: r.v, ...(r.pid ? { id: r.pid } : {}), ...(r.pic ? { pic: r.pic } : {}), ...(u && r.id === u.id ? { me: true } : {}) })),
     me: me ? { rank: me.rank, name: me.name, v: me.v } : null,
   };
 }
@@ -207,5 +237,5 @@ export async function numbersFor(db, id, shared) {
 // The Sponsor desk: hide or show someone (PATCH /api/plus/:id { boardHidden })
 export async function setHidden(db, id, hidden) {
   await db.prepare('UPDATE board_profiles SET site_hidden = ? WHERE user_id = ?').bind(hidden ? 1 : 0, id).run();
-  cache.clear();
+  await forget(db);
 }
