@@ -11,7 +11,7 @@
 //   [data-jelly] [data-clear] [data-gravity]   the controls
 //
 // Hold down anywhere that isn't a jelly and swipe to slice them (hands, slice); press on a jelly to
-// drag it. On a phone an up or down swipe still scrolls: slice sideways, or hold still for a moment first.
+// drag it. On a phone only a steep swipe up that isn't aimed at a jelly scrolls the page (slices).
 (function () {
   const hero = document.querySelector('.hero');
   const canvas = hero && hero.querySelector('.hero-water');
@@ -412,6 +412,13 @@
     if (lid && !chutes.some((c) => c.lid)) lid.SetSensor(false);
   }
 
+  // While the lid lets a jelly in, a splash can't get out
+  function splashGuard() {
+    if (!lid || !chutes.some((c) => c.lid)) return;
+    const pos = system.GetPositionBuffer(), vel = system.GetVelocityBuffer(), col = system.GetColorBuffer();
+    for (let i = 0; i < pos.length / 2; i++) if (pos[i * 2 + 1] > TALL && col[i * 4 + 3] !== JELLY) { pos[i * 2 + 1] = TALL; vel[i * 2 + 1] = Math.min(vel[i * 2 + 1], 0); }
+  }
+
   // Cut a jelly along the line through (px, py) going (dx, dy). The physics can't split a soft body, so
   // each side is made again: the whole shape is filled somewhere out of sight (its springs remember the
   // uncut shape), the particles this side doesn't have are taken out, and the rest go where they just were.
@@ -431,6 +438,7 @@
     if (held && held.group === j.g) held = null;
     j.g.DestroyParticles(false);
     jellies.splice(jellies.indexOf(j), 1);
+    play(1600);
     edge.juice(mx, my, dx, dy, j.color, bit ? 14 : 24);
     if (bit) return true;                            // too small to halve: it just bursts
     const dot = new b2CircleShape(); dot.radius = 0.02; dot.position.Set(0, 0);
@@ -474,7 +482,7 @@
         if (best < near) { hits.push([j, hx, hy, w]); break; }
       }
     });
-    hits.forEach(([j, x, y, w]) => cut(j, x, y, w.dx, w.dy));
+    hits.forEach(([j, x, y, w]) => { if (jellies.includes(j)) cut(j, x, y, w.dx, w.dy); });      // the cut before may have crowded it out
   }
 
   function grab(p) {
@@ -542,7 +550,7 @@
     while (acc >= STEP) {
       acc -= STEP; steps++; moved = true;
       if (todo.length) { const now = todo.filter((x) => x.n <= steps); todo = todo.filter((x) => x.n > steps); now.forEach((x) => x.run()); }
-      if (chutes.length && steps % 4 === 0) chuteCheck();
+      if (chutes.length) { splashGuard(); if (steps % 4 === 0) chuteCheck(); }
       if (swipes.length) slice();
       if (held && held.group) pull();
       else if (mouse.on && Math.abs(mouse.vx) + Math.abs(mouse.vy) > 0.4) stir();
@@ -577,6 +585,7 @@
     mouse.x = p.x; mouse.y = p.y; mouse.t = t; mouse.on = true;
     if (held && held.joint) held.joint.SetTarget(new b2Vec2(p.x, p.y));
     if (held || p.y < TALL * 0.5) wake();
+    if (held && held.group && !held.sure && e.pointerType === 'touch' && e.type === 'pointermove') flick(e);
     if (blade) swing(e);
   }
   // Slicing. The blade cuts while it's moving at a decent speed; slower than that it only stirs the water
@@ -594,19 +603,60 @@
     try { hero.setPointerCapture(blade.id); } catch { /* already up */ }
     wake();
   }
+  // A finger: slice, or scroll the page? The browser wants to know at the very first movement, so it's
+  // decided there. Up is the only way the page can go from the top, so everything else slices; and so does
+  // up, if there's a jelly in the way or they're in the middle of playing.
+  function slices(dx, dy) {
+    if (playing || Math.abs(dx) > Math.abs(dy) * 0.7) return true;
+    if (scrollY > 8) return false;
+    if (dy > 0) return true;
+    return blade.up = misses < 2 && aimed(dx, dy);        // two misses in a row and up scrolls again, so nobody gets stuck here
+  }
+  let misses = 0;
+  function aimed(dx, dy) {
+    if (!system) return false;
+    const pos = system.GetPositionBuffer(), vel = system.GetVelocityBuffer(), n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n;
+    return jellies.some((j) => {
+      const a = j.g.GetBufferIndex(), m = j.ids.length; let x = 0, y = 0, vx = 0, vy = 0, r = 0;
+      for (let i = a; i < a + m; i++) { x += pos[i * 2] / m; y += pos[i * 2 + 1] / m; vx += vel[i * 2] / m; vy += vel[i * 2 + 1] / m; }
+      for (let i = a; i < a + m; i++) r = Math.max(r, Math.hypot(pos[i * 2] - x, pos[i * 2 + 1] - y));
+      return [0, 0.15].some((t) => {               // where it is, and where it's about to be
+        const lx = sx(x + vx * t) - blade.x, ly = sy(y + vy * t) - blade.y, on = lx * ux + ly * uy;
+        return on > 0 && on < 380 && Math.abs(lx * uy - ly * ux) < r * S + 26 + on * 0.12;
+      });
+    });
+  }
+  // For a moment after dropping or cutting one, the page stays put whichever way they swipe
+  let playing = 0, until = 0;
+  function play(ms) {
+    until = Math.max(until, performance.now() + ms);
+    hero.classList.add('is-playing');
+    clearTimeout(playing);
+    const check = () => { const left = until - performance.now(); if (left > 0) playing = setTimeout(check, left + 5); else { playing = 0; hero.classList.remove('is-playing'); } };
+    playing = setTimeout(check, ms + 5);
+  }
+
   function swing(e) {
-    if (e.pointerId !== blade.id) return;
-    if (!blade.on) {                                  // a finger: sideways is a slice, up or down scrolls the page
-      const dx = Math.abs(e.clientX - blade.px), dy = Math.abs(e.clientY - blade.py);
-      if (Math.max(dx, dy) < 8) return;
-      if (dy > dx) { sheathe(); return; }
-      unsheathe();
-    }
+    if (e.pointerId !== blade.id || !blade.on) return;
     const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     (all.length ? all : [e]).forEach(trace);
     wake();
   }
-  function sheathe() { if (!blade) return; clearTimeout(blade.wait); blade = null; hero.classList.remove('is-slicing'); }
+  // A finger's quick swipe that starts on a jelly cuts it too. Pressing first, then moving, drags it.
+  function flick(e) {
+    const h = held; if (Math.hypot(e.clientX - h.px, e.clientY - h.py) < 24) return;
+    if (e.timeStamp - h.t > 110) { h.sure = true; return; }
+    const r = canvas.getBoundingClientRect();
+    held = null;
+    blade = { id: h.id, x: h.px - r.left, y: h.py - r.top, px: h.px, py: h.py, t: h.t, touch: true, on: false, wait: 0 };
+    unsheathe();
+  }
+  function sheathe() {
+    if (!blade) return;
+    clearTimeout(blade.wait);
+    misses = blade.up && !playing ? misses + 1 : 0;
+    blade = null; hero.classList.remove('is-slicing');
+  }
 
   function release(e) {
     if (blade && (!e || e.pointerId === blade.id)) sheathe();
@@ -620,19 +670,29 @@
     addEventListener('pointerup', release);
     addEventListener('pointercancel', release);
     hero.addEventListener('pointerdown', (e) => {
-      if (e.button || e.target.closest('a, button, input')) return;
+      // A finger can start a swipe on a button or link too (jellies settle around them on a phone); a tap is still a tap
+      const touch = e.pointerType === 'touch', on = e.target.closest('a, button');
+      if (e.button || e.target.closest('input, .float') || (on && !touch)) return;
       move(e); mouse.vx = mouse.vy = 0;
-      held = grab(mouse); wake();
-      if (held) { e.preventDefault(); return; }
+      held = on ? null : grab(mouse); wake();
+      if (held) { Object.assign(held, { id: e.pointerId, px: e.clientX, py: e.clientY, t: e.timeStamp }); e.preventDefault(); return; }
       if (!e.isPrimary) return;
-      const r = canvas.getBoundingClientRect(), touch = e.pointerType === 'touch';
+      const r = canvas.getBoundingClientRect();
       blade = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top, px: e.clientX, py: e.clientY, t: e.timeStamp, touch, on: false, wait: 0 };
+      if (on) return;
       if (touch) blade.wait = setTimeout(() => { if (blade && !blade.on) unsheathe(); }, 150);      // held still: now any direction slices
       else { e.preventDefault(); unsheathe(); }
     });
     hero.addEventListener('contextmenu', (e) => { if (blade && blade.touch) e.preventDefault(); });
     // While a finger holds a jelly or a float, or is slicing, it does that and the page stays put
-    hero.addEventListener('touchmove', (e) => { if ((held || (blade && blade.on)) && e.cancelable) e.preventDefault(); }, { passive: false });
+    hero.addEventListener('touchmove', (e) => {
+      if (blade && blade.touch && !blade.on) {
+        const f = e.touches[0], dx = f.clientX - blade.px, dy = f.clientY - blade.py;
+        if (e.touches.length > 1 || !e.cancelable) sheathe();
+        else if (Math.hypot(dx, dy) >= 3) { if (slices(dx, dy)) unsheathe(); else sheathe(); }
+      }
+      if ((held || (blade && blade.on)) && e.cancelable) e.preventDefault();
+    }, { passive: false });
 
     hero.querySelectorAll('.float').forEach((el) => {
       let from = null, dragged = false;
@@ -655,7 +715,7 @@
     });
 
     const add = hero.querySelector('[data-jelly]'), clear = hero.querySelector('[data-clear]');
-    if (add) add.addEventListener('click', jelly);
+    if (add) add.addEventListener('click', () => { jelly(); play(2600); });
     if (clear) clear.addEventListener('click', () => { jellies.forEach((j) => j.g.DestroyParticles(false)); jellies = []; held = null; clear.hidden = true; wake(); });
 
     new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; if (onScreen) wake(); }).observe(hero);
