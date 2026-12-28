@@ -355,9 +355,12 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
   <title>{html.escape(title)}</title>
   <meta name="description" content="{html.escape(description, quote=True)}" />
   <link rel="canonical" href="{canonical}" />
-  <meta property="og:title" content="{html.escape(title, quote=True)}" />
+  <meta property="og:site_name" content="jareddesu.com" />
+  <meta property="og:title" content="{html.escape(title.removesuffix(" · jareddesu.com"), quote=True)}" />
   <meta property="og:description" content="{html.escape(description, quote=True)}" />
   <meta property="og:type" content="article" />
+  <meta property="og:image" content="https://www.jareddesu.com/images/app/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
 
   <link rel="icon" href="{root}images/logo.png">
 
@@ -481,7 +484,7 @@ def hub_page(chapters):
     hub = hub.replace("{{chapters}}", "\n".join(cards)).replace("{{count}}", str(len(chapters)))
     hub = hub.replace("{{first}}", chapters[0]["slug"])
     body = expand(hub, root)
-    return page(title=f"{GUIDE_TITLE} · Jared P.",
+    return page(title=f"{GUIDE_TITLE} · jareddesu.com",
                 description="A free, interactive guide to learning Japanese through immersion (AJATT): what to do, in what order, and how to keep going. Written by まだまだJared, from 4,000+ hours of his own immersion.",
                 canonical="https://www.jareddesu.com/guide/", root=root, body=body,
                 bar=app_bar("Guide"), tabs=site_tabs(root), body_attrs=' data-app="page" data-hub="1"')

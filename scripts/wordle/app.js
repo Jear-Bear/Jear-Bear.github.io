@@ -52,7 +52,7 @@ const t = translator({
     tileEmpty: 'empty', 'mark.correct': 'correct', 'mark.present': 'present', 'mark.close': 'close', 'mark.absent': 'absent',
     'key.daku': 'Add dakuten or handakuten', 'key.del': 'Delete', enter: 'Enter',
     short: 'Not enough kana', notWord: 'Not in the word list',
-    'meta.title': 'Japanese Wordle: Free Daily Kana Wordle (JLPT N5 to N1) · Jared P.',
+    'meta.title': 'Japanese Wordle: Free Daily Kana Wordle (JLPT N5 to N1) · jareddesu.com',
     'meta.desc': 'Japanese Wordle in hiragana, free every day. Guess the hidden 4- or 5-kana word in 8 tries at JLPT N5–N4, N3–N2 or N1 level, with a theme and hints, plus unlimited practice. Type in romaji, no account needed.',
     // Signing in (optional; the same account as the crossword: scripts/games/signin.js)
     'acct.signIn': 'Sign in', 'acct.out': 'Sign out', 'acct.as': 'Signed in as {email}', signInTitle: 'Sign in',
@@ -97,7 +97,7 @@ const t = translator({
     tileEmpty: '空き', 'mark.correct': '正解', 'mark.present': '別の位置', 'mark.close': '濁点違い', 'mark.absent': 'なし',
     'key.daku': '濁点・半濁点をつける', 'key.del': '消す', enter: '決定',
     short: 'かなが足りません', notWord: '単語リストにありません',
-    'meta.title': '日本語Wordle：無料で毎日遊べるかなWordle（JLPT N5〜N1）· Jared P.',
+    'meta.title': '日本語Wordle：無料で毎日遊べるかなWordle（JLPT N5〜N1）· jareddesu.com',
     'meta.desc': 'ひらがなで遊ぶ日本語版Wordle。4文字・5文字の単語を8回以内に当てよう。JLPT N5〜N4・N3〜N2・N1の3レベル、テーマとヒント付き、練習モードは何回でも。ローマ字で入力でき、アカウントは不要です。',
     'acct.signIn': 'ログイン', 'acct.out': 'ログアウト', 'acct.as': '{email} でログイン中', signInTitle: 'ログイン',
     signInWhy: 'ログインすると、デイリーの単語と成績がどの端末でも続き、Discordのランキングにも参加できます。クロスワードと同じアカウントです。ゲーム自体はログイン不要です。',

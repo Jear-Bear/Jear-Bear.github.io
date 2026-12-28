@@ -5,12 +5,12 @@
   <script>/* theme: set before paint. Light/dark follows the system unless chosen; jareddesu.look holds a colour theme's variables (scripts/app/look.js) */(function(){var d=document.documentElement,k='jareddesu.theme',K='jareddesu.look',m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)'),on=[];function p(){try{return localStorage.getItem(k)||'auto'}catch(e){return'auto'}}function l(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}}function key(){var s=location.pathname.split('/').filter(Boolean);return!s[0]?'home':s[0]==='tools'&&s[1]?s[1]:s[0]}function a(){var t=p(),L=l(),o=L&&L.fix||(t==='light'||t==='dark'?t:(m&&m.matches?'dark':'light')),v,n;d.dataset.theme=o;d.dataset.themePref=t;while(n=on.pop())d.style.removeProperty(n);if(L){v=Object.assign({},L[o],L.accent&&L.accent[o],L.pages&&L.pages[key()]&&L.pages[key()][o]);for(n in v)if(/^--[a-z-]+$/.test(n)){d.style.setProperty(n,v[n]);on.push(n)}}d.dataset.look=L?L.id:'sumi'}a();if(m&&m.addEventListener)m.addEventListener('change',a);addEventListener('storage',function(e){if(e.key===k||e.key===K)a()});window.jdTheme={get:p,set:function(t){try{t==='auto'?localStorage.removeItem(k):localStorage.setItem(k,t)}catch(e){}a()},look:l,setLook:function(L){try{L?localStorage.setItem(K,JSON.stringify(L)):localStorage.removeItem(K)}catch(e){}a()}}})();</script>
   <script>/* games: interface language before paint */try{if(localStorage.getItem('jareddesu.games.lang')==='ja'){document.documentElement.dataset.ui='ja';document.documentElement.lang='ja'}}catch(e){}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>Japanese Wordle: Free Daily Kana Wordle (JLPT N5 to N1) · Jared P.</title>
+  <title>Japanese Wordle: Free Daily Kana Wordle (JLPT N5 to N1) · jareddesu.com</title>
   <meta name="description" content="Japanese Wordle in hiragana, free every day. Guess the hidden 4- or 5-kana word in 8 tries at JLPT N5–N4, N3–N2 or N1 level, with a theme and hints, plus unlimited practice. Type in romaji, no account needed." />
   <link rel="canonical" href="https://www.jareddesu.com/tools/wordle/" />
   <!-- Link previews (Open Graph / X). The image is images/og/wordle.jpg, 1200×630. -->
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="まだまだJared" />
+  <meta property="og:site_name" content="jareddesu.com" />
   <meta property="og:title" content="Japanese Wordle: guess the word in hiragana" />
   <meta property="og:description" content="A new Japanese word every day at your JLPT level, plus unlimited practice. Free, no account needed." />
   <meta property="og:url" content="https://www.jareddesu.com/tools/wordle/" />
@@ -247,7 +247,7 @@
   </footer>
 
   <script src="../../scripts/site.js?v=8"></script>
-  <script type="module" src="../../scripts/wordle/app.js?v=16"></script>
+  <script type="module" src="../../scripts/wordle/app.js?v=17"></script>
   <script src="../../scripts/partner.js?v=6"></script>
   <script src="../../scripts/app/shell.js?v=10" defer></script>
 </body>

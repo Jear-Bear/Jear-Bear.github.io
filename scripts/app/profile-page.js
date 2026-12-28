@@ -21,6 +21,10 @@ async function send(p) {
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: `${p.name} on jareddesu.com`, url }); } catch { /* closed */ } return; }
   try { await navigator.clipboard.writeText(url); say('Link copied.'); } catch { say(url); }
 }
+// Your own profile sits at the address you'd share, so copying it from the address bar works. While
+// it's off (or gone) that address shows other people nothing, so it goes back to the plain one.
+let mine = false;
+const address = (m) => { const at = m && m.on && !m.hidden ? `?id=${m.id}` : ''; if (location.search !== at) history.replaceState(history.state, '', at || location.pathname); };
 function gone(title, text, ...more) {
   wear(null); backdrop(null);
   $('pf-people').hidden = true;
@@ -83,14 +87,15 @@ function make(name, inn) {
 }
 
 function own(m) {
-  document.title = 'Your profile · Jared P.';
+  document.title = 'Your profile · jareddesu.com';
+  mine = true; address(m);
   document.body.classList.remove('is-editing');
   wear(m.look); backdrop(m, true);
   const words = () => (m.hidden ? 'Hidden by Jared for now' : m.on ? (m.findable ? 'Anyone can find it and see it' : 'Anyone with the link can see it') : 'Only you can see it');
   const state = h('small', { id: 'pf-state' }, words());
   const sw = h('input', { type: 'checkbox', role: 'switch', id: 'pf-on', checked: m.on, onchange: async () => {
     const on = sw.checked; sw.disabled = true;
-    try { m = { ...m, ...(await save({ on })) }; state.textContent = words(); shareBtn.hidden = !m.on; say(on ? 'Your profile is on.' : 'Your profile is off. Everything’s kept for when you turn it back on.'); } catch (e) { sw.checked = !on; say(failed(e)); }
+    try { m = { ...m, ...(await save({ on })) }; state.textContent = words(); shareBtn.hidden = !m.on; address(m); say(on ? 'Your profile is on.' : 'Your profile is off. Everything’s kept for when you turn it back on.'); } catch (e) { sw.checked = !on; say(failed(e)); }
     sw.disabled = false;
   } });
   const shareBtn = h('button', { type: 'button', class: 'btn-link', hidden: !m.on, onclick: () => send(m) }, 'Share');
@@ -127,7 +132,7 @@ async function people(m, onFindable) {
   at.hidden = false;
   at.replaceChildren(search, lists, h('p', { class: 'pf-foot' }, h('button', { type: 'button', class: 'btn-link', onclick: async () => {
     if (!confirm(`Delete your profile? Your pictures, bio and colors${m.onBoards ? '' : ', name'} and followers are gone for good. Your study progress stays${m.onBoards ? ', and so does your place on the leaderboards' : ''}.\n\nTo hide it for a while, turn it off instead.`)) return;
-    try { await save({ remove: true }); await open(); scrollTo({ top: 0, behavior: 'instant' }); say('Your profile is deleted.'); } catch (e) { say(failed(e)); line.scrollIntoView({ block: 'center' }); }
+    try { await save({ remove: true }); address(null); await open(); scrollTo({ top: 0, behavior: 'instant' }); say('Your profile is deleted.'); } catch (e) { say(failed(e)); line.scrollIntoView({ block: 'center' }); }
   } }, 'Delete my profile')));
   if (jump) { jump = false; search.scrollIntoView({ behavior: 'instant' }); }
 }
@@ -196,6 +201,8 @@ function finder(m, onFindable, changed) {
 }
 
 async function open() {
+  if (mine && !signedIn()) address(null);          // signed out while looking at yours
+  mine = false;
   const id = new URLSearchParams(location.search).get('id');
   $('pf-people').hidden = true;
   try {
