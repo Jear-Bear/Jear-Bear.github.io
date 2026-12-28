@@ -5753,5 +5753,225 @@
     "t": "Outdoors",
     "tj": "山あるき",
     "c": "Trail walk with a backpack, boots and a nice view"
+  },
+  "たいけん": {
+    "c": "Learning something by living through it, not by reading",
+    "t": "Firsthand",
+    "tj": "経歴"
+  },
+  "みずたまり": {
+    "c": "Splash zone for kids in rain boots after a storm",
+    "t": "Rain",
+    "tj": "雨あがり"
+  },
+  "ぶたにく": {
+    "c": "Cutlet or ginger-fried, from the oink oink animal",
+    "t": "Meat",
+    "tj": "食材"
+  },
+  "たしかめる": {
+    "c": "Double-check it before you trust it",
+    "t": "Checking",
+    "tj": "調べ"
+  },
+  "さくせい": {
+    "c": "Drafting a report or a resume from scratch",
+    "t": "Making",
+    "tj": "書類"
+  },
+  "ろうきゆう": {
+    "c": "Said of a building or bridge past its prime",
+    "t": "Aging",
+    "tj": "古さ"
+  },
+  "でんぽう": {
+    "c": "Urgent note once sent by wire, with STOP between lines",
+    "t": "Old messages",
+    "tj": "昔の連絡"
+  },
+  "きゆうへん": {
+    "c": "What a patient's condition or the weather does without warning",
+    "t": "Sudden turns",
+    "tj": "突然の出来事"
+  },
+  "すとろぼ": {
+    "c": "Flashing lamp that freezes dancers at a club",
+    "t": "Lights",
+    "tj": "光"
+  },
+  "おくらせる": {
+    "c": "Push the meeting back a bit",
+    "t": "Time",
+    "tj": "時刻"
+  },
+  "もうすぐ": {
+    "c": "Nearly there, just a moment more",
+    "t": "Soon",
+    "tj": "近い未来"
+  },
+  "すいとう": {
+    "c": "What you carry to keep tea cold on a hike",
+    "t": "Outing gear",
+    "tj": "遠足"
+  },
+  "かいひよう": {
+    "c": "Night when the ballot boxes are emptied and numbers climb",
+    "t": "Elections",
+    "tj": "箱の中身を数える"
+  },
+  "しんちよう": {
+    "c": "What the doctor checks against a wall chart",
+    "t": "Measurements",
+    "tj": "健康診断"
+  },
+  "ちやほや": {
+    "c": "Treating someone like royalty, perhaps too much",
+    "t": "Attention",
+    "tj": "甘やかす"
+  },
+  "まごむすめ": {
+    "c": "Your child's daughter, from grandma's view",
+    "t": "Family",
+    "tj": "家族"
+  },
+  "かいしや": {
+    "c": "Where salarymen commute to wear a tie",
+    "t": "Work",
+    "tj": "働く場所"
+  },
+  "かいしやく": {
+    "c": "Your own take on a poem or a law",
+    "t": "Understanding",
+    "tj": "読み方"
+  },
+  "いちいち": {
+    "c": "Every single thing, one at a time, no skipping",
+    "t": "Counting",
+    "tj": "ひとつずつ"
+  },
+  "ひとりでに": {
+    "c": "Happening with no one lifting a finger",
+    "t": "Automatic",
+    "tj": "勝手に"
+  },
+  "くちびる": {
+    "c": "Place you put lipstick",
+    "t": "Body parts",
+    "tj": "顔"
+  },
+  "しようする": {
+    "c": "To claim a title for oneself",
+    "t": "Names",
+    "tj": "呼び名"
+  },
+  "しんぼう": {
+    "c": "What you need when waiting in a long line",
+    "t": "Virtues",
+    "tj": "がまん"
+  },
+  "かんけい": {
+    "c": "Link between two people or two facts",
+    "t": "Connections",
+    "tj": "つながり"
+  },
+  "あらわす": {
+    "c": "Let your feelings show, or put an idea into words",
+    "t": "Expressing",
+    "tj": "伝え方"
+  },
+  "さわがしい": {
+    "c": "Like a classroom when the teacher steps out",
+    "t": "Sounds",
+    "tj": "音"
+  },
+  "しゆうがく": {
+    "c": "Trip taken by a whole grade of students",
+    "t": "School",
+    "tj": "遠足や旅行"
+  },
+  "はつくつ": {
+    "c": "What archaeologists do, and talent scouts too",
+    "t": "Digging",
+    "tj": "地面の下"
+  },
+  "せんきよ": {
+    "c": "Day when ballots decide who leads",
+    "t": "Government",
+    "tj": "投票"
+  },
+  "じてんしや": {
+    "c": "Two wheels and pedals, no engine",
+    "t": "Getting around",
+    "tj": "乗り物"
+  },
+  "のろのろ": {
+    "c": "How a snail or rush-hour traffic moves",
+    "t": "Speed",
+    "tj": "遅さ"
+  },
+  "くみたてる": {
+    "c": "Put the model kit together piece by piece",
+    "t": "Building",
+    "tj": "工作"
+  },
+  "はんてい": {
+    "c": "What a judge or ref announces at the end",
+    "t": "Referees",
+    "tj": "ジャッジ"
+  },
+  "うばいあい": {
+    "c": "Kids tugging over the last cookie",
+    "t": "Competition",
+    "tj": "ひっぱりっこ"
+  },
+  "ちゆうもく": {
+    "c": "All eyes on you, please",
+    "t": "Attention",
+    "tj": "視線"
+  },
+  "とびだす": {
+    "c": "What a kid should not do into traffic, or a pop-up book does",
+    "t": "Sudden moves",
+    "tj": "跳ねる"
+  },
+  "ぎやくふう": {
+    "c": "What a cyclist curses on the way home",
+    "t": "Wind",
+    "tj": "空気の流れ"
+  },
+  "こんびに": {
+    "c": "Open all night, sells onigiri and tickets",
+    "t": "Everyday life",
+    "tj": "街角"
+  },
+  "いんしよう": {
+    "c": "What you try to make at a job interview",
+    "t": "First meetings",
+    "tj": "心に残るもの"
+  },
+  "しよくむ": {
+    "c": "What your job description spells out",
+    "t": "Work",
+    "tj": "仕事"
+  },
+  "けしごむ": {
+    "c": "Pencil case partner that fixes mistakes",
+    "t": "Stationery",
+    "tj": "文房具"
+  },
+  "たすける": {
+    "c": "What a lifeguard does for swimmers",
+    "t": "Helping",
+    "tj": "救う"
+  },
+  "よびかける": {
+    "c": "Appeal to a crowd with a megaphone",
+    "t": "Speaking up",
+    "tj": "声"
+  },
+  "だつたら": {
+    "c": "Starting word of \"in that case, then...\"",
+    "t": "Conversation",
+    "tj": "会話"
   }
 }
