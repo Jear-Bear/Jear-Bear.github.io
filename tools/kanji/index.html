@@ -4,8 +4,14 @@
   <meta charset="UTF-8">
   <script>/* theme: set before paint. Light/dark follows the system unless chosen; jareddesu.look holds a colour theme's variables (scripts/app/look.js) */(function(){var d=document.documentElement,k='jareddesu.theme',K='jareddesu.look',m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)'),on=[];function p(){try{return localStorage.getItem(k)||'auto'}catch(e){return'auto'}}function l(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}}function key(){var s=location.pathname.split('/').filter(Boolean);return!s[0]?'home':s[0]==='tools'&&s[1]?s[1]:s[0]}function a(){var t=p(),L=l(),o=L&&L.fix||(t==='light'||t==='dark'?t:(m&&m.matches?'dark':'light')),v,n;d.dataset.theme=o;d.dataset.themePref=t;while(n=on.pop())d.style.removeProperty(n);if(L){v=Object.assign({},L[o],L.accent&&L.accent[o],L.pages&&L.pages[key()]&&L.pages[key()][o]);for(n in v)if(/^--[a-z-]+$/.test(n)){d.style.setProperty(n,v[n]);on.push(n)}}d.dataset.look=L?L.id:'sumi'}a();if(m&&m.addEventListener)m.addEventListener('change',a);addEventListener('storage',function(e){if(e.key===k||e.key===K)a()});window.jdTheme={get:p,set:function(t){try{t==='auto'?localStorage.removeItem(k):localStorage.setItem(k,t)}catch(e){}a()},look:l,setLook:function(L){try{L?localStorage.setItem(K,JSON.stringify(L)):localStorage.removeItem(K)}catch(e){}a()}}})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>Free Kanji Practice: JLPT and Kanken Kanji Trainer with Stroke Order · Jared P.</title>
+  <title>Free Kanji Practice: JLPT and Kanken Kanji Trainer with Stroke Order · jareddesu.com</title>
   <meta name="description" content="Study kanji by jōyō, jinmeiyō, JLPT level, Kanken level or your own list. Handwriting with stroke-order checking, readings, meanings and common words, with spaced repetition." />
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="jareddesu.com">
+  <meta property="og:title" content="Kanji Trainer">
+  <meta property="og:description" content="Study kanji by jōyō, jinmeiyō, JLPT level, Kanken level or your own list. Handwriting with stroke-order checking, readings, meanings and common words, with spaced repetition.">
+  <meta property="og:image" content="https://www.jareddesu.com/images/app/icon-512.png">
+  <meta name="twitter:card" content="summary">
   <link rel="canonical" href="https://www.jareddesu.com/tools/kanji/" />
 
   <link rel="icon" href="../../images/logo.png">
