@@ -459,7 +459,7 @@
 
   // Everything the blade went through, just now or a moment ago: a jelly falling into a fresh swipe counts
   function slice() {
-    swipes = swipes.filter((w) => steps - w.at < 6);
+    swipes = swipes.filter((w) => steps - w.at < 11);           // about as long as the trail shows
     const pos = system.GetPositionBuffer().slice(), hits = [];
     jellies.forEach((j) => {
       if (steps - j.cutAt < 15) return;              // the same swipe doesn't cut the halves again on its way out
