@@ -1,4 +1,4 @@
-# The Discord bot
+# The Discord bot, まだまだたん
 
 The site's own bot, for one server: Jared's. It posts the daily crossword and the results each
 morning and answers a few commands, all from the same database and puzzles as the web app. It
@@ -12,6 +12,7 @@ starts in **test mode**, where it posts nothing.
 | `/crossword` | The same card for today, any time |
 | `/leaderboard` | Crossword, Kana Wordle or both · today, this week or this month · this server or everyone |
 | `/mystats` | Your own results today, streaks, points and place. Only you see it |
+| **All day** | It shows as online, with a new line of Japanese under its name each day |
 | `/bot status · setup · preview · live` | For people with Manage Server. Only you see the replies |
 
 ## Where it runs, and what it costs
@@ -22,6 +23,26 @@ back in the response, so no program has to stay connected. The one limit is the 
 **picture**: the free plan gives a scheduled run 10 ms of CPU and drawing takes more, so some days
 may stay text-only, as they can today. Workers Paid ($5 a month) fixes that and isn't needed for
 anything else. The day's crossword is sent before any picture is drawn, so it can't be held up.
+
+## Showing as online
+
+Discord shows a bot as online only while something holds a connection to it open, so that part is
+a second, very small Worker, `workers/discord-status`. Updating the site doesn't touch it. It asks
+Discord for no events, so it can't see messages or members, and it posts nothing.
+
+- **The line** changes at midnight in Chicago. The list and a few special dates (New Year, the
+  JLPT and so on) are in `src/lines.js`; every line is shown once before any repeats.
+- **Cost: $0.** It's one Durable Object that's always on: about 11,060 of the free plan's 13,000
+  GB-s a day, an allowance nothing else here uses. Over it, Cloudflare stops the object until
+  00:00 UTC and the bot shows as offline, while commands and posts carry on. Workers Paid ($5 a
+  month) covers it with room to spare.
+- **If the connection drops** it picks up the same session, waiting longer after each failure. It
+  starts at most 60 new sessions a day, because Discord resets a bot's token at 1000.
+- **Off switch:** the row `status` in `discord_bot`, `{"on": false}`; it goes offline within 5
+  minutes. `{"on": true, "lines": ["…"]}` replaces the list. The row `status-now` is what it's
+  doing. Removing it for good: `wrangler delete` in `workers/discord-status`.
+- **Deploying:** `.github/workflows/discord-status-deploy.yml`, on a change to that folder.
+  It uses the same `DISCORD_BOT_TOKEN` secret. The bot is online within 5 minutes.
 
 ## How it stays in sync
 
@@ -74,9 +95,7 @@ in any server.
    something's missing, the run shows a warning that says what.
 4. **Try it in DMs.** Add it to your own account, not a server: the deploy's notice has the link
    (`integration_type=1`, scope `applications.commands`). Then DM it `/crossword`, `/leaderboard`,
-   `/mystats`, `/bot status` or `/bot preview`. In DMs it answers its owner only. It always shows as
-   offline, and typed messages get no answer: Discord only sends those to a program that stays
-   connected, which this doesn't need.
+   `/mystats`, `/bot status` or `/bot preview`. In DMs it answers its owner only, and typed messages get no answer.
 5. **Add it to the server.** OAuth2 → URL Generator → scopes `bot` and `applications.commands` → permissions
    View Channels, Send Messages, Embed Links, Attach Files, Read Message History, and Mention
    Everyone (Discord needs that one to ping a role; the bot only ever allows the one role you
@@ -108,5 +127,5 @@ secret and the Worker's `DISCORD_BOT_TOKEN`, and take the bot out of the server.
 | `scripts/discord-bot.mjs` | connects the bot during the deploy |
 | `test/` | `npm test` in `workers/sponsor-crm` (Node 22.15+, nothing to install, reaches nothing real) |
 
-(All in `workers/sponsor-crm/`.) Pull request #150 was an earlier `/leaderboard` for the three
+(All in `workers/sponsor-crm/`. The online status is `workers/discord-status/`, with its own `npm test`.) Pull request #150 was an earlier `/leaderboard` for the three
 Activity apps. This replaces it: they use the same address, so don't merge both.
