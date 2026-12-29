@@ -2,10 +2,11 @@
 // discord-bot.mjs — connects the Discord bot (src/bot.js) as part of the deploy. The bot's token
 // is the only thing to set by hand (GitHub secret DISCORD_BOT_TOKEN); the rest comes from Discord:
 //
-//   node scripts/discord-bot.mjs lookup    prints DISCORD_BOT_PUBLIC_KEY and DISCORD_BOT_GUILD_ID
-//                                          as NAME=value lines (both public) for $GITHUB_ENV
+//   node scripts/discord-bot.mjs lookup    prints DISCORD_BOT_PUBLIC_KEY, DISCORD_BOT_OWNER_ID and,
+//                                          once it's in a server, DISCORD_BOT_GUILD_ID as
+//                                          NAME=value lines (none are secret) for $GITHUB_ENV
 //   node scripts/discord-bot.mjs connect   points Discord at the Worker and registers the
-//                                          commands in that one server
+//                                          commands, for servers and DMs (bot.js decides who may use them)
 //   node scripts/discord-bot.mjs commands  prints the commands and calls nothing
 //
 // Without a token it does nothing. A problem is a warning and never fails the site's deploy.
@@ -50,7 +51,7 @@ export const COMMANDS = [
       { type: 1, name: 'live', description: 'Start or stop the daily posts', options: [{ type: 5, name: 'on', description: 'True: the bot posts. False: test mode', required: true }] },
     ],
   },
-].map((c) => ({ ...c, contexts: [0], integration_types: [0] }));         // in servers only
+].map((c) => ({ ...c, contexts: [0, 1], integration_types: [0, 1] }));         // in servers and in DMs with the bot; added to a server or to one person
 
 const note = (s) => console.error(s);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -67,8 +68,9 @@ export async function lookup(token, wanted) {
   const app = await call(token, 'GET', '/applications/@me');
   if (!ID.test(String(app.id)) || !/^[0-9a-f]{64}$/i.test(String(app.verify_key))) throw new Error('Discord’s answer about the bot looks wrong');
   const ids = (await call(token, 'GET', '/users/@me/guilds')).map((g) => String(g.id)).filter((id) => ID.test(id));
+  const owner = String((app.team && app.team.owner_user_id) || (app.owner && app.owner.id) || '');
   const guild = wanted ? ids.find((id) => id === wanted) : ids.length === 1 ? ids[0] : null;
-  return { id: String(app.id), key: app.verify_key, guild: guild || null, servers: ids.length, open: app.bot_public === true };
+  return { id: String(app.id), key: app.verify_key, owner: ID.test(owner) ? owner : null, guild: guild || null, servers: ids.length, open: app.bot_public === true };
 }
 
 export async function connect(token, bot, { tries = 5, gap = 6000 } = {}) {
@@ -79,7 +81,7 @@ export async function connect(token, bot, { tries = 5, gap = 6000 } = {}) {
       await wait(gap);
     }
   }
-  await call(token, 'PUT', `/applications/${bot.id}/guilds/${bot.guild}/commands`, COMMANDS);
+  await call(token, 'PUT', `/applications/${bot.id}/commands`, COMMANDS);
 }
 
 async function main(what) {
@@ -88,15 +90,15 @@ async function main(what) {
   if (!token) { note('Discord bot: not set up (no DISCORD_BOT_TOKEN), skipped'); return; }
   try {
     const bot = await lookup(token, process.env.DISCORD_BOT_GUILD_ID || '');
-    if (!bot.guild) {
-      note(bot.servers
-        ? `::warning::Discord bot: it’s in ${bot.servers} servers. Set the GitHub variable DISCORD_BOT_GUILD_ID to the right one.`
-        : `::warning::Discord bot: it isn’t in a server yet. Invite it, then run this deploy again: https://discord.com/oauth2/authorize?client_id=${bot.id}&scope=bot+applications.commands&permissions=${PERMISSIONS}`);
-      return;
-    }
     if (what === 'lookup') {
+      const add = `https://discord.com/oauth2/authorize?client_id=${bot.id}`;
+      if (!bot.guild) {
+        note(bot.servers
+          ? `::warning::Discord bot: it’s in ${bot.servers} servers. Set the GitHub variable DISCORD_BOT_GUILD_ID to the right one.`
+          : `::notice::Discord bot: not in a server, so only its owner can use it, in DMs. To try it, add it to yourself: ${add}&integration_type=1&scope=applications.commands  To add it to the server later, open this and then run the deploy again: ${add}&integration_type=0&scope=bot+applications.commands&permissions=${PERMISSIONS}`);
+      }
       if (bot.open) note('::warning::Discord bot: turn off Public Bot (Developer Portal → Bot) so only you can invite it.');
-      console.log(`DISCORD_BOT_PUBLIC_KEY=${bot.key}\nDISCORD_BOT_GUILD_ID=${bot.guild}`);
+      console.log([`DISCORD_BOT_PUBLIC_KEY=${bot.key}`, bot.owner && `DISCORD_BOT_OWNER_ID=${bot.owner}`, bot.guild && `DISCORD_BOT_GUILD_ID=${bot.guild}`].filter(Boolean).join('\n'));
     } else if (what === 'connect') {
       await connect(token, bot);
       note('Discord bot: connected, commands registered');

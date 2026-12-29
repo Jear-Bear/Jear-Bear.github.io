@@ -103,7 +103,7 @@ jobs:
       - name: Deploy
         run: npx wrangler deploy
 
-      # The bot's public key and server ID, from its token. Prints only those two public values
+      # The bot's public key, owner and server, from its token. Prints only those IDs, never the token
       - name: Look up the Discord bot
         if: env.DISCORD_BOT_TOKEN != ''
         run: node scripts/discord-bot.mjs lookup >> "$GITHUB_ENV"
@@ -114,7 +114,7 @@ jobs:
           printf '%s' "$CRM_SESSION_KEY" | npx wrangler secret put CRM_SESSION_KEY
           if [ -n "$YT_API_KEY" ]; then printf '%s' "$YT_API_KEY" | npx wrangler secret put YT_API_KEY; fi
           if [ -n "$CRM_INGEST_KEY" ]; then printf '%s' "$CRM_INGEST_KEY" | npx wrangler secret put CRM_INGEST_KEY; fi
-          for name in STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY RESEND_API_KEY GOOGLE_CLIENT_ID LOGIN_EMAIL_FROM STRIPE_AUTOMATIC_TAX DISCORD_CROSSWORD_WEBHOOK DISCORD_WORDLE_WEBHOOK DISCORD_CLIENT_SECRET DISCORD_KANA_CROSSWORD_CLIENT_SECRET DISCORD_KANJI_CROSSWORD_CLIENT_SECRET DISCORD_BOT_TOKEN DISCORD_BOT_PUBLIC_KEY DISCORD_BOT_GUILD_ID; do
+          for name in STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY RESEND_API_KEY GOOGLE_CLIENT_ID LOGIN_EMAIL_FROM STRIPE_AUTOMATIC_TAX DISCORD_CROSSWORD_WEBHOOK DISCORD_WORDLE_WEBHOOK DISCORD_CLIENT_SECRET DISCORD_KANA_CROSSWORD_CLIENT_SECRET DISCORD_KANJI_CROSSWORD_CLIENT_SECRET DISCORD_BOT_TOKEN DISCORD_BOT_PUBLIC_KEY DISCORD_BOT_OWNER_ID DISCORD_BOT_GUILD_ID; do
             if [ -n "${!name}" ]; then printf '%s' "${!name}" | npx wrangler secret put "$name"; fi
           done
           if [ -n "$CF_ANALYTICS_TOKEN" ]; then

@@ -58,7 +58,8 @@ bot goes live.
 
 ## Setting it up
 
-Steps 1 to 3 need Jared's Discord and GitHub accounts.
+Steps 1 to 3 need Jared's Discord and GitHub accounts. It can be tried in DMs first, before it's
+in any server.
 
 1. **Make the bot.** <https://discord.com/developers/applications> → New Application (this accepts
    Discord's developer terms). On **Bot**: turn off **Public Bot** (first set **Installation →
@@ -68,16 +69,21 @@ Steps 1 to 3 need Jared's Discord and GitHub accounts.
    Settings → Secrets and variables → Actions → New repository secret, named
    `DISCORD_BOT_TOKEN`. That's the only place to put it; the deploy hands it to the Worker. Never
    paste it in a chat or a file.
-3. **Invite it.** OAuth2 → URL Generator → scopes `bot` and `applications.commands` → permissions
+3. **Run "Sponsor CRM deploy"** (Actions tab, on main). It looks up the bot's public key and
+   owner, points Discord at the Worker and registers the commands (`scripts/discord-bot.mjs`). If
+   something's missing, the run shows a warning that says what.
+4. **Try it in DMs.** Add it to your own account, not a server: the deploy's notice has the link
+   (`integration_type=1`, scope `applications.commands`). Then DM it `/crossword`, `/leaderboard`,
+   `/mystats`, `/bot status` or `/bot preview`. In DMs it answers its owner only. It always shows as
+   offline, and typed messages get no answer: Discord only sends those to a program that stays
+   connected, which this doesn't need.
+5. **Add it to the server.** OAuth2 → URL Generator → scopes `bot` and `applications.commands` → permissions
    View Channels, Send Messages, Embed Links, Attach Files, Read Message History, and Mention
    Everyone (Discord needs that one to ping a role; the bot only ever allows the one role you
-   pick). Open the link and pick the server.
-4. **Merge, or run "Sponsor CRM deploy"** if it's already merged. The deploy looks up the bot's
-   public key and server, points Discord at the Worker and registers the commands
-   (`scripts/discord-bot.mjs`). If something's missing, the run shows a warning that says what.
-5. **In Discord:** `/bot setup` (channel, and a role to ping if wanted), then `/bot preview` for
+   pick). Open the link and pick the server, then run the deploy once more so it learns which one.
+6. **In Discord:** `/bot setup` (channel, and a role to ping if wanted), then `/bot preview` for
    each post. Nothing has been posted yet.
-6. **Go live:** `/bot live on:True`, and turn off Sapphire's daily crossword message.
+7. **Go live:** `/bot live on:True`, and turn off Sapphire's daily crossword message.
 
 To stop: `/bot live on:False` puts the webhook back. To remove the bot, also delete the GitHub
 secret and the Worker's `DISCORD_BOT_TOKEN`, and take the bot out of the server.
@@ -85,7 +91,7 @@ secret and the Worker's `DISCORD_BOT_TOKEN`, and take the bot out of the server.
 ## Safety
 
 - Every request has to carry Discord's signature for this bot, less than 5 minutes old.
-- It answers in one server only (`DISCORD_BOT_GUILD_ID`), because players agreed to be shown in
+- It answers in one server (`DISCORD_BOT_GUILD_ID`) and in its owner's DMs, because players agreed to be shown in
   Jared's Discord. If the bot is ever in more than one server, set the GitHub **variable** of that
   name, or the deploy won't pick one.
 - Replies can't ping anyone. Names are plain text.

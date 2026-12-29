@@ -1,4 +1,4 @@
-// bot.js — the Discord bot's commands, for Jared's server. docs/discord-bot.md.
+// bot.js — the Discord bot's commands, for Jared's server and his own DMs. docs/discord-bot.md.
 //
 //   POST /discord/interactions    Discord's Interactions Endpoint URL
 //
@@ -9,11 +9,13 @@
 //
 // Discord sends each command here and the reply goes back in the response, so nothing has to stay
 // connected. Every request is checked against the app's Ed25519 public key, as Discord requires.
-// It answers in one server only (DISCORD_BOT_GUILD_ID): players agreed to be shown in Jared's
-// Discord, not in others. Only players who turned the leaderboard on appear, as plain text, and
+// It answers in one server (DISCORD_BOT_GUILD_ID) and in DMs with the bot's owner
+// (DISCORD_BOT_OWNER_ID), so it can be tried before it's in any server. Nobody else can use it:
+// players agreed to be shown in Jared's Discord, not elsewhere. It only sees commands; a typed
+// message never reaches it, since that needs a program that stays connected. Only players who turned the leaderboard on appear, as plain text, and
 // no reply can ping anyone. Until /bot live is on, every reply is visible only to whoever asked.
 //
-// DISCORD_BOT_PUBLIC_KEY and DISCORD_BOT_GUILD_ID are looked up by the deploy from the bot's
+// DISCORD_BOT_PUBLIC_KEY, DISCORD_BOT_GUILD_ID and DISCORD_BOT_OWNER_ID are looked up by the deploy from the bot's
 // token, and the commands registered (scripts/discord-bot.mjs).
 
 import { GAMES, buildPost, rankGame, streakOn, chicagoDate, shortDay, dayLabel, esc, medal, fmtSeconds, displayName, avatarUrl } from './board.js';
@@ -23,6 +25,7 @@ import { SNOWFLAKE, LINKS, botSettings, saveSettings, lastError, botApi, buildAn
 
 const EPHEMERAL = 64;                    // only the person who ran the command sees the reply
 const MANAGE = 0x20n | 0x8n;             // Manage Server, Administrator
+const BOT_DM = 1;                        // an interaction's context: a DM with the bot
 const FRESH = 5 * 60;                    // seconds: an older signed request is a replay
 const GAME = { crossword: 'Daily Crossword', wordle: 'Kana Wordle', all: 'Every daily' };
 const PERIOD = { today: 'Today', week: 'This week', month: 'This month' };
@@ -192,26 +195,28 @@ export async function interactions(request, env, ctx) {
   if (msg.type === 1) return send({ type: 1 });                                        // Discord's PING
   const name = msg.type === 2 && msg.data && msg.data.name;
   const guildId = String(msg.guild_id || '');
-  if (!guildId || guildId !== String(env.DISCORD_BOT_GUILD_ID || '')) return reply({ content: 'This bot only works in Jared’s server.' }, true);
-  const user = String((msg.member && msg.member.user && msg.member.user.id) || '');
+  const user = String(((msg.member && msg.member.user) || msg.user || {}).id || '');
+  const dm = !guildId && msg.context === BOT_DM && SNOWFLAKE.test(user) && user === String(env.DISCORD_BOT_OWNER_ID || '');
+  if (!dm && (!guildId || guildId !== String(env.DISCORD_BOT_GUILD_ID || ''))) return reply({ content: 'This bot only works in Jared’s server.' }, true);
   try {
     if (name === 'bot') {
       // Discord hides /bot from everyone else (default_member_permissions); checked here too
-      let can = false;
-      try { can = (BigInt(msg.member.permissions) & MANAGE) !== 0n; } catch { /* no permissions sent */ }
+      let can = dm;
+      try { can = can || (BigInt(msg.member.permissions) & MANAGE) !== 0n; } catch { /* no permissions sent */ }
       if (!can) return reply({ content: 'You need Manage Server for that.' }, true);
       const sub = (msg.data.options || [])[0] || {};
       const o = options(sub.options);
+      if (dm && (sub.name === 'setup' || sub.name === 'live')) return reply({ content: 'Run that one in the server, once the bot is there. In DMs, /bot status and /bot preview work.' });
       const run = { status: () => status(env), setup: () => setup(env, o, guildId), preview: () => preview(env, o), live: () => live(env, o) }[sub.name];
       if (sub.name === 'setup') ctx.waitUntil(checkMembers(env).catch((err) => console.error('Discord bot members', err && err.message)));
-      return reply(run ? await run() : { content: 'Unknown command' }, true);
+      return reply(run ? await run() : { content: 'Unknown command' }, !dm);
     }
-    if (SNOWFLAKE.test(user)) await markMember(env, user);
-    const quiet = !(await botSettings(env)).live;                                       // test mode: only they see it
+    if (!dm && SNOWFLAKE.test(user)) await markMember(env, user);
+    const quiet = !dm && !(await botSettings(env)).live;                                     // test mode: only they see it
     const o = options(msg.data && msg.data.options);
     if (name === 'crossword') return reply(await crossword(env), quiet);
-    if (name === 'leaderboard') return reply(await leaderboard(env, { game: pick(GAME, o.game, 'crossword'), period: pick(PERIOD, o.period, 'today'), scope: pick(SCOPE, o.scope, 'server') }), quiet);
-    if (name === 'mystats') return reply(await myStats(env, user), true);
+    if (name === 'leaderboard') return reply(await leaderboard(env, { game: pick(GAME, o.game, 'crossword'), period: pick(PERIOD, o.period, 'today'), scope: pick(SCOPE, o.scope, dm ? 'everyone' : 'server') }), quiet);
+    if (name === 'mystats') return reply(await myStats(env, user), !dm);
     return reply({ content: 'Unknown command' }, true);
   } catch (err) {
     console.error('Discord command', name, err && err.message);

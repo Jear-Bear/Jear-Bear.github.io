@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { world, player, solve, command, cron, GUILD, CHANNEL, ROLE, WORDLE_CHANNEL } from './helpers.mjs';
+import { world, player, solve, command, cron, GUILD, OWNER, CHANNEL, ROLE, WORDLE_CHANNEL } from './helpers.mjs';
 
 const { default: app } = await import('../src/index.js');
 const { checkMembers, saveSettings } = await import('../src/bot-daily.js');
@@ -134,6 +134,23 @@ test('it answers only in Jared’s server', async () => {
   assert.match(r.data.content, /only works in Jared’s server/);
 });
 
+test('in DMs, before it’s in any server, it answers its owner and nobody else', async () => {
+  const w = world(); w.env.DISCORD_BOT_GUILD_ID = ''; yesterday(w.env);
+  const ask = (name, o = [], user = OWNER) => command(app, w.env, name, o, { dm: true, user }).then((r) => r.data);
+  assert.match((await ask('leaderboard', opt({ period: 'month' }))).content, /everyone/);
+  assert.equal((await ask('leaderboard')).flags, undefined);
+  assert.match((await ask('mystats')).content, /isn’t linked/);
+  assert.ok((await ask('crossword')).embeds || (await ask('crossword')).content);
+  assert.match((await ask('bot', sub('status'))).content, /Test mode/);
+  assert.ok(!/only works/.test((await ask('bot', sub('preview', opt({ post: 'crossword' })))).content));
+  assert.match((await ask('bot', sub('live', opt({ on: true })))).content, /in the server/);
+  assert.match((await ask('leaderboard', [], '700000000000000001')).content, /only works in Jared’s server/);
+  assert.match((await command(app, w.env, 'leaderboard', [], { user: OWNER, guild: '900000000000000099' })).data.content, /only works/);
+  w.env.DISCORD_BOT_OWNER_ID = '';
+  assert.match((await ask('leaderboard')).content, /only works/);
+  assert.equal(w.posts().length, 0);
+});
+
 test('/bot needs Manage Server', async () => {
   const w = world();
   const r = await command(app, w.env, 'bot', sub('live', opt({ on: true })));
@@ -223,19 +240,22 @@ test('deleting an account takes its membership flag with it', async () => {
   assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM board_profiles').get().n, 0);
 });
 
-test('the deploy script: finds the server, sets the address, registers in that server only', async () => {
+test('the deploy script: finds the server, sets the address, registers the commands', async () => {
   const w = world();
-  w.answers['GET /applications/@me'] = Response.json({ id: '800000000000000001', verify_key: 'a'.repeat(64), bot_public: false });
+  w.answers['GET /applications/@me'] = Response.json({ id: '800000000000000001', verify_key: 'a'.repeat(64), bot_public: false, owner: { id: OWNER } });
   w.answers['GET /users/@me/guilds'] = Response.json([{ id: GUILD }]);
   const bot = await lookup('t');
   assert.equal(bot.guild, GUILD);
+  assert.equal(bot.owner, OWNER);
   let tries = 0;
   w.answers['PATCH /applications/@me'] = () => (++tries < 3 ? new Response('{}', { status: 400 }) : Response.json({}));
   await connect('t', bot, { gap: 1 });
   assert.equal(tries, 3);
-  assert.equal(w.calls.at(-1).key, `PUT /applications/800000000000000001/guilds/${GUILD}/commands`);
+  assert.equal(w.calls.at(-1).key, 'PUT /applications/800000000000000001/commands');
   w.answers['GET /users/@me/guilds'] = Response.json([{ id: GUILD }, { id: CHANNEL }]);
   assert.equal((await lookup('t')).guild, null, 'two servers: it doesn’t guess');
+  w.answers['GET /users/@me/guilds'] = Response.json([]);
+  assert.equal((await lookup('t')).guild, null, 'no server yet: DMs only');
 });
 
 test('the commands fit Discord’s rules', () => {

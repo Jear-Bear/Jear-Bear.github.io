@@ -21,6 +21,7 @@ export const GUILD = '900000000000000001';
 export const CHANNEL = '900000000000000002';
 export const ROLE = '900000000000000003';
 export const WORDLE_CHANNEL = '900000000000000004';
+export const OWNER = '700000000000000777';
 export const HOOK = 'https://discord.com/api/webhooks/123456/abc-DEF';
 
 export function d1() {
@@ -42,7 +43,7 @@ export const PUBLIC_KEY = hex(await crypto.subtle.exportKey('raw', pair.publicKe
 
 export function world({ day = '2026-12-29', token = 'test-token', hook = HOOK } = {}) {
   const env = {
-    DB: d1(), DISCORD_BOT_TOKEN: token, DISCORD_BOT_PUBLIC_KEY: PUBLIC_KEY, DISCORD_BOT_GUILD_ID: GUILD, DISCORD_CROSSWORD_WEBHOOK: hook,
+    DB: d1(), DISCORD_BOT_TOKEN: token, DISCORD_BOT_PUBLIC_KEY: PUBLIC_KEY, DISCORD_BOT_GUILD_ID: GUILD, DISCORD_BOT_OWNER_ID: OWNER, DISCORD_CROSSWORD_WEBHOOK: hook,
     DISCORD_POST_HOUR: '9', DISCORD_POST_MINUTE: '5', SPONSOR_MANAGEMENT_PASSWORD: 'x'.repeat(20), CRM_SESSION_KEY: 'k'.repeat(40),
   };
   const calls = [];
@@ -77,8 +78,8 @@ export function solve(env, user, puzzle, { seconds = 100, revealed = 0, points =
 }
 
 // A command as Discord sends it: signed, from someone in the server
-export async function command(app, env, name, options = [], { user = '700000000000000001', guild = GUILD, permissions = '0', type = 2, at = Date.now(), sign = true } = {}) {
-  const body = JSON.stringify({ type, guild_id: guild, member: { user: { id: user }, permissions }, data: { name, options } });
+export async function command(app, env, name, options = [], { user = '700000000000000001', guild = GUILD, dm = false, permissions = '0', type = 2, at = Date.now(), sign = true } = {}) {
+  const body = JSON.stringify({ type, ...(dm ? { context: 1, user: { id: user } } : { context: 0, guild_id: guild, member: { user: { id: user }, permissions } }), data: { name, options } });
   const ts = String(Math.floor(at / 1000));
   const sig = hex(await crypto.subtle.sign({ name: 'Ed25519' }, pair.privateKey, new TextEncoder().encode(ts + body)));
   const later = [];
