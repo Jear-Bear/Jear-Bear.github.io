@@ -139,7 +139,7 @@ async function setup(env, o, guildId) {
   if (o.role === guildId) return { content: 'That’s @everyone. Pick a role people choose for themselves, or leave it out for no ping.' };
   const res = await botApi(env, 'GET', `/channels/${o.channel}`);
   if (!res.ok) return { content: `I can’t see <#${o.channel}> (Discord said ${res.status}). Give the bot View Channel, Send Messages, Embed Links and Attach Files there, then run this again. Nothing was changed.` };
-  const s = { ...(await botSettings(env)), channel: o.channel, wordleChannel: o.wordle_channel || null, role: o.role || null };
+  const s = { ...(await botSettings(env)), channel: o.channel, crosswordChannel: null, wordleChannel: o.wordle_channel || null, role: o.role || null };
   await saveSettings(env, s);
   return { content: `Saved. ${s.live ? 'The bot is live, so the next morning post uses this.' : 'Still in test mode: nothing gets posted. See the posts with /bot preview, then turn them on with /bot live.'}\nChannel: <#${s.channel}> · Wordle results: ${s.wordleChannel ? `<#${s.wordleChannel}>` : 'same channel'} · Daily ping: ${s.role ? `<@&${s.role}>` : 'nobody'}` };
 }

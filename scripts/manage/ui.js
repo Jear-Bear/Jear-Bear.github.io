@@ -40,7 +40,7 @@ export function openPanel({ title, subtitle, body, footer, isDirty, onClose, lab
         subtitle ? h('p', { class: 'crm-panel-sub' }, subtitle) : null),
       closeBtn),
     h('div', { class: 'crm-panel-body' }, body),
-    footer ? h('footer', { class: 'crm-panel-foot' }, footer) : null,
+    footer ? h('footer', { class: 'crm-panel-foot' }, footer) : '',
   );
   panel.hidden = false;
   document.body.classList.add('has-panel');

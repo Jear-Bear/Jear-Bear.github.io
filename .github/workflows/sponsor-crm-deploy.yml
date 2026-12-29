@@ -17,6 +17,7 @@ on:
       - 'scripts/manage/pitching.js'
       - 'scripts/crossword/streak.js'
       - 'scripts/wordle/daily.js'
+      - 'workers/discord-status/src/lines.js'
       - '.github/workflows/sponsor-crm-deploy.yml'
   workflow_dispatch:
 

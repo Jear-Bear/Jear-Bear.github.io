@@ -12,6 +12,7 @@ import { calendarView, invalidate as invalidateCalendar } from './cal-view.js';
 import { reviewView, refreshReviewCount, whenReviewCountChanges } from './review.js';
 import { insightsView, invalidateInsights } from './insights-view.js';
 import { trafficView } from './traffic-view.js?v=14';
+import { botView } from './bot-view.js?v=1';
 import { DEFAULT_AVOID, DEFAULT_TEMPLATES, templatesFrom, avoidFrom } from './pitching.js';
 import { closePanel, panelOpen, panelDirty, toast, button, busy } from './ui.js';
 
@@ -32,6 +33,7 @@ const VIEWS = [
   { id: 'videos', label: 'Videos', render: videosView },
   { id: 'payments', label: 'Payments', render: paymentsView },
   { id: 'rates', label: 'Rate card', render: ratesView },
+  { id: 'bot', label: 'Bot', render: botView },
   { id: 'settings', label: 'Settings', render: settingsView },
 ];
 
