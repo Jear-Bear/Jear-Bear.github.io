@@ -1,13 +1,18 @@
-# Discord: account linking and the Activity
+# Discord: account linking and the Activities
 
 Players can link a Discord account to their site account. Linked players show up with their
-Discord name and avatar on the leaderboard, can sign in with Discord, and can play Kana
-Wordle and the daily crossword inside Discord as **Activities** (launched from a voice
-channel's 🚀 button). A Discord app has one Activity, so there are three apps:
+Discord name and avatar on the leaderboard, can sign in with Discord, and can use the tools
+inside Discord as **Activities** (from the App Launcher), with the same progress as on the site.
+What they're doing shows on their Discord profile.
+
+**The hub** (`activity/hub/`) is one Activity with a menu that opens every tool: Kana Wordle, both
+crosswords, and the Kana, Kanji and Nandoku trainers. A Discord app has one Activity, one name
+and one review by Discord, so one app for everything beats one per tool. JIS Grind (needs a
+physical JIS keyboard) and Pitch Mirror (needs a microphone) aren't in it.
 
 | Discord app | Client ID | Opens | Secret (GitHub) |
 |---|---|---|---|
-| Kana Wordle | `1572702904320659506` (`DISCORD_CLIENT_ID`) | `activity/wordle/` | `DISCORD_CLIENT_SECRET` |
+| Kana Wordle → the hub, once it's switched over (below) | `1572702904320659506` (`DISCORD_CLIENT_ID`) | `activity/hub/` (until then `activity/wordle/`) | `DISCORD_CLIENT_SECRET` |
 | Kana Crossword | `1572762074424148198` (`DISCORD_KANA_CROSSWORD_CLIENT_ID`) | `activity/crossword/`, kana mode | `DISCORD_KANA_CROSSWORD_CLIENT_SECRET` |
 | Kanji Crossword | `1572762280435650791` (`DISCORD_KANJI_CROSSWORD_CLIENT_ID`) | `activity/kanji/`, kanji mode | `DISCORD_KANJI_CROSSWORD_CLIENT_SECRET` |
 
@@ -23,13 +28,17 @@ three. An Activity works once its app's secret is set (discord.js `apps`).
 | `scripts/games/board.js` | Settings → **Discord account** (Link / Unlink) |
 | `scripts/games/signin.js` | **Continue with Discord** in the sign-in popup |
 | `discord/index.html` | where Discord sends people back (the OAuth2 redirect) |
-| `activity/wordle/`, `activity/crossword/`, `activity/kanji/`, `scripts/activity/wordle.js`, `crossword.js`, `kanji.js` | each Activity's page |
-| `scripts/activity/activity.js` | what they share: Discord sign-in, the channel list, the link note |
+| `scripts/app/account-page.js` | `/account/` → **Discord** (Link / Unlink). Activities send people here with `?link=discord` |
+| `activity/hub/`, `scripts/activity/hub.js` | the hub: the menu, and opening a tool's own page inside it |
+| `activity/wordle/`, `activity/crossword/`, `activity/kanji/`, `scripts/activity/wordle.js`, `crossword.js`, `kanji.js` | the games' pages, on their own or in the hub |
+| `scripts/activity/activity.js` | what they share: Discord sign-in, the channel list, linking, links out |
+| `scripts/activity/presence.js`, `images/activity/` | the text and picture on a player's Discord profile |
 | `scripts/activity/discord-sdk.js` | Discord's Embedded App SDK 2.5.0 (MIT), bundled |
 
 ## How it works
 
-- **Scope:** `identify` only. The Worker keeps the Discord **ID, username and avatar hash**
+- **Scope:** `identify` on the site. An Activity also asks for `rpc.activities.write`, only for the
+  profile text; someone who turns it down plays without it. The Worker keeps the Discord **ID, username and avatar hash**
   on `board_profiles`, and nothing else. Discord's access token is used once to read those
   three things. It's never stored. In the Activity it goes back to the SDK, because
   `authenticate()` needs it.
@@ -49,6 +58,36 @@ three. An Activity works once its app's secret is set (discord.js `apps`).
 - **Names everywhere:** the daily post and its picture (board.js `displayName` / `avatarUrl`),
   Settings, and the Activity show the Discord username and avatar for linked players. The
   nickname becomes optional once Discord is linked.
+
+### The hub
+
+Discord's SDK talks to one page per Activity, so a tool can't be a link to its page. `hub.js`
+fetches the tool's page and puts its `<main>`, dialogs, tabs, styles and scripts into the hub,
+without the site's header, footer, web fonts or analytics. There are no copies: a change to a
+trainer's page shows up in Discord by itself. **All tools** reloads the frame. It has to be a
+reload, because the SDK recognizes Discord by the page's referrer, and a link would change it.
+
+- **A new tool:** add it to `TOOLS` in `hub.js`, `TOOL` in `presence.js`, a button in
+  `activity/hub/index.html` and a picture in `images/activity/`. `npm test` in
+  `workers/sponsor-crm` checks they match.
+- **Progress:** linked players get their account's progress before the tool opens, and the
+  site's own sync carries on from there. Without an account, progress stays in Discord's frame,
+  and moves into the account when they link one.
+- **Links** open in the player's browser through Discord, which asks first.
+- **Hidden in there:** backup files and reset (a frame can't save files), Add to Home Screen.
+- **A link to one tool:** Discord's `custom_id` (`kana`, `wordle`…) opens it straight away.
+
+### On a player's profile
+
+Discord always shows the app's name and icon ("Playing …"). That name comes from the Developer
+Portal and can't be changed by code. `presence.js` adds the tool and where they are, like
+**Kanji Trainer / JLPT N5 · Daily review · 12 left**, the tool's picture, and how long.
+
+- Only words from fixed lists in `presence.js` go out: never an answer, a guess, the character
+  being drilled or the name of someone's own list. Tested.
+- At most one update every 5 seconds, and only when something changed.
+- "Show the tool and level I’m on" in the hub's menu turns it off. Discord's own activity
+  settings can hide the app altogether.
 
 ### The Activity
 
@@ -106,7 +145,7 @@ What happens when it opens:
 
    | Prefix | Target |
    |---|---|
-   | `/` (root) | Kana Wordle: `www.jareddesu.com/activity/wordle` · Kana Crossword: `www.jareddesu.com/activity/crossword` · Kanji Crossword: `www.jareddesu.com/activity/kanji` |
+   | `/` (root) | The hub: `www.jareddesu.com/activity/hub` (Kana Wordle on its own: `www.jareddesu.com/activity/wordle`) · Kana Crossword: `www.jareddesu.com/activity/crossword` · Kanji Crossword: `www.jareddesu.com/activity/kanji` |
    | `/site` | `www.jareddesu.com` |
    | `/api` | `sponsor-crm.jared-65b.workers.dev` |
 
@@ -115,8 +154,34 @@ What happens when it opens:
 6. **Activities → Settings:** **Enable Activities**. This creates the default Entry Point
    command ("Launch"). Pick the supported platforms (web, desktop, iOS, Android).
 7. Merge, let the deploy run, then open a voice channel on the server → 🚀 **Activities** →
-   the app. While the app is unlisted (not in the App Directory), only you and the server
-   where it's installed can launch it.
+   the app. See "Who can open it" below.
+
+### Switching the Kana Wordle app to the hub
+
+The Worker already knows this app, so there's no new app, secret or deploy.
+
+1. **Try it before merging** (optional): with the pull request on staging, set this app's URL
+   Mappings to `/` → `staging.jareddesu.com/activity/hub` and `/site` → `staging.jareddesu.com`. Leave `/api`.
+2. **After merging:** `/` → `www.jareddesu.com/activity/hub`, `/site` → `www.jareddesu.com`.
+3. **General Information:** the app's name and icon. This name shows on players' profiles, and on
+   the consent screen when someone links Discord.
+4. **Back:** `/` → `www.jareddesu.com/activity/wordle`.
+
+The two crossword apps keep working. They can be retired once the hub has what people use.
+
+**Not in the bot's app** (`docs/discord-bot.md`). Discord doesn't let a verified app turn Public
+Bot off, and that bot is for one server. Turning on Activities also adds a "Launch" command to
+the app, which the bot's deploy would try to replace with its own list.
+
+### Who can open it
+
+From Discord's developer help pages (December 2026):
+
+- **Not verified:** servers with fewer than 25 members, plus the app's team and up to 50 App
+  Testers. Testers must be your Discord friends, accept an emailed invitation, and turn on
+  Application Test Mode with the app's ID.
+- **Verified, with Discovery on:** everyone, through the App Launcher and App Directory. Both are
+  in the Developer Portal, and verifying includes an identity check of the app's owner.
 
 ## Developer Terms of Service: what applies
 
@@ -137,12 +202,16 @@ From Discord's Developer Terms of Service (effective July 8, 2024), and how this
   on the D1 database.
 - The Terms say nothing about ads or payments inside an app. The Activity stays on the safe
   side anyway: no ads, third-party scripts, sponsor cards, checkout links or upgrade prompts.
-  Crossword+ isn't sold or advertised in Discord.
+  Crossword+ isn't sold or advertised in Discord. That matters more now: since October 7, 2024,
+  Discord's Developer Policy says an app that offers paid features has to sell them through
+  Discord too, at no higher a price. Nothing in the Activities is paid, so keep it that way or
+  add Discord's own purchases first.
 
 ## Developer Policy check (before launch)
 
-Discord's **Developer Policy** couldn't be read while this was built (its site refused
-automated access), so it is **unconfirmed**. Read it before launching the Activity:
+Parts of Discord's **Developer Policy** (effective July 8, 2024) were read for the hub in December
+2026: ads (no ads aimed at users, no Discord data to ad services), paid features (above), and
+13 and over. The list below is still **unconfirmed**. Read the policy before launching widely:
 <https://support-dev.discord.com/hc/en-us/articles/8563934450327>
 
 Check, in particular:
@@ -171,6 +240,9 @@ only the Activity.
   `Origin` on GETs. The Worker's game routes accept those (index.js `sameSite`).
 - Discord shows its own consent screen the first time someone authorizes. `prompt: 'none'`
   skips it after that.
+
+- Not known until it's tried in Discord: whether reloading the frame ("All tools") and `confirm()`
+  boxes (used for "Mark as known") work in every Discord app, and how the trainers look on phones.
 
 ## Testing locally
 

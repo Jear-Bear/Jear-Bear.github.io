@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-surface="activity">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Japanese practice</title>
+  <!--
+    Every tool in one Discord Activity (scripts/activity/hub.js, docs/discord-activity.md).
+    Discord serves this page through its proxy, so everything loads through the URL Mappings:
+    <base> points relative paths at /.proxy/site (www.jareddesu.com). A tool's own page is
+    fetched and opened in here, so there are no copies to keep up. No ads, analytics, web
+    fonts, sponsor cards, checkout or upgrade prompts, and no scripts from anywhere else.
+  -->
+  <base href="/.proxy/site/activity/hub/">
+  <link rel="stylesheet" href="../../styles/base.css?v=9">
+  <link rel="stylesheet" href="../../styles/activity.css?v=4">
+</head>
+<body data-page="tools">
+  <nav class="act-top" id="act-top" aria-label="Activity" hidden>
+    <button type="button" class="act-back" id="act-back"><span aria-hidden="true">←</span> All tools</button>
+    <p class="act-title" id="act-title"></p>
+  </nav>
+
+  <main id="main">
+    <div class="container act">
+      <p class="act-outside" id="act-outside">These tools run here as a Discord Activity: open it from the App Launcher in Discord. To use them in your browser, go to <a href="https://www.jareddesu.com/tools/">jareddesu.com/tools</a>.</p>
+      <div id="act-menu" hidden>
+        <h1 class="act-h1">What are you studying?</h1>
+        <p class="act-status" id="act-status" role="status" aria-live="polite"></p>
+        <!-- data-tool: a key of hub.js TOOLS. data-status: scripts/app/hub.js says what's waiting -->
+        <ul class="act-tools">
+          <li style="--tile:#5d8a3a"><button type="button" data-tool="wordle"><span class="act-glyph" lang="ja" aria-hidden="true">語</span><span><strong>Kana Wordle</strong><small>Guess the word in hiragana. New every day.</small></span></button></li>
+          <li style="--tile:#4c6cb3"><button type="button" data-tool="crossword"><span class="act-glyph" lang="ja" aria-hidden="true">十</span><span><strong>Kana Crossword</strong><small>A mini and a 9×9 every day.</small></span></button></li>
+          <li style="--tile:#7a4b8f"><button type="button" data-tool="kanjicross"><span class="act-glyph" lang="ja" aria-hidden="true">字</span><span><strong>Kanji Crossword</strong><small>The same puzzles, answered in kanji.</small></span></button></li>
+          <li style="--tile:#5b5bd6"><button type="button" data-tool="kana"><span class="act-glyph" lang="ja" aria-hidden="true">あ</span><span><strong>Kana Trainer</strong><small>Hiragana and katakana, a little every day.</small><small class="act-due" data-status="kana" hidden></small></span></button></li>
+          <li style="--tile:#42602d"><button type="button" data-tool="kanji"><span class="act-glyph" lang="ja" aria-hidden="true">漢</span><span><strong>Kanji Trainer</strong><small>Meanings, readings and writing, N5 to N1.</small><small class="act-due" data-status="kanji" hidden></small></span></button></li>
+          <li style="--tile:#165e83"><button type="button" data-tool="nandoku"><span class="act-glyph" lang="ja" aria-hidden="true">難</span><span><strong>Nandoku Trainer</strong><small>The hard readings from <span lang="ja">漢字でGO!</span></small><small class="act-due" data-status="nandoku" hidden></small></span></button></li>
+        </ul>
+        <p class="act-note" id="act-note"></p>
+        <section class="act-channel" id="act-channel" aria-live="polite"></section>
+        <label class="act-toggle"><input type="checkbox" id="act-presence"> <span>Show the tool and level I’m on in my Discord profile</span></label>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="../../scripts/activity/hub.js?v=1"></script>
+</body>
+</html>

@@ -1,5 +1,5 @@
-/* Kana Wordle as a Discord Activity (activity/wordle/, scripts/activity/wordle.js): the game
-   page without the site around it, sized for Discord's frame, always dark like Discord */
+/* The tools as Discord Activities (activity/, scripts/activity/): each one without the site
+   around it, sized for Discord's frame, always dark like Discord */
 .act { padding-top: 12px; padding-bottom: 24px; }
 .act-outside { margin: 48px 0; font-size: 16px; line-height: 1.7; }
 .act-status:empty, .act-note:empty, .act-channel:empty { display: none; }
@@ -16,3 +16,28 @@
 .act-muted { color: var(--muted); font-size: 13px; }
 /* No links out to the Discord server from inside Discord */
 html[data-surface="activity"] .board-about a { display: none; }
+
+/* The hub (activity/hub/): the menu, and the bar over an open tool */
+.act-h1 { margin: 20px 0 6px; font: 600 26px/1.3 var(--font-mincho); }
+.act-tools { list-style: none; margin: 18px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.act-tools button { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 14px; align-items: center; width: 100%; height: 100%; min-height: 84px; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper-light); color: var(--ink); font: 400 15px/1.45 var(--font-gothic); text-align: left; cursor: pointer; }
+.act-tools button:hover, .act-tools button:focus-visible { border-color: var(--rule-strong); background: var(--paper-deep); }
+.act-tools strong, .act-tools small { display: block; }
+.act-tools small { font-size: 13px; color: var(--muted); }
+.act-tools .act-due { color: var(--ink-soft); font-weight: 600; }
+.act-tools [hidden] { display: none; }
+.act-glyph { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 6px; background: var(--tile); color: #fff; font: 600 32px/1 var(--font-mincho); }
+.act-toggle { display: flex; gap: 10px; align-items: center; margin: 18px 0; min-height: 44px; font-size: 14px; color: var(--ink-soft); cursor: pointer; }
+.act-toggle input { width: 18px; height: 18px; }
+.act-top { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; gap: 14px; padding: calc(4px + var(--discord-safe-area-inset-top, env(safe-area-inset-top))) 14px 4px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.act-top[hidden] { display: none; }
+.act-back { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ink-soft); font: 500 14px/1 var(--font-gothic); cursor: pointer; }
+.act-back:hover { color: var(--ink); }
+.act-title { margin: 0; font-size: 14px; font-weight: 600; }
+
+@media (min-width: 900px) { body:has(.act-top:not([hidden])) .cw-clues { top: 68px; max-height: calc(100vh - 84px); } }
+
+/* A trainer inside Discord: nothing about installing, backup files or signing in again.
+   Discord already did that, and a file can't be saved from its frame */
+html[data-surface="activity"] :is([data-install], #data, .sync-note, .sp-board, .tool-about) { display: none; }
+html[data-surface="activity"] [data-sync]:not(:has(.sync-now)) { display: none; }
