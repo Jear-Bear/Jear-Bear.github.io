@@ -1,0 +1,106 @@
+# The Discord bot
+
+The site's own bot, for one server: Jared's. It posts the daily crossword and the results each
+morning and answers a few commands, all from the same database and puzzles as the web app. It
+starts in **test mode**, where it posts nothing.
+
+## What it does
+
+| | |
+|---|---|
+| **Each morning, 9:05 Chicago** | Yesterday's results, then "Today's crossword is up!" with the day's theme, one easy clue and Play buttons. It can ping one role |
+| `/crossword` | The same card for today, any time |
+| `/leaderboard` | Crossword, Kana Wordle or both · today, this week or this month · this server or everyone |
+| `/mystats` | Your own results today, streaks, points and place. Only you see it |
+| `/bot status · setup · preview · live` | For people with Manage Server. Only you see the replies |
+
+## Where it runs, and what it costs
+
+In the site's existing Cloudflare Worker (`workers/sponsor-crm`), so nothing new to host and
+**$0**. Discord sends each command to the Worker (`POST /discord/interactions`) and the reply goes
+back in the response, so no program has to stay connected. The one limit is the results
+**picture**: the free plan gives a scheduled run 10 ms of CPU and drawing takes more, so some days
+may stay text-only, as they can today. Workers Paid ($5 a month) fixes that and isn't needed for
+anything else. The day's crossword is sent before any picture is drawn, so it can't be held up.
+
+## How it stays in sync
+
+There's no copy to sync: the bot reads what the site reads.
+
+- **Puzzles:** the day's published file (`data/crossword/puzzles/DATE.json`). If the site has no
+  crossword for the day, nothing is announced.
+- **Scores:** `game_results`, the rows the crossword and Wordle pages already send when someone
+  finishes. Weeks start on Monday and a season is a calendar month, as on the site.
+- **Accounts:** the Discord link people already make in Settings (`board_profiles.discord_id`).
+  Only players who turned on **Discord leaderboard** appear, by Discord name or nickname. Nobody
+  signs up for the bot.
+- **"This server"** means linked players whose Discord is in the server. The bot looks each one up
+  about once a day (up to 25 a day) and when they run a command. It keeps a yes or no on their
+  profile, which goes when they unlink or delete the account.
+
+The site's own [leaderboards](../tools/leaderboard/) stay as they are, with their own opt-in.
+
+## Nothing gets posted twice
+
+`/bot live` is one switch for two things:
+
+| | Results post | Today's crossword |
+|---|---|---|
+| **Test mode** (default) | the channel webhook, as before | nobody (Sapphire, as before) |
+| **Live** | the bot, and the webhook isn't used | the bot |
+
+Every post is one row in `discord_posts` for that day, whoever sent it, so switching in the
+middle of a morning can't repeat it. If Discord refuses a post, the next run an hour later tries
+again. The crossword post can ping, so if a send *might* have gone through, it isn't repeated.
+
+**Sapphire is outside this**: its daily crossword message has to be turned off by hand when the
+bot goes live.
+
+## Setting it up
+
+Steps 1 to 3 need Jared's Discord and GitHub accounts.
+
+1. **Make the bot.** <https://discord.com/developers/applications> → New Application (this accepts
+   Discord's developer terms). On **Bot**: turn off **Public Bot** (first set **Installation →
+   Install Link** to None), and leave the three privileged intents off. On **General
+   Information**: the icon, and the site's privacy and terms pages.
+2. **Store its token.** Bot → Reset Token → copy it straight into GitHub: the site's repository →
+   Settings → Secrets and variables → Actions → New repository secret, named
+   `DISCORD_BOT_TOKEN`. That's the only place to put it; the deploy hands it to the Worker. Never
+   paste it in a chat or a file.
+3. **Invite it.** OAuth2 → URL Generator → scopes `bot` and `applications.commands` → permissions
+   View Channels, Send Messages, Embed Links, Attach Files, Read Message History, and Mention
+   Everyone (Discord needs that one to ping a role; the bot only ever allows the one role you
+   pick). Open the link and pick the server.
+4. **Merge, or run "Sponsor CRM deploy"** if it's already merged. The deploy looks up the bot's
+   public key and server, points Discord at the Worker and registers the commands
+   (`scripts/discord-bot.mjs`). If something's missing, the run shows a warning that says what.
+5. **In Discord:** `/bot setup` (channel, and a role to ping if wanted), then `/bot preview` for
+   each post. Nothing has been posted yet.
+6. **Go live:** `/bot live on:True`, and turn off Sapphire's daily crossword message.
+
+To stop: `/bot live on:False` puts the webhook back. To remove the bot, also delete the GitHub
+secret and the Worker's `DISCORD_BOT_TOKEN`, and take the bot out of the server.
+
+## Safety
+
+- Every request has to carry Discord's signature for this bot, less than 5 minutes old.
+- It answers in one server only (`DISCORD_BOT_GUILD_ID`), because players agreed to be shown in
+  Jared's Discord. If the bot is ever in more than one server, set the GitHub **variable** of that
+  name, or the deploy won't pick one.
+- Replies can't ping anyone. Names are plain text.
+- `/bot` checks Manage Server itself, besides Discord hiding it.
+
+## Code
+
+| Where | What |
+|---|---|
+| `src/bot.js` | the commands |
+| `src/bot-daily.js` | settings, the day's crossword post, where posts go, who's in the server |
+| `src/board.js` | the results post, shared with the webhook: `activeRoutes` picks one or the other |
+| `migrations/0034_discord_bot.sql` | the bot's settings, and the server flag on `board_profiles` |
+| `scripts/discord-bot.mjs` | connects the bot during the deploy |
+| `test/` | `npm test` in `workers/sponsor-crm` (Node 22.15+, nothing to install, reaches nothing real) |
+
+(All in `workers/sponsor-crm/`.) Pull request #150 was an earlier `/leaderboard` for the three
+Activity apps. This replaces it: they use the same address, so don't merge both.

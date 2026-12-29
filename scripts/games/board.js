@@ -17,8 +17,8 @@ const INVITED = 'jareddesu.board.invited';      // accounts this browser has sho
 const t = translator({
   en: {
     title: 'Discord leaderboard',
-    about: 'Put your daily results in the results post in Jared’s Discord each morning, under a nickname. Only the nickname and your results are shared.',
-    aboutLinked: 'Put your daily results in the results post in Jared’s Discord each morning, under your Discord name and avatar. Only those and your results are shared.',
+    about: 'Put your daily results in the results post in Jared’s Discord each morning, and in /leaderboard there, under a nickname. Only the nickname and your results are shared.',
+    aboutLinked: 'Put your daily results in the results post in Jared’s Discord each morning, and in /leaderboard there, under your Discord name and avatar. Only those and your results are shared.',
     toggle: 'Show my results', toggleSub: 'on the Discord leaderboard',
     nick: 'Nickname', nickHint: '2–20 letters or numbers', save: 'Save', saving: 'Saving…', saved: 'Saved.',
     site: 'There’s also a leaderboard on the site.', siteGo: 'See it',
@@ -32,8 +32,8 @@ const t = translator({
   },
   ja: {
     title: 'Discordのランキング',
-    about: '毎朝、JaredのDiscordに投稿される結果に、ニックネームで載ります。共有されるのはニックネームと結果だけです。',
-    aboutLinked: '毎朝、JaredのDiscordに投稿される結果に、Discordの名前とアイコンで載ります。共有されるのはそれと結果だけです。',
+    about: '毎朝、JaredのDiscordに投稿される結果と、そこでの/leaderboardに、ニックネームで載ります。共有されるのはニックネームと結果だけです。',
+    aboutLinked: '毎朝、JaredのDiscordに投稿される結果と、そこでの/leaderboardに、Discordの名前とアイコンで載ります。共有されるのはそれと結果だけです。',
     toggle: '自分の結果を載せる', toggleSub: 'Discordのランキングに',
     nick: 'ニックネーム', nickHint: '2〜20文字の文字や数字', save: '保存', saving: '保存中…', saved: '保存しました。',
     site: 'サイトのランキングもあります。', siteGo: '見る',
