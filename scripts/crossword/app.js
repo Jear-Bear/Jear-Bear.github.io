@@ -24,7 +24,7 @@ import { initSync, schedulePush, flush } from './sync.js?v=10';
 import { handleReturn, refresh, isMember, onAccount, archiveDay, currentUser, signedIn, logout, track, info as plusInfo } from './account.js?v=12';
 import { rng } from './construct.mjs?v=1';
 import { dailyStreak, addDays } from './streak.js?v=1';
-import { mountBoardSettings, boardInvite, sendResult } from '../games/board.js?v=7';
+import { mountBoardSettings, boardInvite, sendResult } from '../games/board.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 // Set by the Discord Activity's page before it loads this one (scripts/activity/crossword.js):

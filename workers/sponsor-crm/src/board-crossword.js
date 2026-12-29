@@ -18,16 +18,22 @@ const HOUR = 3600000;
 
 const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 
-// Which puzzles a day has, read from the site (sealed days are opened with the Worker's key)
+// A day's puzzles as the site serves them (sealed days are opened with the Worker's key), or null
+export async function dayFile(env, day) {
+  const site = env.CROSSWORD_SITE || 'https://www.jareddesu.com';
+  const res = await fetch(`${site}/data/crossword/puzzles/${day}.json`, { cf: { cacheTtl: 300 } });
+  if (!res.ok) return null;
+  const f = await res.json();
+  return f && f.ct ? openSealed(env.DB, f) : f;
+}
+
+// Which puzzles a day has
 const days = new Map();
 async function puzzleIds(env, day) {
   const hit = days.get(day);
   if (hit && hit.at > Date.now() - 10 * 60000) return hit.ids;
-  const site = env.CROSSWORD_SITE || 'https://www.jareddesu.com';
-  const res = await fetch(`${site}/data/crossword/puzzles/${day}.json`, { cf: { cacheTtl: 300 } });
-  if (!res.ok) return new Set();
-  let f = await res.json();
-  if (f && f.ct) f = await openSealed(env.DB, f);
+  const f = await dayFile(env, day);
+  if (!f) return new Set();
   const ids = new Set(((f && f.puzzles) || []).map((p) => p.id));
   days.set(day, { ids, at: Date.now() });
   return ids;

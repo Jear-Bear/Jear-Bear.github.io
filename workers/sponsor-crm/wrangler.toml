@@ -44,7 +44,8 @@ binding = "OAUTH_KV"
 id = "00000000000000000000000000000000"   # replaced at deploy time
 
 # Daily at 13:40 UTC (after the stats Action): refresh uploads and channel history.
-# 14:05 and 15:05 UTC: the leaderboard's Discord post. One of the two is 9:05 in Chicago
-# whatever the season; the post goes out on that one (and the later one retries).
+# 14:05, 15:05 and 16:05 UTC (one trigger; the free plan allows 5): the morning Discord posts.
+# They go out on the one that's 9:05 in Chicago, whatever the season, and the next one retries.
+# index.js compares this exact text, so change both.
 [triggers]
-crons = ["40 13 * * *", "5 14 * * *", "5 15 * * *"]
+crons = ["40 13 * * *", "5 14-16 * * *"]

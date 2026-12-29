@@ -42,11 +42,12 @@
 //   /public/board/top|site|stats   the site's leaderboards (board-site.js)
 //   /public/board/person|me|pic|report|find|follow|follows|follower   profiles and following (profile-site.js)
 //   /public/board/discord/*, activity/*  Discord linking and the Kana Wordle Activity (discord.js)
+//   POST /discord/interactions        the Discord bot's commands (bot.js; checks Discord's signature)
 //   /public/tool/load|save          another game's progress synced between devices (Kana Wordle; plussync.js)
 //   GET  /api/board/preview?day=…[&game=…][&format=png]   the day's Discord post (or its picture), built but not sent
 //
 // A daily cron refreshes the uploads (capturing 30-day views) and the history; two more
-// (14:05 and 15:05 UTC) send the leaderboard's daily Discord post at 9:05 Chicago time.
+// (14:05, 15:05 and 16:05 UTC) send the morning Discord posts at 9:05 Chicago time.
 //
 // Every route but /api/login and /api/health needs a Bearer session token.
 
@@ -82,6 +83,8 @@ import { getProfile, putProfile, postResult, previewPost, dailyPost } from './bo
 import { getSite, putSite, putStats, top } from './board-site.js';
 import { person, getMe, putMe, putPic, getPic, report, find, follow, follows, follower } from './profile-site.js';
 import { route as discordRoute, activityOrigins } from './discord.js';
+import { interactions } from './bot.js';
+import { checkMembers } from './bot-daily.js';
 
 const TYPES = {
   companies: 'companies', contacts: 'contacts', deals: 'deals', payments: 'payments',
@@ -283,6 +286,10 @@ const app = {
     if (url.pathname === '/public/stripe/webhook' && request.method === 'POST') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });
       return stripeWebhook(request, env);
+    }
+    if (url.pathname === '/discord/interactions' && request.method === 'POST') {
+      if (!configured(env)) return new Response('Not configured', { status: 503 });
+      return interactions(request, env, ctx);
     }
     if (url.pathname === '/authorize') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });
@@ -494,6 +501,7 @@ async function daily(env) {
   const steps = [['public stats', () => pullPublicStats(env.DB)]];
   if (env.YT_API_KEY) steps.push(['uploads', () => refreshUploads(env, env.DB)]);
   if (trafficConfigured(env)) steps.push(['traffic', () => pullTraffic(env, env.DB)]);
+  if (env.DISCORD_BOT_TOKEN) steps.push(['Discord members', () => checkMembers(env)]);
   for (const [name, run] of steps) {
     try { await run(); } catch (err) { console.error(`Daily ${name} failed:`, err && err.message); }
   }
@@ -506,8 +514,8 @@ export default {
     return oauthProvider(env, new URL(request.url).origin).fetch(request, env, ctx);
   },
   scheduled(event, env, ctx) {
-    // The leaderboard's two crons post to Discord; everything else (the 13:40 one) is daily()
-    if (event.cron === '5 14 * * *' || event.cron === '5 15 * * *') {
+    // The morning Discord posts have their own cron; everything else (the 13:40 one) is daily()
+    if (event.cron === '5 14-16 * * *') {
       if (configured(env)) ctx.waitUntil(dailyPost(env, event.scheduledTime).catch((err) => console.error('Discord post', err && err.message)));
       return;
     }
