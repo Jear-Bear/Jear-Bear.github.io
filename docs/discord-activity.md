@@ -247,6 +247,10 @@ only the Activity.
 
 ## Testing locally
 
+To see how the hub looks without Discord, open
+`https://staging.jareddesu.com/activity/hub/?frame_id=preview` while its pull request is on staging. There's no
+Discord sign-in, linking or profile text there, only the menu and the tools.
+
 There's no Discord frame locally. `scripts/activity/discord-sdk.js` can be swapped for a
 stub in a Playwright route, and a small server can stand in for Discord's proxy:
 `/` → `activity/`, `/.proxy/site/*` → the repo, `/.proxy/api/*` → `wrangler dev` (pass the

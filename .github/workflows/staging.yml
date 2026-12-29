@@ -47,6 +47,9 @@ jobs:
           # Not for search engines
           printf '/*\n  X-Robots-Tag: noindex, nofollow\n' > _site/_headers
           printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
+          # The Discord Activities load through Discord's proxy (/.proxy/site/…). The same address here
+          # shows them in a normal browser, without Discord (docs/discord-activity.md)
+          printf '/.proxy/site/* /:splat 200\n' > _site/_redirects
           # A small tag in the corner of every page
           tag='<div style="position:fixed;left:8px;bottom:8px;z-index:9999;padding:3px 8px;border-radius:4px;background:#c2410c;color:#fff;font:600 11px/1.4 system-ui,sans-serif;letter-spacing:.06em;pointer-events:none">STAGING</div>'
           find _site -name '*.html' -print0 | xargs -0 sed -i "s|</body>|${tag}</body>|"
