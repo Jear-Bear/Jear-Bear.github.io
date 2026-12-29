@@ -155,12 +155,10 @@ the crossword (board.js `routes`). Each is recorded in `discord_posts` (`daily`,
 `daily-wordle`) and retried on its own, and every post's text goes out before any picture is
 drawn.
 
-**Changing the time.** `DISCORD_POST_HOUR` and `DISCORD_POST_MINUTE` in
-`workers/sponsor-crm/wrangler.toml` (America/Chicago). The Worker only wakes at 14:05,
-15:05 and 16:05 UTC (`[triggers]`), which is 8:05 to 10:05 Chicago in winter and 9:05 to 11:05 in
-summer, and posts on the first run at or after the set time (up to two hours after). For a time
-outside that, change that cron as well, in `wrangler.toml` and in `index.js` `scheduled`
-(Cloudflare's free plan allows 5 cron triggers).
+**Changing the time.** Once the Discord bot is live: the Bot tab in Sponsor desk
+(`docs/discord-bot.md`). Until then: `DISCORD_POST_HOUR` and `DISCORD_POST_MINUTE` in
+`workers/sponsor-crm/wrangler.toml` (America/Chicago, in steps of 5 minutes). The Worker checks
+every 5 minutes, posts in the first 5 minutes from the set time and tries once more an hour later.
 
 **Checking a post first.** `GET /api/board/preview?day=YYYY-MM-DD[&game=crossword|wordle]` on the Worker, with the
 Sponsor desk's sign-in token, returns the message JSON exactly as it would be sent (nothing
