@@ -149,7 +149,8 @@ What happens when it opens:
    | `/site` | `www.jareddesu.com` |
    | `/api` | `sponsor-crm.jared-65b.workers.dev` |
 
-   The crossword apps don't need OAuth2 redirects (only the website's sign-in uses them).
+   Every app needs at least one OAuth2 redirect (step 3), Activities included. An Activity never
+   uses it, but without one Discord refuses the sign-in: `Missing "redirect_uri" in request`.
 
 6. **Activities → Settings:** **Enable Activities**. This creates the default Entry Point
    command ("Launch"). Pick the supported platforms (web, desktop, iOS, Android).
