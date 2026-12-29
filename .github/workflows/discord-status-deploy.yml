@@ -41,12 +41,16 @@ jobs:
         working-directory: workers/sponsor-crm
         run: npm ci --no-audit --no-fund
 
-      - name: Deploy
+      # Read-only: what the program last recorded, and how many sessions Discord has counted today
+      - name: Check
         working-directory: workers/discord-status
         run: |
           wrangler=../sponsor-crm/node_modules/.bin/wrangler
           id="$($wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const db=JSON.parse(s).find(d=>d.name==="sponsor-crm");process.stdout.write(db?db.uuid:"")})')"
-          if [ -z "$id" ]; then echo "::error::Couldn't find the sponsor-crm D1 database"; exit 1; fi
           sed -i "s/00000000-0000-0000-0000-000000000000/$id/" wrangler.toml
-          $wrangler deploy
-          printf '%s' "$DISCORD_BOT_TOKEN" | $wrangler secret put DISCORD_BOT_TOKEN
+          for i in 1 2 3; do
+            date -u
+            $wrangler d1 execute sponsor-crm --remote --json --command "SELECT key, value, updated_at FROM discord_bot WHERE key LIKE 'status%'" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.stringify(JSON.parse(s)[0].results)))'
+            curl -s -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H 'User-Agent: DiscordBot (https://www.jareddesu.com, 1.0)' https://discord.com/api/v10/gateway/bot | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.stringify(JSON.parse(s).session_start_limit)))'
+            [ $i = 3 ] || sleep 150
+          done
