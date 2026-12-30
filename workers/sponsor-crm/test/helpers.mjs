@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 // Not needed here, and they come from npm: the picture's renderer and the Claude connector
 const STUBS = {
   './board-image.js': 'export async function renderResults() { return globalThis.fakePicture ? globalThis.fakePicture() : new Uint8Array(10); }',
-  './board-cards.js': 'const draw = (kind) => async (card) => { globalThis.cards = [...(globalThis.cards || []), { kind, ...card }]; if (globalThis.cardFails) throw new Error("no picture"); return { png: new Uint8Array(10), alt: `${kind} in words` }; }; export const leaderboardCard = draw("leaderboard"), statsCard = draw("stats");',
+  './card-room.js': 'export class CardRoom {}',
   '@cloudflare/workers-oauth-provider': 'export class OAuthProvider {} export class AuthorizationError extends Error {}',
   'agents/mcp/server': 'export const createMcpHandler = () => () => new Response();',
   './mcp.js': 'export const createServer = () => null;',
@@ -42,12 +42,16 @@ const pair = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign',
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 export const PUBLIC_KEY = hex(await crypto.subtle.exportKey('raw', pair.publicKey));
 
+// The card room, without drawing: remembers what it was asked for in world().cards
+const room = (cards, state) => ({ idFromName: (n) => n, get: () => ({ fetch: async (url, init) => { if (state.fails) throw new Error('no picture'); cards.push(JSON.parse(init.body)); return Response.json({ ok: !state.refused }); } }) });
+
 export function world({ day = '2026-12-29', token = 'test-token', hook = HOOK } = {}) {
   const env = {
     DB: d1(), DISCORD_BOT_TOKEN: token, DISCORD_BOT_PUBLIC_KEY: PUBLIC_KEY, DISCORD_BOT_GUILD_ID: GUILD, DISCORD_BOT_OWNER_ID: OWNER, DISCORD_CROSSWORD_WEBHOOK: hook,
     DISCORD_POST_HOUR: '9', DISCORD_POST_MINUTE: '5', SPONSOR_MANAGEMENT_PASSWORD: 'x'.repeat(20), CRM_SESSION_KEY: 'k'.repeat(40),
   };
-  const calls = [];
+  const calls = [], cards = [], drawing = {};
+  env.CARDS = room(cards, drawing); env.DISCORD_CARDS = 'off';       // a test turns them on
   const answers = {};                  // 'POST /channels/…/messages' → a Response, or a function that gives one
   globalThis.fetch = async (url, init = {}) => {
     const u = new URL(url), method = init.method || 'GET';
@@ -62,7 +66,7 @@ export function world({ day = '2026-12-29', token = 'test-token', hook = HOOK } 
     if (a) return typeof a === 'function' ? a() : a.clone();
     return Response.json({ id: '910000000000000009' });
   };
-  return { env, calls, answers, day, posts: () => calls.filter((c) => c.key.startsWith('POST ')) };
+  return { env, calls, answers, day, cards, drawing, posts: () => calls.filter((c) => c.key.startsWith('POST ')) };
 }
 
 let n = 0;
@@ -79,8 +83,8 @@ export function solve(env, user, puzzle, { seconds = 100, revealed = 0, points =
 }
 
 // A command as Discord sends it: signed, from someone in the server
-export async function command(app, env, name, options = [], { user = '700000000000000001', guild = GUILD, dm = false, permissions = '0', type = 2, at = Date.now(), sign = true, path = '/discord/interactions', data = null, extra = {} } = {}) {
-  const body = JSON.stringify({ type, ...extra, ...(dm ? { context: 1, user: { id: user } } : { context: 0, guild_id: guild, member: { user: { id: user }, permissions } }), data: data || { name, options } });
+export async function command(app, env, name, options = [], { user = '700000000000000001', guild = GUILD, dm = false, permissions = '0', type = 2, at = Date.now(), sign = true, path = '/discord/interactions', data = null, member = null, extra = {} } = {}) {
+  const body = JSON.stringify({ type, ...extra, ...(dm ? { context: 1, user: { id: user } } : { context: 0, guild_id: guild, member: { user: { id: user }, permissions, ...member } }), data: data || { name, options } });
   const ts = String(Math.floor(at / 1000));
   const sig = hex(await crypto.subtle.sign({ name: 'Ed25519' }, pair.privateKey, new TextEncoder().encode(ts + body)));
   const later = [];

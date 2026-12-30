@@ -141,7 +141,7 @@ for (const path of [BOT, TOOLS]) {
     w.env.DB.raw.prepare("UPDATE board_profiles SET discord_username = 'aiko' WHERE user_id = ?").run(a.id);
     played(w, a);
     let r = await run(w, AIKO, 'leaderboard', path);
-    assert.match(r.data.content, /finished today’s yet/); assert.deepEqual(buttons(r), ['Show me here']); assert.equal(row(w, a).opt_in, 0);
+    assert.match(r.data.content, /finished today’s yet/); assert.deepEqual(buttons(r), ['My stats', 'Show me here']); assert.equal(row(w, a).opt_in, 0);
     r = await press(w, AIKO, 'board:join', path);
     assert.equal(r.type, 4); assert.equal(r.data.flags, 64); assert.match(r.data.content, /as \*\*aiko\*\*\. Everyone in this server can see/); assert.deepEqual(buttons(r), ['Take me off the leaderboard']);
     assert.deepEqual({ ...row(w, a) }, { opt_in: 1, discord_member: 1 });
