@@ -206,7 +206,7 @@ function financeForm(finance, onSaved) {
   }, { kind: 'primary' });
   return h('details', { class: 'crm-finance', open: !finance || finance.takeHome == null },
     h('summary', {}, 'Your numbers'),
-    h('p', { class: 'crm-note is-muted' }, 'Private: stored only in the CRM database behind your password. Target = (take-home + health insurance) ÷ (1 − tax set-aside).'),
+    h('p', { class: 'crm-note is-muted' }, 'Private: stored only in the CRM database behind your sign-in. Target = (take-home + health insurance) ÷ (1 − tax set-aside).'),
     h('div', { class: 'crm-form-grid' }, Object.values(fields).map((x) => x.el),
       h('label', { class: 'crm-field crm-check' }, priced, 'Health-insurance plan priced'),
       h('label', { class: 'crm-field' }, 'Plan or quote', note)),

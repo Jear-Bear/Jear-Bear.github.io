@@ -28,13 +28,15 @@ export function d1() {
   const db = new DatabaseSync(':memory:');
   const dir = new URL('../migrations/', import.meta.url);
   fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().forEach((f) => db.exec(fs.readFileSync(new URL(f, dir), 'utf8')));
+  const reads = (sql) => /^\s*(SELECT|WITH)\b|\bRETURNING\b/i.test(sql);
   const stmt = (sql, args = []) => ({
+    sql,
     bind: (...a) => stmt(sql, a),
     first: async () => db.prepare(sql).get(...args) ?? null,
     all: async () => ({ results: db.prepare(sql).all(...args), meta: {} }),
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),
   });
-  return { prepare: (sql) => stmt(sql), batch: async (list) => { const out = []; for (const s of list) out.push(await s.run()); return out; }, raw: db };
+  return { prepare: (sql) => stmt(sql), batch: async (list) => { const out = []; for (const s of list) out.push(await (reads(s.sql) ? s.all() : s.run())); return out; }, raw: db };
 }
 
 const pair = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);

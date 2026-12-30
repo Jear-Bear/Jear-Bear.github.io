@@ -1,9 +1,9 @@
-// app.js — the sponsor CRM shell: sign-in, navigation, settings.
-// Loaded as a module by /sponsorships/manage/. Nothing is fetched and no data
-// is shown until the Worker accepts the password.
+// app.js — the sponsor CRM shell: navigation, theme, settings.
+// Loaded as a module by /desk/. Nothing is fetched and no data is shown
+// without a session, which comes from /desk/sign-in/ (sign-in.js).
 
 import { h, clear, $ } from './dom.js';
-import { api, request, login, hasSession, clearSession, whenSignedOut, API_BASE } from './api.js';
+import { api, request, hasSession, clearSession, whenSignedOut, API_BASE } from './api.js';
 import { store, reload, subscribe } from './store.js';
 import { dashboardView, pipelineView, companiesView, videosView, paymentsView, ratesView } from './views.js';
 import { openDeal, openCompany } from './panels.js';
@@ -41,38 +41,15 @@ const app = $('#crm-app');
 let current = null;   // { id, rerender }
 
 // --- Sign in ---------------------------------------------------------------------------
-function showLogin(message) {
+// Another page, so Google's script never runs where the data is. It comes back to the same tab
+function showLogin(why) {
   closePanel({ force: true });
-  document.body.classList.remove('is-signed-in');
-  const pw = h('input', { type: 'password', id: 'crm-pw', autocomplete: 'current-password', required: true });
-  const err = h('p', { class: 'crm-login-error', role: 'alert' }, message || '');
-  const submit = h('button', { type: 'submit', class: 'crm-btn is-primary' }, 'Sign in');
-  const form = h('form', {
-    class: 'crm-login',
-    onsubmit: async (e) => {
-      e.preventDefault();
-      if (!pw.value) return;
-      submit.disabled = true;
-      err.textContent = '';
-      try {
-        await login(pw.value);
-        pw.value = '';
-        await start();
-      } catch (ex) {
-        err.textContent = ex.message;
-        pw.select();
-      } finally { submit.disabled = false; }
-    },
-  },
-  h('p', { class: 'crm-login-mark', lang: 'ja' }, '営業'),
-  h('h1', {}, 'Sponsor desk'),
-  h('label', { for: 'crm-pw' }, 'Password'), pw, err, submit,
-  API_BASE ? null : h('p', { class: 'crm-login-error' }, 'The CRM server address isn’t set in this page.'));
-  app.replaceChildren(h('main', { class: 'crm-login-wrap', id: 'main' }, form));
-  pw.focus();
+  app.replaceChildren();
+  const back = location.hash.replace(/^#/, '');
+  location.replace(`sign-in/#${new URLSearchParams({ ...(why ? { why } : {}), ...(back ? { back } : {}) })}`);
 }
 
-whenSignedOut(() => showLogin('Your session ended. Sign in again.'));
+whenSignedOut(() => showLogin('ended'));
 
 // --- Shell -----------------------------------------------------------------------------
 function shell() {
@@ -86,13 +63,17 @@ function shell() {
     b.hidden = !n;
     b.setAttribute('aria-label', `${n} to review`);
   });
-  const signOut = h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { clearSession(); showLogin('Signed out.'); } }, 'Sign out');
+  const signOut = h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { clearSession(); showLogin('out'); } }, 'Sign out');
+  const theme = h('button', { type: 'button', class: 'crm-theme-btn', onclick: () => window.deskTheme.set(window.deskTheme.now() === 'dark' ? 'light' : 'dark') });
+  const nameTheme = () => { const to = window.deskTheme.now() === 'dark' ? 'Light theme' : 'Dark theme'; theme.title = to; theme.setAttribute('aria-label', to); };
+  nameTheme();
+  window.addEventListener('desk-theme', nameTheme);
   const sync = h('span', { class: 'crm-sync', 'aria-live': 'polite' });
   subscribe((s) => { sync.textContent = s.loading ? 'Syncing…' : s.error ? 'Offline' : ''; });
   app.replaceChildren(
     h('header', { class: 'crm-top' },
       h('a', { class: 'crm-brand', href: '#/dashboard' }, h('span', { class: 'crm-brand-ja', lang: 'ja' }, '営業'), h('span', {}, 'Sponsor desk')),
-      h('div', { class: 'crm-top-right' }, sync, signOut)),
+      h('div', { class: 'crm-top-right' }, sync, theme, signOut)),
     nav,
     h('main', { class: 'crm-main', id: 'main', tabindex: '-1' }));
   document.body.classList.add('is-signed-in');
@@ -247,7 +228,7 @@ function settingsView(root) {
         grantsEl.replaceChildren(...(grants.length ? grants.map((g) => h('li', { class: 'crm-grant' },
           h('span', {}, h('strong', {}, g.client), h('span', { class: 'crm-muted' }, ` · connected ${new Date(g.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`)),
           button('Revoke', async () => {
-            if (!window.confirm(`Disconnect ${g.client}? Claude will need your password to connect again.`)) return;
+            if (!window.confirm(`Disconnect ${g.client}? You’ll need to sign in with Google to connect it again.`)) return;
             try { await request('DELETE', `claude/grants/${encodeURIComponent(g.id)}`); toast('Disconnected'); drawGrants(); } catch (err) { toast(err.message, { kind: 'error' }); }
           }, { kind: 'chip' }))) : [h('li', { class: 'crm-note is-muted' }, 'No Claude sessions connected.')]));
       } catch (err) { grantsEl.replaceChildren(h('li', { class: 'crm-note is-error' }, err.message)); }
@@ -257,10 +238,15 @@ function settingsView(root) {
       if (!window.confirm('Sign out everywhere, including this browser?')) return;
       await busy(outAll, () => api.logoutAll());
       clearSession();
-      showLogin('Signed out everywhere.');
+      showLogin('everywhere');
     });
+    const themes = [['auto', 'Match my computer'], ['light', 'Light'], ['dark', 'Dark']].map(([id, label]) => h('button', {
+      type: 'button', class: 'crm-seg-btn', dataset: { themePick: id }, onclick: () => window.deskTheme.set(id),
+    }, label));
     root.replaceChildren(
       h('div', { class: 'crm-view-head' }, h('h1', { class: 'crm-view-title' }, 'Settings', h('span', { class: 'crm-view-ja', lang: 'ja' }, '設定'))),
+      h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Appearance'),
+        h('div', { class: 'crm-seg', role: 'group', 'aria-label': 'Theme' }, themes)),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Import'),
         h('p', { class: 'crm-note' }, 'Bring in your spreadsheet tracker. You’ll see how each column maps, and a preview, before anything is saved. Re-importing skips deals that are already here.'),
         button('Import a tracker…', () => openImport(), { kind: 'primary' })),
@@ -301,22 +287,31 @@ function settingsView(root) {
         h('p', { class: 'crm-note is-muted' }, 'One per line. Used for company categories and the same-category conflict check.'),
         cats, h('div', { class: 'crm-row-actions' }, saveCats)),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Claude connector'),
-        h('p', { class: 'crm-note' }, 'Add this address in Claude (Customize → Connectors → Add custom connector). Claude will ask for this password once.'),
+        h('p', { class: 'crm-note' }, 'Add this address in Claude (Customize → Connectors → Add custom connector). It asks you to sign in with Google once.'),
         h('div', { class: 'crm-add-row' }, mcpUrl, copyBtn),
         h('h3', { class: 'crm-subhead' }, 'Connected sessions'),
         grantsEl),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Security'),
-        h('p', { class: 'crm-note' }, 'Sessions last 12 hours and end when you close this tab.'),
+        h('p', { class: 'crm-note' }, 'Only your jareddesu.com Google account opens this desk. Sessions last 12 hours and end when you close this tab.'),
         outAll),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Keyboard'),
         h('dl', { class: 'crm-keys' },
           [['n', 'New record in this section'], ['/', 'Search'], ['Esc', 'Close the panel'], ['g then d / r / k / p / c / v', 'Go to Dashboard, Review, Calendar, Pipeline, Companies, Videos']]
             .map(([k, d]) => [h('dt', {}, h('kbd', {}, k)), h('dd', {}, d)]))),
     );
+    markTheme(root);
   };
   render();
   return render;
 }
+function markTheme(root = document) {
+  root.querySelectorAll('[data-theme-pick]').forEach((b) => {
+    const on = b.dataset.themePick === window.deskTheme.pref();
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+window.addEventListener('desk-theme', () => markTheme());
 
 // --- Keyboard ----------------------------------------------------------------------------
 let gPressed = 0;

@@ -6,6 +6,10 @@
 # The staging site uses the real sponsor Worker (sign-in, Crossword+, Stripe), which
 # accepts staging.jareddesu.com. It isn't indexed by search engines and shows a
 # small STAGING tag. Setup (once): docs/staging.md
+#
+# The Sponsor desk is the exception: /desk/ there has its own Worker and database, with
+# made-up data (workers/sponsor-crm/wrangler.staging.toml), so its sign-in and server can
+# be tried before they're live and no real deal is ever on staging.
 name: Staging
 
 on:
@@ -31,6 +35,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLOUDFARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFARE_ACCOUNT_ID }}
       PROJECT: jareddesu-staging
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || vars.GOOGLE_CLIENT_ID }}
     steps:
       - name: Check out
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -69,6 +74,13 @@ jobs:
           cp .github/staging/discord.html _site/try/index.html
           node .github/staging/replies.mjs > _site/try/replies.json
           grep -q 'staging.jareddesu.com/images/activity/' _site/scripts/activity/presence.js
+          # The Sponsor desk: its own server here, and /desk/sample/ is the whole desk with made-up data and
+          # no sign-in (docs/staging.md)
+          sed -i 's|sponsor-crm\.jared-65b|sponsor-crm-staging.jared-65b|g' _site/desk/index.html _site/desk/sign-in/index.html
+          mkdir -p _site/desk/sample
+          sed -e 's|\.\./|../../|g' -e 's|<script type="module"|<script src="sample-data.js"></script><script src="sample.js"></script><script type="module"|' _site/desk/index.html > _site/desk/sample/index.html
+          cp .github/staging/desk-sample.js _site/desk/sample/sample.js
+          { printf 'window.deskSample = '; node .github/staging/desk-data.mjs json; } > _site/desk/sample/sample-data.js
           # A small tag in the corner of every page. In an Activity it also says what happened to the last
           # profile update (activity.js, stamp)
           tag='<div data-staging style="position:fixed;left:8px;bottom:8px;z-index:9999;padding:3px 8px;border-radius:4px;background:#c2410c;color:#fff;font:600 11px/1.4 system-ui,sans-serif;letter-spacing:.06em;pointer-events:none">STAGING</div>'
@@ -90,3 +102,29 @@ jobs:
             echo
             echo "From: ${{ github.event.pull_request.title || github.ref_name }}"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # After the site, so a problem here never keeps the rest of staging back
+      - name: Deploy the Sponsor desk's staging server
+        working-directory: workers/sponsor-crm
+        run: |
+          name=sponsor-crm-staging; cfg=wrangler.staging.toml
+          db() { npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s).find(d=>d.name===process.argv[1]);process.stdout.write(x?x.uuid:"")})' "$name"; }
+          kv() { npx wrangler kv namespace list | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s.slice(s.indexOf("["))).find(n=>n.title===process.argv[1]);process.stdout.write(x?x.id:"")})' "$name-oauth"; }
+          d="$(db)"; if [ -z "$d" ]; then npx wrangler d1 create "$name" >/dev/null; d="$(db)"; fi
+          k="$(kv)"; if [ -z "$k" ]; then npx wrangler kv namespace create "$name-oauth" >/dev/null; k="$(kv)"; fi
+          if [ -z "$d" ] || [ -z "$k" ]; then echo "::error::Couldn't make the staging database"; exit 1; fi
+          sed -i -e "s/00000000-0000-0000-0000-000000000000/$d/" -e "s/id = \"00000000000000000000000000000000\"/id = \"$k\"/" "$cfg"
+          npx wrangler d1 migrations apply "$name" --remote -c "$cfg"
+          # The made-up data goes in once a week, or when it changes: every row counts toward the account's
+          # free daily writes, which the live site shares
+          want="$(sha256sum ../../.github/staging/desk-data.mjs | cut -c1-16)-$(date +%G-%V)"
+          if ! npx wrangler d1 execute "$name" --remote -y --json -c "$cfg" --command "SELECT value FROM settings WHERE key = 'sample'" | grep -q "$want"; then
+            node ../../.github/staging/desk-data.mjs sql > "$RUNNER_TEMP/seed.sql"
+            echo "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('sample', '\"$want\"', '');" >> "$RUNNER_TEMP/seed.sql"
+            npx wrangler d1 execute "$name" --remote -y -c "$cfg" --file "$RUNNER_TEMP/seed.sql" >/dev/null
+          fi
+          npx wrangler deploy -c "$cfg"
+          # A new key each time: signed-in staging sessions end, nothing else
+          openssl rand -base64 48 | tr -d '\n' | npx wrangler secret put CRM_SESSION_KEY -c "$cfg"
+          if [ -n "$GOOGLE_CLIENT_ID" ]; then printf '%s' "$GOOGLE_CLIENT_ID" | npx wrangler secret put GOOGLE_CLIENT_ID -c "$cfg"; fi
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://sponsor-crm-staging.jared-65b.workers.dev/api/health

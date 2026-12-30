@@ -14,6 +14,18 @@ request puts it on the live site as usual; staging then shows the next pull requ
   (same Worker, same database).
 - Each run is listed under GitHub → Actions → **Staging**, with the link.
 
+## The Sponsor desk on staging
+
+`https://staging.jareddesu.com/desk/` is the exception to "talks to the real Worker": it has its own Worker
+and database (`sponsor-crm-staging`, from `workers/sponsor-crm/wrangler.staging.toml`), running the pull
+request's own server code on made-up companies and deals (`.github/staging/desk-data.mjs`). So a change to
+the desk's sign-in or server can be tried for real first, and no real deal is ever on staging. Sign in with
+the same Google account as the live desk; the two sign-ins have nothing to do with each other. What you
+change there stays until the made-up data is put back (once a week, or when it changes).
+
+`https://staging.jareddesu.com/desk/sample/` is the whole desk on the same made-up data with no sign-in and
+nothing saved, for looking at.
+
 ## Setup (once)
 
 1. **Cloudflare token.** Cloudflare → My Profile → API Tokens → the token saved as

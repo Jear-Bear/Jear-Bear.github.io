@@ -1,5 +1,8 @@
 // auth.js — password check, login throttling and signed session tokens.
 //
+// The way in is the owner's Google account (owner.js). The password is what came before it, and
+// stops working at the first Google sign-in.
+//
 // The password is compared in constant time (both sides HMAC'd with the
 // session key, then compared with timingSafeEqual). Failed logins are
 // counted in D1 per IP and globally; too many locks further attempts for a
@@ -20,10 +23,11 @@ const GLOBAL_LOCK_S = 60 * 60;
 export const MIN_PASSWORD_LENGTH = 16;
 export const MIN_KEY_LENGTH = 32;
 
+// The Worker has what it needs to run (the players' side too, which has nothing to do with the desk's sign-in)
 export function configured(env) {
-  return Boolean(env.SPONSOR_MANAGEMENT_PASSWORD && env.SPONSOR_MANAGEMENT_PASSWORD.length >= MIN_PASSWORD_LENGTH
-    && env.CRM_SESSION_KEY && env.CRM_SESSION_KEY.length >= MIN_KEY_LENGTH);
+  return Boolean(env.CRM_SESSION_KEY && env.CRM_SESSION_KEY.length >= MIN_KEY_LENGTH);
 }
+export const passwordSet = (env) => Boolean(env.SPONSOR_MANAGEMENT_PASSWORD && env.SPONSOR_MANAGEMENT_PASSWORD.length >= MIN_PASSWORD_LENGTH);
 
 // --- Encoding helpers ------------------------------------------------------------
 export function b64url(bytes) {
@@ -56,7 +60,7 @@ function timingSafeEqual(a, b) {
 }
 
 export async function passwordMatches(env, input) {
-  if (typeof input !== 'string' || input.length > 1024) return false;
+  if (!passwordSet(env) || typeof input !== 'string' || input.length > 1024) return false;
   const key = await hmacKey(env.CRM_SESSION_KEY);
   const [a, b] = await Promise.all([
     crypto.subtle.sign('HMAC', key, enc.encode(`password:${input}`)),
@@ -77,15 +81,17 @@ export async function ingestKeyMatches(env, input) {
 }
 
 // --- Tokens ------------------------------------------------------------------------
-export async function issueToken(env, epoch, now = Date.now()) {
+// sub: the Google account that signed in; none for the password
+export async function issueToken(env, epoch, sub = null, now = Date.now()) {
   const iat = Math.floor(now / 1000);
-  const payload = b64url(enc.encode(JSON.stringify({ v: 1, iat, exp: iat + SESSION_TTL_S, ep: epoch })));
+  const payload = b64url(enc.encode(JSON.stringify({ v: 1, iat, exp: iat + SESSION_TTL_S, ep: epoch, ...(sub ? { sub } : {}) })));
   const sig = await crypto.subtle.sign('HMAC', await hmacKey(env.CRM_SESSION_KEY), enc.encode(`session.${payload}`));
   return { token: `${payload}.${b64url(sig)}`, expiresAt: (iat + SESSION_TTL_S) * 1000 };
 }
 
-// Returns the payload, or null for a bad, expired or revoked token
-export async function verifyToken(env, token, epoch, now = Date.now()) {
+// Returns the payload, or null for a bad, expired or revoked token. owner: the desk's Google account
+// once it's known; then only its own sessions count, and the password's are over
+export async function verifyToken(env, token, epoch, owner = null, now = Date.now()) {
   if (typeof token !== 'string' || token.length > 600) return null;
   const [payload, sig, extra] = token.split('.');
   if (!payload || !sig || extra !== undefined) return null;
@@ -98,6 +104,7 @@ export async function verifyToken(env, token, epoch, now = Date.now()) {
   try { data = JSON.parse(new TextDecoder().decode(fromB64url(payload))); } catch { return null; }
   if (!data || data.v !== 1 || typeof data.exp !== 'number' || data.exp * 1000 <= now) return null;
   if (data.ep !== epoch) return null;
+  if ((data.sub || null) !== (owner ? owner.sub : null)) return null;
   return data;
 }
 

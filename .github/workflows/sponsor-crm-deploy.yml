@@ -66,11 +66,12 @@ jobs:
       - name: Check secrets
         run: |
           missing=0
-          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SPONSOR_MANAGEMENT_PASSWORD CRM_SESSION_KEY; do
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CRM_SESSION_KEY GOOGLE_CLIENT_ID; do
             if [ -z "${!name}" ]; then echo "::error::Missing GitHub secret $name"; missing=1; fi
           done
           [ "$missing" = 0 ] || exit 1
-          if [ "${#SPONSOR_MANAGEMENT_PASSWORD}" -lt 16 ]; then echo "::error::SPONSOR_MANAGEMENT_PASSWORD must be at least 16 characters"; exit 1; fi
+          # The desk's old password: only needed until the owner's first Google sign-in (src/owner.js)
+          if [ -n "$SPONSOR_MANAGEMENT_PASSWORD" ] && [ "${#SPONSOR_MANAGEMENT_PASSWORD}" -lt 16 ]; then echo "::error::SPONSOR_MANAGEMENT_PASSWORD must be at least 16 characters"; exit 1; fi
           if [ "${#CRM_SESSION_KEY}" -lt 32 ]; then echo "::error::CRM_SESSION_KEY must be at least 32 characters"; exit 1; fi
 
       # ubuntu-latest ships Node 20+; wrangler is pinned in package-lock.json
@@ -112,7 +113,7 @@ jobs:
 
       - name: Push secrets
         run: |
-          printf '%s' "$SPONSOR_MANAGEMENT_PASSWORD" | npx wrangler secret put SPONSOR_MANAGEMENT_PASSWORD
+          if [ -n "$SPONSOR_MANAGEMENT_PASSWORD" ]; then printf '%s' "$SPONSOR_MANAGEMENT_PASSWORD" | npx wrangler secret put SPONSOR_MANAGEMENT_PASSWORD; fi
           printf '%s' "$CRM_SESSION_KEY" | npx wrangler secret put CRM_SESSION_KEY
           if [ -n "$YT_API_KEY" ]; then printf '%s' "$YT_API_KEY" | npx wrangler secret put YT_API_KEY; fi
           if [ -n "$CRM_INGEST_KEY" ]; then printf '%s' "$CRM_INGEST_KEY" | npx wrangler secret put CRM_INGEST_KEY; fi
