@@ -5,7 +5,7 @@
 
 import * as T from '../../vendor/three/three.min.js?v=190';
 import { steady, mouseSpeed, setMouseSpeed, viewWidth } from './studio-look.js?v=2';
-import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=7';
+import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=8';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
@@ -74,6 +74,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   // What he can open lights up along its own edges, as if it caught the light: the thing itself is drawn white on a
   // small hidden picture (with the room in front of it, so only what's visible counts), and the edge of that is drawn
   const corners0 = () => { const hid = [...marks.values()].filter((m) => m.visible); hid.forEach((m) => { m.visible = false; }); return () => hid.forEach((m) => { m.visible = true; }); };
+  const poses = new Map();                // the rooms selfies were taken in, so the album doesn't build one for each
   let drift = false; let lit = null; let hover = null; let power = 0; let shining = null;
   const outline = (() => {
     const white = new T.MeshBasicMaterial({ color: '#fff', toneMapped: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }); const blind = new T.MeshBasicMaterial({ colorWrite: false }); const only = new T.Scene(); only.matrixWorldAutoUpdate = false; const parts = new Map();
@@ -256,11 +257,12 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     // A picture of him at arm's length with the room behind, as a canvas. shot: { key, stage, items, on, at }
     selfie(shot, w = 420, h1 = 520) {
       const now = v; const eyes0 = inside; const at = [...shot.key].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7); const night = shot.at ? !(new Date(shot.at).getHours() > 6 && new Date(shot.at).getHours() < 18) : at % 3 > 0;
-      const [x, z, turn1] = [[6.7, 4.5, 0.25], [4.6, 3.9, 0.75], [3.4, 3.2, 0.95], [8.4, 4.9, -0.35]][at % 4]; show({ ...now, stage: shot.stage, items: shot.items, day: !night, papers: 4, marks: [], places: [], rec: false }); if (!rest) { rest = buildRest(); scene.add(rest); }
+      const [x, z, turn1] = [[6.7, 4.5, 0.25], [4.6, 3.9, 0.75], [3.4, 3.2, 0.95], [8.4, 4.9, -0.35]][at % 4]; const key = `${shot.stage}|${shot.items.join()}|${!night}`; const main = [room, made]; if (key !== made) { if (!poses.has(key)) { if (poses.size > 2) { const [old, r] = poses.entries().next().value; poses.delete(old); toss(r.group); } poses.set(key, buildRoom({ ...now, stage: shot.stage, items: shot.items, day: !night })); } scene.remove(room.group); room = poses.get(key); made = key; scene.add(room.group); }
+      show({ ...now, stage: shot.stage, items: shot.items, day: !night, papers: 4, marks: [], places: [], rec: false }); if (!rest) { rest = buildRest(); scene.add(rest); }
       const him1 = him.group; const keep = [him1.visible, him1.position.clone(), him1.rotation.y, rest.visible, bulb.visible]; him1.visible = true; rest.visible = true; bulb.visible = true; closeUp(true); him1.position.set(x, 0, z); him1.rotation.y = turn1; him.phone.visible = false; him.legs.forEach((l) => { l.rotation.x = 0; }); him.arms[0].rotation.set(-1.25, 0, -0.5); him.arms[1].rotation.set(at % 2 ? -2.7 : -0.1, 0, at % 2 ? 0.5 : 0.07); him.head.rotation.set(-0.06, 0, at % 2 ? 0.12 : -0.1);
       const lens = new T.PerspectiveCamera(52, w / h1, 0.05, 40); const f = [Math.sin(turn1 - 0.16), Math.cos(turn1 - 0.16)]; lens.position.set(x + f[0] * 2.5, 2.95, z + f[1] * 2.5); lens.lookAt(x + f[1] * 0.1, 2.12, z - f[0] * 0.1); lens.rotateZ(at % 2 ? 0.07 : -0.06);
       const line = corners0(); gl.setPixelRatio(1); gl.setSize(w, h1, false); gl.shadowMap.needsUpdate = true; gl.render(scene, lens); const out = document.createElement('canvas'); out.width = w; out.height = h1; out.getContext('2d').drawImage(el, 0, 0, w, h1); line();
-      [him1.visible, , him1.rotation.y, rest.visible, bulb.visible] = [keep[0], 0, keep[2], keep[3], keep[4]]; him1.position.copy(keep[1]); closeUp(eyes0); show(now); polish(); him.arms.forEach((a) => a.rotation.set(0, 0, 0)); moved = true; relit = true; dirty = true; return out;
+      [him1.visible, , him1.rotation.y, rest.visible, bulb.visible] = [keep[0], 0, keep[2], keep[3], keep[4]]; him1.position.copy(keep[1]); closeUp(eyes0); if (main[1] !== made) { scene.remove(room.group); [room, made] = main; scene.add(room.group); } show(now); polish(); him.arms.forEach((a) => a.rotation.set(0, 0, 0)); moved = true; relit = true; dirty = true; return out;
     },
     // Take the mouse again after the menu: a browser wants a moment after Esc
     hold() { if (!inside || open) return; grab(); setTimeout(() => { if (inside && !locked() && !open && !gadget) grab(); }, 1400); }, inside: () => inside, level: () => level, dirty: () => { dirty = true; },
