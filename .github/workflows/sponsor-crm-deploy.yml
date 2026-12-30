@@ -106,25 +106,8 @@ jobs:
       - name: Apply migrations
         run: npx wrangler d1 migrations apply sponsor-crm --remote
 
-      # Once: the desk's old password goes, so be sure first that the owner's Google account is known.
-      # Prints when it was saved, never the account
-      - name: Check that the owner has signed in with Google
-        run: |
-          since="$(npx wrangler d1 execute sponsor-crm --remote --json --command "SELECT json_extract(value, '$.since') AS since FROM settings WHERE key = 'desk_owner' AND json_extract(value, '$.email') = 'jared@jareddesu.com' AND json_extract(value, '$.sub') <> ''" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s.slice(s.indexOf("[")))[0].results;process.stdout.write(r.length===1?String(r[0].since):"")})')"
-          if [ -z "$since" ]; then echo "::error::No Google sign-in saved yet, so the old password stays and nothing is deployed"; exit 1; fi
-          echo "The owner's Google account was saved $since"
-
       - name: Deploy
         run: npx wrangler deploy
-
-      - name: Take the desk's old password off the server
-        run: |
-          npx wrangler secret list > "$RUNNER_TEMP/names.json"
-          if grep -q '"SPONSOR_MANAGEMENT_PASSWORD"' "$RUNNER_TEMP/names.json"; then npx wrangler secret delete SPONSOR_MANAGEMENT_PASSWORD < /dev/null; fi
-          npx wrangler secret list > "$RUNNER_TEMP/names.json"
-          grep -q '"CRM_SESSION_KEY"' "$RUNNER_TEMP/names.json"      # the list really is the list
-          if grep -q '"SPONSOR_MANAGEMENT_PASSWORD"' "$RUNNER_TEMP/names.json"; then echo "::error::The old password is still on the server"; exit 1; fi
-          echo "The old password is off the server"
 
       # The bot's public key, owner and server, from its token. Prints only those IDs, never the token
       - name: Look up the Discord bot
