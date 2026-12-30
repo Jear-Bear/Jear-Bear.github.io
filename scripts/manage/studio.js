@@ -385,7 +385,7 @@ export function studioView(root, params) {
         r.sponsored && r.sponsored.length ? h('p', {}, h('b', {}, 'Has sponsored: '), r.sponsored.join(', ')) : null,
         h('ul', { class: 'stu-auto' }, [...(r.good || []).map((x) => h('li', { class: 'is-good' }, x)), ...(r.flags || []).map((x) => h('li', { class: 'is-bad' }, x))]),
         r.sources && r.sources.length ? h('p', { class: 'stu-links' }, r.sources.map((s) => link(s.url, s.title || 'Source'))) : null) : null,
-      h('div', { class: 'stu-checks' }, CHECKS.map((c) => { const sug = r && r.suggests && r.suggests[c.id]; return h('fieldset', {}, h('legend', {}, c.ask, sug && !session.draft.checks[c.id] ? h('small', {}, ` Claude thinks ${sug}`) : null),
+      h('div', { class: 'stu-checks' }, CHECKS.map((c) => { const sug = r && r.suggests && r.suggests[c.id]; return h('fieldset', {}, h('legend', {}, c.ask, sug && !session.draft.checks[c.id] ? h('small', {}, sug === 'unsure' ? ' Claude couldn’t tell' : ` Claude thinks ${sug}`) : null),
         [['yes', 'Yes'], ['no', 'No'], ['unsure', 'Not sure']].map(([a, name]) => h('button', { type: 'button', class: [session.draft.checks[c.id] === a && 'is-on'], 'aria-pressed': String(session.draft.checks[c.id] === a), onclick: () => answer(c, a) }, name))); })),
       h('p', { class: ['stu-hint', hint.verdict && `is-${hint.verdict}`] }, hint.verdict ? `${{ keep: 'Looks like a good fit', maybe: 'Not right now', pass: 'I’d turn this one down' }[hint.verdict]}. ${hint.why}.` : `${hint.why}.`),
       acts(press('Good fit', () => save('keep'), { main: hint.verdict === 'keep', key: 'A' }), press('Maybe', () => save('maybe'), { main: hint.verdict === 'maybe' }), press('Turn down', () => save('pass'), { main: hint.verdict === 'pass', key: 'P' })),

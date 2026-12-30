@@ -129,6 +129,7 @@ export function suggestVerdict(checks = {}, auto = []) {
   return { verdict: null, why: `${CHECKS.length - yes.length - no.length} still to answer` };
 }
 
+const nice = (iso) => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
 const STOP = new Set(['days', 'apps', 'offers', 'direct', 'fluent', 'only', 'with', 'that', 'competitors']);
 const words = (s) => String(s || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3 && !STOP.has(w));
 
@@ -142,15 +143,15 @@ export function autoChecks(state, brand, today) {
 
   const rules = prospectingRules(state, today);
   const cool = brand.category && rules.cooldowns[brand.category];
-  if (cool && cool.because !== brand.name) add('gap', 'warn', `${brand.category} is taken until ${cool.until} (${cool.because})`);
+  if (cool && cool.because !== brand.name) add('gap', 'warn', `${brand.category} is taken until ${nice(cool.until)} (${cool.because})`);
   const ex = brand.category && rules.exclusivity.find((e) => e.category === brand.category && e.company !== brand.name);
-  if (ex) add('exclusive', 'bad', `${ex.company} has exclusivity until ${ex.until}`);
+  if (ex) add('exclusive', 'bad', `${ex.company} has exclusivity until ${nice(ex.until)}`);
 
   const mine = brand.company_id ? state.deals.filter((d) => live(d) && d.company_id === brand.company_id) : [];
   const paid = mine.filter((d) => d.stage === 'Paid').length; const lost = mine.filter((d) => d.stage === 'Lost');
   if (paid) add('history', 'good', `Paid you ${paid === 1 ? 'once' : `${paid} times`}`);
   const silent = mine.filter((d) => d.pitched_on && !d.replied_on).sort((a, b) => b.pitched_on.localeCompare(a.pitched_on))[0];
-  if (silent && daysBetween(silent.pitched_on, today) < REPITCH_DAYS) add('silent', 'warn', `Pitched ${silent.pitched_on}, no answer. Leave it until ${addDays(silent.pitched_on, REPITCH_DAYS)}`);
+  if (silent && daysBetween(silent.pitched_on, today) < REPITCH_DAYS) add('silent', 'warn', `Pitched ${nice(silent.pitched_on)}, no answer. Leave it until ${nice(addDays(silent.pitched_on, REPITCH_DAYS))}`);
   if (lost.length) add('lost', 'warn', `Said no before${lost[0].lost_reason ? `: ${lost[0].lost_reason}` : ''}`);
 
   if (brand.email) add('route', 'good', 'You have an address to write to');
@@ -158,7 +159,7 @@ export function autoChecks(state, brand, today) {
   else add('route', 'warn', 'No way to reach them yet');
   const slot = state.videos.filter((v) => live(v) && v.publish_date && v.publish_date > today && (v.format || 'guide') === 'guide' && (v.sponsor_status || 'open') === 'open')
     .sort((a, b) => a.publish_date.localeCompare(b.publish_date))[0];
-  if (slot) add('slot', 'none', `Next open video: ${slot.title}, ${slot.publish_date}`);
+  if (slot) add('slot', 'none', `Next open video: ${slot.title}, ${nice(slot.publish_date)}`);
   return out;
 }
 
