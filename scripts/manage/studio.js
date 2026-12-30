@@ -15,7 +15,7 @@ import { fetchRange, itemsFor } from './cal-view.js';
 import { openCalItem, openRuleItem } from './cal-panel.js';
 import { invalidateInsights } from './insights-view.js';
 import { button, toast, toastError, panelOpen } from './ui.js';
-import { createInbox, waitingMail } from './inbox.js?v=2';
+import { createInbox, waitingMail } from './inbox.js?v=3';
 
 const PLACES = {
   mail: { name: 'Inbox', x: 322, pose: 'sit', mark: [342, 82], tab: ['pipeline', 'Pipeline tab'] },
@@ -425,6 +425,7 @@ export function studioView(root, params) {
   const keys = (e) => {
     if (e.key === 'g') { g = Date.now(); return; }
     if (Date.now() - g < 1200) { g = 0; return; }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented && !e.repeat && !panelOpen() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { const send = side.querySelector('[data-send]'); if (send && !send.disabled) { e.preventDefault(); send.click(); } return; }
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || panelOpen() || busyNow || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (e.key === 'Escape' && session.at) { e.preventDefault(); if (session.at === 'mail' && session.thread) { session.thread = null; session.said = ''; render(true); } else if (session.at === 'research' && session.brand) { session.brand = null; session.draft = null; render(true); } else go(null); return; }
     const k = e.key.length === 1 ? e.key.toUpperCase() : ''; const b = k && [...side.querySelectorAll('[data-key]')].find((x) => x.dataset.key === k && !x.disabled);
