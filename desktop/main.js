@@ -19,7 +19,8 @@ const save = (changes) => {
   Object.assign(saved, changes);
   try { fs.writeFileSync(`${file()}.new`, JSON.stringify(saved), { mode: 0o600 }); fs.renameSync(`${file()}.new`, file()); } catch (err) { console.error('Not saved:', err.message); }
 };
-const which = () => (saved.desk === 'test' ? 'test' : 'live');
+const FIRST = 'test';                      // the desk a new install opens: 'live' once the studio is released
+const which = () => (DESKS[saved.desk] ? saved.desk : FIRST);
 const home = () => DESKS[which()];
 // The only pages this window ever shows
 const ours = (url) => { try { const u = new URL(url), h = new URL(home()); return u.origin === h.origin && u.pathname.startsWith(h.pathname); } catch { return false; } };
@@ -172,6 +173,16 @@ async function check() {
       win.showInactive(); await wait(1200);
       fs.writeFileSync(path.join(out, `${process.platform}-${name}.png`), (await win.webContents.capturePage()).toPNG());
       console.log(`${name}: ${got}`);
+    }
+    // The room is drawn, the title bar leaves room for the window's buttons, and nothing sticks out when it's narrow
+    await win.loadURL(`${home()}sample/#/studio`); await wait(3000);
+    const look = `(() => { const c = document.querySelector('.stu canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, colors = new Set(); for (let i = 0; i < d.length; i += 40) colors.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]);
+      const s = getComputedStyle(document.querySelector('.crm-top')); return { colors: colors.size, left: parseInt(s.paddingLeft), right: parseInt(s.paddingRight), over: document.documentElement.scrollWidth - innerWidth, wide: innerWidth }; })()`;
+    for (const w of [1480, 900, 420]) {
+      win.setSize(w, 800); await wait(1200); const l = await js(look); console.log(JSON.stringify(l));
+      if (l.colors < 30) throw new Error('the room is empty');
+      if ((mac ? l.left : l.right) < 80) throw new Error('the title bar covers the page');
+      if (l.over > 0) throw new Error(`${l.over}px sticks out at ${w}`);
     }
     await js("location.href = 'https://example.com/'").catch(() => {}); await wait(1500);
     if (!ours(win.webContents.getURL())) throw new Error('the window left the desk');
