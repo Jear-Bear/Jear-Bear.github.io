@@ -24,7 +24,7 @@ import wordle from './board-wordle.js';
 import { renderResults } from './board-image.js';
 import { discordOf } from './discord.js';
 import { PURGE } from './board-site.js';
-import { botRoutes, botHeaders, announceToday, noteError } from './bot-daily.js';
+import { botRoutes, botHeaders, botSettings, announceToday, noteError } from './bot-daily.js';
 
 // The order is the order of their sections in the daily post
 export const GAMES = { crossword, wordle };
@@ -265,7 +265,7 @@ export async function postImage(post) {
 // for the post as it goes out with the current webhooks (the first one when there are two).
 export async function previewPost(env, dayParam, format, game) {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(dayParam || '') ? dayParam : addDays(chicagoDate(), -1);
-  const games = Object.prototype.hasOwnProperty.call(GAMES, game) ? [game] : (await activeRoutes(env))[0].games;
+  const games = Object.prototype.hasOwnProperty.call(GAMES, game) ? [game] : ((await activeRoutes(env))[0] || { games: Object.keys(GAMES) }).games;
   const post = await buildPost(env, day, games);
   if (format === 'png') {
     const png = await postImage(post);
@@ -273,7 +273,7 @@ export async function previewPost(env, dayParam, format, game) {
     return new Response(png, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' } });
   }
   const all = await activeRoutes(env);
-  const route = all.find((r) => r.games.includes(games[0])) || all[0];
+  const route = all.find((r) => r.games.includes(games[0])) || all[0] || { kind: 'daily' };
   const sent = await env.DB.prepare('SELECT posted_at FROM discord_posts WHERE day = ? AND kind = ?').bind(day, route.kind).first();
   return { day, games, posted_at: sent ? sent.posted_at : null, message: post ? post.message : null, bonuses: post ? post.bonuses.length : 0, picture: post && post.cards.length ? `add &format=png to see it` : null };
 }
@@ -313,22 +313,26 @@ export function routes(env) {
 // The routes in use: the bot's channels while it's live, otherwise the webhooks. Never both.
 const activeRoutes = async (env) => (await botRoutes(env, Object.keys(GAMES))) || routes(env);
 
-// The cron (14:05, 15:05 and 16:05 UTC, so one of the first two is 9:05 in Chicago whatever
-// the season, and there's always one more an hour later).
-// Posts yesterday's results when Chicago's time has reached DISCORD_POST_HOUR:MINUTE (default
-// 9:05) and they haven't been posted yet, one post per channel (routes), then adds the
+// The cron, every 5 minutes; most runs find nothing to do.
+// Posts yesterday's results when it's time in Chicago (DISCORD_POST_HOUR:MINUTE, default 9:05, or
+// the time set in the dashboard while the bot is live) and once more an hour later, if they
+// haven't been posted yet, one post per channel (routes), then adds the
 // pictures. Every post's text goes out before any picture is drawn. The later run retries a
 // failed post, or a picture that didn't make it. While the bot is live, the day's crossword
-// goes out in between (bot-daily.js), so a picture can't hold that up either.
+// goes out in between, at its own time (bot-daily.js), so a picture can't hold that up either.
 export async function dailyPost(env, when = Date.now()) {
   const p = chicagoParts(new Date(when));
   const now = Number(p.hour) * 60 + Number(p.minute);
-  const target = (Number(env.DISCORD_POST_HOUR ?? 9) || 0) * 60 + (Number(env.DISCORD_POST_MINUTE ?? 5) || 0);
-  if (now < target || now >= target + 120) return { skipped: 'not time' };
+  const s = await botSettings(env);
+  // Due in the first 5 minutes, then again every `again` minutes, for two hours
+  const due = (at, again) => { const [h, m] = at.split(':').map(Number), late = now - h * 60 - m; return late >= 0 && late < 120 && late % again < 5; };
+  const usual = `${env.DISCORD_POST_HOUR ?? 9}:${env.DISCORD_POST_MINUTE ?? 5}`;
+  const results = due(s.live ? s.resultsAt : usual, 60), crossword = s.live && due(s.crosswordAt, 15);
+  if (!results && !crossword) return { skipped: 'not time' };
   const day = addDays(`${p.year}-${p.month}-${p.day}`, -1);
   const pictures = [];
   const out = [];
-  for (const route of await activeRoutes(env)) {
+  for (const route of results ? await activeRoutes(env) : []) {
     if (!route.hook) { out.push({ kind: route.kind, skipped: 'no webhook' }); continue; }
     if (!route.bot && !hookOk(env, route.hook)) { console.error(`The ${route.kind} webhook isn’t a Discord webhook URL`); out.push({ kind: route.kind, skipped: 'bad webhook' }); continue; }
     const done = await env.DB.prepare('SELECT message_id, picture_at FROM discord_posts WHERE day = ? AND kind = ?').bind(day, route.kind).first();
@@ -339,7 +343,8 @@ export async function dailyPost(env, when = Date.now()) {
     }
     const post = await buildPost(env, day, route.games);
     if (!post) { out.push({ kind: route.kind, skipped: 'nobody played' }); continue; }
-    const res = await fetch(route.bot ? route.hook : `${route.hook}?wait=true`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(route.bot ? botHeaders(env) : {}) }, body: JSON.stringify(post.message) });
+    const message = route.bot && route.role ? { ...post.message, content: `<@&${route.role}> ${post.message.content}`, allowed_mentions: { parse: [], roles: [route.role] } } : post.message;
+    const res = await fetch(route.bot ? route.hook : `${route.hook}?wait=true`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(route.bot ? botHeaders(env) : {}) }, body: JSON.stringify(message) });
     if (!res.ok) {
       console.error('Discord post failed', route.kind, res.status, (await res.text().catch(() => '')).slice(0, 300));
       if (route.bot) await noteError(env, 'Couldn’t post the results', res.status);
@@ -355,7 +360,7 @@ export async function dailyPost(env, when = Date.now()) {
     if (messageId) pictures.push({ route, messageId, post });
     out.push({ kind: route.kind, ok: true });
   }
-  const announced = await announceToday(env, when).catch((err) => { console.error('Crossword announcement', err && err.message); return { error: 'failed' }; });
+  const announced = !crossword ? { skipped: 'not time' } : await announceToday(env, when).catch((err) => { console.error('Crossword announcement', err && err.message); return { error: 'failed' }; });
   for (const x of pictures) await attachPicture(env, x.route, day, x.messageId, x.post || await buildPost(env, day, x.route.games));
   return { day, posts: out, announced };
 }

@@ -90,6 +90,6 @@ export async function command(app, env, name, options = [], { user = '7000000000
 }
 export async function cron(app, env, when) {
   const later = [];
-  app.scheduled({ cron: '5 14-16 * * *', scheduledTime: Date.parse(when) }, env, { waitUntil: (p) => later.push(p) });
+  app.scheduled({ cron: '*/5 * * * *', scheduledTime: Date.parse(when) }, env, { waitUntil: (p) => later.push(p) });
   await Promise.all(later);
 }

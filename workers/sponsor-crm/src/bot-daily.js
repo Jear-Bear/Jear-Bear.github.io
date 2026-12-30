@@ -7,6 +7,7 @@
 //                      the channel webhooks, as before (board.js routes).
 //   on                 board.js sends the results post as the bot instead of the webhooks, and
 //                      announceToday() posts the day's crossword, pinging the role if one is set.
+// Each daily post has its own switch, channel and time (bot-admin.js, the Bot tab in Sponsor desk).
 // Every post is a row in discord_posts, whoever sends it, so no day goes out twice.
 //
 // Needs DISCORD_BOT_TOKEN (a Worker secret). Without it all of this is off.
@@ -21,17 +22,26 @@ export const LINKS = { crossword: `${SITE}/tools/crossword/`, wordle: `${SITE}/t
 const ANNOUNCE = 'bot-crossword';       // the announcement's kind in discord_posts
 
 // --- settings -------------------------------------------------------------------------------------
-// { live, channel, wordleChannel, role }: IDs or null
+// live: the one switch above. channel: the results, and today's crossword unless crosswordChannel
+// says otherwise. wordleChannel: Kana Wordle's own post, or null for the same one. role,
+// resultsRole, wordleRole: the one role each post pings, or null for nobody. …On: each post's own switch. …At: Chicago time. IDs or null
+export const TIME = /^([01]\d|2[0-3]):[0-5][05]$/;                                       // the timer runs every 5 minutes
 export async function botSettings(env) {
   const r = await env.DB.prepare("SELECT value FROM discord_bot WHERE key = 'settings'").first();
   let s = {};
   try { s = JSON.parse(r.value) || {}; } catch { /* not set up yet */ }
   const id = (v) => (SNOWFLAKE.test(String(v || '')) ? String(v) : null);
-  return { live: s.live === true, channel: id(s.channel), wordleChannel: id(s.wordleChannel), role: id(s.role) };
+  const usual = [env.DISCORD_POST_HOUR ?? 9, env.DISCORD_POST_MINUTE ?? 5].map((n) => String(Number(n) || 0).padStart(2, '0')).join(':');
+  const at = (v) => (TIME.test(String(v || '')) ? v : usual);
+  return {
+    live: s.live === true, channel: id(s.channel), wordleChannel: id(s.wordleChannel), crosswordChannel: id(s.crosswordChannel), role: id(s.role), resultsRole: id(s.resultsRole), wordleRole: id(s.wordleRole),
+    resultsOn: s.resultsOn !== false, wordleOn: s.wordleOn !== false, crosswordOn: s.crosswordOn !== false,
+    resultsAt: at(s.resultsAt), crosswordAt: at(s.crosswordAt),
+  };
 }
-const put = (env, key, value) => env.DB.prepare('INSERT INTO discord_bot (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+export const putBot = (env, key, value) => env.DB.prepare('INSERT INTO discord_bot (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
   .bind(key, JSON.stringify(value), new Date().toISOString()).run();
-export const saveSettings = (env, s) => put(env, 'settings', s);
+export const saveSettings = (env, s) => putBot(env, 'settings', s);
 export async function lastError(env) {
   const r = await env.DB.prepare("SELECT value, updated_at FROM discord_bot WHERE key = 'error'").first();
   return r ? { text: JSON.parse(r.value), at: r.updated_at } : null;
@@ -39,11 +49,11 @@ export async function lastError(env) {
 // Kept for /bot status, since nobody reads the Worker's log at 9 in the morning
 export async function noteError(env, what, status) {
   console.error('Discord bot:', what, status);
-  await put(env, 'error', `${what} (${status})`);
+  await putBot(env, 'error', `${what} (${status})`);
 }
 
 // --- Discord's API --------------------------------------------------------------------------------
-export const botHeaders = (env) => ({ Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` });
+export const botHeaders = (env) => ({ Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'User-Agent': 'DiscordBot (https://www.jareddesu.com, 1.0)' });
 export const botUrl = (env, path) => `${env.DISCORD_API_BASE || API}${path}`;       // the override: local tests only
 export const botApi = (env, method, path, body) => fetch(botUrl(env, path), {
   method,
@@ -52,14 +62,19 @@ export const botApi = (env, method, path, body) => fetch(botUrl(env, path), {
 });
 
 // --- the results post ----------------------------------------------------------------------------
-// Where board.js sends it while the bot is live, or null: then it's the webhooks, as before
+// Where board.js sends it while the bot is live (nowhere, if both are switched off), or null:
+// then it's the webhooks, as before
 export async function botRoutes(env, games) {
   if (!env.DISCORD_BOT_TOKEN) return null;
   const s = await botSettings(env);
-  if (!s.live || !s.channel) return null;
-  const route = (kind, channel, list) => ({ kind, games: list, bot: true, hook: botUrl(env, `/channels/${channel}/messages`) });
-  if (!s.wordleChannel || s.wordleChannel === s.channel) return [route('daily', s.channel, games)];
-  return [route('daily', s.channel, games.filter((g) => g !== 'wordle')), route('daily-wordle', s.wordleChannel, ['wordle'])];
+  if (!s.live) return null;
+  const route = (kind, channel, list, role) => ({ kind, games: list, bot: true, role, hook: botUrl(env, `/channels/${channel}/messages`) });
+  const apart = s.wordleChannel && s.wordleChannel !== s.channel;
+  const main = games.filter((g) => (g === 'wordle' ? s.wordleOn && !apart : s.resultsOn));
+  return [
+    ...(s.channel && main.length ? [route('daily', s.channel, main, s.resultsRole)] : []),
+    ...(apart && s.wordleOn ? [route('daily-wordle', s.wordleChannel, ['wordle'], s.wordleRole)] : []),
+  ];
 }
 
 // --- today's crossword ----------------------------------------------------------------------------
@@ -68,6 +83,10 @@ export const playButtons = () => [{ type: 1, components: [button('Play the cross
 
 // The day's theme and one easy clue, straight from the puzzle the site serves; null when the
 // site has no crossword for that day
+export const warmUp = (f, day) => {
+  const mini = f.puzzles.find((p) => p.id === `${day}-beginner-mini`);
+  return (mini && (mini.clues || []).find((x) => x.dir === 'across' && x.clue)) || null;
+};
 export async function crosswordEmbed(env, day) {
   const f = await dayFile(env, day);
   if (!f || !Array.isArray(f.puzzles) || !f.puzzles.length) return null;
@@ -75,8 +94,7 @@ export async function crosswordEmbed(env, day) {
   if (f.theme && f.theme.en) lines.push(`Today’s theme: **${esc(f.theme.en)}**${f.theme.ja ? ` · ${esc(f.theme.ja)}` : ''}`);
   const kanji = f.puzzles.some((p) => p.mode === 'kanji');
   lines.push(`${kanji ? 'Kana or kanji, four' : 'Four'} levels, each with a quick mini and a full daily.`);
-  const mini = f.puzzles.find((p) => p.id === `${day}-beginner-mini`);
-  const c = mini && (mini.clues || []).find((x) => x.dir === 'across' && x.clue);
+  const c = warmUp(f, day);
   if (c) lines.push('', `Warm-up (Beginner mini, ${c.num} across): *${esc(c.clue)}* · ${c.len} kana`);
   return { title: `Daily Crossword · ${dayLabel(day)}`, url: LINKS.crossword, color: 0x4c6cb3, description: lines.join('\n') };
 }
@@ -93,20 +111,22 @@ export async function buildAnnouncement(env, day, role) {
   };
 }
 
-// Called by board.js's daily post, in the same time window, after the results text and before
+// Called by board.js's daily post when it's time, after any results text and before
 // any picture is drawn (drawing can use up the run). The day is claimed before sending: it can
 // ping, so if a send might have gone through, it isn't tried again.
 export async function announceToday(env, when = Date.now()) {
   if (!env.DISCORD_BOT_TOKEN) return { skipped: 'no bot' };
   const s = await botSettings(env);
-  if (!s.live || !s.channel) return { skipped: 'test mode' };
+  const channel = s.crosswordChannel || s.channel;
+  if (!s.live || !channel) return { skipped: 'test mode' };
+  if (!s.crosswordOn) return { skipped: 'off' };
   const day = chicagoDate(new Date(when));
   if (await env.DB.prepare('SELECT 1 AS x FROM discord_posts WHERE day = ? AND kind = ?').bind(day, ANNOUNCE).first()) return { skipped: 'posted' };
   const message = await buildAnnouncement(env, day, s.role);
   if (!message) { await noteError(env, `No crossword on the site for ${day}`, 'not posted'); return { skipped: 'no crossword' }; }
   const claim = await env.DB.prepare('INSERT OR IGNORE INTO discord_posts (day, kind, posted_at) VALUES (?, ?, ?)').bind(day, ANNOUNCE, new Date().toISOString()).run();
   if (!claim.meta.changes) return { skipped: 'posted' };
-  const res = await botApi(env, 'POST', `/channels/${s.channel}/messages`, message);
+  const res = await botApi(env, 'POST', `/channels/${channel}/messages`, message);
   if (!res.ok) {
     // Discord said no, so nothing went out: the next cron run tries again
     await env.DB.prepare('DELETE FROM discord_posts WHERE day = ? AND kind = ?').bind(day, ANNOUNCE).run();

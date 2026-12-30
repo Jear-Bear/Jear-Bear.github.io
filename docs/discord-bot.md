@@ -24,11 +24,42 @@ back in the response, so no program has to stay connected. The one limit is the 
 may stay text-only, as they can today. Workers Paid ($5 a month) fixes that and isn't needed for
 anything else. The day's crossword is sent before any picture is drawn, so it can't be held up.
 
+## The dashboard
+
+The **Bot** tab in Sponsor desk (`/sponsorships/manage/#/bot`), behind the same password and
+12-hour session as the rest of it. The page itself is public code, but it's empty until the Worker
+accepts the session: every `/api/bot` route answers 401 without one.
+
+- **Go live / Back to test mode:** the same switch as `/bot live`. Going live is refused while a
+  post that's on has no channel.
+- **Daily posts:** today's crossword, the crossword results and the Kana Wordle results, each with
+  its own on/off and channel. The crossword and the results have their own times (Chicago, in
+  5-minute steps; the results' time counts once the bot is live), and Preview shows the real post
+  without sending it.
+- **Pings:** every post, daily or scheduled, can ping one role, and starts with nobody. Discord is
+  told with each post to notify that role and nothing else, so `@everyone` in a message or a
+  player's name does nothing. A role that isn't set to be mentioned by anyone needs the bot to have
+  Mention Everyone; the tab says so when that's missing, and never changes it.
+- **Scheduled messages:** once, every day or on the days you pick. Channels and roles come from
+  the servers the bot is in. A message is shown filled in before it can be scheduled. They only go
+  out while the bot is live. One that's more than two hours late is skipped, and one that may have
+  gone out isn't repeated.
+- **Live data:** inserts like `{{week_top3}}` and one card per message (`src/bot-data.js`), read
+  from the site when the message goes out: the day's crossword, yesterday's results, points for
+  this week, last week or this month, the server's member count. Only players on the Discord
+  leaderboard are named. If something isn't there at that moment, the message is skipped, never
+  posted with a gap, and its row says why.
+- **Online status:** on/off, and the lines.
+
+`/bot setup` still works and changes the same settings; it puts the crossword and the results in
+one channel. The timer that sends everything runs every 5 minutes.
+
 ## Showing as online
 
 Discord shows a bot as online only while something holds a connection to it open, so that part is
 a second, very small Worker, `workers/discord-status`. Updating the site doesn't touch it. It asks
-Discord for no events, so it can't see messages or members, and it posts nothing.
+Discord for no events, so it can't see messages or members, and it posts nothing. Discord only
+shows it to people who share a server with the bot, so it can't be seen in a DM before then.
 
 - **The line** changes at midnight in Chicago. The list and a few special dates (New Year, the
   JLPT and so on) are in `src/lines.js`; every line is shown once before any repeats.
@@ -38,8 +69,8 @@ Discord for no events, so it can't see messages or members, and it posts nothing
   month) covers it with room to spare.
 - **If the connection drops** it picks up the same session, waiting longer after each failure. It
   starts at most 60 new sessions a day, because Discord resets a bot's token at 1000.
-- **Off switch:** the row `status` in `discord_bot`, `{"on": false}`; it goes offline within 5
-  minutes. `{"on": true, "lines": ["…"]}` replaces the list. The row `status-now` is what it's
+- **Off switch and lines:** the dashboard, which writes the row `status` in `discord_bot`
+  (`{"on": true, "lines": ["…"]}`). It takes up to 5 minutes. The row `status-now` is what it's
   doing. Removing it for good: `wrangler delete` in `workers/discord-status`.
 - **Deploying:** `.github/workflows/discord-status-deploy.yml`, on a change to that folder.
   It uses the same `DISCORD_BOT_TOKEN` secret. The bot is online within 5 minutes.
@@ -71,8 +102,8 @@ The site's own [leaderboards](../tools/leaderboard/) stay as they are, with thei
 | **Live** | the bot, and the webhook isn't used | the bot |
 
 Every post is one row in `discord_posts` for that day, whoever sent it, so switching in the
-middle of a morning can't repeat it. If Discord refuses a post, the next run an hour later tries
-again. The crossword post can ping, so if a send *might* have gone through, it isn't repeated.
+middle of a morning can't repeat it. If Discord refuses a post, a later run tries
+again within two hours. The crossword post can ping, so if a send *might* have gone through, it isn't repeated.
 
 **Sapphire is outside this**: its daily crossword message has to be turned off by hand when the
 bot goes live.
@@ -122,8 +153,10 @@ secret and the Worker's `DISCORD_BOT_TOKEN`, and take the bot out of the server.
 |---|---|
 | `src/bot.js` | the commands |
 | `src/bot-daily.js` | settings, the day's crossword post, where posts go, who's in the server |
+| `src/bot-admin.js`, `scripts/manage/bot-view.js` | the dashboard, and sending scheduled messages |
+| `src/bot-data.js` | the live data they can hold |
 | `src/board.js` | the results post, shared with the webhook: `activeRoutes` picks one or the other |
-| `migrations/0034_discord_bot.sql` | the bot's settings, and the server flag on `board_profiles` |
+| `migrations/0034_discord_bot.sql`, `0037_bot_messages.sql` | the bot's settings, the server flag on `board_profiles`, scheduled messages |
 | `scripts/discord-bot.mjs` | connects the bot during the deploy |
 | `test/` | `npm test` in `workers/sponsor-crm` (Node 22.15+, nothing to install, reaches nothing real) |
 

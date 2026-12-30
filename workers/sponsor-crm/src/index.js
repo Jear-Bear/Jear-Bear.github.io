@@ -47,8 +47,10 @@
 //   /public/tool/load|save          another game's progress synced between devices (Kana Wordle; plussync.js)
 //   GET  /api/board/preview?day=…[&game=…][&format=png]   the day's Discord post (or its picture), built but not sent
 //
-// A daily cron refreshes the uploads (capturing 30-day views) and the history; two more
-// (14:05, 15:05 and 16:05 UTC) send the morning Discord posts at 9:05 Chicago time.
+//   /api/bot[/…]                    the Discord bot's dashboard: posts, channels, scheduled messages (bot-admin.js)
+//
+// A daily cron refreshes the uploads (capturing 30-day views) and the history; another, every
+// 5 minutes, sends the Discord posts and scheduled messages that are due.
 //
 // Every route but /api/login and /api/health needs a Bearer session token.
 
@@ -84,6 +86,7 @@ import { getProfile, putProfile, postResult, previewPost, dailyPost } from './bo
 import { getSite, putSite, putStats, top } from './board-site.js';
 import { person, getMe, putMe, putPic, getPic, report, find, follow, follows, follower } from './profile-site.js';
 import { route as discordRoute, activityOrigins } from './discord.js';
+import { botAdmin, sendDue } from './bot-admin.js';
 import { interactions } from './bot.js';
 import { toolsInteractions } from './discord-tools.js';
 import { checkMembers } from './bot-daily.js';
@@ -213,6 +216,7 @@ async function route(request, env, url) {
   if (a === 'income' && !b && m === 'PUT') return putIncome(db, await readJson(request));
   if (a === 'traffic' && !b && m === 'GET') return loadTraffic(env, db, { days: url.searchParams.get('days'), to: url.searchParams.get('to') });
   if (a === 'traffic' && b === 'refresh' && !c && m === 'POST') return pullTraffic(env, db);
+  if (a === 'bot') return botAdmin(env, m, b, c, () => readJson(request), url);
   if (a === 'board' && b === 'preview' && !c && m === 'GET') return previewPost(env, url.searchParams.get('day'), url.searchParams.get('format'), url.searchParams.get('game'));
   if (a === 'sponsor-cards' && !b && m === 'GET') return sponsorCards(db, { months: url.searchParams.get('months') });
   if (a === 'rate-rules' && b && (c === 'accept' || c === 'dismiss') && !d && m === 'POST') {
@@ -520,9 +524,13 @@ export default {
     return oauthProvider(env, new URL(request.url).origin).fetch(request, env, ctx);
   },
   scheduled(event, env, ctx) {
-    // The morning Discord posts have their own cron; everything else (the 13:40 one) is daily()
-    if (event.cron === '5 14-16 * * *') {
-      if (configured(env)) ctx.waitUntil(dailyPost(env, event.scheduledTime).catch((err) => console.error('Discord post', err && err.message)));
+    // The Discord posts have their own cron; everything else (the 13:40 one) is daily()
+    if (event.cron === '*/5 * * * *') {
+      if (configured(env)) {
+        // Scheduled messages first: they're quick, and drawing a picture can use up the run
+        ctx.waitUntil(sendDue(env, event.scheduledTime).catch((err) => console.error('Scheduled messages', err && err.message))
+          .then(() => dailyPost(env, event.scheduledTime)).catch((err) => console.error('Discord post', err && err.message)));
+      }
       return;
     }
     ctx.waitUntil(daily(env));
