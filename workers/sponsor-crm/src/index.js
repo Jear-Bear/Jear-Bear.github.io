@@ -43,6 +43,7 @@
 //   /public/board/person|me|pic|report|find|follow|follows|follower   profiles and following (profile-site.js)
 //   /public/board/discord/*, activity/*  Discord linking and the Kana Wordle Activity (discord.js)
 //   POST /discord/interactions        the Discord bot's commands (bot.js; checks Discord's signature)
+//   POST /discord/tools               the commands that open the tools in Discord (discord-tools.js; the same check)
 //   /public/tool/load|save          another game's progress synced between devices (Kana Wordle; plussync.js)
 //   GET  /api/board/preview?day=…[&game=…][&format=png]   the day's Discord post (or its picture), built but not sent
 //
@@ -84,6 +85,7 @@ import { getSite, putSite, putStats, top } from './board-site.js';
 import { person, getMe, putMe, putPic, getPic, report, find, follow, follows, follower } from './profile-site.js';
 import { route as discordRoute, activityOrigins } from './discord.js';
 import { interactions } from './bot.js';
+import { toolsInteractions } from './discord-tools.js';
 import { checkMembers } from './bot-daily.js';
 
 const TYPES = {
@@ -290,6 +292,10 @@ const app = {
     if (url.pathname === '/discord/interactions' && request.method === 'POST') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });
       return interactions(request, env, ctx);
+    }
+    if (url.pathname === '/discord/tools' && request.method === 'POST') {
+      if (!configured(env)) return new Response('Not configured', { status: 503 });
+      return toolsInteractions(request, env);
     }
     if (url.pathname === '/authorize') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });

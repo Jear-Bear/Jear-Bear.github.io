@@ -18,8 +18,9 @@ export const TOOLS = {
   kana: `${SITE}/tools/kana/`,
   kanji: `${SITE}/tools/kanji/`,
   nandoku: `${SITE}/tools/nandoku/`,
+  scores: `${SITE}/tools/leaderboard/`,
 };
-const LEAVE = 'script, noscript, .skip-link, .app-bar, .masthead, .menu-sheet, .colophon, .act-outside';
+const LEAVE = 'script, noscript, .skip-link, .app-bar, .masthead, .menu-sheet, .site-tabs, .colophon, .act-outside';
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -93,6 +94,6 @@ if (hub) {
   const due = import('../app/hub.js?v=3').catch(() => {});
   addEventListener('jd-synced', () => due.then(() => dispatchEvent(new Event('pageshow'))));
   addEventListener('act-account', (e) => { if (e.detail.linked) import('../app/sync.js?v=6').catch(() => {}); });
-  // Opened from a link to one tool (Discord's custom_id); not again after going back to the menu
+  // Opened by a command like /wordle, or from a link to one tool (Discord's custom_id); not again after going back to the menu
   signedIn.then(() => { const id = hub.back ? null : hub.asked(); if (id && TOOLS[id] && $('act-menu')) open(id); });
 }

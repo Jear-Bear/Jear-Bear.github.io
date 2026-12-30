@@ -56,6 +56,7 @@ jobs:
       DISCORD_KANA_CROSSWORD_CLIENT_SECRET: ${{ secrets.DISCORD_KANA_CROSSWORD_CLIENT_SECRET }}     # optional: the Kana Crossword Activity's Discord app
       DISCORD_KANJI_CROSSWORD_CLIENT_SECRET: ${{ secrets.DISCORD_KANJI_CROSSWORD_CLIENT_SECRET }}   # optional: the Kanji Crossword Activity's Discord app
       DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}                   # optional: the Discord bot (docs/discord-bot.md)
+      DISCORD_TOOLS_COMMANDS: ${{ vars.DISCORD_TOOLS_COMMANDS }}            # optional: 'everywhere' or 'off' (docs/discord-activity.md)
       DISCORD_BOT_GUILD_ID: ${{ vars.DISCORD_BOT_GUILD_ID }}                # only if the bot is in more than one server
     steps:
       - name: Check out
@@ -127,3 +128,9 @@ jobs:
       - name: Connect the Discord bot
         if: env.DISCORD_BOT_TOKEN != ''
         run: node scripts/discord-bot.mjs connect
+
+      # The commands that open the tools in Discord (the Activity's own app). In the bot's server
+      # only, until the variable DISCORD_TOOLS_COMMANDS is 'everywhere'. A problem is a warning
+      - name: Register the study tools' commands
+        if: env.DISCORD_CLIENT_SECRET != ''
+        run: node scripts/discord-tools.mjs connect

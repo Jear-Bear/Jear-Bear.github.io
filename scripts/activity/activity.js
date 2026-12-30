@@ -112,6 +112,7 @@ function drawChannel() {
 
 // --- the player's Discord profile (presence.js) -----------------------------------------------
 let canShow = false;
+let wanted = null;             // the tool a command like /wordle asked for (the Worker says)
 let opened = Date.now();       // when the tool was opened
 let started = null;            // what the profile's timer counts from
 const show = sender((activity) => sdk.commands.setActivity({ activity }));
@@ -140,6 +141,7 @@ async function signIn(clientId) {
   const r = await call('activity/token', { code, clientId });
   await sdk.commands.authenticate({ access_token: r.access_token });
   activityToken = r.activity;
+  if (r.open) wanted = r.open;
   me = { id: r.discord.id, username: r.discord.username, avatar: r.discord.avatar };
   try {
     // A linked account plays as itself (this frame keeps its own storage, apart from the site)
@@ -276,7 +278,7 @@ export function startHub() {
   if (!prepare()) return null;
   let back = false;
   try { back = sessionStorage.getItem(MENU) === '1'; sessionStorage.removeItem(MENU); } catch { /* private mode */ }
-  return { signedIn: begin(), asked: () => sdk && sdk.customId, back };
+  return { signedIn: begin(), asked: () => wanted || (sdk && sdk.customId), back };
 }
 export function openTool(name) { tool = name; opened = Date.now(); started = null; present(); }
 // Back to the menu. A fresh start, because the tools don't know how to put themselves away; it has

@@ -17,6 +17,7 @@ export const TOOL = {
   kana: { name: 'Kana Trainer', url: '/tools/kana/' },
   kanji: { name: 'Kanji Trainer', url: '/tools/kanji/' },
   nandoku: { name: 'Nandoku Trainer', url: '/tools/nandoku/' },
+  scores: { name: 'Leaderboards', url: '/tools/leaderboard/' },
 };
 
 const KANA_MODE = {
@@ -84,6 +85,7 @@ export function describe(tool, s = {}) {
     const score = /^Score \d+$/.test(s.count || '') ? s.count : null;
     return { details: name, state: join(nandokuLevels(s.levels), s.busy ? STUDY_MODE[s.mode] || 'Studying' : null, s.busy ? score || left(s.count) : s.waiting ? `${s.waiting} left today` : null) || 'Hard-to-read kanji' };
   }
+  if (tool === 'scores') return { details: name, state: 'Checking the rankings' };
   return { details: name, state: 'Wordle, crosswords, kana, kanji, 難読' };
 }
 

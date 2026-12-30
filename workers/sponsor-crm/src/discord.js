@@ -29,6 +29,7 @@ import { hmacHex, text } from './public.js';
 import { addDays } from '../../../scripts/crossword/streak.js';
 import wordle from './board-wordle.js';
 import crossword from './board-crossword.js';
+import { takeOpen } from './discord-tools.js';
 
 const ACTIVITY_GAMES = { wordle, crossword };        // the games the Activity plays
 
@@ -176,7 +177,8 @@ async function activityUser(request, env) {
 }
 
 // The SDK's authorize() code → { access_token (for the SDK's authenticate()), activity token,
-// discord, account (the linked site account's session, or null) }
+// discord, account (the linked site account's session, or null), open (the tool a command like
+// /wordle asked for a moment ago, or null) }
 // clientId: which app's Activity it is (its code only works with that app's secret)
 export async function activityToken(request, env) {
   await limit(request, env, 'discord-activity', 60);
@@ -193,6 +195,7 @@ export async function activityToken(request, env) {
     activity: `${data}.${await activitySign(env, data)}`,
     discord: d,
     account: u ? { token: await issue(env, u), user: publicUser(env, u) } : null,
+    open: app.activity === 'wordle' ? await takeOpen(env, d.id).catch(() => null) : null,
   };
 }
 

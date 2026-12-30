@@ -77,6 +77,37 @@ reload, because the SDK recognizes Discord by the page's referrer, and a link wo
 - **Hidden in there:** backup files and reset (a frame can't save files), Add to Home Screen.
 - **A link to one tool:** Discord's `custom_id` (`kana`, `wordle`…) opens it straight away.
 
+### Commands
+
+The first app has its own commands, because Discord only lets an app's own commands open its
+Activity. They work anywhere commands do: text channels, voice channels' chats and DMs.
+
+| Command | |
+|---|---|
+| `/tools` | the menu |
+| `/wordle` `/crossword` `/kanji-crossword` `/kana` `/kanji` `/nandoku` | that tool, straight away |
+| `/leaderboard` | the results in the channel, and a button to the leaderboards inside |
+| `/mystats` | your own day, only you see it, and the same button |
+
+- **Where:** `POST /discord/tools` in the Worker (`src/discord-tools.js`). The results are the
+  bot's own code (`bot.js`), so both say the same.
+- **Which tool:** Discord's "open the Activity" answer can't carry one. The Worker notes it for that
+  person (`activity_opens`, a few minutes at most), and their Activity gets it as it signs in.
+- **Names:** players agreed to be shown in Jared's Discord. In any other server `/leaderboard`
+  shows no names and points to the site's own leaderboards.
+- **Two apps, one server:** the bot (まだまだたん) has `/crossword`, `/leaderboard` and `/mystats` too. Take
+  them off the bot when these go live there, so each shows once. The bot keeps `/bot` and the posts.
+
+To turn them on, once this is deployed:
+
+1. **Add the app to the server:** open
+   <https://discord.com/oauth2/authorize?client_id=1572702904320659506&integration_type=0&scope=applications.commands>.
+2. **Developer Portal → the app → General Information → Interactions Endpoint URL:**
+   `https://sponsor-crm.jared-65b.workers.dev/discord/tools`. Discord checks it as it's saved.
+3. **Run "Sponsor CRM deploy"** again. It registers the commands in the bot's server only
+   (`scripts/discord-tools.mjs`). For every server and DM, set the GitHub variable
+   `DISCORD_TOOLS_COMMANDS` to `everywhere` and run it once more. `off` leaves them as they are.
+
 ### On a player's profile
 
 Discord always shows the app's name and icon ("Playing まだまだ日本語"). That name comes from the
