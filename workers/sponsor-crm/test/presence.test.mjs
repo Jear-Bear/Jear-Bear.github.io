@@ -4,31 +4,58 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { describe, kanjiSets, nandokuLevels, payload, sender, TOOL } from '../../../scripts/activity/presence.js';
+import { describe, kanjiSets, nandokuLevels, payload, sender, startOf, TOOL } from '../../../scripts/activity/presence.js';
 
 const state = (tool, s) => describe(tool, s).state;
+
+const C = 'correct', P = 'present', O = 'close', A = 'absent';
 
 test('says the tool, the level and how far along', () => {
   assert.deepEqual(describe('wordle', { mode: 'daily', len: '5', level: 'intermediate' }), { details: 'Kana Wordle', state: 'Daily · 5 kana · N3–N2' });
   assert.equal(state('wordle', { mode: 'practice', len: '4', level: 'mixed' }), 'Practice · 4 kana · all levels');
-  assert.equal(state('crossword', { size: 'mini', level: 'beginner', finish: { seconds: 83 } }), 'Mini · N5–N4 · solved in 1:23');
+  assert.deepEqual(describe('crossword', { size: 'mini', level: 'beginner', filled: 6, of: 17, time: 40 }), { details: 'Kana Crossword · Mini', state: 'N5–N4 · 6/17 squares' });
+  assert.equal(state('crossword', { size: 'mini', level: 'beginner', filled: 17, of: 17, done: true, time: 83 }), 'N5–N4 · solved in 1:23');
+  assert.equal(state('kanjicross', { size: 'daily', level: 'advanced', filled: 2, of: 50, paused: true, time: 9 }), 'N1+ · paused');
   assert.equal(state('kana', { busy: true, mode: 'Smart review', count: '12 left' }), 'Daily review · 12 left');
+  assert.equal(state('kana', { waiting: '20' }), '20 left today');
   assert.equal(state('kanji', { busy: true, mode: 'Review', count: '1,204 left', selection: ['jlpt:5'] }), 'JLPT N5 · Daily review · 1,204 left');
+  assert.equal(state('kanji', { waiting: '20', selection: ['jlpt:5'] }), 'JLPT N5 · 20 left today');
   assert.equal(state('nandoku', { busy: true, mode: 'Challenge', count: 'Score 14', levels: ['06', '05', '07'] }), 'Levels 5–7 · Challenge run · Score 14');
   assert.equal(kanjiSets(['joyo', 'jlpt:1', 'jlpt:2', 'kanken:2']), 'Jōyō, JLPT N1 +2');
   assert.equal(nandokuLevels(['01', '08']), '2 levels');
-  assert.equal(state('menu', {}), 'Choosing what to study');
+  assert.equal(describe('menu', {}).details, 'Choosing what to study');
+});
+
+test('Wordle: a square per kana, the newest guess first, and it always fits', () => {
+  const one = [P, A, A, A], two = [P, C, A, O], three = [C, C, C, C];
+  assert.deepEqual(describe('wordle', { level: 'beginner', rows: [one, two] }), { details: 'Kana Wordle · N5–N4 · 2/8', state: '🟨🟩⬛🟦 🟨⬛⬛⬛' });
+  assert.equal(describe('wordle', { level: 'beginner', rows: [one, two, three], won: true }).details, 'Kana Wordle · N5–N4 · solved in 3/8');
+  const lost = describe('wordle', { level: 'intermediate', rows: Array(8).fill([P, P, P, P, P]) });
+  assert.equal(lost.details, 'Kana Wordle · N3–N2 · X/8');
+  assert.equal(lost.state.split(' ').length, 8);
+  assert.ok(lost.state.length <= 128 && lost.details.length <= 128);
+});
+
+test('the crossword’s timer is the puzzle’s own, and stands still when it does', () => {
+  const now = 1e12;
+  assert.equal(startOf('crossword', { time: 90 }, 0, null, now), now - 90000);
+  assert.equal(startOf('crossword', { time: 91 }, 0, now - 90000, now + 1900), now - 90000);      // no new update for a second of drift
+  assert.equal(startOf('crossword', { time: 91 }, 0, now - 90000, now + 60000), now + 60000 - 91000); // after a pause
+  assert.equal(startOf('crossword', { time: 91, paused: true }, 0, now, now), null);
+  assert.equal(startOf('kanji', {}, 5, null, now), 5);
+  assert.ok(!('timestamps' in payload('crossword', { done: true }, null)));
 });
 
 test('never an answer, a character being drilled or the name of someone’s own list', () => {
   const said = JSON.stringify([
-    describe('wordle', { mode: 'daily', len: '5', level: 'beginner', finish: { won: true, guesses: 3, word: 'さくらんぼ', pattern: 'ccccc' } }),
+    describe('wordle', { mode: 'daily', len: '5', level: 'beginner', rows: [[C, 'さ', P, A, A]], word: 'さくらんぼ' }),
+    describe('crossword', { size: 'mini', level: 'beginner', filled: 3, of: 9, letters: 'さくら' }),
     describe('kana', { busy: true, mode: 'シ and ツ', count: 'ぬ' }),
     describe('kanji', { busy: true, mode: '学', count: '学校', selection: ['custom:my-secret-list'] }),
     describe('nandoku', { busy: true, mode: '魑魅', count: 'ちみ', levels: ['05'] }),
   ]);
-  assert.match(said, /solved in 3\/8/);
-  assert.doesNotMatch(said, /さくらんぼ|ccccc|シ|ツ|ぬ|学|魑魅|ちみ|secret/);
+  assert.match(said, /1\/8/);
+  assert.doesNotMatch(said, /[ぁ-ゖ]|シ|ツ|学|魑魅|secret/);
 });
 
 test('the pictures it points to exist', () => {
@@ -55,9 +82,31 @@ test('sends a change at most every few seconds, the latest one, and nothing twic
 test('a Discord that refuses the links still gets the text', async () => {
   const sent = []; const jobs = [];
   const show = sender(async (a) => { sent.push(a); if (a.details_url) throw new Error('invalid payload'); }, { later: (f) => jobs.push(f) });
-  show({ tool: 'kanji', s: {}, start: 0 }); await jobs.pop()();
+  show({ tool: 'kanji', s: {}, start: 0 });
+  while (jobs.length) await jobs.pop()();
   assert.equal(sent.length, 2);
   assert.ok(!('details_url' in sent[1]) && !('large_url' in sent[1].assets));
+});
+
+test('an update Discord refuses is tried again, slower, and the newest one is what stays', async () => {
+  let ok = false; const sent = [], jobs = [], waits = [];
+  const show = sender(async (a) => { if (!ok) throw new Error('rate limited'); sent.push(a.state); }, { now: () => 0, later: (f, ms) => { waits.push(ms); jobs.push(f); } });
+  show({ tool: 'kana', s: { waiting: '3' }, start: 0 });
+  await jobs.pop()(); await jobs.pop()(); await jobs.pop()();
+  assert.deepEqual(waits, [0, 5000, 10000, 20000]);
+  show({ tool: 'kana', s: { waiting: '2' }, start: 0 }); ok = true;
+  assert.equal(jobs.length, 1);
+  await jobs.pop()();
+  assert.deepEqual(sent, ['2 left today']);
+  assert.equal(jobs.length, 0);
+});
+
+test('turning it off isn’t sent forever when the SDK dislikes Discord’s empty answer', async () => {
+  let n = 0; const jobs = [];
+  const show = sender(async () => { n += 1; throw new Error('Expected object, received null'); }, { later: (f) => jobs.push(f) });
+  show(null);
+  while (jobs.length) await jobs.pop()();
+  assert.equal(n, 3);
 });
 
 test('every page the hub opens has a <main>, one script of ours to start it, and relative styles', () => {

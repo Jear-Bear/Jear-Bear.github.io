@@ -6,8 +6,8 @@
 // scripts. The site's header, footer, web fonts and analytics are left behind. The page on the
 // site is the only copy: a change there shows up here by itself.
 
-import { startHub, startActivity, openTool, home, presenceOn, setPresence } from './activity.js?v=7';
-import { TOOL } from './presence.js?v=1';
+import { startHub, startActivity, openTool, home, presenceOn, setPresence } from './activity.js?v=8';
+import { TOOL } from './presence.js?v=2';
 
 // The games open their Activity page (no Crossword+, archive or ads there); the trainers, the site's
 const SITE = '/.proxy/site';

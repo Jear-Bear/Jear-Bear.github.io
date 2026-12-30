@@ -12,11 +12,11 @@ physical JIS keyboard) and Pitch Mirror (needs a microphone) aren't in it.
 
 | Discord app | Client ID | Opens | Secret (GitHub) |
 |---|---|---|---|
-| Kana Wordle → the hub, once it's switched over (below) | `1572702904320659506` (`DISCORD_CLIENT_ID`) | `activity/hub/` (until then `activity/wordle/`) | `DISCORD_CLIENT_SECRET` |
+| まだまだ日本語 (was Kana Wordle) → the hub, once it's switched over (below) | `1572702904320659506` (`DISCORD_CLIENT_ID`) | `activity/hub/` (until then `activity/wordle/`) | `DISCORD_CLIENT_SECRET` |
 | Kana Crossword | `1572762074424148198` (`DISCORD_KANA_CROSSWORD_CLIENT_ID`) | `activity/crossword/`, kana mode | `DISCORD_KANA_CROSSWORD_CLIENT_SECRET` |
 | Kanji Crossword | `1572762280435650791` (`DISCORD_KANJI_CROSSWORD_CLIENT_ID`) | `activity/kanji/`, kanji mode | `DISCORD_KANJI_CROSSWORD_CLIENT_SECRET` |
 
-The IDs are in `wrangler.toml`. Kana Wordle's app is also the one the website links accounts
+The IDs are in `wrangler.toml`. That first app is also the one the website links accounts
 and signs in with. A Discord account has the same ID in every app, so one link covers all
 three. An Activity works once its app's secret is set (discord.js `apps`).
 
@@ -79,15 +79,27 @@ reload, because the SDK recognizes Discord by the page's referrer, and a link wo
 
 ### On a player's profile
 
-Discord always shows the app's name and icon ("Playing …"). That name comes from the Developer
-Portal and can't be changed by code. `presence.js` adds the tool and where they are, like
-**Kanji Trainer / JLPT N5 · Daily review · 12 left**, the tool's picture, and how long.
+Discord always shows the app's name and icon ("Playing まだまだ日本語"). That name comes from the
+Developer Portal and can't be changed by code. `presence.js` adds two lines, the tool's picture
+and a timer:
 
-- Only words from fixed lists in `presence.js` go out: never an answer, a guess, the character
-  being drilled or the name of someone's own list. Tested.
-- At most one update every 5 seconds, and only when something changed.
-- "Show the tool and level I’m on" in the hub's menu turns it off. Discord's own activity
-  settings can hide the app altogether.
+| Where | First line | Second line | Timer |
+|---|---|---|---|
+| Menu | Choosing what to study | Wordle, crosswords, kana, kanji, 難読 | since it opened |
+| Kana Wordle | Kana Wordle · N5–N4 · 2/8 | 🟨🟩⬛🟦 🟨⬛⬛⬛ (newest guess first) | since it opened |
+| Crosswords | Kana Crossword · Mini | N5–N4 · 6/17 squares | the puzzle's own; none when paused or solved |
+| Trainers | Kanji Trainer | JLPT N5 · Daily review · 12 left | since it opened |
+
+- Only words from fixed lists in `presence.js` go out, and a Wordle guess's colors: never an
+  answer, a letter, the character being drilled or the name of someone's own list. Tested.
+- Discord allows 128 characters a line, and a profile card cuts a long line off, so Wordle puts the
+  newest guess first. Eight guesses of five kana still fit.
+- It looks every second and sends at most one update every 5 seconds (Discord's gateway limit is 5 in
+  20). Answers in between are skipped, the latest state always goes out, and one Discord refuses
+  is tried again.
+- "Show what I’m studying" in the hub's menu turns it off. Discord's own activity settings
+  can hide the app altogether.
+- Kana Crossword and Kanji Crossword, the two older apps, get this too once it's on the live site.
 
 ### The Activity
 
@@ -154,10 +166,10 @@ What happens when it opens:
 
 6. **Activities → Settings:** **Enable Activities**. This creates the default Entry Point
    command ("Launch"). Pick the supported platforms (web, desktop, iOS, Android).
-7. Merge, let the deploy run, then open a voice channel on the server → 🚀 **Activities** →
+7. Merge, let the deploy run, then open the App Launcher in any channel, text or voice, or in a DM →
    the app. See "Who can open it" below.
 
-### Switching the Kana Wordle app to the hub
+### Switching the first app to the hub
 
 The Worker already knows this app, so there's no new app, secret or deploy.
 

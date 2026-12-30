@@ -20,7 +20,7 @@
 // cards, no third-party scripts, no checkout or upgrade prompts, only the game.
 
 import { DiscordSDK, patchUrlMappings } from './discord-sdk.js?v=1';
-import { read, sender } from './presence.js?v=1';
+import { read, sender, startOf } from './presence.js?v=2';
 
 const WORKER = 'sponsor-crm.jared-65b.workers.dev';
 const API = `https://${WORKER}/public/board`;
@@ -112,13 +112,17 @@ function drawChannel() {
 
 // --- the player's Discord profile (presence.js) -----------------------------------------------
 let canShow = false;
-let finished = null;           // the last daily finished here
-let opened = Date.now();
+let opened = Date.now();       // when the tool was opened
+let started = null;            // what the profile's timer counts from
 const show = sender((activity) => sdk.commands.setActivity({ activity }));
 const showing = () => { try { return localStorage.getItem(SHOW) !== 'off'; } catch { return true; } };
 function present() {
   if (!canShow || !activityToken) return;
-  show(showing() ? { tool, s: read(tool, finished), start: opened } : null);
+  if (!showing()) { show(null); return; }
+  const s = read(tool);
+  started = startOf(tool, s, opened, started);
+  if (s.time && !s.done) delete s.time;     // Discord counts it, so it isn't a change to send
+  show({ tool, s, start: started });
 }
 export const presenceOn = showing;
 export function setPresence(on) {
@@ -187,7 +191,6 @@ const activity = {
   name: 'Discord',
   mode: null,
   finished(result) {
-    finished = result;
     if (!activityToken || !sdk || !sdk.channelId) { pending.push(result); return; }
     call('activity/finish', { ...result, channelId: sdk.channelId }).then(loadFinishes).catch(() => {});
   },
@@ -207,7 +210,7 @@ async function connect() {
   say('');
   activity.name = nameOf(me);
   present();
-  setInterval(present, 5000);
+  setInterval(present, 1000);     // looks every second; presence.js decides what's worth sending
   pending.splice(0).forEach((x) => activity.finished(x));
   try {
     people = (await within(10000, sdk.commands.getInstanceConnectedParticipants(), 'Participants')).participants || [];
@@ -275,7 +278,7 @@ export function startHub() {
   try { back = sessionStorage.getItem(MENU) === '1'; sessionStorage.removeItem(MENU); } catch { /* private mode */ }
   return { signedIn: begin(), asked: () => sdk && sdk.customId, back };
 }
-export function openTool(name) { tool = name; opened = Date.now(); present(); }
+export function openTool(name) { tool = name; opened = Date.now(); started = null; present(); }
 // Back to the menu. A fresh start, because the tools don't know how to put themselves away; it has
 // to be a reload of this exact address, which is how Discord recognizes the frame
 const MENU = 'jareddesu.activity.menu';
