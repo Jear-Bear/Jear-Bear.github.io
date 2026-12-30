@@ -312,7 +312,7 @@ export function paymentsView(root) {
         tile(`Collected ${year}`, fmtMoney(ytd.reduce((t, p) => t + p.amount, 0))),
         tile(`Net ${year}`, fmtMoney(ytd.reduce((t, p) => t + (p.net ?? p.amount), 0))),
         tile('Invoiced, unpaid', fmtMoney(pays.filter((p) => p.invoiced_on && !p.paid_on).reduce((t, p) => t + p.amount, 0)))),
-      missingList,
+      missingList || '',
       pays.length ? h('div', { class: 'crm-rows' },
         h('div', { class: 'crm-row is-head is-payment', 'aria-hidden': 'true' }, ['Deal', 'Amount', 'Invoiced', 'Paid', 'Net'].map((t) => h('span', {}, t))),
         pays.map((p) => h('button', { type: 'button', class: ['crm-row', 'is-payment', p.invoiced_on && !p.paid_on && 'has-flags'], onclick: () => openPayment(p) },
