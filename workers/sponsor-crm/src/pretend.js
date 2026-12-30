@@ -47,6 +47,8 @@ export function conversations(desk, saved = {}, now = Date.now()) {
       messages.push({ id: `${c.id}-you-${i}`, mine: true, from: me, at: new Date(s.at).toISOString(), text: s.text, cut: false, files: [] });
       if (i === 0 && now - s.at > 15000) messages.push({ id: `${c.id}-back-${i}`, mine: false, from: them, at: new Date(s.at + 15000).toISOString(), text: `Hi Jared,\n\n${comeback(s.text)}\n\n${first(c.name)}`, cut: false, files: [] });
     });
+    // The sample desk: one brand writes while the connection is gone, so there's an email to hold back
+    if (saved.away && c.id === 'pretend-tako') messages.push({ id: `${c.id}-away`, mine: false, from: them, at: new Date(saved.away).toISOString(), text: 'Hi Jared,\n\nGood news before you answer: my manager agreed to $450, without the Shorts. Does that work?\n\nBen', cut: false, files: [] });
     messages.sort((a, b) => a.at.localeCompare(b.at));
     const last = messages[messages.length - 1];
     return {
@@ -107,6 +109,8 @@ export function pretendPlan(desk, body, thread) {
     watch: rights ? ['Ad rights with no end date', 'Two places can turn into every place'] : ['Free products instead of money', 'Extra Shorts added after the price is agreed'], dollars: 0,
   };
 }
+// Holds back an email that says “tomorrow”, so there's something to see
+export const pretendCheck = (emails) => Object.fromEntries(emails.filter((e) => /\btomorrow\b/i.test(e.text)).map((e) => [e.key, 'It says “tomorrow”, and that may be a different day by now.']));
 export const pretendAnswer = (desk, question) => (/tonight|first|now/i.test(question) ? 'Answer Nami Travel first. They already said yes to $700, and the only open question is the ads.\n\nThen tell Tako Tea Box your price stands. Both are in the inbox, and together they’re about ten minutes.'
   : /slot|pitch|who/i.test(question) ? 'Your open slot is the ten books video, in about three weeks. Yuki Books already knows you and paid $300 last time, so I’d go back to them before anyone new.\n\nOpen them from the phone.'
     : 'This is the made-up Claude on the test desk, so it only knows a few answers. Try “What should I do first tonight?”');

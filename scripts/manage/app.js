@@ -14,8 +14,12 @@ import { insightsView, invalidateInsights } from './insights-view.js';
 import { trafficView } from './traffic-view.js?v=16';
 import { usersView } from './users-view.js?v=2';
 import { botView } from './bot-view.js?v=1';
-import { studioView, studioOff } from './studio.js?v=9';
-import { desktop } from './desktop.js?v=9';
+import { studioView, studioOff } from './studio.js?v=10';
+import { desktop } from './desktop.js?v=10';
+import { net, begin, whenNet, sync, warm, lost, forget, hasCopy, reachable, waitingItems } from './offline.js';
+import { offlineSettings, summed } from './outbox.js?v=1';
+import { today } from './store.js';
+import { addDays, weekStart } from './rules.js';
 import { DEFAULT_AVOID, DEFAULT_TEMPLATES, templatesFrom, avoidFrom } from './pitching.js';
 import { closePanel, panelOpen, panelDirty, toast, button, busy } from './ui.js';
 
@@ -47,6 +51,8 @@ let current = null;   // { id, rerender }
 
 // --- Sign in ---------------------------------------------------------------------------
 // Another page, so Google's script never runs where the data is. It comes back to the same tab
+// Signing out clears this device, so what isn't done yet would go with it
+const mayLeave = (what) => !net.items.length || window.confirm(`${what}? ${net.items.length === 1 ? 'One thing' : `${net.items.length} things`} you did offline ${net.items.length === 1 ? 'isn’t' : 'aren’t'} done yet and would be dropped.`);
 function showLogin(why) {
   closePanel({ force: true });
   app.replaceChildren();
@@ -68,17 +74,18 @@ function shell() {
     b.hidden = !n;
     b.setAttribute('aria-label', `${n} to review`);
   });
-  const signOut = h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { clearSession(); showLogin('out'); } }, 'Sign out');
+  const signOut = h('button', { type: 'button', class: 'crm-link-btn', onclick: async () => { if (!mayLeave('Sign out')) return; await forget(); clearSession(); showLogin('out'); } }, 'Sign out');
   const theme = h('button', { type: 'button', class: 'crm-theme-btn', onclick: () => window.deskTheme.set(window.deskTheme.now() === 'dark' ? 'light' : 'dark') });
   const nameTheme = () => { const to = window.deskTheme.now() === 'dark' ? 'Light theme' : 'Dark theme'; theme.title = to; theme.setAttribute('aria-label', to); };
   nameTheme();
   window.addEventListener('desk-theme', nameTheme);
-  const sync = h('span', { class: 'crm-sync', 'aria-live': 'polite' });
-  subscribe((s) => { sync.textContent = s.loading ? 'Syncing…' : s.error ? 'Offline' : ''; });
+  const state = h('span', { class: 'crm-sync', 'aria-live': 'polite' });
+  const tell = () => { const n = waitingItems().length; state.textContent = net.off ? `Offline${n ? `, ${n} saved` : ''}` : store.loading || net.working ? 'Syncing…' : store.error ? 'Offline' : ''; };
+  subscribe(tell); whenNet(tell); tell();
   app.replaceChildren(
     h('header', { class: 'crm-top' },
       h('a', { class: 'crm-brand', href: '#/' }, h('span', { class: 'crm-brand-ja', lang: 'ja' }, '営業'), h('span', {}, 'Sponsor desk')),
-      h('div', { class: 'crm-top-right' }, sync, theme, signOut)),
+      h('div', { class: 'crm-top-right' }, state, theme, signOut)),
     nav,
     h('main', { class: 'crm-main', id: 'main', tabindex: '-1' }));
   document.body.classList.add('is-signed-in');
@@ -110,7 +117,17 @@ async function start() {
   route();
   refreshReviewCount();
   lastSync = Date.now();
+  if (waitingItems().length && !net.off) sync().then(freshen);      // left from last time
+  later();
 }
+// A little after things settle, so opening the desk stays quick
+const later = () => setTimeout(() => { if (store.state) { const w = weekStart(today()); warm(`calendar?from=${addDays(w, -14)}&to=${addDays(w, 20)}`); } }, 4000);
+
+whenNet((what) => {
+  if (what === 'fresh') { freshen(); later(); }
+  if (what === 'done' && net.report) { const r = net.report; if (r.done.length || r.held) toast(`You’re back online. ${summed(r)}.`, { kind: r.held ? 'info' : 'ok', ms: 9000, action: 'See it', onAction: () => { location.hash = '#/studio?at=out'; } }); }
+});
+window.addEventListener('desk-sign-in', () => showLogin('saved'));
 
 // Re-render the current view whenever the data changes
 subscribe((s) => { if (!s.loading && s.state && current && current.rerender) current.rerender(); });
@@ -126,7 +143,7 @@ const EVERY_MS = 5 * 60 * 1000;
 let lastSync = Date.now();
 let hiddenAt = null;
 async function freshen() {
-  if (!store.state || !hasSession() || store.loading || panelDirty()) return;
+  if (!store.state || !hasSession() || net.off || store.loading || panelDirty()) return;
   lastSync = Date.now();
   invalidateCalendar();
   invalidateInsights();
@@ -252,14 +269,14 @@ function settingsView(root) {
         const cut = button('Disconnect Gmail', async () => { if (!window.confirm('Disconnect Gmail from the desk?')) return; await busy(cut, () => request('POST', 'mail/disconnect', {})); drawInbox(); }, { kind: 'chip' });
         inboxEl.replaceChildren(...[
           h('p', { class: 'crm-note' }, m.pretend ? 'Made-up emails, for trying it out.' : m.connected ? `Gmail is connected as ${m.address}. The desk reads it when you look and keeps no copy.` : 'Gmail isn’t connected. The studio’s Inbox shows how.'), m.connected && !m.pretend ? cut : null,
-          h('p', { class: 'crm-note' }, c.on ? `Claude was used ${c.uses} ${c.uses === 1 ? 'time' : 'times'} this month, for $${c.used.toFixed(2)}.` : 'Claude isn’t switched on in the studio yet.'),
+          h('p', { class: 'crm-note' }, c.away ? 'You’re offline. Changes here need a connection.' : c.on ? `Claude was used ${c.uses} ${c.uses === 1 ? 'time' : 'times'} this month, for $${c.used.toFixed(2)}.` : 'Claude isn’t switched on in the studio yet.'),
           h('div', { class: 'crm-form-grid' }, h('label', { class: 'crm-field' }, 'How Claude writes', level), h('label', { class: 'crm-field' }, 'Monthly limit ($)', limit), h('label', { class: 'crm-field is-wide' }, 'How you like your emails', voice)), h('div', { class: 'crm-row-actions' }, saveClaude)].filter(Boolean));
       } catch (err) { inboxEl.replaceChildren(h('p', { class: 'crm-note is-error' }, err.message)); }
     };
     drawInbox();
     const outAll = button('Sign out on every device', async () => {
-      if (!window.confirm('Sign out everywhere, including this browser?')) return;
-      await busy(outAll, () => api.logoutAll());
+      if (!mayLeave('Sign out everywhere, including here') || (!net.items.length && !window.confirm('Sign out everywhere, including here?'))) return;
+      await busy(outAll, () => api.logoutAll()); await forget();
       clearSession();
       showLogin('everywhere');
     });
@@ -271,6 +288,7 @@ function settingsView(root) {
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Appearance'),
         h('div', { class: 'crm-seg', role: 'group', 'aria-label': 'Theme' }, themes)),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Inbox and Claude'), inboxEl),
+      h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Without a connection'), offlineSettings(button)),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Import'),
         h('p', { class: 'crm-note' }, 'Bring in your spreadsheet tracker. You’ll see how each column maps, and a preview, before anything is saved. Re-importing skips deals that are already here.'),
         button('Import a tracker…', () => openImport(), { kind: 'primary' })),
@@ -365,4 +383,16 @@ window.addEventListener('beforeunload', (e) => {
   if (panelDirty()) { e.preventDefault(); e.returnValue = ''; }
 });
 
-if (hasSession()) start(); else showLogin();
+// The page itself, kept for when there's no connection (desk/sw.js). It never holds data, only code
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register(new URL('../../desk/sw.js', import.meta.url)).then(() => navigator.serviceWorker.ready).then((reg) => {
+    const used = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => !u.startsWith(API_BASE));
+    reg.active.postMessage({ keep: [location.href.split('#')[0], ...new Set(used)] });
+  }).catch(() => {});
+}
+
+begin().then(async () => {
+  if (hasSession()) { start(); return; }
+  // No session and no connection: his own copy opens, where he chose to keep one
+  if (hasCopy() && !(await reachable())) { lost(); start(); } else showLogin(waitingItems().length ? 'saved' : undefined);
+});

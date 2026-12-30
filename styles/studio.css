@@ -113,6 +113,16 @@
 @media (prefers-reduced-motion: reduce) { .stu-hanko, .stu-float.is-up { animation-duration: 0.01s; } .stu-float.is-up { animation: none; opacity: 0; } .stu-bar i { transition: none; } .stu-btn:active { transform: none; } }
 .stu-sheet.is-full .crm-batch-pick { display: none; }
 
+/* Without a connection (scripts/manage/outbox.js) */
+.stu-top:empty { display: none; }
+.stu-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 14px; border: 2px solid var(--line); background: var(--paper); font-size: 14px; }
+.stu-line p { flex: 1 1 260px; margin: 0; } .stu-line .stu-btn { min-height: 34px; padding: 4px 12px; font-size: 13px; }
+.stu-line.is-off { border-color: var(--gold); }
+.stu-out { display: grid; gap: 8px; margin: 10px 0; }
+.stu-out > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.stu-out p { margin: 0; min-width: 0; } .stu-out span, .stu-out small { display: block; font-size: 13px; overflow-wrap: anywhere; }
+.stu-out .stu-btn { flex: none; min-height: 34px; padding: 4px 10px; font-size: 13px; }
+
 /* The inbox and Claude (scripts/manage/inbox.js) */
 .stu-words { white-space: pre-wrap; overflow-wrap: anywhere; }
 .stu-say.is-mine { background: var(--page-color-soft); }

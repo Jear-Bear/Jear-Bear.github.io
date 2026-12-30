@@ -7,6 +7,7 @@ if (desk && location.href.startsWith(desk)) {
   contextBridge.exposeInMainWorld('studioApp', {
     session: () => ipcRenderer.sendSync('session'),
     keep: (s) => ipcRenderer.send('keep', s && { token: s.token, expiresAt: s.expiresAt }),
+    offlineKey: () => ipcRenderer.sendSync('offline-key'),
     signIn: (challenge) => ipcRenderer.send('sign-in', String(challenge)),
     onPass: (fn) => { on('pass', fn); ipcRenderer.send('ready-for-pass'); },
     badge: (n) => ipcRenderer.send('badge', Number(n)),

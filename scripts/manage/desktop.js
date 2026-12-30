@@ -2,8 +2,10 @@
 // computer when a brand is waiting or a payment lands. In a browser it does nothing.
 
 import { store, subscribe, companyName } from './store.js';
-import { turns } from './studio.js?v=9';
-import { waitingMail } from './inbox.js?v=3';
+import { turns } from './studio.js?v=10';
+import { waitingMail } from './inbox.js?v=4';
+import { net, whenNet } from './offline.js';
+import { summed } from './outbox.js?v=1';
 
 export function desktop() {
   const app = window.studioApp;
@@ -18,6 +20,7 @@ export function desktop() {
     if (paid) pays.filter((p) => !paid.has(p.id)).slice(0, 3).forEach((p) => { const d = s.byId.deals.get(p.deal_id); app.notify({ title: 'A payment arrived', body: d ? `From ${companyName(d.company_id)}` : 'It’s in the coin cat', go: '#/studio?at=bank' }); });
     seen = new Set(now.map((t) => t.d.id)); paid = new Set(pays.map((p) => p.id));
   };
+  whenNet((what) => { if (what === 'done' && net.report && (net.report.done.length || net.report.held)) app.notify({ title: 'You’re back online', body: `${summed(net.report)}.`, go: '#/studio?at=out' }); });
   subscribe(look);
   look(store);
 }

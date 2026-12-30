@@ -4,6 +4,7 @@
 // staying signed in. docs/studio-app.md
 
 const { app, BrowserWindow, Menu, Tray, Notification, ipcMain, shell, safeStorage, session, nativeImage, nativeTheme } = require('electron');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -92,6 +93,15 @@ function handlers() {
     // With no way to encrypt it, it isn't kept, and the next start asks to sign in again
     save({ session: { ...saved.session, [which()]: good && safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(JSON.stringify({ token: s.token, expiresAt: s.expiresAt })).toString('base64') : null } });
   });
+  // What the page keeps for playing offline is encrypted with this key, and the key by the computer
+  ipcMain.on('offline-key', (e) => {
+    e.returnValue = null;
+    if (!fromUs(e) || !safeStorage.isEncryptionAvailable()) return;
+    const kept = saved.offline && saved.offline[which()];
+    if (kept) { try { e.returnValue = safeStorage.decryptString(Buffer.from(kept, 'base64')); return; } catch { /* another computer's: start over */ } }
+    const key = crypto.randomBytes(32).toString('base64');
+    save({ offline: { ...saved.offline, [which()]: safeStorage.encryptString(key).toString('base64') } }); e.returnValue = key;
+  });
   ipcMain.on('sign-in', (e, challenge) => { if (fromUs(e) && /^[\w-]{43}$/.test(String(challenge))) shell.openExternal(`${home()}sign-in/#app=${challenge}`); });
   ipcMain.on('ready-for-pass', (e) => { if (fromUs(e) && pendingPass) { e.sender.send('pass', pendingPass); pendingPass = null; } });
   ipcMain.on('badge', (e, n) => {
@@ -160,11 +170,11 @@ else {
 async function check() {
   saved = { desk: 'test' }; const out = process.env.SMOKE_OUT || '.'; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const fail = (why) => { console.error(`SMOKE FAILED: ${why}`); app.exit(1); };
-  const late = setTimeout(() => fail('took too long'), 60000);
+  const late = setTimeout(() => fail('took too long'), 120000);
   try {
     create();
     const js = (code) => win.webContents.executeJavaScript(code);
-    for (const [page, ready, name] of [['sample/#/studio', "document.querySelectorAll('.stu-chip').length === 8 && document.querySelector('.stu-plate b')?.textContent", 'studio'], ['sign-in/', "document.querySelector('.crm-login button')?.textContent", 'sign-in']]) {
+    for (const [page, ready, name] of [['sample/#/studio', "document.querySelectorAll('.stu-chip').length >= 10 && document.querySelector('.stu-plate b')?.textContent", 'studio'], ['sign-in/', "document.querySelector('.crm-login button')?.textContent", 'sign-in']]) {
       await win.loadURL(home() + page);
       let got = null; for (let i = 0; i < 40 && !got; i++) { await wait(500); got = await js(ready); }
       if (!got) throw new Error(`${name} didn't open`);
@@ -184,6 +194,17 @@ async function check() {
       if ((mac ? l.left : l.right) < 80) throw new Error('the title bar covers the page');
       if (l.over > 0) throw new Error(`${l.over}px sticks out at ${w}`);
     }
+    // Without a connection: a press is saved, the app opens again from what it kept, and the press is done once it's back
+    const until = async (code, what) => { for (let i = 0; i < 40; i++) { const got = await js(code).catch(() => null); if (got) return got; await wait(500); } throw new Error(what); };
+    const click = (text) => `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.startsWith(${JSON.stringify(text)})); if (b) b.click(); return Boolean(b); })()`;
+    win.setSize(1480, 920); await win.loadURL(`${home()}sample/#/studio`); await until("document.querySelector('.stu-plate b')", 'the studio didn’t open again'); await wait(8000);
+    if (!(await js("typeof window.studioApp.offlineKey() === 'string'"))) throw new Error('no key for the offline copy');
+    await js(click('Pretend the connection')); await wait(500); session.defaultSession.enableNetworkEmulation({ offline: true });
+    await js(click('Camera')); await until(click('Film'), 'no Film step'); await until("/1 saved/.test(document.querySelector('.crm-sync').textContent)", 'the press wasn’t saved');
+    win.reload(); await wait(2500); console.log(`offline: ${await until("/1 saved/.test(document.querySelector('.crm-sync')?.textContent) && document.querySelector('.stu-line p')?.textContent", 'it didn’t open offline')}`);
+    const drawn = await js(look); if (drawn.colors < 30) throw new Error('the room is empty offline');
+    fs.writeFileSync(path.join(out, `${process.platform}-offline.png`), (await win.webContents.capturePage()).toPNG());
+    session.defaultSession.disableNetworkEmulation(); await js(click('Bring the connection')); console.log(`back: ${await until("[...document.querySelectorAll('.crm-toast')].map((t) => t.textContent).find((t) => /1 thing is done/.test(t))", 'the press wasn’t done')}`);
     await js("location.href = 'https://example.com/'").catch(() => {}); await wait(1500);
     if (!ours(win.webContents.getURL())) throw new Error('the window left the desk');
     clearTimeout(late); console.log('SMOKE OK'); app.exit(0);

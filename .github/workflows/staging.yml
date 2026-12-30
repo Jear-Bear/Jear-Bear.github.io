@@ -85,6 +85,8 @@ jobs:
           sed -e 's|\.\./|../../|g' -e 's|<script type="module"|<script src="sample-data.js"></script><script src="sample.js"></script><script type="module"|' _site/desk/index.html > _site/desk/sample/index.html
           cp .github/staging/desk-sample.js _site/desk/sample/sample.js
           cp workers/sponsor-crm/src/pretend.js _site/desk/sample/pretend.js
+          # Its button that takes the connection away has to reach the kept pages too
+          cat .github/staging/desk-sw.js >> _site/desk/sw.js
           { printf 'window.deskSample = '; node .github/staging/desk-data.mjs json; } > _site/desk/sample/sample-data.js
           # Crossword twists to try, on two made-up dates: /tools/crossword/?date=2026-09-01 (picture clues)
           # and ?date=2026-09-02 (same kana)

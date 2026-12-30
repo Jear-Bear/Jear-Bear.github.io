@@ -30,6 +30,7 @@
 //   GET  /go/:slug                  tracked sponsor link: redirect + count (public)
 //   GET|POST /api/mail…                                Gmail in the studio (mail.js)
 //   GET|POST /api/claude, /write, /plan, /ask          Claude in the studio (claude-api.js)
+//   POST /api/offline/check|do      what was done without a connection: checked, then done (offline.js)
 //   GET|POST /api/drafts, POST /api/drafts/:id/cancel   ask Claude to draft an email
 //   GET  /api/traffic?days=28       website traffic (Cloudflare Web Analytics, stored in D1)
 //   POST /api/traffic/refresh       pull the last 7 days from Cloudflare now
@@ -79,6 +80,7 @@ import { ingestStats, pullPublicStats, loadInsights, putIncome, decideRateRule }
 import { handleGo, recordClick, recordView, sponsorCards, createInvoice } from './growth.js';
 import { listDrafts, requestDraft, closeDraft } from './drafts.js';
 import { mailRoute, claudeRoute } from './inbox.js';
+import { checkOffline, doOffline } from './offline.js';
 import { callback as mailCallback } from './mail.js';
 import { getGame, setStep, pickItem, saveVet, askResearch } from './game.js';
 import { availability, inquiry } from './public.js';
@@ -196,6 +198,10 @@ async function route(request, env, url, ctx) {
   if (a === 'drafts' && b && c === 'cancel' && !d && m === 'POST') return closeDraft(db, b, { status: 'cancelled' });
   if (a === 'mail' && !d) { const out = await mailRoute(env, m, b, c, () => readJson(request)); if (out) return out; }
   if (a === 'claude' && b !== 'grants' && !c) { const out = await claudeRoute(env, ctx, m, b, () => readJson(request)); if (out) return out; }
+  if (a === 'offline' && !c && m === 'POST') {
+    if (b === 'check') return checkOffline(env, await readJson(request));
+    if (b === 'do') return doOffline(env, await readJson(request), (x) => mailRoute(env, 'POST', 'done', undefined, async () => x));
+  }
   if (a === 'insights' && !b && m === 'GET') return loadInsights(db);
   if (a === 'game' && !b && m === 'GET') return getGame(db);
   if (a === 'game' && !c && m === 'POST') {
