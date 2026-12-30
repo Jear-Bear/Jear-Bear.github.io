@@ -88,8 +88,8 @@ level and numbers over their banner.
   off, hidden or its pictures held after reports, it's a pattern and their Discord picture. A GIF
   shows as its still.
 - **Levels:** `src/levels.js`: 50 points for level 2, then 25 more for each level. Change it there.
-- **How it looks:** `src/player-card.js`. Each piece of text picks light or dark from the picture
-  behind it, and the picture is shaded or softened where neither reads. `test/player-card.test.mjs`
+- **How it looks:** `src/player-card.js`. The left edge is a little darker for depth. Each piece of text
+  picks light or dark from what's right behind it, with a soft glow where neither reads. `test/player-card.test.mjs`
   draws it on hard banners and fails under 4.5 to 1 (3 to 1 for the big numbers).
 - **Where it's drawn:** `src/card-room.js`, a Durable Object, because a card takes up to a second of
   computing. That's in the free plan. A card is kept under what's on it, so a new result or banner

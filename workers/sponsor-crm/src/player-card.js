@@ -36,12 +36,13 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 const n0 = (v) => Math.round(v * 100) / 100;
 
-// The lightest and darkest spot in every column of a box: enough to know the worst contrast anywhere
-function columns(px, W, H, { x, y, w, h }) {
+// The lightest and darkest spot in every column of a box: enough to know the worst contrast anywhere.
+// near: only right at the letters and 3 pixels around them (halo)
+function columns(px, W, H, { x, y, w, h }, near) {
   const x0 = Math.max(0, Math.floor(x)), x1 = Math.min(W, Math.ceil(x + w)), y0 = Math.max(0, Math.floor(y)), y1 = Math.min(H, Math.ceil(y + h)), lo = [], hi = [];
   for (let i = x0; i < x1; i++) {
-    let a = 1, b = 0;
-    for (let j = y0; j < y1; j++) { const k = (j * W + i) * 4, l = lumOf(px[k], px[k + 1], px[k + 2]); if (l < a) a = l; if (l > b) b = l; }
+    let a = 1, b = 0;                               // stays so between letters, where anything goes
+    for (let j = y0; j < y1; j++) { const o = j * W + i, k = o * 4; if (near && near[k + 3] < 90) continue; const l = lumOf(px[k], px[k + 1], px[k + 2]); if (l < a) a = l; if (l > b) b = l; }
     lo.push(a); hi.push(b);
   }
   return { x0, lo, hi };
@@ -105,39 +106,33 @@ function lay(under, W, over, w, h, X = 0, Y = 0) {
     else if (a) { const k = 1 - a / 255; under[o] = over[i] + under[o] * k; under[o + 1] = over[i + 1] + under[o + 1] * k; under[o + 2] = over[i + 2] + under[o + 2] * k; }
   }
 }
-// A soft-edged shade over a box: full strength on all of it, fading out over the next `soft` pixels
-function veil(px, W, H, s, soft = 44) {
-  const c = s.tone === 'light' ? [13, 11, 9] : [255, 255, 255], ease = (d) => { const t = Math.max(0, 1 - Math.max(0, d) / soft); return t * t * (3 - 2 * t); };
-  const { x, y, w, h } = s.box, x0 = Math.max(0, Math.floor(x - soft)), x1 = Math.min(W, Math.ceil(x + w + soft)), y0 = Math.max(0, Math.floor(y - soft)), y1 = Math.min(H, Math.ceil(y + h + soft));
-  for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) {
-    const dx = Math.max(x - i, i + 1 - x - w, 0), dy = Math.max(y - j, j + 1 - y - h, 0), a = s.a * ease(Math.hypot(dx, dy)), o = (j * W + i) * 4;
-    if (a > 0) for (let k = 0; k < 3; k++) px[o + k] += (c[k] - px[o + k]) * a;
-  }
+// Two quick passes of a box blur over one channel
+function soften(a, W, H, r) {
+  let from = a, to = new Float32Array(a.length);
+  const run = (n, m, dn, dm) => { for (let j = 0; j < m; j++) { let sum = 0; const at = (i) => from[Math.max(0, Math.min(n - 1, i)) * dn + j * dm]; for (let i = -r; i <= r; i++) sum += at(i); for (let i = 0; i < n; i++) { to[i * dn + j * dm] = sum / (2 * r + 1); sum += at(i + r + 1) - at(i - r); } } [from, to] = [to, from]; };
+  for (let i = 0; i < 2; i++) { run(W, H, 1, W); run(H, W, W, 1); }
+  return from;
+}
+// A soft glow in the other tone, right behind the letters
+function glow(px, mask, tone, g) {
+  const c = tone === 'light' ? [13, 11, 9] : [255, 253, 248], out = px.slice();
+  for (let i = 0, o = 0; i < mask.length; i++, o += 4) { const a = mask[i] * g; if (a > 0.004) for (let k = 0; k < 3; k++) out[o + k] += (c[k] - out[o + k]) * a; }
+  return out;
 }
 // Depth: darker at the left, fading to nothing at the right. It darkens towards a deep shade of the
 // picture's own color, not black, so a pale banner doesn't turn grey, and a little noise keeps it free
-// of bands. more: stronger over the words on the left ({ a, to }: how much, and up to where)
-function deepen(px, W, H, strength, more) {
+// of bands
+function deepen(px, W, H, strength) {
   const mean = [0, 0, 0], n = px.length / 64;
   for (let i = 0; i < px.length; i += 64) for (let k = 0; k < 3; k++) mean[k] += px[i + k] / n;
   const grey = (mean[0] + mean[1] + mean[2]) / 3, deep = mean.map((m) => Math.max(0, m + (m - grey) * 2)), top = Math.max(1, ...deep), to = deep.map((d, k) => (d / top) * 46 + [6, 0, -8][k]);
-  const pale = grey > 215 ? 0.8 : 1, fade = more ? Math.max(300, (W - more.to) * 0.85) : 1;
+  const pale = grey > 215 ? 0.8 : 1;
   let seed = 7;
   for (let x = 0; x < W; x++) {
-    const t = 1 - x / (W - 1), u = more ? Math.min(1, Math.max(0, (x - more.to) / fade)) : 1, a = Math.max(strength * pale * t ** 1.35, more ? more.a * (1 - u * u * (3 - 2 * u)) : 0);
+    const a = strength * pale * (1 - x / (W - 1)) ** 1.35;
     if (a <= 0) continue;
     for (let y = 0; y < H; y++) { const o = (y * W + x) * 4; seed = (seed * 16807) % 2147483647; const d = (seed / 2147483647 - 0.5) * 1.6; for (let k = 0; k < 3; k++) px[o + k] += (to[k] - px[o + k]) * a + d; }
   }
-  return px;
-}
-// Softens a busy picture on the left, under the words, back to sharp by the right: petals or leaves
-// stay what they are and stop competing with a name. Three quick passes come close to a real blur
-function calm(px, W, H, to, r = 9) {
-  let a = Float32Array.from(px), b = new Float32Array(px.length);
-  const run = (from, into, n, m, dn, dm) => { for (let j = 0; j < m; j++) for (let k = 0; k < 3; k++) { let sum = 0; const at = (i) => from[Math.max(0, Math.min(n - 1, i)) * dn + j * dm + k]; for (let i = -r; i <= r; i++) sum += at(i); for (let i = 0; i < n; i++) { into[i * dn + j * dm + k] = sum / (2 * r + 1); sum += at(i + r + 1) - at(i - r); } } };
-  for (let i = 0; i < 2; i++) { run(a, b, W, H, 4, W * 4); run(b, a, H, W, W * 4, 4); }
-  const fade = Math.max(200, (W - to) * 0.7);
-  for (let x = 0; x < W; x++) { const u = Math.min(1, Math.max(0, (x - to) / fade)), t = 0.85 * (1 - u * u * (3 - 2 * u)); if (t) for (let y = 0; y < H; y++) { const o = (y * W + x) * 4; for (let k = 0; k < 3; k++) px[o + k] += (a[o + k] - px[o + k]) * t; } }
   return px;
 }
 // How restless the picture is behind a box, 0 to about 0.4: the average change over a few pixels
@@ -237,41 +232,32 @@ export function artist({ Resvg, fontBuffers, webp, depth = DEPTH.light }) {
   };
 
   // --- laying it over the picture --------------------------------------------------------------------
-  // solids: drawn first, on their own ground (face, medal). pieces: words and bars that need to read
+  // solids: drawn first, on their own ground (face, medal). pieces: words that need to read. Each one
+  // is light or dark, whichever reads on what's right behind it. Where neither does, or the picture is
+  // too restless there, a soft glow behind the letters, as weak as will do, and the picture stays itself
   async function over(p, w, h, solids, pieces) {
-    const picture = await ground(p, w, h), left = pieces.filter((q) => q.box.x < w * 0.4), right = pieces.filter((q) => !left.includes(q));
-    const to = Math.max(0, ...left.map((q) => q.box.x + q.box.w)) + 14;
-    if (left.some((q) => busy(picture, w, h, q.box) > BUSY * 0.75)) calm(picture, w, h, to);
-    const see = (px, q, tone) => { const c = columns(px, w, h, q.box), got = tone && worst(tone, c); return { q, c, tone: tone ? (got >= q.need ? { runs: [{ tone, from: 0, to: c.lo.length }], got } : null) : toneFor(c, q.need) }; };
-    // Words over petals, leaves or lights can pass on contrast and still be tiring to read
-    const fine = (px, d) => d.tone && (d.tone.runs.length > 1 || busy(px, w, h, d.q.box) <= BUSY);
-    // On the left the depth itself gets stronger until light words read, so there's never a patch on it
-    let base = deepen(picture.slice(), w, h, depth), more = null, l = left.map((q) => see(base, q));
-    if (l.length && !l.every((d) => fine(base, d))) {
-      for (let a = Math.max(0.36, depth); a < 0.97; a += 0.05) {
-        more = { a, to }; base = deepen(picture.slice(), w, h, depth, more); l = left.map((q) => see(base, q, 'light'));
-        if (l.every((d) => d.tone && busy(base, w, h, d.q.box) <= BUSY * 1.4)) break;
+    let px = deepen(await ground(p, w, h), w, h, depth);
+    const letters = (q, fill, clip = '', edge = 0) => `<text x="${n0(q.x)}" y="${q.y}" font-family="${q.family}" font-weight="${q.weight}" font-size="${q.size}" fill="${fill}"${clip ? ` clip-path="url(#${clip})"` : ''}${edge ? ` stroke="${fill}" stroke-width="${edge}" stroke-linejoin="round"` : ''}>${esc(q.text)}</text>`;
+    const halo = (list, edge) => paint(w, h, list.flatMap((q) => q.all || [q]).map((q) => letters(q, '#000', '', edge)).join('')).pixels;
+    const done = [], left = pieces.filter((q) => q.box.x < w * 0.4), near = halo(pieces, 6);
+    for (const group of [left, pieces.filter((q) => !left.includes(q))]) {
+      if (!group.length) continue;
+      const plain = group.map((q) => ({ q, c: columns(px, w, h, q.box, near) })).map((d) => ({ ...d, tone: toneFor(d.c, d.q.need), g: 0 }));
+      if (plain.every((d) => d.tone && (d.tone.runs.length > 1 || busy(px, w, h, d.q.box) <= BUSY))) { done.push(...plain); continue; }
+      const thick = halo(group, 26), mask = new Float32Array(w * h);
+      for (let i = 0; i < mask.length; i++) mask[i] = thick[i * 4 + 3] / 255;
+      const soft = soften(mask, w, h, 5);
+      // On something clearly light the words are dark; on the rest, white with a dark glow looks best
+      const spots = plain.flatMap((d) => d.c.lo.map((v, k) => [v, d.c.hi[k]])).filter(([a, b]) => b >= a), order = spots.reduce((n, [a, b]) => n + (a + b) / 2, 0) / Math.max(1, spots.length) > 0.52 ? ['dark', 'light'] : ['light', 'dark'];
+      let best = null;
+      for (const [t, g, last] of [[order[0], 0.4], [order[0], 0.55], [order[0], 0.7], [order[1], 0.4], [order[1], 0.6], [order[0], 0.82], ['light', 0.94, true]]) {
+        const tried = glow(px, soft, t, g), all = group.map((q) => { const c = columns(tried, w, h, q.box, near); return { q, c, g, got: worst(t, c) }; });
+        if (last || all.every((d) => d.got >= d.q.need)) { best = { px: tried, all: all.map((d) => ({ ...d, tone: d.got >= d.q.need ? { runs: [{ tone: t, from: 0, to: d.c.lo.length }], got: d.got } : null })) }; break; }
       }
+      px = best.px; done.push(...best.all);
     }
-    // On the right the picture stays clear. If words there don't read, one soft shade from the edge in
-    let px = base, r = right.map((q) => see(base, q)), veiled = 0;
-    if (r.length && !r.every((d) => fine(base, d))) {
-      const x = Math.min(...right.map((q) => q.box.x)), y = Math.min(...right.map((q) => q.box.y)), y1 = Math.max(...right.map((q) => q.box.y + q.box.h)), box = h < 200 ? { x, y: -99, w: w + 99, h: h + 198 } : { x, y: -99, w: w + 99, h: y1 + 99 };
-      const clear = r, short = (t) => clear.reduce((n, d) => n + Math.log(d.q.need / Math.min(d.q.need, worst(t, d.c))), 0) + (l.some((d) => d.tone && d.tone.runs[0].tone !== t) ? 0.25 * clear.length : 0);
-      // The tone that needs less help first. If that shade would spoil a long name's end on the left, the other one
-      for (const side of short('dark') < short('light') ? ['dark', 'light'] : ['light', 'dark']) {
-        for (let a = 0.2; a < 0.97; a += 0.05) {
-          px = base.slice(); veil(px, w, h, { box, tone: side, a }, h < 200 ? 170 : 200); veiled = a; r = right.map((q) => see(px, q, side));
-          if (r.every((d) => d.tone && busy(px, w, h, d.q.box) <= BUSY * 1.4)) break;
-        }
-        l = l.map((d) => ({ ...d, now: see(px, d.q, d.tone && d.tone.runs.length === 1 ? d.tone.runs[0].tone : null) }));
-        if (r.every((d) => d.tone) && l.every((d) => d.now.tone)) break;
-      }
-      l = l.map((d) => d.now);
-    }
-    const done = pieces.map((q) => [...l, ...r].find((d) => d.q === q));
+    done.sort((a, b) => pieces.indexOf(a.q) - pieces.indexOf(b.q));
     const most = done.reduce((n, d) => n + (d.tone && d.tone.runs[0].tone === 'dark' ? 1 : -1), 0) > 0 ? 'dark' : 'light';
-    const letters = (q, fill, clipId) => `<text x="${n0(q.x)}" y="${n0(q.y)}" font-family="${q.family}" font-weight="${q.weight}" font-size="${q.size}" fill="${fill}"${clipId ? ` clip-path="url(#${clipId})"` : ''}>${esc(q.text)}</text>`;
     const words2 = done.map(({ q, c, tone }, i) => (q.all || [q]).map((one, m) => {
       const t = tone || { runs: [{ tone: 'light', from: 0, to: 0 }] };
       if (t.runs.length === 1) return letters(one, TONES[t.runs[0].tone]);
@@ -286,7 +272,7 @@ export function artist({ Resvg, fontBuffers, webp, depth = DEPTH.light }) {
       if (a) for (let k = 0; k < 3; k++) px[o + k] += (f.px[i + k] - px[o + k]) * a;
     }
     lay(px, w, paint(w, h, drawn.filter((s) => !s.pic).join('') + words2).pixels, w, h);
-    return { w, h, px, checks: done.map(({ q, tone }) => ({ what: q.text, need: q.need, got: tone ? Math.round(tone.got * 10) / 10 : 0, runs: tone ? tone.runs.length : 0, shade: left.includes(q) ? (more ? more.a : 0) : veiled })) };
+    return { w, h, px, checks: done.map(({ q, tone, g }) => ({ what: q.text, need: q.need, got: tone ? Math.round(tone.got * 10) / 10 : 0, runs: tone ? tone.runs.length : 0, glow: Math.round(g * 100) / 100 })) };
   }
 
   // --- the two sizes ---------------------------------------------------------------------------------------
