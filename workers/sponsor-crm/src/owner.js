@@ -1,6 +1,6 @@
 // owner.js — who may open the Sponsor desk: one Google account, DESK_OWNER_EMAIL (wrangler.toml).
 //
-//   GET  /api/login                                  → { google: client ID, nonce, state, password }
+//   GET  /api/login                                  → { google: client ID, nonce, state }
 //   POST /api/login/google  { credential, state }    → { token, expiresAt, email }
 //                           { …, connect }           → { grant }  for Claude's connector page (authorize.js)
 //                           { …, app }               → { pass }   for the desktop app (desktop/)
@@ -19,12 +19,11 @@
 //     both have to match, so an address that changes hands doesn't open the desk.
 // Players' own sessions (plus.js) are a different kind of token and never reach /api.
 //
-// The password works only until that first Google sign-in. After it, the password and every session it
-// made stop working (auth.js, verifyToken). To start over: delete the desk_owner row in D1.
+// To start over: delete the desk_owner row in D1. The next sign-in with that address saves it again.
 
 import { HttpError, getSetting } from './data.js';
 import { googleClaims } from './google.js';
-import { issueToken, passwordSet, b64url, fromB64url } from './auth.js';
+import { issueToken, b64url, fromB64url } from './auth.js';
 import { bump, hmacHex } from './public.js';
 
 const STATE_S = 10 * 60;
@@ -33,29 +32,24 @@ const APP_SESSION_S = 30 * 24 * 3600;     // the app keeps its session encrypted
 const enc = new TextEncoder();
 const now = () => Math.floor(Date.now() / 1000);
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(24)));
-const hash = async (s) => b64url(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+export const hash = async (s) => b64url(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 
 // Signed text, checked in constant time. `kind` keeps one kind from passing as another
 async function key(env, kind) {
   return crypto.subtle.importKey('raw', enc.encode(`desk:${kind}:${env.CRM_SESSION_KEY}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
-async function sign(env, kind, data) { return `${data}.${b64url(await crypto.subtle.sign('HMAC', await key(env, kind), enc.encode(data)))}`; }
-async function open(env, kind, signed) {
+export async function sign(env, kind, data) { return `${data}.${b64url(await crypto.subtle.sign('HMAC', await key(env, kind), enc.encode(data)))}`; }
+export async function open(env, kind, signed) {
   const s = String(signed || ''), at = s.lastIndexOf('.');
   if (at < 1 || s.length > 1000) return null;
   try { return (await crypto.subtle.verify('HMAC', await key(env, kind), fromB64url(s.slice(at + 1)), enc.encode(s.slice(0, at)))) ? s.slice(0, at) : null; } catch { return null; }
 }
 
 export const ownerOf = (db) => getSetting(db, 'desk_owner', null);
-// The password is a way in only until the owner's Google account is known
-export const passwordOpen = (env, owner) => passwordSet(env) && !owner;
 
 export async function startLogin(env) {
   const state = await sign(env, 'state', `${now() + STATE_S}.${random()}`);
-  return {
-    google: (env.DESK_OWNER_EMAIL && env.GOOGLE_CLIENT_ID) || null, nonce: await hash(state), state,
-    password: passwordOpen(env, await ownerOf(env.DB)),
-  };
+  return { google: (env.DESK_OWNER_EMAIL && env.GOOGLE_CLIENT_ID) || null, nonce: await hash(state), state };
 }
 
 async function hit(request, env) {

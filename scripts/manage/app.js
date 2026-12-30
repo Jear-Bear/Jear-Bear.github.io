@@ -14,8 +14,8 @@ import { insightsView, invalidateInsights } from './insights-view.js';
 import { trafficView } from './traffic-view.js?v=16';
 import { usersView } from './users-view.js?v=2';
 import { botView } from './bot-view.js?v=1';
-import { studioView, studioOff } from './studio.js?v=2';
-import { desktop } from './desktop.js?v=2';
+import { studioView, studioOff } from './studio.js?v=3';
+import { desktop } from './desktop.js?v=3';
 import { DEFAULT_AVOID, DEFAULT_TEMPLATES, templatesFrom, avoidFrom } from './pitching.js';
 import { closePanel, panelOpen, panelDirty, toast, button, busy } from './ui.js';
 
@@ -241,6 +241,22 @@ function settingsView(root) {
       } catch (err) { grantsEl.replaceChildren(h('li', { class: 'crm-note is-error' }, err.message)); }
     };
     drawGrants();
+    const inboxEl = h('div', {}, h('p', { class: 'crm-note is-muted' }, 'Loading…'));
+    const drawInbox = async () => {
+      try {
+        const [m, c] = await Promise.all([request('GET', 'mail'), request('GET', 'claude')]);
+        const level = h('select', {}, [['best', 'Best writing, about 2¢ an email'], ['middle', 'Good and faster, about 1¢ an email'], ['cheap', 'Cheapest, a tenth of a cent an email']].map(([v, t]) => h('option', { value: v }, t))); level.value = c.level;
+        const limit = h('input', { type: 'number', min: 0, max: 100, step: 1, value: c.limit });
+        const voice = h('textarea', { rows: 4, maxlength: 2000, placeholder: 'For example: I never write “kindly”. I sign with just my name.' }); voice.value = c.voice;
+        const saveClaude = button('Save', async () => { await busy(saveClaude, () => api.setting('claude', { level: level.value, limit: Number(limit.value), voice: voice.value })); toast('Saved', { kind: 'ok', ms: 2500 }); });
+        const cut = button('Disconnect Gmail', async () => { if (!window.confirm('Disconnect Gmail from the desk?')) return; await busy(cut, () => request('POST', 'mail/disconnect', {})); drawInbox(); }, { kind: 'chip' });
+        inboxEl.replaceChildren(...[
+          h('p', { class: 'crm-note' }, m.pretend ? 'Made-up emails, for trying it out.' : m.connected ? `Gmail is connected as ${m.address}. The desk reads it when you look and keeps no copy.` : 'Gmail isn’t connected. The studio’s Inbox shows how.'), m.connected && !m.pretend ? cut : null,
+          h('p', { class: 'crm-note' }, c.on ? `Claude was used ${c.uses} ${c.uses === 1 ? 'time' : 'times'} this month, for $${c.used.toFixed(2)}.` : 'Claude isn’t switched on in the studio yet.'),
+          h('div', { class: 'crm-form-grid is-narrow' }, h('label', { class: 'crm-field' }, 'How Claude writes', level), h('label', { class: 'crm-field' }, 'Monthly limit ($)', limit), h('label', { class: 'crm-field is-wide' }, 'How you like your emails', voice)), h('div', { class: 'crm-row-actions' }, saveClaude)].filter(Boolean));
+      } catch (err) { inboxEl.replaceChildren(h('p', { class: 'crm-note is-error' }, err.message)); }
+    };
+    drawInbox();
     const outAll = button('Sign out on every device', async () => {
       if (!window.confirm('Sign out everywhere, including this browser?')) return;
       await busy(outAll, () => api.logoutAll());
@@ -254,6 +270,7 @@ function settingsView(root) {
       h('div', { class: 'crm-view-head' }, h('h1', { class: 'crm-view-title' }, 'Settings', h('span', { class: 'crm-view-ja', lang: 'ja' }, '設定'))),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Appearance'),
         h('div', { class: 'crm-seg', role: 'group', 'aria-label': 'Theme' }, themes)),
+      h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Inbox and Claude'), inboxEl),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Import'),
         h('p', { class: 'crm-note' }, 'Bring in your spreadsheet tracker. You’ll see how each column maps, and a preview, before anything is saved. Re-importing skips deals that are already here.'),
         button('Import a tracker…', () => openImport(), { kind: 'primary' })),

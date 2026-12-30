@@ -2,7 +2,8 @@
 // computer when a brand is waiting or a payment lands. In a browser it does nothing.
 
 import { store, subscribe, companyName } from './store.js';
-import { turns } from './studio.js?v=2';
+import { turns } from './studio.js?v=3';
+import { waitingMail } from './inbox.js?v=1';
 
 export function desktop() {
   const app = window.studioApp;
@@ -11,7 +12,7 @@ export function desktop() {
   const look = (s) => {
     if (s.loading || !s.state) return;
     const now = turns(); const pays = s.state.payments.filter((p) => !p.archived && p.paid_on);
-    app.badge(now.length);
+    app.badge(Math.max(now.length, waitingMail().length));
     // The first look only learns what's already there
     if (seen) now.filter((t) => !seen.has(t.d.id)).slice(0, 3).forEach((t) => app.notify({ title: companyName(t.d.company_id), body: t.note, go: '#/studio?at=phone' }));
     if (paid) pays.filter((p) => !paid.has(p.id)).slice(0, 3).forEach((p) => { const d = s.byId.deals.get(p.deal_id); app.notify({ title: 'A payment arrived', body: d ? `From ${companyName(d.company_id)}` : 'It’s in the coin cat', go: '#/studio?at=bank' }); });

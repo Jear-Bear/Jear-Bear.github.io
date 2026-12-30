@@ -6,7 +6,7 @@
 import { HttpError } from './data.js';
 import { isUuid } from '../../../scripts/manage/schema.js';
 
-const KINDS = ['pitch', 'recap', 'follow_up'];
+const KINDS = ['pitch', 'recap', 'follow_up', 'reply'];
 const nowIso = () => new Date().toISOString();
 const clip = (v, n) => (v == null ? null : String(v).replace(/\u0000/g, '').trim().slice(0, n) || null);
 
@@ -23,16 +23,18 @@ export async function requestDraft(db, body) {
   const open = await db.prepare("SELECT id FROM draft_requests WHERE deal_id = ? AND kind = ? AND status = 'open'").bind(body.deal_id, body.kind).first();
   if (open) throw new HttpError(409, 'Claude already has this one queued');
   const id = crypto.randomUUID();
-  await db.prepare('INSERT INTO draft_requests (id, kind, deal_id, notes, created_at) VALUES (?, ?, ?, ?, ?)')
-    .bind(id, body.kind, body.deal_id, clip(body.notes, 1000), nowIso()).run();
+  await db.prepare("UPDATE draft_requests SET body = NULL WHERE body IS NOT NULL AND done_at < ?").bind(new Date(Date.now() - 30 * 86400000).toISOString()).run();
+  await db.prepare('INSERT INTO draft_requests (id, kind, deal_id, notes, created_at, thread_id) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(id, body.kind, body.deal_id, clip(body.notes, 1000), nowIso(), /^[\w-]{6,64}$/.test(String(body.thread || '')) ? body.thread : null).run();
   return db.prepare('SELECT * FROM draft_requests WHERE id = ?').bind(id).first();
 }
 
-export async function closeDraft(db, id, { status, result }) {
+// text: the draft itself, when Claude hands it back for the studio instead of (or as well as) Gmail
+export async function closeDraft(db, id, { status, result, text }) {
   if (!isUuid(id)) throw new HttpError(400, 'Bad ID');
   if (!['done', 'cancelled'].includes(status)) throw new HttpError(400, 'status must be done or cancelled');
-  const r = await db.prepare("UPDATE draft_requests SET status = ?, result = ?, done_at = ? WHERE id = ? AND status = 'open'")
-    .bind(status, clip(result, 500), nowIso(), id).run();
+  const r = await db.prepare("UPDATE draft_requests SET status = ?, result = ?, done_at = ?, body = ? WHERE id = ? AND status = 'open'")
+    .bind(status, clip(result, 500), nowIso(), status === 'done' ? clip(text, 8000) : null, id).run();
   if (!r.meta.changes) throw new HttpError(409, 'That request isn’t open');
   return { id, status };
 }

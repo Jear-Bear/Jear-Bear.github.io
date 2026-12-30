@@ -13,7 +13,8 @@ const { saveVet, askResearch, saveResearch, setStep } = await import('../../work
 
 const w = world(), { env } = w, db = env.DB, SITE = 'https://staging.jareddesu.com';
 Object.assign(env, { ALLOWED_ORIGINS: SITE, CF_ANALYTICS_TOKEN: 'made-up', CF_ACCOUNT_ID: 'made-up' });
-const { token } = await issueToken(env, 1);
+db.raw.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('desk_owner', ?, '')").run(JSON.stringify({ sub: 'sample', email: 'sample@example.com' }));       // only for the calls below
+const { token } = await issueToken(env, 1, 'sample');
 const today = new Date(), iso = (d) => d.toISOString().slice(0, 10);
 const day = (n) => iso(new Date(today.getTime() + n * 86400000));
 const month = (n) => iso(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + n, 1))).slice(0, 7);
@@ -152,6 +153,7 @@ if (SQL) {
   // Everything but the sign-in's own rows, which belong to whoever signs in on staging
   const q = (v) => (v == null ? 'NULL' : typeof v === 'number' || typeof v === 'bigint' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
   const tables = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid").all().map((t) => t.name).filter((t) => !['auth_throttle', 'public_hits', 'd1_migrations'].includes(t));
+  db.raw.prepare("DELETE FROM settings WHERE key = 'desk_owner'").run();       // staging keeps whoever signed in there
   const out = ['PRAGMA defer_foreign_keys = true;'];
   for (const t of [...tables].reverse()) out.push(t === 'settings' ? "DELETE FROM settings WHERE key NOT IN ('desk_owner', 'session_epoch');" : `DELETE FROM ${t};`);
   for (const t of tables) for (const r of db.raw.prepare(`SELECT * FROM ${t}`).all()) out.push(`INSERT OR REPLACE INTO ${t} (${Object.keys(r).map((c) => `"${c}"`).join(', ')}) VALUES (${Object.values(r).map(q).join(', ')});`);

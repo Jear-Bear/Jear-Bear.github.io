@@ -84,6 +84,7 @@ jobs:
           mkdir -p _site/desk/sample
           sed -e 's|\.\./|../../|g' -e 's|<script type="module"|<script src="sample-data.js"></script><script src="sample.js"></script><script type="module"|' _site/desk/index.html > _site/desk/sample/index.html
           cp .github/staging/desk-sample.js _site/desk/sample/sample.js
+          cp workers/sponsor-crm/src/pretend.js _site/desk/sample/pretend.js
           { printf 'window.deskSample = '; node .github/staging/desk-data.mjs json; } > _site/desk/sample/sample-data.js
           # A small tag in the corner of every page. In an Activity it also says what happened to the last
           # profile update (activity.js, stamp)

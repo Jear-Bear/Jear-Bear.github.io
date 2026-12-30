@@ -33,7 +33,9 @@ async function desk(more) {
     { id: OTHER, type: 5, name: 'news', position: 0, permission_overwrites: [{ id: GUILD, type: 0, allow: '0', deny: '2048' }] }, { id: '5', type: 2, name: 'Voice', position: 3 },
   ], [{ id: ROLE, name: 'Daily', position: 1, permissions: '0', mentionable: true }, { id: QUIET, name: 'Quiet', position: 3, permissions: '0' }, { id: '7', name: 'Bot', managed: true, position: 2, permissions: '0' }]);
   server(SECOND, 'Test', [{ id: ELSEWHERE, type: 0, name: 'general', position: 0 }], [{ id: THEIRS, name: 'Theirs', position: 1, permissions: '0' }]);
-  const { token } = await issueToken(w.env, 1);
+  // The owner, already signed in
+  w.env.DB.raw.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('desk_owner', ?, ?)").run(JSON.stringify({ sub: '1001', email: 'jared@jareddesu.com' }), '2026-12-01');
+  const { token } = await issueToken(w.env, 1, '1001');
   w.call = async (method, path, body, auth = `Bearer ${token}`) => {
     const res = await app.fetch(new Request(`https://worker.test/api/bot${path}`, { method, headers: { ...(auth ? { Authorization: auth } : {}), Origin: 'https://www.jareddesu.com' }, ...(body ? { body: JSON.stringify(body) } : {}) }), { ...w.env, ALLOWED_ORIGINS: 'https://www.jareddesu.com' }, { waitUntil() {} });
     return { status: res.status, ...(await res.json()) };
@@ -46,7 +48,7 @@ const MESSAGE = { name: 'Stream', text: 'Live at 7!', channel: CHANNEL, repeat: 
 test('nobody gets in without Jared’s session: every route, reading or changing', async () => {
   const w = await desk();
   for (const [m, p] of [['GET', ''], ['GET', '/preview?post=crossword'], ['PUT', '/settings'], ['PUT', '/status'], ['POST', '/try'], ['POST', '/messages'], ['PATCH', '/messages/x'], ['DELETE', '/messages/x']]) {
-    for (const auth of ['', 'Bearer nope', `Bearer ${(await issueToken(w.env, 2)).token}`]) {
+    for (const auth of ['', 'Bearer nope', `Bearer ${(await issueToken(w.env, 2, '1001')).token}`]) {
       const r = await w.call(m, p, m === 'GET' || m === 'DELETE' ? null : { live: true, ...MESSAGE }, auth);
       assert.deepEqual([r.status, Object.keys(r)], [401, ['status', 'error', 'details'].filter((k) => k in r)], `${m} ${p}`);
     }

@@ -1,5 +1,5 @@
 // The Sponsor desk's sign-in (src/owner.js) and Claude's connector page (src/authorize.js): one Google
-// account gets in, everyone else doesn't, and the password ends when that account has signed in once.
+// account gets in and everyone else doesn't.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +9,7 @@ import { world } from './helpers.mjs';
 const { default: app } = await import('../src/index.js');
 const { handleAuthorize } = await import('../src/authorize.js');
 const { issue } = await import('../src/plus.js');
+const { issueToken } = await import('../src/auth.js');
 
 const SITE = 'https://www.jareddesu.com', CLIENT = 'desk-test.apps.googleusercontent.com';
 const OWNER = { email: 'Jared@jareddesu.com', email_verified: true, hd: 'jareddesu.com', sub: '1001' };
@@ -123,27 +124,18 @@ test('after the first time, it’s Google’s ID for the account that counts', a
   assert.equal(w.owner().sub, '1001');
 });
 
-test('the password works until the first Google sign-in, then it and its sessions end', async () => {
-  const w = start();
-  assert.equal((await w.start()).password, true);
-  const old = await w.api('POST', 'login', { body: { password: PASSWORD } });
-  assert.equal(old.status, 200);
-  assert.equal((await w.api('GET', 'state', { token: old.token })).status, 200);
-  await w.google({ email: 'someone@gmail.com', hd: undefined });
-  assert.equal((await w.api('GET', 'state', { token: old.token })).status, 200, 'someone else trying Google changes nothing');
-
-  const r = await w.google();
-  assert.equal((await w.api('GET', 'state', { token: r.token })).status, 200);
-  assert.equal((await w.api('GET', 'state', { token: old.token })).status, 401);
-  assert.equal((await w.api('POST', 'login', { body: { password: PASSWORD } })).status, 403);
-  assert.equal((await w.start()).password, false);
-});
-
-test('the desk runs with no password set at all', async () => {
-  const w = start({ SPONSOR_MANAGEMENT_PASSWORD: undefined });
-  assert.equal((await w.start()).password, false);
-  for (const password of ['', undefined, 'undefined', PASSWORD]) assert.equal((await w.api('POST', 'login', { body: { password } })).status, 403);
-  assert.equal((await w.google()).status, 200);
+test('there is no password: not as a way in, not on the page, not as a session', async () => {
+  for (const extra of [{}, { SPONSOR_MANAGEMENT_PASSWORD: PASSWORD }]) {
+    const w = start(extra);
+    // A session from before Google sign-in: signed with the right key, with no account in it
+    const { token: old } = await issueToken(w.env, 1);
+    for (const signedIn of [false, true]) {
+      if (signedIn) assert.equal((await w.google()).status, 200);
+      assert.ok(!('password' in await w.start()));
+      for (const password of ['', undefined, 'undefined', PASSWORD]) assert.ok((await w.api('POST', 'login', { body: { password } })).status >= 400);
+      assert.equal((await w.api('GET', 'state', { token: old })).status, 401);
+    }
+  }
 });
 
 test('sessions end after 12 hours and with “Sign out on every device”; a player’s session is never one', async () => {
@@ -241,18 +233,15 @@ test('no one else’s Google account can approve it, and Cancel cancels', async 
   assert.equal((await connector(w, 'https://evil.com/cb').visit('/authorize')).status, 403);
 });
 
-test('the connector page takes the password only until the owner’s Google account is known', async () => {
-  const w = start(), c = connector(w);
-  let one = await c.visit('/authorize');
-  assert.match(one.html, /type="password"/);
-  assert.equal((await c.visit('/authorize', { csrf: one.csrf, req: one.req, password: 'wrong', decision: 'allow' })).status, 401);
-  one = await c.visit('/authorize');
-  assert.equal((await c.visit('/authorize', { csrf: one.csrf, req: one.req, password: PASSWORD, decision: 'allow' })).status, 302);
-  await w.google();
-  one = await c.visit('/authorize');
-  assert.doesNotMatch(one.html, /type="password"/);
-  assert.equal((await c.visit('/authorize', { csrf: one.csrf, req: one.req, password: PASSWORD, decision: 'allow' })).status, 403);
-  assert.equal(c.done.length, 1);
+test('the connector page has no password either: without the owner’s approval, nothing is connected', async () => {
+  const w = start({ SPONSOR_MANAGEMENT_PASSWORD: PASSWORD }), c = connector(w);
+  for (const signedIn of [false, true]) {
+    if (signedIn) await w.google();
+    const one = await c.visit('/authorize');
+    assert.doesNotMatch(one.html, /password/i);
+    assert.equal((await c.visit('/authorize', { csrf: one.csrf, req: one.req, password: PASSWORD, decision: 'allow' })).status, 403);
+  }
+  assert.equal(c.done.length, 0);
 });
 
 test('the desktop app: a pass works once, only with the secret that started it', async () => {

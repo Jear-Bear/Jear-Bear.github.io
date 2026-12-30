@@ -2,7 +2,6 @@
 //
 //   GET  /api/login                 what the sign-in page needs (owner.js)
 //   POST /api/login/google          the owner's Google account -> { token, expiresAt } (owner.js)
-//   POST /api/login                 { password } -> { token, expiresAt }, until the first Google sign-in
 //   POST /api/logout-all            sign out every device
 //   GET  /api/state                 everything the app needs
 //   GET  /api/dashboard             computed metrics (same code as the app)
@@ -29,6 +28,8 @@
 //   POST /api/ingest/stats          from the stats Action (Bearer CRM_INGEST_KEY)
 //   POST /api/invoices              number an invoice and record it as a payment
 //   GET  /go/:slug                  tracked sponsor link: redirect + count (public)
+//   GET|POST /api/mail…                                Gmail in the studio (mail.js)
+//   GET|POST /api/claude, /write, /plan, /ask          Claude in the studio (claude-api.js)
 //   GET|POST /api/drafts, POST /api/drafts/:id/cancel   ask Claude to draft an email
 //   GET  /api/traffic?days=28       website traffic (Cloudflare Web Analytics, stored in D1)
 //   POST /api/traffic/refresh       pull the last 7 days from Cloudflare now
@@ -57,9 +58,7 @@
 //
 // Every route but /api/login[/google] and /api/health needs a Bearer session token.
 
-import {
-  configured, passwordMatches, ingestKeyMatches, issueToken, verifyToken, lockState, recordFailure, recordSuccess,
-} from './auth.js';
+import { configured, ingestKeyMatches, verifyToken } from './auth.js';
 import {
   HttpError, loadState, listActivities, createRecord, updateRecord, setArchived, putSetting,
   importAll, exportAll, getSetting, settingsFor,
@@ -74,11 +73,13 @@ import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { createMcpHandler } from 'agents/mcp/server';
 import { createServer } from './mcp.js';
 import { handleAuthorize, redirectAllowed } from './authorize.js';
-import { startLogin, loginOwner, loginApp, ownerOf, passwordOpen } from './owner.js';
+import { startLogin, loginOwner, loginApp, ownerOf } from './owner.js';
 import { listReview, passProposal, dismissProposal, decideIdea } from './claude.js';
 import { ingestStats, pullPublicStats, loadInsights, putIncome, decideRateRule } from './stats.js';
 import { handleGo, recordClick, recordView, sponsorCards, createInvoice } from './growth.js';
 import { listDrafts, requestDraft, closeDraft } from './drafts.js';
+import { mailRoute, claudeRoute } from './inbox.js';
+import { callback as mailCallback } from './mail.js';
 import { getGame, setStep, pickItem, saveVet, askResearch } from './game.js';
 import { availability, inquiry } from './public.js';
 import { leaveWaitlist } from './waitlist.js';
@@ -138,23 +139,6 @@ async function readJson(request) {
 
 const epochOf = (db) => getSetting(db, 'session_epoch', 1);
 
-async function login(request, env) {
-  if (!passwordOpen(env, await ownerOf(env.DB))) throw new HttpError(403, 'The password is off. Use Google to sign in.');
-  const ip = request.headers.get('CF-Connecting-IP') || 'local';
-  const nowS = Math.floor(Date.now() / 1000);
-  const lock = await lockState(env.DB, ip, nowS);
-  if (lock.locked) {
-    throw new HttpError(429, `Too many attempts. Try again in ${Math.ceil(lock.retryAfter / 60)} min.`, { retryAfter: lock.retryAfter });
-  }
-  const body = await readJson(request);
-  if (!(await passwordMatches(env, body.password))) {
-    await recordFailure(env.DB, ip, nowS);
-    throw new HttpError(401, 'Wrong password');
-  }
-  await recordSuccess(env.DB, ip);
-  return issueToken(env, await epochOf(env.DB));
-}
-
 async function requireSession(request, env) {
   const auth = request.headers.get('Authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
@@ -163,7 +147,7 @@ async function requireSession(request, env) {
   return session;
 }
 
-async function route(request, env, url) {
+async function route(request, env, url, ctx) {
   const parts = url.pathname.replace(/\/+$/, '').split('/').filter(Boolean); // ['api', …]
   if (parts[0] !== 'api') throw new HttpError(404, 'Not found');
   const [, a, b, c, d, e] = parts;
@@ -172,7 +156,6 @@ async function route(request, env, url) {
   if (m === 'GET' && a === 'health') return { ok: true, configured: configured(env) };
   if (!configured(env)) throw new HttpError(503, 'The CRM isn’t configured yet (missing secrets)');
   if (m === 'GET' && a === 'login' && !b) return startLogin(env);
-  if (m === 'POST' && a === 'login' && !b) return login(request, env);
   if (m === 'POST' && a === 'login' && b === 'google' && !c) return loginOwner(request, env, (await readJson(request)) || {});
   if (m === 'POST' && a === 'login' && b === 'app' && !c) return loginApp(request, env, (await readJson(request)) || {});
   if (m === 'POST' && a === 'ingest' && b === 'stats' && !c) {
@@ -211,6 +194,8 @@ async function route(request, env, url) {
   if (a === 'drafts' && !b && m === 'GET') return listDrafts(db);
   if (a === 'drafts' && !b && m === 'POST') return requestDraft(db, await readJson(request));
   if (a === 'drafts' && b && c === 'cancel' && !d && m === 'POST') return closeDraft(db, b, { status: 'cancelled' });
+  if (a === 'mail' && !d) { const out = await mailRoute(env, m, b, c, () => readJson(request)); if (out) return out; }
+  if (a === 'claude' && b !== 'grants' && !c) { const out = await claudeRoute(env, ctx, m, b, () => readJson(request)); if (out) return out; }
   if (a === 'insights' && !b && m === 'GET') return loadInsights(db);
   if (a === 'game' && !b && m === 'GET') return getGame(db);
   if (a === 'game' && !c && m === 'POST') {
@@ -314,6 +299,10 @@ const app = {
     if (url.pathname === '/discord/tools' && request.method === 'POST') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });
       return toolsInteractions(request, env, ctx);
+    }
+    if (url.pathname === '/mail/callback' && request.method === 'GET') {
+      if (!configured(env)) return new Response('Not configured', { status: 503 });
+      return mailCallback(env, url);
     }
     if (url.pathname === '/authorize' || url.pathname === '/authorize/google') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });
@@ -464,7 +453,7 @@ const app = {
     }
 
     try {
-      const out = await route(request, env, url);
+      const out = await route(request, env, url, ctx);
       // A route can answer with its own Response (the post's picture)
       if (out instanceof Response) {
         if (origin) { out.headers.set('Access-Control-Allow-Origin', origin); out.headers.set('Vary', 'Origin'); }
