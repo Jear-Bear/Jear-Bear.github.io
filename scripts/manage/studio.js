@@ -191,7 +191,7 @@ export function studioView(root, params) {
       deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), calm, pick: (id, spot) => { if (id || spot || session.at) go(id, { spot }); }, lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
       canvas.hidden = true; keepIt(true); drawRoom();
     } catch (err) {
-      if (deep) { deep.stop(); deep = null; } canvas.hidden = false; if (!alive) return; console.warn(err);
+      if (deep) { deep.stop(); deep = null; } canvas.hidden = false; if (!alive) return; console.warn(err); solid.title = `It didn’t open: ${err.message}`;
       if (!quiet) toast(net.off ? 'The 3D room needs a connection the first time you open it.' : 'This device can’t show the room in 3D, so it stays 2D.', { kind: 'error' });
     } finally { opening = false; if (alive) drawMode(); }
   }
