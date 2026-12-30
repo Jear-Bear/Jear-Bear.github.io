@@ -186,7 +186,7 @@ function funnelSection(f, pick) {
   const vs = (s, i) => {
     if (!i) return '';
     const from = (FUNNEL_STEPS[s.event] && FUNNEL_STEPS[s.event][2]) || steps[i - 1].event;
-    const name = FUNNEL_STEPS[from] ? FUNNEL_STEPS[from][3] : from;
+    const name = (FUNNEL_STEPS[s.event] && FUNNEL_STEPS[s.event][3]) || from;
     return [pct(s.n, count[from] || 0), h('span', { class: 'crm-muted' }, ` of ${name}`)];
   };
   return part(`Funnel · last ${f.days} days`, pick,
@@ -232,10 +232,11 @@ function plusSection(m, bonus, funnel, picker, reload) {
   }, { kind: 'chip' });
   const users = m.users || [];
   const trialing = users.filter((u) => u.member && u.paid && u.status === 'trialing');
-  const paid = users.filter((u) => u.member && u.paid && u.status !== 'trialing');
+  const paid = users.filter((u) => planOf(u) === 'paying');
   // The free week (no card): on now, ended, and how many of those who had one went on to pay
-  const inWeek = users.filter((u) => u.in_week && !u.revoked);
-  const hadWeek = users.filter((u) => u.free_week_until);
+  const inWeek = users.filter((u) => u.in_week && planOf(u) === 'week');
+  const hadWeek = users.filter((u) => u.free_week_until && u.last_login);
+  const ended = hadWeek.filter((u) => !u.in_week).length;
   const keptIt = hadWeek.filter((u) => u.paid && u.member);
   const monthly = paid.filter((u) => u.plan === 'month').length;
   const yearly = paid.filter((u) => u.plan === 'year').length;
@@ -245,7 +246,7 @@ function plusSection(m, bonus, funnel, picker, reload) {
     h('div', { class: 'crm-tiles' },
       tile('Paying members', num.format(paid.length), `${monthly} monthly · ${yearly} yearly`),
       tile('Monthly revenue', `$${(monthly * 2.99 + yearly * 24.99 / 12).toFixed(2)}`, 'before Stripe’s fees (yearly spread over 12)'),
-      tile('On a free week', num.format(inWeek.length), `no card · ${num.format(hadWeek.length - inWeek.length)} ended · ${num.format(keptIt.length)} of ${num.format(hadWeek.length)} kept it`),
+      tile('On a free week', num.format(inWeek.length), `no card · ${num.format(ended)} ended · ${num.format(keptIt.length)} of ${num.format(hadWeek.length)} kept it`),
       trialing.length ? tile('On a card trial', num.format(trialing.length), 'pay when it ends, unless they cancel') : null,
       tile('Opened checkout, didn’t finish', num.format(users.filter((u) => u.checkout && !u.paid).length), 'Stripe lists them as customers too'),
       tile('Free access', num.format(free.length), waiting ? `given here · ${num.format(waiting)} not signed in yet` : 'given here'),
@@ -298,7 +299,7 @@ export function usersView(root) {
         tile(`Active in the last ${ACTIVE_DAYS} days`, num.format(sum.active), 'signed in or saved progress'),
         tile(`Have ${PLAN}`, num.format(sum.member), `${num.format(p.paying)} paying · ${num.format(p.week)} free week · ${num.format(p.free)} free access`)),
       section('New users per week', weekChart(sum.weeks),
-        h('p', { class: 'crm-method' }, 'Each week starts on Monday, and the lighter bar is this week so far. “Active” is anyone who signed in, or whose progress was saved, in the last 30 days. People stay signed in for up to 90 days, so someone who only looked around isn’t counted.')),
+        h('p', { class: 'crm-method' }, 'Each week starts on Monday, and the faded bar is this week so far. “Active” is anyone who signed in, or whose progress was saved, in the last 30 days. People stay signed in for up to 90 days, so someone who only looked around isn’t counted.')),
       reportedSection(users, loadUsers),
       everyone(users, sum, loadUsers),
       plusSection(data.plus, data.bonus, data.funnel, picker, loadUsers),

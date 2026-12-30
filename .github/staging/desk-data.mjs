@@ -124,7 +124,7 @@ const board = db.raw.prepare("INSERT INTO board_profiles (user_id, nickname, opt
 const tool = db.raw.prepare("INSERT INTO tool_saves (user_id, game, data, updated_at) VALUES (?, ?, '{}', ?)");
 for (let i = 0; i < span(140, 24); i++) {
   const id = `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, first = FIRST[i % FIRST.length], google = rnd() < 0.7;
-  const joined = i < 3 ? i * 0.4 : Math.pow(rnd(), 1.6) * 110, invited = i % 47 === 9, login = joined * rnd() * 0.8;
+  const joined = i < 3 ? i * 0.4 : Math.pow(rnd(), 1.6) * 110, invited = i % 47 === 10, login = joined * rnd() * 0.8;
   const paying = i % 9 === 4, free = !paying && (invited || i % 23 === 7), off = i === 20;
   person.run(id, i === 30 ? 'a.very.long.address.for.somebody.with.many.names@mail.sample-university.example.com' : `${first.toLowerCase()}${i + 1}@example.com`, google ? first : null, google ? `sample-${i}` : null, when(joined), invited ? null : when(login),
     free ? 1 : 0, free ? 'Tester' : null, off ? 1 : 0, paying ? `sample-c${i}` : null, paying ? `sample-s${i}` : null, 'test', paying ? (i === 22 ? 'canceled' : 'active') : null, paying ? (i % 2 ? 'year' : 'month') : null, paying ? when(-20) : null, invited || paying ? null : when(joined - 7));

@@ -692,7 +692,7 @@ body.is-dragging-upload .crm-videos-planned .crm-row.is-video:not(.is-head) { ou
 
 /* Reported profiles (Users tab) */
 .crm-reports { list-style: none; margin: 8px 0; padding: 0; font-size: 13px; }
-.crm-reports li { padding: 8px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.crm-reports li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
 
 /* Traffic → Sponsor card: views, clicks and click-through per place, by month */
 .crm-cards td:nth-child(n+3), .crm-cards th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
@@ -772,6 +772,12 @@ body.is-dragging-upload .crm-videos-planned .crm-row.is-video:not(.is-head) { ou
 .crm-user-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; font-size: 14px; margin-bottom: 18px; }
 .crm-user-facts dt { color: var(--muted); }
 .crm-user-facts dd { overflow-wrap: anywhere; }
+.crm-panel .crm-chip-row + .crm-method { margin-top: 12px; }
+/* Beside an open panel there's room for the person, what they have and when they were last in */
+@media (min-width: 1100px) {
+  body.has-panel .crm-row.is-user { grid-template-columns: minmax(0, 1fr) 7rem 6rem; }
+  body.has-panel .crm-row.is-user > :nth-child(3), body.has-panel .crm-row.is-user > :nth-child(n + 5) { display: none; }
+}
 @media (max-width: 760px) {
   .crm-row.is-user { grid-template-columns: minmax(0, 1fr) auto; }
   .crm-row.is-user > :nth-child(3) { display: none; }
