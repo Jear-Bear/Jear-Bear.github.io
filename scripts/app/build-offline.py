@@ -29,7 +29,7 @@ bundle.write_text(json.dumps(strokes, ensure_ascii=False, separators=(",", ":"))
 
 lists = {
     "trainers": files("data/kanji/meta.json", "data/kanji/index-*.json", "data/kana/*.json", "data/nandoku/terms.json", "data/nandoku/fonts/*.woff2"),
-    "games": files("data/crossword/index.json", "data/wordle/*.json", "data/wordle/v2/*.json"),
+    "games": files("data/crossword/index.json", "data/crossword/pictures.json", "data/wordle/*.json", "data/wordle/v2/*.json"),
     "guide": files("guide/chapters.json", "guide/audio/*", "images/guide/*"),
 }
 size = lambda paths: sum((ROOT / p[1:]).stat().st_size for p in paths)

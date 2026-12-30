@@ -441,6 +441,7 @@ span.cw-sym { opacity: .55; }
 .cw-cell.is-filled .cw-sym { transform: translate(28%, -28%) scale(.44); opacity: 1; }
 .cw-cell.is-twist .cw-letter, .cw-cell.is-twist .cw-num { z-index: 1; }
 .cw-cell.is-twist.is-preview .cw-sym { opacity: .15; }
+.cw-cell.is-twist:not(.is-filled) .cw-sym:has(~ .cw-letter[data-tail]:not([data-tail=""])) { transform: translate(28%, -28%) scale(.44); opacity: 1; }
 .cw-words-btn { margin-top: 6px; padding: 8px 12px; min-height: 40px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font: 14px var(--font-gothic); cursor: pointer; }
 .cw-pic-words { color: var(--ink-soft); }
 .cw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
