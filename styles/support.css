@@ -1,7 +1,7 @@
 /* /support/ (scripts/support.js), on top of account.css */
 :root { --page-color: #95483f; }
 
-.sp-form { display: grid; gap: 18px; max-width: 30rem; }
+.sp-give { display: grid; gap: 18px; max-width: 30rem; }
 .sp-kind { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--rule-strong); }
 .sp-kind button { min-height: 52px; border: 0; background: none; color: var(--ink-soft); font: 500 16px var(--font-gothic); cursor: pointer; }
 .sp-kind button + button { border-left: 1px solid var(--rule-strong); }
@@ -47,7 +47,7 @@
 .cw-pay-sheet { position: relative; width: 100%; max-width: 560px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); padding: 44px 8px 8px; overflow-y: auto; overscroll-behavior: contain; background: #fff; }
 .cw-pay-close { position: absolute; top: 4px; right: 6px; width: 40px; height: 40px; border: 0; background: none; color: #333; font-size: 26px; line-height: 1; cursor: pointer; }
 
-@media (max-width: 899px) { .sp-form { max-width: none; } }
+@media (max-width: 899px) { .sp-give { max-width: none; } }
 @media (max-width: 560px) {
   .sp-perks { grid-template-columns: 1fr; }
   .sp-show { grid-template-columns: repeat(3, 1fr); gap: 26px; }

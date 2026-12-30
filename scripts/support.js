@@ -33,7 +33,7 @@ function status(u) {
 }
 
 function form(u) {
-  const f = h('form', { class: 'sp-form', novalidate: true });
+  const f = h('form', { class: 'sp-give', novalidate: true });
   const group = (label, opts, cls) => h('div', { class: cls, role: 'group', 'aria-label': label }, opts);
   const other = h('input', { type: 'text', inputmode: 'decimal', maxlength: 6, 'aria-label': 'Another amount in dollars', placeholder: '3 or more', value: pick.other ? String(pick.amount) : '' });
   const read = () => Math.round(Number(other.value.replace(/[$,\s]/g, '')) * 100) / 100;
