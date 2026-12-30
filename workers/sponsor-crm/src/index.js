@@ -295,7 +295,7 @@ const app = {
     }
     if (url.pathname === '/discord/tools' && request.method === 'POST') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });
-      return toolsInteractions(request, env);
+      return toolsInteractions(request, env, ctx);
     }
     if (url.pathname === '/authorize') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });

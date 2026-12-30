@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 // Not needed here, and they come from npm: the picture's renderer and the Claude connector
 const STUBS = {
   './board-image.js': 'export async function renderResults() { return globalThis.fakePicture ? globalThis.fakePicture() : new Uint8Array(10); }',
+  './board-cards.js': 'const draw = (kind) => async (card) => { globalThis.cards = [...(globalThis.cards || []), { kind, ...card }]; if (globalThis.cardFails) throw new Error("no picture"); return { png: new Uint8Array(10), alt: `${kind} in words` }; }; export const leaderboardCard = draw("leaderboard"), statsCard = draw("stats");',
   '@cloudflare/workers-oauth-provider': 'export class OAuthProvider {} export class AuthorizationError extends Error {}',
   'agents/mcp/server': 'export const createMcpHandler = () => () => new Response();',
   './mcp.js': 'export const createServer = () => null;',

@@ -114,3 +114,35 @@ test('the commands: one per tool, valid for Discord, nothing for admins, and onl
   await connect({ id: '1', secret: 's', guild: GUILD, where: '' });
   assert.deepEqual(calls, ['POST /api/v10/oauth2/token', `PUT /api/v10/applications/1/guilds/${GUILD}/commands`]);
 });
+
+const EXTRA = { application_id: '1572702904320659506', token: 'interaction-token-abcdefghijkl' };
+const EDIT = `PATCH /webhooks/${EXTRA.application_id}/${EXTRA.token}/messages/@original`;
+const edits = (w) => w.calls.filter((c) => c.key === EDIT);
+const payload = (c) => JSON.parse(c.body.get('payload_json'));
+
+test('/leaderboard and /mystats turn into a picture with the same numbers, when that’s on', async () => {
+  const w = start(); w.env.DISCORD_CARDS = 'on'; const day = chicagoDate();
+  const me = player(w.env, { name: 'Jared', discord: ME, member: 1 }), a = player(w.env, { name: 'Aiko', discord: OTHER, member: 1 });
+  solve(w.env, me, `${day}-beginner-mini`, { seconds: 102 }); solve(w.env, a, `${day}-beginner-mini`, { points: 20 });
+  w.env.DB.raw.prepare("INSERT INTO board_stats (game, user_id, xp, updated_at) VALUES ('kanji', ?, 260, 'x'), ('kana', ?, -1, 'x')").run(me, me);
+  globalThis.cards = [];
+  const r = await run(w, 'leaderboard', [{ name: 'period', value: 'week' }], { extra: EXTRA });
+  assert.match(r.data.embeds[0].description, /Aiko: 20/);                 // the text is there first
+  assert.deepEqual(globalThis.cards[0].rows.map((x) => [x.rank, x.name, x.pts]), [[1, 'Aiko', 20], [2, 'Jared', 15]]);
+  assert.deepEqual(payload(edits(w)[0]), { embeds: [], attachments: [{ id: 0, filename: 'card.png', description: 'leaderboard in words' }], allowed_mentions: { parse: [] } });
+  await run(w, 'mystats', [], { extra: EXTRA });
+  const s = globalThis.cards[1];
+  assert.deepEqual([s.name, s.points[0], s.levels, s.today], ['Jared', { label: 'This week', pts: 15, rank: 2, of: 2 }, [{ label: 'Kanji Trainer', level: 2 }], [{ label: 'Crossword · Beginner mini', pts: 15, clean: true, value: '1:42 ★' }]]);
+  await run(w, 'leaderboard', [], { extra: EXTRA });                      // today keeps the times under the picture
+  assert.ok(payload(edits(w)[2]).embeds.length);
+});
+
+test('no picture when it’s off, can’t be drawn, or there’s nothing to show: the text stays', async () => {
+  const w = start(); await run(w, 'leaderboard', [], { extra: EXTRA });
+  const a = player(w.env, { name: 'Aiko', discord: OTHER, member: 1 }); solve(w.env, a, `${chicagoDate()}-beginner-mini`);
+  await run(w, 'leaderboard', [], { extra: EXTRA });
+  w.env.DISCORD_CARDS = 'on'; globalThis.cardFails = true;
+  assert.ok((await run(w, 'leaderboard', [], { extra: EXTRA })).data.embeds.length);
+  globalThis.cardFails = false;
+  assert.equal(edits(w).length, 0);
+});

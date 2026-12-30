@@ -7,6 +7,7 @@
 //   /wordle /crossword /kanji-crossword /kana /kanji /nandoku    open that tool straight away
 //   /leaderboard [game] [period] [scope]  the results as text, and a button to the leaderboards inside
 //   /mystats                             your own day as text (only you see it), and the same button
+//                                        Both turn into a picture when DISCORD_CARDS is on (discord-cards.js).
 //
 // Only an app's own commands can open its Activity, which is why these are here and not on the
 // bot (bot.js). The leaderboard and the stats are the bot's own code, so both say the same.
@@ -22,6 +23,7 @@
 
 import { leaderboard, myStats } from './bot.js';
 import { launched } from './discord-card.js';
+import { addCard, leaderboardPicture, statsPicture } from './discord-cards.js';
 
 const EPHEMERAL = 64;                    // only the person who ran the command sees the reply
 const FRESH = 5 * 60;                    // seconds: an older signed request is a replay
@@ -66,7 +68,7 @@ export async function takeOpen(env, user) {
   return row && KEYS.has(row.tool) && row.at >= Date.now() / 1000 - WAITS ? row.tool : null;
 }
 
-export async function toolsInteractions(request, env) {
+export async function toolsInteractions(request, env, ctx) {
   const body = await request.text();
   if (body.length > 100000) return new Response('Too big', { status: 413 });
   if (!(await verified(String(env.DISCORD_TOOLS_PUBLIC_KEY || ''), request, body))) return new Response('Bad signature', { status: 401 });
@@ -87,9 +89,16 @@ export async function toolsInteractions(request, env) {
       const home = String(env.DISCORD_BOT_GUILD_ID || '');
       if (!home || String(msg.guild_id || '') !== home) return say({ content: `The Discord leaderboard is only shown in Jared’s server. Anyone can join the ones on the site: ${BOARDS}`, components: inside }, true);
       const o = Object.fromEntries((data.options || []).map((x) => [x.name, x.value]));
-      return say({ ...(await leaderboard(env, { game: pick(GAME, o.game, 'crossword'), period: pick(PERIOD, o.period, 'today'), scope: pick(SCOPE, o.scope, 'server') })), components: inside });
+      const ask = { game: pick(GAME, o.game, 'crossword'), period: pick(PERIOD, o.period, 'today'), scope: pick(SCOPE, o.scope, 'server') };
+      const text = await leaderboard(env, ask);
+      if (text.embeds) addCard(env, ctx, msg, () => leaderboardPicture(env, ask), ask.period === 'today' ? text.embeds : []);
+      return say({ ...text, components: inside });
     }
-    if (name === 'mystats') return say({ ...(await myStats(env, user)), components: inside }, true);
+    if (name === 'mystats') {
+      const text = await myStats(env, user);
+      if (text.embeds) addCard(env, ctx, msg, () => statsPicture(env, user), []);
+      return say({ ...text, components: inside }, true);
+    }
     return say({ content: 'Unknown command' }, true);
   } catch (err) {
     console.error('Discord tools command', data.name, err && err.message);

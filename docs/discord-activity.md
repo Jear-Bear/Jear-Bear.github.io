@@ -113,6 +113,12 @@ To turn them on, once this is deployed:
    (`scripts/discord-tools.mjs`). For every server and DM, set the GitHub variable
    `DISCORD_TOOLS_COMMANDS` to `everywhere` and run it once more. `off` leaves them as they are.
 
+`/leaderboard` and `/mystats` can also come as a picture (`src/discord-cards.js`, drawn by
+`src/board-cards.js`, which any other post can use). The text goes out at once and the picture is put
+on the same message, so the text stays if drawing fails. It's off (`DISCORD_CARDS` in
+`wrangler.toml`): one picture takes 70 to 220 ms of CPU, and the free Workers plan gives 10 ms.
+Workers Paid is $5 a month. The trainers' levels are only there for someone who shares them on the site.
+
 ### On a player's profile
 
 Discord always shows the app's name and icon ("Playing まだまだ日本語"). That name comes from the

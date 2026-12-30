@@ -24,6 +24,9 @@ DISCORD_TOOLS_PUBLIC_KEY = "7d63fe6884f1bf2a1d1a5decae17e42050ace98be38cdcfd552c
 # The live Kana Wordle card in the channel (discord-card.js): "server" (only the bot's server),
 # "everywhere" (also DMs and other servers) or "off"
 DISCORD_LIVE_CARD = "server"
+# "on": /leaderboard and /mystats turn into a picture (discord-cards.js). Drawing takes far more
+# than the free plan's 10 ms of CPU, so turn it on only with Workers Paid
+DISCORD_CARDS = "off"
 # The crossword Activities: one Discord app each (public IDs), each with its own secret
 # (DISCORD_KANA_CROSSWORD_CLIENT_SECRET, DISCORD_KANJI_CROSSWORD_CLIENT_SECRET). discord.js apps()
 DISCORD_KANA_CROSSWORD_CLIENT_ID = "1572762074424148198"

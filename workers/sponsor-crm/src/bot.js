@@ -223,3 +223,6 @@ export async function interactions(request, env, ctx) {
     return reply({ content: 'Something went wrong. Please try again in a minute.' }, true);
   }
 }
+
+// For the picture cards (discord-cards.js), so a card and the text can't disagree
+export { standings, since, puzzleName, GAME, PERIOD, SCOPE };
