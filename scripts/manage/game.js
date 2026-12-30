@@ -196,7 +196,7 @@ export function preflight(text, { floor = null, price = null, offer = null, move
   const under = floor != null && amounts.filter((n) => n >= 20 && n < floor && n !== offer);
   if (under && under.length) add('warn', `$${under[0]} is under your floor for this package`);
   if (['hold', 'counter', 'lock'].includes(move) && !amounts.length) add('bad', 'The price isn’t written out');
-  else if (amounts.length && move !== 'pass') add('good', `Price in writing: $${amounts[0]}`);
+  else if (amounts.length && move !== 'pass') { const each = [...new Set(amounts)]; add('good', each.length === 1 ? `Price in writing: $${each[0]}` : `Prices named: ${each.map((n) => `$${n}`).join(', ')}`); }
   if (/\b(happy|glad) to (include|add|throw in)\b|\bfor free\b|\bno extra (cost|charge)\b/i.test(words)) add('warn', 'Gives something away for free');
   if (/\bexclusiv/i.test(words)) add('warn', 'Talks about exclusivity. Say for how long and in which category');
   if (!to) add('bad', 'No address to send it to'); else if (!known) add('warn', `First email to ${to}`);
