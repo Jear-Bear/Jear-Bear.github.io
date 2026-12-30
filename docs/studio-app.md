@@ -16,6 +16,12 @@ What it adds to the page:
 
 Closing the window leaves it running so the notes still come. Quit from the menu (or the tray icon on Windows).
 
+## Walking around
+
+The arrow keys or WASD walk him around the room, and around the furniture (`ground` in studio-art.js). What he's
+next to lights up: **E** or **Enter** opens it, **Esc** steps away. While a card or panel is open, or someone is
+typing, the keys belong to that, so A, S and P still work the review stack. Pressing on the picture works as before.
+
 ## Getting it
 
 GitHub → Actions → **Studio app** → the newest run → Artifacts. Runs start when `desktop/` changes, and each

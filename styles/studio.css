@@ -21,6 +21,13 @@
 .stu-screen canvas { display: block; width: 100%; aspect-ratio: 384 / 200; image-rendering: pixelated; cursor: pointer; }
 .stu-float { position: absolute; left: 50%; top: 34%; margin: 0; font-size: 26px; font-weight: 700; color: #ffe9b8; text-shadow: 2px 2px 0 #17121c; opacity: 0; pointer-events: none; }
 .stu-float.is-up { animation: stu-up 1.4s steps(14) both; }
+.stu-tip, .stu-walk { position: absolute; margin: 0; padding: 2px 8px 2px 3px; font: 500 12.5px/1.5 var(--font-gothic); color: #fff4dc; background: #1c1426; border: 2px solid #ffd76a; white-space: nowrap; pointer-events: none; }
+.stu-tip { transform: translate(-50%, -100%); }
+.stu-walk { left: 10px; bottom: 10px; border-color: #6a5f52; }
+.stu-tip[hidden], .stu-walk[hidden] { display: none; }
+.stu-screen kbd { display: inline-block; min-width: 18px; margin-right: 5px; padding: 0 4px; font-size: 11px; text-align: center; color: #1c1426; background: #ffd76a; border: 0; border-radius: 0; box-shadow: none; }
+.stu-walk kbd { margin-right: 2px; }
+@media (hover: none) { .stu-tip, .stu-walk, .stu-keys { display: none; } }
 @keyframes stu-up { 0% { opacity: 0; transform: translate(-50%, 14px); } 15%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -34px); } }
 .stu-side { min-width: 0; padding: 14px 16px 18px; border-top: 2px solid var(--line); outline: none; }
 @media (max-width: 719px) { .stu-screen canvas { aspect-ratio: 5 / 4; } }

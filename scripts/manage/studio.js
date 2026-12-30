@@ -8,7 +8,7 @@ import { store, reload, today, live, company, companyName, deal, dealTitle, dash
 import { WON_STAGES } from './schema.js';
 import { addDays, weekStart, floorFor } from './rules.js';
 import { ITEMS, CHECKS, PACK, brandKey, autoChecks, suggestVerdict, tonight } from './game.js';
-import { W, H, draw as paint } from './studio-art.js?v=3';
+import { W, H, draw as paint, ground, FRONT, EDGE } from './studio-art.js?v=4';
 import { refreshReviewCount, proposalCard } from './review.js?v=2';
 import { openDeal, openCompany, openVideo, openPayment } from './panels.js';
 import { fetchRange, itemsFor } from './cal-view.js';
@@ -19,18 +19,19 @@ import { createInbox, waitingMail } from './inbox.js?v=4';
 import { createOutbox, outboxCount, outboxOpen } from './outbox.js?v=1';
 import { net, whenNet, sync, heldItems } from './offline.js';
 
+// x: where a press walks him to. by: where he stands to open it from the keyboard, and box: what lights up then
 const PLACES = {
-  mail: { name: 'Inbox', x: 322, pose: 'sit', mark: [342, 82], tab: ['pipeline', 'Pipeline tab'] },
-  ask: { name: 'Ask Claude', x: 296, tab: ['insights', 'Insights tab'] },
-  desk: { name: 'Paper pile', x: 358, mark: [366, 88], tab: ['review', 'Review tab'] },
-  phone: { name: 'Phone', x: 189, mark: [189, 105], tab: ['pipeline', 'Pipeline tab'] },
-  camera: { name: 'Camera', x: 203, mark: [221, 99], tab: ['videos', 'Videos tab'] },
-  research: { name: 'Research corner', x: 156, mark: [156, 41], tab: ['companies', 'Companies tab'] },
-  bank: { name: 'Coin cat', x: 326, mark: [318, 64], tab: ['payments', 'Payments tab'] },
-  week: { name: 'Calendar', x: 262, mark: [260, 66], tab: ['calendar', 'Calendar tab'] },
-  shelf: { name: 'Trophies', x: 286, tab: ['dashboard', 'Dashboard'] },
-  city: { name: 'Window', x: 48, tab: ['insights', 'Insights tab'] },
-  out: { name: 'Outbox', x: 322, pose: 'sit', mark: [342, 82], tab: ['settings', 'Settings tab'] },      // only there after playing offline
+  mail: { name: 'Inbox', x: 322, by: 342, box: [318, 87, 48, 30], pose: 'sit', mark: [342, 82], tab: ['pipeline', 'Pipeline tab'] },
+  ask: { name: 'Ask Claude', x: 296, by: 299, box: [278, 89, 40, 27], tab: ['insights', 'Insights tab'] },
+  desk: { name: 'Paper pile', x: 358, by: 367, box: [357, 98, 19, 33], mark: [366, 88], tab: ['review', 'Review tab'] },
+  phone: { name: 'Phone', x: 189, by: 189, box: [174, 103, 30, 25], mark: [189, 105], tab: ['pipeline', 'Pipeline tab'] },
+  camera: { name: 'Camera', x: 203, by: 221, box: [209, 99, 28, 61], mark: [221, 99], tab: ['videos', 'Videos tab'] },
+  research: { name: 'Research corner', x: 156, by: 156, box: [143, 37, 25, 103], mark: [156, 41], tab: ['companies', 'Companies tab'] },
+  bank: { name: 'Coin cat', x: 326, by: 319, box: [310, 62, 20, 23], mark: [318, 64], tab: ['payments', 'Payments tab'] },
+  week: { name: 'Calendar', x: 262, by: 259, box: [249, 66, 23, 20], mark: [260, 66], tab: ['calendar', 'Calendar tab'] },
+  shelf: { name: 'Trophies', x: 286, by: 282, box: [274, 31, 43, 16], tab: ['dashboard', 'Dashboard'] },
+  city: { name: 'Window', x: 48, by: 27, box: [6, 20, 42, 88], reach: 34, tab: ['insights', 'Insights tab'] },
+  out: { name: 'Outbox', x: 322, by: 354, box: [318, 87, 48, 30], pose: 'sit', mark: [342, 82], tab: ['settings', 'Settings tab'] },      // only there after playing offline
 };
 // Where a press on the picture goes, checked in this order
 const HIT = [
@@ -43,7 +44,7 @@ const num = new Intl.NumberFormat('en-US');
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Where you were survives a refresh of the data
-const session = { at: null, brand: null, video: null, pack: null, later: [], x: HOME, said: '', call: null, draft: null, find: '', thread: null, gmail: null, ask: '' };
+const session = { at: null, brand: null, video: null, pack: null, later: [], x: HOME, y: FRONT, said: '', call: null, draft: null, find: '', thread: null, gmail: null, ask: '' };
 let game = null; let review = null; let stop = null; let running = null;
 
 export const studioOff = () => { try { return localStorage.getItem('crm.studio') === 'off'; } catch { return false; } };
@@ -135,19 +136,20 @@ export function studioView(root, params) {
   const ask = params && params.get('at');
   if (running && running.root === root && !ask && root.contains(running.canvas)) { running.load({ quiet: true }); return running.again; }      // a refresh, not a new visit
   if (stop) stop();
-  if (ask && PLACES[ask]) { session.at = ask; session.x = PLACES[ask].x; }
+  if (ask && PLACES[ask]) { session.at = ask; session.x = PLACES[ask].x; session.y = FRONT; }
   session.gmail = (params && params.get('gmail')) || null;
   let alive = true; let raf = 0; let last = 0; let t = 0; let stamp = null; let busyNow = false; let look = null;
   const at0 = PLACES[session.at];
-  const me = { x: session.x, pose: (at0 && at0.pose) || 'idle', flip: Boolean(at0 && at0.flip) }; let goal = null;
+  const me = { x: session.x, y: session.y, pose: (at0 && at0.pose) || 'idle', flip: Boolean(at0 && at0.flip) }; let goal = null;
 
   const canvas = h('canvas', { role: 'img', 'aria-label': 'Your studio. The buttons under it open each place.' });
   const ctx = canvas.getContext('2d'); const buffer = document.createElement('canvas'); buffer.width = W; buffer.height = H; const bx = buffer.getContext('2d');
   const hud = h('div', { class: 'stu-hud' }); const above = h('div', { class: 'stu-top' }); const side = h('div', { class: 'stu-side', tabindex: '-1' }); const around = h('nav', { class: 'stu-around', 'aria-label': 'Places in the room' });
+  const tip = h('p', { class: 'stu-tip', 'aria-hidden': 'true', hidden: true }); const hint = h('p', { class: 'stu-walk', hidden: true }, h('kbd', {}, 'W'), h('kbd', {}, 'A'), h('kbd', {}, 'S'), h('kbd', {}, 'D'), ' or arrow keys to walk');
   const float = h('p', { class: 'stu-float', 'aria-live': 'polite' });
   root.replaceChildren(h('div', { class: 'stu' }, h('h1', { class: 'stu-title' }, 'Studio'), above, hud,
-    h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, float), side), around,
-    h('p', { class: 'stu-foot crm-muted' }, 'The tabs above hold the same things in full. ',
+    h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, tip, hint, float), side), around,
+    h('p', { class: 'stu-foot crm-muted' }, h('span', { class: 'stu-keys' }, 'Walk with the arrow keys or WASD, press E to open what you’re next to, and Esc to step away. '), 'The tabs above hold the same things in full. ',
       h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }), ' ', h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setSound(!soundOn()); foot(); chime('coin'); } }))));
   const foot = () => { const [a, b] = root.querySelectorAll('.stu-foot button'); a.textContent = studioOff() ? 'Open the desk here' : 'Open the desk on the dashboard instead'; b.textContent = soundOn() ? 'Turn sounds off' : 'Turn sounds on'; };
   foot();
@@ -156,29 +158,80 @@ export function studioView(root, params) {
   let view = W; let cam = 0; let plane = null; let thinking = 0;
   const size = () => { const w = canvas.clientWidth || 700; const hh = canvas.clientHeight || Math.round((w * H) / W); view = Math.max(170, Math.min(W, Math.round((w / hh) * H))); canvas.width = view; canvas.height = H; drawRoom(); };
   function drawRoom() {
-    const list = jobs(); const d = dash() || { toInvoice: [] };
+    const list = jobs(); const d = dash() || { toInvoice: [] }; const near = beside();
     paint(bx, {
       stage: look ?? (game ? game.room.stage : 0), items: game ? game.items : [], papers: Math.min(12, Math.ceil(waiting().length / 6)), ring: turns().length > 0 && session.at !== 'phone', coin: d.toInvoice.length > 0,
       stamps: game ? game.stamps.filter((s) => s.on || s.month).length : 0, daruma: game ? game.recent.some((e) => e.kind === 'video') : false,
       rec: session.at === 'camera', done: Boolean(game) && !list.length, day: window.deskTheme ? window.deskTheme.now() === 'light' : false,
       mail: waitingMail().length, think: thinking > 0, plane: plane === null ? null : (t - plane) / 22,
-      me, t: calm() ? 0 : t, marks: !game || look !== null ? [] : list.filter((j) => j.id !== session.at).map((j) => ({ x: PLACES[j.id].mark[0], y: PLACES[j.id].mark[1] })),
+      me, near: near ? PLACES[near].box : null, t: calm() ? 0 : t, marks: !game || look !== null ? [] : list.filter((j) => j.id !== session.at).map((j) => ({ x: PLACES[j.id].mark[0], y: PLACES[j.id].mark[1] })),
     });
     cam = Math.max(0, Math.min(W - view, Math.round(me.x - view / 2)));
     ctx.imageSmoothingEnabled = false; ctx.drawImage(buffer, -cam, 0);
+    tip.hidden = !near; if (near) { if (tip.dataset.at !== near) { tip.dataset.at = near; tip.replaceChildren(h('kbd', {}, 'E'), PLACES[near].name); } tip.style.left = `${Math.max(14, Math.min(86, ((me.x - cam) / view) * 100))}%`; tip.style.top = `${((me.y - 56) / H) * 100}%`; }
+    hint.hidden = Boolean(session.at) || !game || walked();
+  }
+  // What he's next to while nothing is open, or null
+  function beside() {
+    if (session.at || !game || goal !== null || look !== null) return null;
+    let best = null; let gap = Infinity;
+    Object.entries(PLACES).forEach(([id, p]) => { if (id === 'out' && !outboxOpen()) return; const d = Math.abs(me.x - p.by); if (d < gap && d <= (p.reach || 15)) { best = id; gap = d; } });
+    return best;
   }
   function tick(now) {
     if (!alive) return; raf = requestAnimationFrame(tick);
     if (!document.contains(canvas)) { stop(); return; }
-    if (calm() || document.hidden || now - last < 70) return; last = now; t += 1; if (plane !== null && t - plane > 22) plane = null;
-    if (goal !== null) { const gap = goal - me.x; if (Math.abs(gap) <= 9) arrive(); else { me.x += Math.sign(gap) * 9; me.pose = 'walk'; me.flip = gap < 0; } }
-    drawRoom();
+    if (document.hidden) return; let moved = false;
+    if (held.size && !free()) letGo();
+    if (held.size && now - walkedAt >= 28) { stride(Math.min(0.07, (now - walkedAt) / 1000)); walkedAt = now; moved = true; }
+    if (!calm() && now - last >= 70) { last = now; t += 1; moved = true; if (plane !== null && t - plane > 22) plane = null; if (goal !== null) toGoal(); }
+    if (moved) drawRoom();
   }
-  function arrive() { if (goal !== null) me.x = goal; goal = null; session.x = me.x; const p = PLACES[session.at]; me.pose = (p && p.pose) || 'idle'; me.flip = Boolean(p && p.flip); }
-  function walk(x) { goal = x; session.x = x; if (calm()) { arrive(); drawRoom(); } }
+  const floorAt = (x) => ground(x, game ? game.items : []);
+  // A press on a place: he walks there by himself, around what's in the way
+  function toGoal() {
+    const gap = goal - me.x; const x = Math.abs(gap) <= 9 ? goal : me.x + Math.sign(gap) * 9; const need = floorAt(x);
+    if (need > me.y) me.y = Math.min(need, me.y + 6); else { me.x = x; const lane = Math.max(FRONT, need); me.y += Math.max(-5, Math.min(5, lane - me.y)); if (x === goal && me.y === lane) { arrive(); return; } }
+    me.pose = 'walk'; if (gap) me.flip = gap < 0;
+  }
+  function arrive() { if (goal !== null) { me.x = goal; me.y = Math.max(FRONT, floorAt(goal)); } goal = null; session.x = me.x; session.y = me.y; const p = PLACES[session.at]; me.pose = (p && p.pose) || 'idle'; me.flip = Boolean(p && p.flip); }
+  function walk(x) { goal = x; session.x = x; session.y = FRONT; letGo(); if (calm()) { arrive(); drawRoom(); } }
+
+  // The arrow keys and WASD: only while nothing is open and nobody is typing, so an open card keeps its letters
+  const held = new Map(); let walkedAt = 0;
+  const WAY = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0], ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowRight: [1, 0] };
+  const letter = (e) => (/^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code[3].toLowerCase() : e.key);      // a Japanese keyboard mode sends kana
+  const free = () => Boolean(game) && !session.at && !busyNow && !panelOpen();
+  const inSight = () => { const r = canvas.getBoundingClientRect(); return r.bottom > 90 && r.top < window.innerHeight - 90; };
+  const walked = () => { try { return localStorage.getItem('crm.walked') === '1'; } catch { return true; } };
+  function letGo() { if (!held.size) return; held.clear(); if (me.pose === 'walk' && goal === null) me.pose = 'idle'; session.x = me.x; session.y = me.y; }
+  function stride(s) {
+    let dx = 0; let dy = 0; held.forEach(([a, b]) => { dx += a; dy += b; }); dx = Math.sign(dx); dy = Math.sign(dy);
+    if (!dx && !dy) { me.pose = 'idle'; return; }
+    const x = Math.max(EDGE[0], Math.min(EDGE[1], me.x + dx * 112 * s)); const need = floorAt(x); me.pose = 'walk'; if (dx) me.flip = dx < 0;
+    if (need > me.y) { me.y = Math.min(need, me.y + 70 * s); return; }                  // something is in the way: around it
+    me.x = x; me.y = Math.max(need, Math.min(EDGE[2], me.y + dy * 60 * s));
+  }
+  // True when the key was for the room
+  function roomKey(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || !free() || !inSight()) return false;
+    const k = letter(e);
+    if (WAY[k]) {
+      e.preventDefault(); if (e.repeat || held.has(e.code || k)) return true;
+      goal = null; held.set(e.code || k, WAY[k]); stride(0.05); walkedAt = 0; drawRoom();
+      try { localStorage.setItem('crm.walked', '1'); } catch { /* storage blocked */ }
+      return true;
+    }
+    const near = (k === 'e' || (e.key === 'Enter' && !/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) && !e.repeat ? beside() : null;
+    if (near) { e.preventDefault(); letGo(); go(near, { stay: true }); }
+    return Boolean(near);
+  }
+  const keyUp = (e) => { const k = e.code || letter(e); if (!held.has(k)) return; held.delete(k); if (!held.size) { me.pose = 'idle'; session.x = me.x; session.y = me.y; drawRoom(); } };
+
   function go(id, opts = {}) {
     look = null; session.at = id; session.said = ''; if ('brand' in opts) session.brand = opts.brand;
-    walk(id ? PLACES[id].x : HOME); render(true);
+    if (opts.stay && !(id && PLACES[id].pose)) { goal = null; me.pose = 'idle'; session.x = me.x; session.y = me.y; } else walk(id ? PLACES[id].x : HOME);
+    render(true);
   }
   // A paper plane out of the window for every email that goes
   function fly() { if (!calm()) plane = t; chime('send'); }
@@ -436,15 +489,16 @@ export function studioView(root, params) {
     if (e.key === 'g') { g = Date.now(); return; }
     if (Date.now() - g < 1200) { g = 0; return; }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented && !e.repeat && !panelOpen() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { const send = side.querySelector('[data-send]'); if (send && !send.disabled) { e.preventDefault(); send.click(); } return; }
+    if (!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && roomKey(e)) return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || panelOpen() || busyNow || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    if (e.key === 'Escape' && session.at) { e.preventDefault(); if (session.at === 'mail' && session.thread) { session.thread = null; session.said = ''; render(true); } else if (session.at === 'research' && session.brand) { session.brand = null; session.draft = null; render(true); } else go(null); return; }
+    if (e.key === 'Escape' && session.at) { e.preventDefault(); if (session.at === 'mail' && session.thread) { session.thread = null; session.said = ''; render(true); } else if (session.at === 'research' && session.brand) { session.brand = null; session.draft = null; render(true); } else go(null, { stay: true }); return; }
     const k = e.key.length === 1 ? e.key.toUpperCase() : ''; const b = k && [...side.querySelectorAll('[data-key]')].find((x) => x.dataset.key === k && !x.disabled);
     if (b) { e.preventDefault(); b.click(); }
   };
   const theme = () => drawRoom();
-  document.addEventListener('keydown', keys); window.addEventListener('desk-theme', theme);
+  document.addEventListener('keydown', keys); document.addEventListener('keyup', keyUp); window.addEventListener('blur', letGo); window.addEventListener('desk-theme', theme);
   const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(canvas);
-  stop = () => { alive = false; cancelAnimationFrame(raf); unhook(); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
+  stop = () => { alive = false; cancelAnimationFrame(raf); unhook(); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); window.removeEventListener('blur', letGo); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
   const unhook = whenNet((what) => { if (alive && what !== 'keep') render(what === 'done' && session.at === 'out'); });
   size(); render(); load(); raf = requestAnimationFrame(tick);
   const again = () => { if (alive && !busyNow) render(); };
