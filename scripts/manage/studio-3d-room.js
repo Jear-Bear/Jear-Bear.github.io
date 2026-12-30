@@ -4,7 +4,7 @@
 // carpet, cloth) is drawn on a canvas when it opens, so there are no image files and nothing is copied.
 // x runs along the right wall, z along the left one, y is up. One unit is about a step.
 
-import * as T from '../../vendor/three/three.min.js?v=188';
+import * as T from '../../vendor/three/three.min.js?v=189';
 import { FROG, LITTLE } from './studio-art.js?v=5';
 
 export const ROOM = { x: 10.8, z: 8.6, y: 6.6 };
@@ -13,8 +13,8 @@ export const CHAIR = [8, 3.35];
 // Where he stands to open each place (at), what lights up (box: x, y, z, then width, height, depth), and where its mark hangs
 export const SPOTS = {
   mail: { at: [8, 4.55], box: [7.5, 1.75, 0.45, 2.3, 1.5, 0.5], sit: true, reach: 1.15 },
-  ask: { at: [6.15, 3.2], box: [5.35, 1.75, 0.45, 2, 1.35, 0.5] },
-  desk: { at: [9.75, 3.25], box: [9.65, 1.6, 1.2, 0.85, 1.1, 0.85] },
+  ask: { aim: [6.95, 2.5, 0.75], at: [6.15, 3.2], box: [5.35, 1.75, 0.45, 2, 1.35, 0.5] },
+  desk: { aim: [10.05, 1.66, 1.62], at: [9.75, 3.25], box: [9.65, 1.6, 1.2, 0.85, 1.1, 0.85] },
   phone: { at: [2.2, 2.05], box: [1.6, 1.32, 0.3, 1.3, 0.75, 0.9] },
   camera: { at: [3.55, 3.05], box: [3.05, 1.7, 1.55, 1.25, 0.95, 0.85], reach: 1.15 },
   research: { at: [1.55, 1.6], box: [0.05, 0.75, 0.05, 1.05, 4.5, 1.05] },
@@ -73,6 +73,8 @@ export function materials() {
 
 // --- Building: every part goes into one pile for its material, so a whole room is a dozen things to draw ---
 const unit = { box: null, cyl: new Map(), ball: null };
+// While Kit.owner is set, every part also counts as that place: what lights up and what a press or a look can hit is
+// then exactly the thing itself (Kit.shapes: { id, geo, on: the object it moves with })
 export class Kit {
   constructor() { this.piles = new Map(); this.n = 0; }
 
@@ -87,6 +89,7 @@ export class Kit {
     }
     g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.applyMatrix4(matrix);
     if (!this.piles.has(finish)) this.piles.set(finish, []); this.piles.get(finish).push(g);
+    if (Kit.owner) { this.owned ??= new Map(); if (!this.owned.has(Kit.owner)) this.owned.set(Kit.owner, []); this.owned.get(Kit.owner).push(g); }
   }
 
   // From its lowest corner. o: round (corner), rx ry rz (turned about its middle), glow
@@ -109,10 +112,12 @@ export class Kit {
 
   done(group = new T.Group(), { cast = true } = {}) {
     const mats = materials();
+    if (this.owned) { this.owned.forEach((list, id) => Kit.shapes.push({ id, geo: T.mergeGeometries(list), on: group })); this.owned = null; }
     this.piles.forEach((list, finish) => { const m = new T.Mesh(T.mergeGeometries(list), mats[finish]); list.forEach((g) => g.dispose()); m.castShadow = cast && finish !== 'glow'; m.receiveShadow = finish !== 'glow'; group.add(m); });
     this.piles.clear(); return group;
   }
 }
+Kit.owner = null; Kit.shapes = []; const mine = (id) => { Kit.owner = id; };
 function place(x, y, z, o) { return new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(o.rx || 0, o.ry || 0, o.rz || 0)), new T.Vector3(o.sx || 1, o.sy || 1, o.sz || 1)); }
 
 // A small picture drawn on a canvas: prints, screens, signs
@@ -122,7 +127,7 @@ function picture(w, h, draw, { glow = 0, crisp = true } = {}) {
   const mat = glow ? new T.MeshBasicMaterial({ map, color: new T.Color(glow, glow, glow) }) : new T.MeshStandardMaterial({ map, roughness: 0.85 });
   return { mat, map, x, c };
 }
-function hang(group, pic, x, y, z, w, h, o = {}) { const m = new T.Mesh(new T.PlaneGeometry(w, h), pic.mat); m.position.set(x, y, z); m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); m.receiveShadow = true; group.add(m); return m; }
+function hang(group, pic, x, y, z, w, h, o = {}) { const m = new T.Mesh(new T.PlaneGeometry(w, h), pic.mat); m.position.set(x, y, z); m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); m.receiveShadow = true; group.add(m); if (Kit.owner) Kit.shapes.push({ id: Kit.owner, geo: m.geometry, on: m }); return m; }
 const frog = (rows, ink, sheet) => picture(20, 27, (x) => { x.fillStyle = sheet; x.fillRect(0, 0, 20, 27); const ox = Math.floor((20 - rows[0].length) / 2); const oy = 24 - rows.length; rows.forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') { x.fillStyle = c === 'G' ? ink : '#fffaf0'; x.fillRect(ox + i, oy + j, 1, 1); } })); x.fillStyle = '#d9483b'; x.fillRect(16, 2, 2, 3); });
 
 // --- Him ----------------------------------------------------------------------------------------------------
@@ -158,7 +163,7 @@ export function person() {
 // --- The room ---------------------------------------------------------------------------------------------------
 // what: { stage, items, day }. Gives back the model, what moves in it, and what can't be walked through
 export function buildRoom({ stage: st, items, day }) {
-  const has = (i) => items.includes(i); const g = new T.Group(); const k = new Kit(); const live = {}; const solid = [];
+  const has = (i) => items.includes(i); const g = new T.Group(); const k = new Kit(); const live = {}; const solid = []; Kit.shapes = []; mine(null);
   const block = (x0, z0, x1, z1) => solid.push([x0, z0, x1, z1]);
   const { x: X, z: Z, y: Y } = ROOM; const WALL = '#c3b799'; const RED = '#7d2f26'; const BLACK = '#1b191f'; const SHELF = '#96633f';
 
@@ -174,6 +179,7 @@ export function buildRoom({ stage: st, items, day }) {
   shade.mat.transparent = true; shade.mat.depthWrite = false; const soft = (...a) => { const m = hang(g, shade, ...a); m.receiveShadow = false; m.renderOrder = 1; return m; };
   soft(X / 2, 0.012, 0.6, X, 1.2, { rx: -Math.PI / 2 }); { const m = soft(0.6, 0.012, Z / 2, Z, 1.2); m.rotation.set(-Math.PI / 2, 0, Math.PI / 2); } { const m = soft(0.35, Y / 2, 0.012, Y, 0.7); m.rotation.z = Math.PI / 2; } { const m = soft(0.012, Y / 2, 0.35, Y, 0.7); m.rotation.set(0, Math.PI / 2, -Math.PI / 2, 'YXZ'); }
 
+  mine('city');
   // The window: only ever a plain sky. It fills up as the room grows
   const sky = picture(72, 128, (x) => {
     const f = x.createLinearGradient(0, 0, 0, 128); (day ? ['#8fc4e2', '#bfe0ec', '#e2f0ee'] : ['#0f0e26', '#1d1b40', '#3f3568']).forEach((c, i) => f.addColorStop(i / 2, c)); x.fillStyle = f; x.fillRect(0, 0, 72, 128);
@@ -184,6 +190,9 @@ export function buildRoom({ stage: st, items, day }) {
   for (let i = 0; i < 9; i++) k.box('matte', '#e6e2d6', -0.07, wy1 - 0.12 - i * 0.1, wz0 + 0.04, 0.1, 0.02, wz1 - wz0 - 0.08, { rz: 0.5, round: 0 });
   k.tube('matte', '#b9b4a4', 0.02, 3.6, wz0 + 0.24, 0.012, 1.2, { sides: 6 });
 
+  mine(null);
+  // The second window, behind the paper screen: its blinds stay shut
+  k.box('matte', FRAME, -0.02, 2.9, 2.35, 0.08, 2.79, 0.12).box('matte', FRAME, -0.02, 2.9, 4.0, 0.08, 2.79, 0.12).box('matte', FRAME, -0.02, 5.57, 2.35, 0.1, 0.12, 1.77); for (let i = 0; i < 26; i++) k.box('matte', i % 2 ? '#dcd8cc' : '#e6e2d6', 0.015, 5.47 - i * 0.1, 2.47, 0.03, 0.095, 1.53, { rz: 0.35, round: 0 });
   // The folding paper screen, lit from behind
   const PAPER = day ? 1.02 : 1.42; let edge = 1.35;
   [[1.35, 4.85, 0.2], [1.6, 5.15, -0.2], [1.4, 4.75, 0.2]].forEach(([w, h, turn], n) => {
@@ -198,6 +207,7 @@ export function buildRoom({ stage: st, items, day }) {
   block(0, 1.2, 1.1, 5.75);
 
   // The corner shelf, where companies get looked up
+  mine('research');
   k.box('wood', '#3d2a22', 0.02, 0.7, 0.02, 0.08, 4.5, 1).box('wood', '#3d2a22', 0.02, 0.7, 0.02, 1, 4.5, 0.08); [0.72, 1.62, 2.56, 3.5, 4.42].forEach((y) => k.box('wood', '#6b4a38', 0.02, y, 0.02, 1.06, 0.09, 1.06));
   const book = (x, y, z, w, h, c, d = 0.62, band = null) => { k.box('paper', c, x, y, z, w * 0.96, h, d, { round: 0.02 }); k.box('paper', '#f4eee0', x + 0.02, y + 0.02, z + 0.02, w * 0.96 - 0.04, h - 0.012, d - 0.06, { round: 0 }); if (band) k.box('paper', band, x - 0.004, y + h * 0.66, z + d - 0.02, w * 0.96 + 0.008, h * 0.13, 0.026, { round: 0 }); };
   const row = (x, y, z, list, d) => { let a = x; list.forEach(([w, h, c, band]) => { book(a, y, z, w, h, c, d, band); a += w; }); };
@@ -206,7 +216,7 @@ export function buildRoom({ stage: st, items, day }) {
   k.box('plastic', '#eceef0', 0.2, 2.65, 0.4, 0.13, 0.42, 0.14, { round: 0.05 }).box('plastic', '#eceef0', 0.37, 2.65, 0.44, 0.13, 0.42, 0.14, { round: 0.05 }).ball('plastic', '#dfe2e6', 0.27, 3.1, 0.47, 0.1).ball('plastic', '#dfe2e6', 0.44, 3.1, 0.51, 0.1);
   k.box('matte', '#2a1815', 0.38, 0.81, 0.42, 0.34, 0.1, 0.34).rod('wood', '#4a2e26', [0.55, 0.88, 0.58], [0.5, 1.2, 0.55], 0.03).rod('wood', '#4a2e26', [0.5, 1.15, 0.55], [0.74, 1.3, 0.62], 0.02).rod('wood', '#4a2e26', [0.52, 1.12, 0.56], [0.3, 1.28, 0.66], 0.02);
   [[0.5, 1.32, 0.55], [0.66, 1.35, 0.6], [0.8, 1.3, 0.64], [0.34, 1.34, 0.66], [0.24, 1.26, 0.6], [0.58, 1.44, 0.5], [0.42, 1.42, 0.48], [0.72, 1.42, 0.48]].forEach(([a, b, c], i) => k.ball('cloth', i % 2 ? '#f3b3d0' : '#e58ab4', a, b, c, 0.095, { sides: 8 }));
-  block(0, 0, 1.12, 1.12);
+  mine(null); block(0, 0, 1.12, 1.12);
 
   // Frog prints
   const frame = (x, y, z, w, h, o = {}) => { if (o.left) k.box('wood', '#a8743f', x, y, z, 0.09, h, w, { round: 0.02, rz: o.lean || 0 }); else k.box('wood', '#a8743f', x, y, z, w, h, 0.09, { round: 0.02 }); };
@@ -219,33 +229,43 @@ export function buildRoom({ stage: st, items, day }) {
   plank(2.75, 3.38, 5.3, [0.4, 2.5, 4.8]); plank(3.35, 4.88, 4.1, [0.35, 2, 3.65]);
   const T2 = 5.01; const B2 = 3.51; // the tops of the planks
   k.box('paper', '#3f5488', 3.5, T2, 0.32, 0.62, 0.98, 0.07, { rx: -0.1 }).box('paper', '#f0d83a', 3.51, T2 + 0.02, 0.4, 0.6, 0.32, 0.03, { rx: -0.1 }).box('paper', '#c4504a', 3.72, T2 + 0.45, 0.36, 0.36, 0.24, 0.03, { rx: -0.1 }).box('paper', '#f4f1e8', 4.15, T2, 0.3, 0.12, 0.78, 0.5).box('paper', '#a9aca8', 4.32, T2, 0.32, 0.48, 0.8, 0.07, { rx: -0.1 }).box('paper', '#dfe2e0', 4.37, T2 + 0.12, 0.38, 0.38, 0.5, 0.03, { rx: -0.1 }).box('paper', '#e9f2f6', 4.84, T2, 0.3, 0.12, 0.7, 0.5).box('paper', '#4a9ac4', 4.97, T2, 0.3, 0.12, 0.66, 0.5);
+  mine('shelf');
   const cert = picture(28, 36, (x) => { x.fillStyle = '#f1ece2'; x.fillRect(0, 0, 28, 36); x.fillStyle = '#a8663c'; x.fillRect(8, 5, 12, 2); x.fillStyle = '#c9bfae'; [11, 15, 19, 23].forEach((y, i) => x.fillRect(5, y, i === 3 ? 10 : 18, 1)); x.fillStyle = '#d99a92'; x.fillRect(18, 27, 5, 5); }); // a frame with no words in it
   k.box('wood', '#4a2c22', 5.2, T2, 0.14, 0.72, 0.94, 0.07, { rx: -0.06 }); hang(g, cert, 5.56, T2 + 0.48, 0.222, 0.58, 0.78, { rx: -0.06 });
   k.ball('plastic', '#c9302a', 6.2, T2 + 0.29, 0.42, 0.31, { sy: 0.95 }).ball('matte', '#fbe6c4', 6.2, T2 + 0.31, 0.545, 0.21, { sz: 0.92 }).box('matte', '#d9a24a', 6.07, T2 + 0.06, 0.68, 0.26, 0.05, 0.03);
   live.eyes = [-1, 1].map((s) => { const q = new Kit(); q.ball('matte', '#fffaf0', 6.2 + s * 0.09, T2 + 0.36, 0.72, 0.06, { sides: 10 }); q.done(g); const e = new Kit().ball('plastic', '#17121c', 6.2 + s * 0.09, T2 + 0.36, 0.765, 0.034, { sides: 8 }).done(); g.add(e); return e; });
   live.cups = Array.from({ length: 5 }, (_, i) => { const c = new Kit().box('wood', '#2a1815', -0.08, 0, -0.08, 0.16, 0.09, 0.16).tube('metal', '#f2b84a', 0, 0.09, 0, 0.03, 0.1, { sides: 10 }).tube('metal', '#ffcf5a', 0, 0.18, 0, 0.05, 0.17, { top: 0.1, sides: 14 }).done(); c.position.set(6.66 + i * 0.17, T2, 0.42 + (i % 2) * 0.16); g.add(c); return c; });
+  mine(null);
   k.box('paper', '#22383c', 2.95, B2, 0.3, 0.62, 0.66, 0.07, { rx: -0.1 }).box('paper', '#d9c25a', 3.05, B2 + 0.45, 0.37, 0.36, 0.1, 0.03, { rx: -0.1 });
   [['#7a4a30', 0.64], ['#d9466a', 0.7], ['#d9466a', 0.7], ['#e8b04a', 0.64], ['#26345e', 0.65], ['#f2efe6', 0.7]].forEach(([c, h], i) => book(3.05 + i * 0.145, B2, 0.42, 0.145, h, c, 0.42));
   // The hako: a wooden box with a small light grid on it, this week's calendar
+  mine('week');
   k.box('wood', '#a06a42', 4.05, B2, 0.24, 0.95, 0.8, 0.4, { round: 0.05 }).box('plastic', '#0c1420', 4.12, B2 + 0.08, 0.6, 0.81, 0.64, 0.05);
   const grid = picture(32, 24, () => {}, { glow: 1.7 }); hang(g, grid, 4.525, B2 + 0.4, 0.653, 0.74, 0.56); live.grid = grid;
+  mine(null);
   [['#efe9da', 0.66], ['#d9483b', 0.64], ['#e8d9a8', 0.6], ['#efe9da', 0.66], ['#a8302a', 0.6], ['#a8302a', 0.6], ['#efe9da', 0.66], ['#f0d83a', 0.58]].forEach(([c, h], i) => book(5.15 + i * 0.145, B2, 0.2, 0.145, h, c, 0.5)); k.box('matte', '#b5542a', 6.4, B2, 0.2, 0.56, 0.56, 0.5);
   // Coin cat
+  mine('bank');
   k.ball('plastic', '#f2b84a', 7.5, B2 + 0.3, 0.44, 0.3, { sy: 1.05 }).ball('plastic', '#f2b84a', 7.5, B2 + 0.68, 0.46, 0.24).box('plastic', '#d9483b', 7.3, B2 + 0.46, 0.27, 0.4, 0.06, 0.4, { round: 0.03 }).tube('metal', '#ffe08a', 7.5, B2 + 0.17, 0.74, 0.13, 0.04, { rx: Math.PI / 2 }); [-1, 1].forEach((s) => k.box('plastic', '#f2b84a', 7.5 + s * 0.16 - 0.07, B2 + 0.8, 0.4, 0.14, 0.16, 0.1, { rz: s * -0.3 }).ball('plastic', '#1c1426', 7.5 + s * 0.09, B2 + 0.72, 0.68, 0.028, { sides: 8 })); k.ball('matte', '#d9483b', 7.5, B2 + 0.65, 0.695, 0.022, { sides: 6 });
   live.paw = new T.Group(); live.paw.position.set(7.74, B2 + 0.42, 0.52); new Kit().box('plastic', '#f2b84a', -0.06, 0, -0.06, 0.13, 0.46, 0.13, { round: 0.05 }).done(live.paw); g.add(live.paw);
+  mine(null);
 
   // A side table with the phone on it
   k.box('wood', '#7a4c34', 1.5, 1.2, 0.18, 1.45, 0.12, 1.15); [[1.58, 0.26], [2.75, 0.26], [1.58, 1.13], [2.75, 1.13]].forEach(([a, b]) => k.box('wood', '#5a3826', a, 0, b, 0.12, 1.2, 0.12)); k.box('wood', '#5e3a28', 1.58, 0.42, 0.26, 1.29, 0.07, 0.98);
+  mine('phone');
   k.box('plastic', '#c03a30', 1.8, 1.32, 0.42, 0.85, 0.24, 0.68, { round: 0.07 }).box('plastic', '#c03a30', 1.88, 1.52, 0.46, 0.69, 0.14, 0.4, { round: 0.06 }).tube('plastic', '#fff4dc', 2.22, 1.5, 0.86, 0.2, 0.05, { rx: 0.5 }).tube('plastic', '#d9483b', 2.22, 1.53, 0.87, 0.07, 0.05, { rx: 0.5 });
   live.horn = new T.Group(); live.horn.position.set(2.22, 1.72, 0.64); new Kit().box('plastic', '#1f1a24', -0.56, 0, -0.09, 1.12, 0.12, 0.18, { round: 0.05 }).box('plastic', '#1f1a24', -0.6, -0.11, -0.13, 0.27, 0.16, 0.26, { round: 0.06 }).box('plastic', '#1f1a24', 0.33, -0.11, -0.13, 0.27, 0.16, 0.26, { round: 0.06 }).done(live.horn); g.add(live.horn);
+  mine(null);
   live.rings = new Kit().box('glow', '#ffe9b8', -0.98, 0.1, 0, 0.2, 0.04, 0.04, { rz: -0.4, glow: 1.8 }).box('glow', '#ffe9b8', 0.78, 0.1, 0, 0.2, 0.04, 0.04, { rz: 0.4, glow: 1.8 }).box('glow', '#ffe9b8', -0.98, -0.12, 0, 0.2, 0.04, 0.04, { glow: 1.8 }).box('glow', '#ffe9b8', 0.78, -0.12, 0, 0.2, 0.04, 0.04, { glow: 1.8 }).done(); live.rings.position.copy(live.horn.position); g.add(live.rings);
   block(1.4, 0, 3.05, 1.42);
 
   // Camera on its tripod, pointed at the desk
+  mine('camera');
   { const c = new T.Group(); c.position.set(3.6, 0, 2); c.rotation.y = -0.12; const q = new Kit(); [[0.42, 0], [-0.22, 0.38], [-0.22, -0.38]].forEach(([a, b]) => q.rod('metal', '#2a2830', [0, 1.5, 0], [a, 0, b], 0.035)); q.tube('metal', '#33303a', 0, 1.1, 0, 0.05, 0.65).tube('plastic', '#e8743a', 0, 1.42, 0, 0.08, 0.06).box('plastic', '#26232b', -0.16, 1.72, -0.12, 0.32, 0.06, 0.24);
     q.box('plastic', '#2c2932', -0.38, 1.78, -0.21, 0.72, 0.52, 0.42, { round: 0.06 }).box('plastic', '#26232b', -0.16, 2.28, -0.12, 0.32, 0.12, 0.24).tube('plastic', '#3c3844', 0.48, 1.85, 0, 0.19, 0.36, { rz: Math.PI / 2, }).tube('metal', '#55515f', 0.66, 1.84, 0, 0.21, 0.08, { rz: Math.PI / 2 }).tube('glow', '#4f8fb0', 0.69, 1.98, 0, 0.14, 0.06, { rz: Math.PI / 2, glow: 0.5 }).box('plastic', '#17151b', -0.42, 1.86, -0.18, 0.05, 0.34, 0.36); q.done(c);
     live.led = new Kit().ball('glow', '#ff3a2c', -0.2, 2.42, 0.02, 0.05, { sides: 8, glow: 3 }).done(); c.add(live.led); g.add(c); block(3.22, 1.6, 4.02, 2.42); }
 
+  mine(null);
   // The instrument case that leans on the wall
   { const c = new T.Group(); c.position.set(3.72, 0, 0.62); c.rotation.set(-0.16, 0, 0.05); new Kit().tube('leather', '#3a3843', 0, 0.42, 0, 0.42, 0.24, { rx: Math.PI / 2 }).tube('leather', '#3a3843', 0, 1.0, 0, 0.31, 0.22, { rx: Math.PI / 2 }).box('leather', '#4b4a55', -0.11, 1.2, -0.1, 0.22, 1.15, 0.2, { round: 0.06 }).box('leather', '#4b4a55', -0.15, 2.25, -0.1, 0.3, 0.34, 0.2, { round: 0.07 }).box('metal', '#a9a6b4', -0.015, 0.3, 0.115, 0.03, 1.9, 0.02).ball('plastic', '#e08a92', 0, 0.55, 0.15, 0.05, { sides: 8 }).done(c); g.add(c); block(3.25, 0, 4.25, 0.95); }
 
@@ -257,8 +277,9 @@ export function buildRoom({ stage: st, items, day }) {
   // Screens
   const monitor = (x, w, h, turn) => { const m = new T.Group(); m.position.set(x, D, 0.72); m.rotation.y = turn; new Kit().box('metal', '#1d1b22', -0.38, 0, -0.26, 0.76, 0.04, 0.5).box('metal', '#1d1b22', -0.07, 0, -0.16, 0.14, 0.5, 0.1).box('plastic', '#17151b', -w / 2, 0.2, -0.05, w, h, 0.11, { round: 0.03 }).done(m); g.add(m); return m; };
   const screen = (m, w, h, name) => { const s = picture(name === 'left' ? 72 : 96, name === 'left' ? 48 : 58, () => {}, { glow: 1.25 }); const p = hang(m, s, 0, 0.2 + h / 2, 0.062, w - 0.12, h - 0.12); p.receiveShadow = false; live[name] = s; };
-  screen(monitor(6.35, 1.95, 1.3, 0.14), 1.95, 1.3, 'left'); screen(monitor(8.65, 2.35, 1.45, -0.1), 2.35, 1.45, 'right');
+  mine('ask'); screen(monitor(6.35, 1.95, 1.3, 0.14), 1.95, 1.3, 'left'); mine('mail'); screen(monitor(8.65, 2.35, 1.45, -0.1), 2.35, 1.45, 'right');
   k.box('plastic', '#f2f0ea', 8.45, 3.25, 0.6, 0.4, 0.2, 0.22, { round: 0.07 }).tube('plastic', '#17151b', 8.65, 3.29, 0.83, 0.06, 0.04, { rx: Math.PI / 2 });
+  mine(null);
   // Speakers, lamp, keyboard, mouse, controller, wrist rest
   [5.02, 10.1].forEach((x, i) => { k.box('wood', '#7a4630', x, D, 0.42, 0.5, 0.92, 0.6, { round: 0.03 }).box('matte', '#1b191f', x + 0.04, D + 0.04, 1.0, 0.42, 0.84, 0.04); [[0.62, 0.08], [0.27, 0.16]].forEach(([y, r]) => k.tube('plastic', '#3a3743', x + 0.25, D + y - 0.02, 1.05, r, 0.04, { rx: Math.PI / 2 })); if (!i) k.box('paper', '#efe9da', x + 0.03, D + 0.92, 0.5, 0.44, 0.08, 0.44).box('paper', '#c9c2b0', x + 0.06, D + 1, 0.52, 0.4, 0.07, 0.4); });
   k.box('wood', '#2a1815', 4.6, D, 0.55, 0.42, 0.08, 0.42).box('glow', day ? '#fff3dc' : '#ffcf87', 4.58, D + 0.1, 0.53, 0.46, 0.82, 0.46, { round: 0.04, glow: day ? 0.95 : 2.1 }); [[4.56, 0.51], [5.0, 0.51], [4.56, 0.95], [5.0, 0.95]].forEach(([a, b]) => k.box('wood', '#5a3420', a, D + 0.06, b, 0.05, 0.92, 0.05)); k.box('wood', '#5a3420', 4.56, D + 0.94, 0.51, 0.49, 0.05, 0.49);
@@ -268,8 +289,10 @@ export function buildRoom({ stage: st, items, day }) {
   k.tube('metal', '#17151b', 5.72, D, 1.75, 0.16, 0.05).rod('metal', '#17151b', [5.72, D, 1.75], [5.72, D + 0.55, 1.75], 0.028).rod('metal', '#17151b', [5.72, D + 0.55, 1.75], [6.0, D + 0.7, 1.8], 0.026).tube('plastic', '#24222a', 6.18, D + 0.55, 1.83, 0.1, 0.46, { rz: Math.PI / 2 - 0.25 }).tube('metal', '#d9483b', 6.0, D + 0.7, 1.8, 0.115, 0.04, { rz: Math.PI / 2 - 0.25 });
   if (has('soda')) k.tube('metal', '#c4283a', 5.4, D, 1.5, 0.12, 0.36).tube('metal', '#d3d6de', 5.4, D + 0.36, 1.5, 0.105, 0.03);
   // The paper pile is the number of things waiting in Review
+  mine('desk');
   live.papers = Array.from({ length: 12 }, (_, i) => { const s = new Kit().box('paper', i % 2 ? '#fff4dc' : '#ead8b3', -0.33, 0, -0.24, 0.66, 0.05, 0.48, { round: 0 }).done(); s.position.set(10.05 + ((i * 5) % 3) * 0.025, D + i * 0.055, 1.62 + ((i * 7) % 4) * 0.012); s.rotation.y = 0.2 + ((i * 37) % 10) * 0.018; g.add(s); return s; });
   live.stamp = new Kit().box('plastic', '#d9483b', -0.07, 0, -0.07, 0.14, 0.12, 0.14).done(); g.add(live.stamp);
+  mine(null);
   // A pole with a plush on it, by the end of the desk
   k.tube('metal', '#2a2830', 10.55, D, 0.3, 0.035, 3, { sides: 10 }).ball('cloth', '#9a5426', 10.42, 4.0, 0.42, 0.22).ball('cloth', '#a8602e', 10.42, 4.3, 0.44, 0.17).ball('cloth', '#9a5426', 10.3, 4.45, 0.44, 0.06, { sides: 8 }).ball('cloth', '#9a5426', 10.54, 4.45, 0.44, 0.06, { sides: 8 }).box('cloth', '#6fc05a', 10.24, 4.12, 0.3, 0.36, 0.07, 0.3, { round: 0.03 });
   [-1, 1].forEach((s) => k.ball('plastic', '#17121c', 10.42 + s * 0.06, 4.33, 0.6, 0.022, { sides: 6 }));
@@ -316,7 +339,7 @@ export function buildRoom({ stage: st, items, day }) {
     live.cat = [sit.done(), nap.done()]; live.cat.forEach((c) => { c.position.set(3.75, st >= 1 ? 0.07 : 0, 4.85); c.rotation.y = 0.7; g.add(c); }); live.tail = new T.Group(); live.tail.position.set(0, 0.12, -0.26); new Kit().rod('cloth', fur, [0, 0, 0], [0.24, 0.05, -0.2], 0.05).rod('cloth', fur, [0.24, 0.05, -0.2], [0.42, 0.3, -0.2], 0.045).done(live.tail); live.cat[0].add(live.tail); block(3.4, 4.5, 4.1, 5.2);
   }
 
-  k.done(g); return { group: g, live, solid };
+  k.done(g); return { group: g, live, solid, shapes: Kit.shapes };
 }
 function air(x, on) { x.fillStyle = on ? '#ff4a3a' : '#5a2226'; x.fillRect(0, 0, 48, 15); x.fillStyle = on ? '#fff6dc' : '#c08a7c'; x.font = '700 11px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ON AIR', 24, 8); }
 
@@ -336,7 +359,7 @@ export function drawScreens(live, v, t) {
 // Up close the grain gets finer and the bumps lower, so a wall stays a wall at arm's length
 export function closeUp(on) {
   Object.values(skins()).forEach((s) => Object.values(s).forEach((t) => t.repeat.set(on ? 2.6 : 1, on ? 2.6 : 1)));
-  Object.entries(finishes || {}).forEach(([, m]) => { if (!m.normalScale) return; m.userData.bump ??= m.normalScale.x; m.normalScale.setScalar(m.userData.bump * (on ? 0.4 : 1)); });
+  Object.entries(finishes || {}).forEach(([name, m]) => { if (!m.normalScale) return; m.userData.bump ??= m.normalScale.x; m.normalScale.setScalar(m.userData.bump * (on ? (/plastic|leather/.test(name) ? 0.14 : 0.36) : 1)); });
 }
 export function buildRest() {
   const { x: X, z: Z, y: Y } = ROOM; const WALL = '#c3b799'; const TRIM = '#efe8d8'; const g = new T.Group(); const k = new Kit();
@@ -345,6 +368,7 @@ export function buildRest() {
   k.box('matte', TRIM, 5.7, 0, Z - 0.1, 0.18, 5.05, 0.1).box('matte', TRIM, 7.92, 0, Z - 0.1, 0.18, 5.05, 0.1).box('matte', TRIM, 5.7, 4.9, Z - 0.1, 2.4, 0.18, 0.1).box('matte', '#e4dcc9', 5.88, 0.02, Z - 0.05, 2.04, 4.88, 0.05, { round: 0 });
   [[0.35, 1.7], [2.35, 2.2]].forEach(([y, h]) => [6.08, 7.0].forEach((x) => k.box('matte', '#efe8d8', x, y, Z - 0.075, 0.72, h, 0.03))); k.ball('metal', '#b9b2a4', 7.72, 2.25, Z - 0.17, 0.09).box('metal', '#b9b2a4', 7.7, 2.23, Z - 0.13, 0.04, 0.04, 0.1);
   const [fx, fy, fz] = [5.4, Y - 0.62, 4.9]; k.tube('metal', '#d9d4c8', fx, Y - 0.4, fz, 0.05, 0.4).tube('metal', '#d9d4c8', fx, fy - 0.04, fz, 0.32, 0.26).ball('glow', '#fff0cf', fx, fy - 0.12, fz, 0.26, { sy: 0.6, glow: 1.5 });
-  for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2 + 0.4; k.box('wood', '#8a6a4c', fx + Math.cos(a) * 1.05 - 0.75, fy + 0.08, fz - Math.sin(a) * 1.05 - 0.17, 1.5, 0.035, 0.34, { ry: a }); }
+  k.box('matte', TRIM, X - 0.1, 0, 5.3, 0.1, 5.05, 0.18).box('matte', TRIM, X - 0.1, 0, 7.5, 0.1, 5.05, 0.18).box('matte', TRIM, X - 0.1, 4.9, 5.3, 0.1, 0.18, 2.38).box('matte', '#e4dcc9', X - 0.05, 0.02, 5.48, 0.05, 4.88, 2.02, { round: 0 }); [[0.35, 1.7], [2.35, 2.2]].forEach(([y, h]) => [5.68, 6.6].forEach((z) => k.box('matte', '#efe8d8', X - 0.075, y, z, 0.03, h, 0.72))); k.ball('metal', '#b9b2a4', X - 0.17, 2.25, 7.3, 0.09).box('metal', '#b9b2a4', X - 0.13, 2.23, 7.28, 0.1, 0.04, 0.04);
+  for (let i = 0; i < 5; i++) { const a = (i * Math.PI * 2) / 5 + 0.4; k.box('metal', '#b8b4ac', fx + Math.cos(a) * 1.05 - 0.75, fy + 0.08, fz - Math.sin(a) * 1.05 - 0.17, 1.5, 0.035, 0.34, { ry: a }); }
   k.done(g); g.traverse((m) => { m.castShadow = false; }); return g;
 }

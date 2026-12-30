@@ -3,8 +3,9 @@
 // overhead with soft shadows, the paper screen, the desk lamp and the screens at night; by day the sun comes in
 // through the window. What glows has a soft bloom. When a device can't keep up, the extras go first.
 
-import * as T from '../../vendor/three/three.min.js?v=188';
-import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=4';
+import * as T from '../../vendor/three/three.min.js?v=189';
+import { steady, mouseSpeed, setMouseSpeed } from './studio-look.js?v=1';
+import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=5';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
@@ -31,11 +32,11 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   const sun = new T.SpotLight('#fff0d2', 7, 0, 0.3, 0.12, 0); sun.position.set(-5.2, 9.7, 9.4); sun.target.position.set(0, 4, 7.2);      // aimed so it only comes in through the window
   [key, sun].forEach((l) => { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -0.0004; l.shadow.normalBias = 0.03; l.shadow.radius = 5; }); key.shadow.camera.near = 4; key.shadow.camera.far = 24; sun.shadow.camera.near = 3; sun.shadow.camera.far = 22;
   const lamp = new T.PointLight('#ffb765', 7, 7, 2); lamp.position.set(4.95, 2.35, 1.5); const paper = new T.PointLight('#ffa850', 16, 9, 2); paper.position.set(2.1, 2.6, 3.5); const glass = new T.PointLight('#7fc8ff', 5, 6, 2); glass.position.set(7.6, 2.5, 2); const moon = new T.PointLight('#8f9dff', 7, 7, 2); moon.position.set(1.3, 4.1, 7.2); const box = new T.PointLight('#fff1d0', 0, 9, 2); box.position.set(4, 2.9, 5);
-  const bulb = new T.PointLight('#ffe2b8', 0, 14, 1.6); bulb.position.set(5.4, 5.5, 4.9); bulb.visible = false; scene.add(bulb);      // the ceiling light, only for his own eyes
+  const bulb = new T.PointLight('#fff0dc', 0, 16, 1.4); bulb.position.set(5.4, 5.5, 4.9); bulb.visible = false; scene.add(bulb);      // the ceiling light, only for his own eyes
   scene.add(sky, key, key.target, sun, sun.target, lamp, paper, glass, moon, box);
   function light(day, rec) {
     sky.color.set(day ? '#eaf3fb' : '#8b90b8'); sky.groundColor.set(day ? '#bba98c' : '#4d3a2a'); sky.intensity = day ? 1.35 : 0.5; scene.environmentIntensity = day ? 0.55 : 0.16;
-    key.intensity = day ? 210 : 270; key.color.set(day ? '#fff6e6' : '#ffdcae'); sun.visible = day; lamp.intensity = day ? 1.5 : 8; paper.intensity = day ? 3 : 17; paper.color.set(day ? '#fff2d8' : '#ffa850'); glass.intensity = day ? 1.5 : inside ? 2.2 : 5; moon.intensity = day ? 0 : 7; box.intensity = rec ? 26 : 0; bulb.intensity = day ? 5 : 9; gl.toneMappingExposure = day ? 0.86 : 0.98;
+    key.intensity = day ? 210 : 270; key.color.set(day ? '#fff6e6' : '#ffdcae'); sun.visible = day; lamp.intensity = day ? 1.5 : 8; paper.intensity = day ? 3 : 17; paper.color.set(day ? '#fff2d8' : '#ffa850'); glass.intensity = day ? 1.5 : inside ? 2.2 : 5; moon.intensity = day ? 0 : 7; box.intensity = rec ? 26 : 0; bulb.intensity = day ? 6 : 13; gl.toneMappingExposure = day ? 0.86 : 0.98;
     const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); const f = x.createRadialGradient(32, 30, 4, 32, 32, 46); (day ? ['#e9e3d4', '#cfc6b2'] : ['#2a2230', '#0f0c14']).forEach((s, i) => f.addColorStop(i, s)); x.fillStyle = f; x.fillRect(0, 0, 64, 64); if (scene.background) scene.background.dispose(); scene.background = new T.CanvasTexture(c); scene.background.colorSpace = T.SRGBColorSpace;
   }
 
@@ -58,22 +59,56 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   if (sitting) { me.x = CHAIR[0]; me.z = CHAIR[1]; me.rot = Math.PI; me.sit = 1; }
   function show(next) {
     v = next; const want = `${v.stage}|${v.items.join()}|${v.day}`;
-    if (want !== made) { made = want; if (room) { scene.remove(room.group); toss(room.group); } room = buildRoom(v); scene.add(room.group); if (!sitting) free(); }
+    if (want !== made) { made = want; if (room) { scene.remove(room.group); toss(room.group); } room = buildRoom(v); scene.add(room.group); room.group.updateMatrixWorld(true); outline.take(room.shapes); if (!sitting) free(); }
     const L = room.live; light(v.day, v.rec); if (shine) shine.strength = v.day ? 0.05 : 0.2; L.papers.forEach((p, i) => { p.visible = i < v.papers; }); L.stamp.visible = v.papers > 0; L.stamp.position.set(10.25, 1.6 + v.papers * 0.055, 1.5);
     L.cups.forEach((c, i) => { c.visible = i < v.stamps; }); L.eyes[1].visible = Boolean(v.daruma); L.led.visible = Boolean(v.rec); L.softbox.material.color.set(v.day ? '#efe9da' : '#cfc7b2').multiplyScalar(v.rec ? 3.2 : v.day ? 0.9 : 0.55); if (L.air) { L.air[0].visible = !v.rec; L.air[1].visible = Boolean(v.rec); } if (L.cat) { L.cat[0].visible = !v.done; L.cat[1].visible = Boolean(v.done); }
     signs(v.places || []); screensAt = -1; dirty = true; moved = true; relit = true;
   }
   const toss = (g) => g.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material && !m.material.vertexColors) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } });
 
-  // Signs over the places that need something, and corners around what he can open
+  // Signs over the places that need something
   const plate = (() => { const c = document.createElement('canvas'); c.width = 22; c.height = 26; const x = c.getContext('2d'); [['#1c1426', 0, 0, 22, 24], ['#ffe9b8', 2, 2, 18, 20], ['#1c1426', 8, 24, 6, 2], ['#d9483b', 10, 5, 2, 9], ['#d9483b', 10, 16, 2, 2]].forEach(([s, ...q]) => { x.fillStyle = s; x.fillRect(...q); }); const m = new T.CanvasTexture(c); m.colorSpace = T.SRGBColorSpace; m.magFilter = T.NearestFilter; return m; })();
   const marks = new Map(); const over = (id) => { const [x, y, z, w, h, d] = SPOTS[id].box; return [x + w / 2, y + h + 0.42, z + d / 2]; };
   function signs(ids) { marks.forEach((s, id) => { if (!ids.includes(id)) { scene.remove(s); s.material.dispose(); marks.delete(id); } }); ids.forEach((id) => { if (marks.has(id) || !SPOTS[id]) return; const s = new T.Sprite(new T.SpriteMaterial({ map: plate, depthTest: false, transparent: true })); s.scale.set(...(inside ? [0.26, 0.31, 1] : [0.5, 0.59, 1])); s.position.set(...over(id)); s.renderOrder = 10; scene.add(s); marks.set(id, s); }); }
-  let lit = null; let corners = null; const gold = new T.MeshBasicMaterial({ color: new T.Color('#ffcf55').multiplyScalar(1.7) });
-  function point(id) {
-    if (id === lit) return; lit = id; dirty = true; if (corners) { scene.remove(corners); corners.traverse((m) => m.geometry && m.geometry.dispose()); corners = null; } if (!id) return;
-    const [x, y, z, w, h, d] = SPOTS[id].box; corners = new T.Group(); corners.position.set(x + w / 2, y + h / 2, z + d / 2); const len = Math.min(inside ? 0.16 : 0.3, w * 0.5, h * 0.35); const s = inside ? 0.018 : 0.045;
-    [-1, 1].forEach((i) => [-1, 1].forEach((j) => [-1, 1].forEach((k) => { const c = [i * (w / 2 + 0.06), j * (h / 2 + 0.06), k * (d / 2 + 0.06)]; [[len, s, s, 0], [s, len, s, 1], [s, s, Math.min(len, d * 0.4), 2]].forEach(([a, b, q, axis]) => { const m = new T.Mesh(new T.BoxGeometry(a, b, q), gold); const o = [...c]; o[axis] -= [i, j, k][axis] * ([a, b, q][axis] / 2 - s / 2); m.position.set(...o); corners.add(m); }); }))); scene.add(corners);
+
+  // What he can open lights up along its own edges, as if it caught the light: the thing itself is drawn white on a
+  // small hidden picture (with the room in front of it, so only what's visible counts), and the edge of that is drawn
+  let lit = null; let hover = null; let power = 0; let shining = null;
+  const outline = (() => {
+    const white = new T.MeshBasicMaterial({ color: '#fff', toneMapped: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }); const blind = new T.MeshBasicMaterial({ colorWrite: false }); const only = new T.Scene(); only.matrixWorldAutoUpdate = false; const parts = new Map();
+    const mask = new T.WebGLRenderTarget(4, 4, { samples: 4, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); const flat = new T.Scene(); const front = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const look = new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { map: { value: mask.texture }, px: { value: new T.Vector2() }, tint: { value: new T.Vector3() }, power: { value: 0 } },
+      vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D map; uniform vec2 px; uniform vec3 tint; uniform float power; varying vec2 at;
+        void main() {
+          float m = texture2D(map, at).r; float line = 0.0; float near = 0.0; float far = 0.0;
+          for (int i = 0; i < 16; i++) { float a = float(i) * 0.3927; vec2 d = vec2(cos(a), sin(a)) * px; line = max(line, texture2D(map, at + d * 1.3).r); near += texture2D(map, at + d * 3.5).r; far += texture2D(map, at + d * 8.0).r; }
+          near /= 16.0; far /= 16.0; float edge = line * (1.0 - m); float halo = (1.0 - m) * (near * 0.45 + far * 0.35) * (1.0 - edge); float rim = m * (0.05 + 0.42 * (1.0 - near) + 0.12 * (1.0 - far));
+          gl_FragColor = vec4(tint, clamp(edge * 0.95 + halo + rim, 0.0, 1.0) * power);
+        }` });
+    const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), look); sheet.frustumCulled = false; flat.add(sheet);
+    const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+    return {
+      parts, shown,
+      take(shapes) { parts.forEach((list) => list.forEach((m) => { only.remove(m); m.geometry.dispose(); })); parts.clear(); shapes.forEach(({ id, geo, on }) => { const m = new T.Mesh(geo, white); m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.on = on; m.place = id; m.matrixWorld.copy(on.matrixWorld); only.add(m); if (!parts.has(id)) parts.set(id, []); parts.get(id).push(m); }); },
+      draw(id) {
+        const dpr = Math.min(1.5, gl.getPixelRatio()); const w = Math.round(wide * dpr); const h = Math.round(high * dpr); if (mask.width !== w || mask.height !== h) mask.setSize(w, h); look.uniforms.px.value.set(dpr / w, dpr / h); look.uniforms.power.value = power; look.uniforms.tint.value.set(...(v.day ? [1, 0.97, 0.84] : [1, 0.86, 0.58]));
+        only.children.forEach((m) => { m.visible = m.place === id && shown(m.on); if (m.visible) m.matrixWorld.copy(m.on.matrixWorld); }); const back = scene.background; const hid = [...marks.values()].filter((m) => m.visible); hid.forEach((m) => { m.visible = false; }); scene.background = null; scene.overrideMaterial = blind;
+        gl.setRenderTarget(mask); gl.render(scene, cam); scene.overrideMaterial = null; scene.background = back; hid.forEach((m) => { m.visible = true; }); gl.autoClear = false; gl.render(only, cam); gl.setRenderTarget(null); gl.render(flat, front); gl.autoClear = true;
+      },
+      stop() { mask.dispose(); look.dispose(); },
+    };
+  })();
+  const same = (id) => (id === 'out' ? 'mail' : id);
+  function point(id) { lit = id && same(id); }
+  // The thing at that spot of the picture (-1 to 1 both ways), or null. slack: how far beside it still counts, in pixels
+  function under(x, y, ok = () => true, slack = 6, reach = Infinity) {
+    const all = []; outline.parts.forEach((list, id) => { if (ok(id)) list.forEach((m) => { if (outline.shown(m.on)) { m.matrixWorld.copy(m.on.matrixWorld); all.push(m); } }); });
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.7854; const r = i ? slack : 0; ray.near = 0; ray.far = reach; ray.setFromCamera(new T.Vector2(x + (Math.cos(a) * r * 2) / wide, y + (Math.sin(a) * r * 2) / high), cam); const hit = ray.intersectObjects(all, false)[0]; if (!hit) continue;
+      ray.far = hit.distance - 0.06; if (!ray.intersectObject(room.group, true).some((q) => outline.shown(q.object) && !q.object.material.transparent)) { ray.far = Infinity; return hit.object.place; }
+    }
+    ray.far = Infinity; return null;
   }
 
   // Getting around: he's a circle, the furniture is boxes on the floor
@@ -123,11 +158,14 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   // else, and the keys walk where he looks. What's open turns his head to it until he looks away himself
   let inside = false; let rest = null; let relit = true; let auto = null; let been = false; const eye = { az: 0, el: 0.05, x: 0, y: 2.35, z: 0, fov: 60 };
   const dot = document.createElement('i'); dot.className = 'stu-dot'; dot.hidden = true; const say = document.createElement('p'); say.className = 'stu-walk stu-look'; say.hidden = true; say.textContent = 'Click the room to look with the mouse. WASD walks, E opens, Esc gives the mouse back.'; host.append(dot, say);
+  const pull = document.createElement('input'); Object.assign(pull, { type: 'range', min: '0.2', max: '3', step: '0.05', value: String(mouseSpeed()) }); pull.addEventListener('input', () => setMouseSpeed(Number(pull.value))); pull.addEventListener('change', () => pull.blur()); const named = document.createElement('label'); named.append('Mouse speed', pull); say.append(named); const hand = steady();
   const locked = () => document.pointerLockElement === el; const release = () => { if (locked()) document.exitPointerLock(); };
-  const grab = () => { try { const p = el.requestPointerLock && el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* a drag still looks around */ } };
+  // Without the system's own acceleration where the browser can, so the same push always turns him as far
+  const grab = () => { const plain = () => { try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* a drag still looks around */ } }; try { const p = el.requestPointerLock && el.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch((err) => { if (err && err.name === 'NotSupportedError') plain(); }); } catch { plain(); } };
+  const caught = () => { if (locked()) hand.start(performance.now()); told(); }; const moving = (e) => { if (locked()) { hand.move(e.movementX, e.movementY, e.timeStamp || performance.now()); dirty = true; } };
   function eyes(on) {
     if (on === inside) return; inside = on; if (on && !rest) { rest = buildRest(); scene.add(rest); } if (rest) rest.visible = on; bulb.visible = on; him.group.visible = !on; el.classList.toggle('is-eyes', on); if (!on) release();
-    cam.near = on ? 0.06 : 0.5; cam.far = on ? 40 : 80; if (!on) cam.fov = 26; cam.updateProjectionMatrix(); closeUp(on); const seen = lit; point(null); point(seen); glass.intensity = v && v.day ? 1.5 : on ? 2.2 : 5;
+    cam.near = on ? 0.06 : 0.5; cam.far = on ? 40 : 80; if (!on) cam.fov = 26; cam.updateProjectionMatrix(); closeUp(on); hover = null; glass.intensity = v && v.day ? 1.5 : on ? 2.2 : 5;
     if (on && !been && !open) { been = true; path = []; stand(); [me.x, me.z] = open1(5.6, 6.6); me.rot = Math.atan2(7.1 - me.x, 0.8 - me.z); me.aim = me.rot; }                      // the first look is across the room at the desk
     eye.az = me.rot + Math.PI; eye.el = 0.05; auto = open; set = false; relit = true; moved = true; dirty = true; marks.forEach((s) => s.scale.set(...(on ? [0.26, 0.31, 1] : [0.5, 0.59, 1]))); told();
   }
@@ -135,30 +173,33 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   const turn = (dx, dy) => { eye.az -= dx; eye.el = clamp(eye.el + dy, -1.25, 1.25); auto = null; dirty = true; };
   function see(dt) {
     const p = open && SPOTS[open]; const seat = sitting; const s = set && !calm() ? (open || me.sit > 0.02 ? 7 : 30) : 1e6; const still = calm(); set = true; const old = [eye.x, eye.y, eye.z, eye.az, eye.el, eye.fov];
+    const by = locked() ? hand.take(dt) : null; if (by) turn(by[0], by[1]);
     const wide1 = (across, most) => Math.min(most, (Math.atan(across / cam.aspect) * 360) / Math.PI); const fov = seat ? wide1(0.98, 76) : p && !path.length ? wide1(0.85, 56) : wide1(1.12, 70);
     eye.x = ease(eye.x, seat ? CHAIR[0] - 0.42 : me.x, s, dt); eye.z = ease(eye.z, seat ? 3.42 : me.z, s, dt); eye.y = ease(eye.y, seat ? 2.55 : 2.35, s, dt); eye.fov = ease(eye.fov, fov, still ? 1e6 : 6, dt);
     if (path.length) eye.az = turnTo(eye.az, (me.aim ?? me.rot) + Math.PI, still ? 1e6 : 5, dt), eye.el = ease(eye.el, 0.05, 5, dt);
-    else if (auto && SPOTS[auto]) { const [x, y, z, w, h, d] = seat ? [6.4, 1.7, 0.45, 2.5, 1.4, 0.5] : SPOTS[auto].box; const dx = x + w / 2 - eye.x; const dz = z + d / 2 - eye.z; eye.az = turnTo(eye.az, Math.atan2(dx, dz) + Math.PI, still ? 1e6 : 6, dt); eye.el = ease(eye.el, Math.atan2(eye.y - y - h / 2, Math.hypot(dx, dz)), still ? 1e6 : 6, dt); }
+    else if (auto && SPOTS[auto]) { const [x, y, z, w, h, d] = seat ? [6.4, 1.7, 0.45, 2.5, 1.4, 0.5] : SPOTS[auto].aim ? [...SPOTS[auto].aim, 0, 0, 0] : SPOTS[auto].box; const dx = x + w / 2 - eye.x; const dz = z + d / 2 - eye.z; eye.az = turnTo(eye.az, Math.atan2(dx, dz) + Math.PI, still ? 1e6 : 6, dt); eye.el = ease(eye.el, Math.atan2(eye.y - y - h / 2, Math.hypot(dx, dz)), still ? 1e6 : 6, dt); }
     const sway = still || seat ? 0 : swing; const c = Math.cos(eye.el); const px = eye.x; const py = eye.y + Math.sin(me.stride * 5) * 0.022 * sway; cam.position.set(px, py, eye.z); cam.lookAt(px - Math.sin(eye.az) * c, py - Math.sin(eye.el), eye.z - Math.cos(eye.az) * c); cam.updateMatrixWorld();
     if (Math.abs(cam.fov - eye.fov) > 0.01) { cam.fov = eye.fov; cam.updateProjectionMatrix(); }
     if (dot.hidden !== Boolean(open)) told(); return [eye.x, eye.y, eye.z, eye.az, eye.el, eye.fov].some((n, i) => Math.abs(n - old[i]) > 0.0004) || sway > 0.02;
   }
-  // The place in the middle of what he sees, when it's close enough to reach
+  // The thing in the middle of what he sees, when it's close enough to reach. Looked up about ten times a second
+  let found = { id: null, at: -1e9 };
   function ahead(ok) {
-    let best = null; let gap = 4.8; const b = new T.Box3(); const hit = new T.Vector3(); ray.setFromCamera(new T.Vector2(0, 0), cam); const way = ray.ray;
-    Object.entries(SPOTS).forEach(([id, p]) => { if (!ok(id)) return; const [x, y, z, w, h, d] = p.box; b.min.set(x - 0.1, y - 0.1, z - 0.1); b.max.set(x + w + 0.1, y + h + 0.1, z + d + 0.1); if (!way.intersectBox(b, hit)) return; const q = hit.distanceTo(cam.position) + 0.001 * Math.hypot(p.at[0] - me.x, p.at[1] - me.z); if (q < gap) { gap = q; best = id; } }); return best;
+    const now = performance.now(); if (now - found.at > 90) found = { id: v && wide ? under(0, 0, (id) => id !== 'out', 7, 5.2) : null, at: now };
+    const id = found.id; if (id === 'mail' && ok('out') && Math.hypot(SPOTS.out.at[0] - me.x, SPOTS.out.at[1] - me.z) < 0.9) return 'out'; return id && ok(id) ? id : null;
   }
 
   // Dragging turns the room, a press opens what's under it, a press on the floor walks him there
+  let hovered = 0; const away = () => { if (hover) { hover = null; dirty = true; el.classList.remove('is-over'); } };
   let hold = null; const ray = new T.Raycaster();
   const down = (e) => { if (e.button) return; if (locked()) { const id = ahead(() => true); if (id && !open) pick(id, null, true); return; } hold = { x: e.clientX, y: e.clientY, az: inside ? eye.az : want.az, el: inside ? eye.el : want.el, far: false, id: e.pointerId, touch: e.pointerType === 'touch' }; };
-  const drag = (e) => { if (locked()) { turn(clamp(e.movementX, -160, 160) * 0.0022, clamp(e.movementY, -160, 160) * 0.0022); return; } if (!hold || e.pointerId !== hold.id) return; const dx = e.clientX - hold.x; const dy = e.clientY - hold.y; if (!hold.far && Math.hypot(dx, dy) < 7) return; if (!hold.far) { hold.far = true; try { el.setPointerCapture(e.pointerId); } catch { /* gone already */ } } if (inside) { eye.az = hold.az; eye.el = hold.el; turn(-dx * 0.0052, -dy * 0.0042); return; } want.az = clamp(hold.az - dx * 0.006, 0.1, 1.45); if (!hold.touch) want.el = clamp(hold.el + dy * 0.004, 0.16, 1.1); dirty = true; };
+  const drag = (e) => { if (locked()) return; if (!hold && !inside && e.pointerType === 'mouse') { const t = performance.now(); if (t - hovered > 90) { hovered = t; const r = el.getBoundingClientRect(); const id = under(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, undefined, 5); if (id !== hover) { hover = id; dirty = true; el.classList.toggle('is-over', Boolean(id)); } } return; } if (!hold || e.pointerId !== hold.id) return; const dx = e.clientX - hold.x; const dy = e.clientY - hold.y; if (!hold.far && Math.hypot(dx, dy) < 7) return; if (!hold.far) { hold.far = true; try { el.setPointerCapture(e.pointerId); } catch { /* gone already */ } } if (inside) { eye.az = hold.az; eye.el = hold.el; turn(-dx * 0.0052, -dy * 0.0042); return; } want.az = clamp(hold.az - dx * 0.006, 0.1, 1.45); if (!hold.touch) want.el = clamp(hold.el + dy * 0.004, 0.16, 1.1); dirty = true; };
   const up = (e) => {
-    const h = hold; hold = null; if (!h || h.far || e.type === 'pointercancel') return; if (inside && !h.touch) { if (open) pick(null); grab(); return; } const r = el.getBoundingClientRect(); ray.setFromCamera(new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), cam);
-    let best = null; let gap = Infinity; const b = new T.Box3(); const hit = new T.Vector3(); Object.entries(SPOTS).forEach(([id, p]) => { if (id === 'out') return; const [x, y, z, w, hh, d] = p.box; b.min.set(x - 0.08, y - 0.08, z - 0.08); b.max.set(x + w + 0.08, y + hh + 0.08, z + d + 0.08); if (ray.ray.intersectBox(b, hit)) { const q = hit.distanceTo(cam.position); if (q < gap) { gap = q; best = id; } } });
+    const h = hold; hold = null; if (!h || h.far || e.type === 'pointercancel') return; if (inside && !h.touch) { if (open) pick(null); grab(); return; } const r = el.getBoundingClientRect();
+    const best = under(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, undefined, h.touch ? 16 : 5); ray.setFromCamera(new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), cam);
     if (best) { pick(best, null, inside); return; } const o = ray.ray.origin; const w = ray.ray.direction; const t = w.y < -0.01 ? -o.y / w.y : -1; const x = o.x + w.x * t; const z = o.z + w.z * t; const floor = t > 0 && x > 0 && x < ROOM.x && z > 0 && z < ROOM.z; pick(null, floor ? [x, z] : null);
   };
-  el.addEventListener('pointerdown', down); el.addEventListener('pointermove', drag); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); document.addEventListener('pointerlockchange', told);
+  el.addEventListener('pointerdown', down); el.addEventListener('pointermove', drag); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', away); el.addEventListener('mousemove', moving); document.addEventListener('pointerlockchange', caught);
   const gone = (e) => { e.preventDefault(); lost(); }; el.addEventListener('webglcontextlost', gone);
 
   // A paper plane out of the window for every email that goes
@@ -175,10 +216,11 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     const sat = ease(me.sit, sitting ? 1 : 0, still ? 1e6 : 11, dt); if (Math.abs(sat - me.sit) > 0.001) { moved = true; dirty = true; } me.sit = sat;
     if (me.aim !== undefined) { const r = turnTo(me.rot, me.aim, still ? 1e6 : 13, dt); if (Math.abs(r - me.rot) > 0.002) { moved = true; dirty = true; } me.rot = r; }
     if (inside ? see(dt) : look(dt)) dirty = true;
+    const want1 = hover || lit; const to = want1 && !path.length ? 1 : 0; if (want1 && want1 !== shining) { shining = want1; power = still ? 1 : 0.25; dirty = true; } const p1 = still ? to : ease(power, to, 14, dt); if (Math.abs(p1 - power) > 0.004) dirty = true; power = p1;
     const lively = !still && now - drew > 40; if (!dirty && !lively) return; drew = now;
     pose(still); alive(still, dt);
     if (moved) { if (!inside || relit) gl.shadowMap.needsUpdate = true; moved = false; relit = false; }
-    if (finish) finish.render(); else gl.render(scene, cam); const was = dirty; dirty = false;
+    if (finish) finish.render(); else gl.render(scene, cam); if (shining && power > 0.01) outline.draw(shining); const was = dirty; dirty = false;
     // Too slow: take the extras off, one step at a time. A device that needs a quarter of a second for a picture loses them at once
     if (fixed !== null || level < 0) return; const less = (to) => { level = to; learned = to; if (level < 0) gl.shadowMap.enabled = false; polish(); counted = 0; slow = 0; };
     crawl = busyFor && gapMs > 250 && gapMs < 6000 ? crawl + 1 : 0; busyFor = was; if (crawl >= 4) { crawl = 0; less(level > 0 ? 0 : -1); return; }
@@ -195,13 +237,13 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     const L = room.live; const t = still ? 0 : clock; const beat = Math.floor(t * 4); if (beat !== screensAt) { screensAt = beat; drawScreens(L, v, t); }
     const ring = v.ring && !still && Math.sin(t * 5) > 0; L.horn.rotation.z = ring ? Math.sin(t * 60) * 0.05 : 0; L.horn.position.y = ring ? 1.76 : 1.72; L.rings.visible = Boolean(v.ring) && (ring || still); L.paw.rotation.z = -0.25; L.paw.rotation.x = v.coin && !still ? Math.sin(t * 5) * 0.4 : 0;
     L.fans.forEach((f, i) => f.material.color.set('#ff3040').multiplyScalar(2 + Math.sin(t * 3 + i) * 0.6)); if (L.disc) L.disc.rotation.y = -t * 3.4; if (L.tail) L.tail.rotation.y = Math.sin(t * 1.7) * 0.35; if (L.fish) { const a = t * 0.9; L.fish.position.set(10.11 + Math.cos(a) * 0.17, 1.15 + Math.sin(t * 1.3) * 0.05, 4.31 + Math.sin(a) * 0.17); L.fish.rotation.y = -a - Math.PI / 2; L.water.position.y = 1.36 + Math.sin(t * 2) * 0.004; }
-    if (L.led) L.led.visible = Boolean(v.rec) && Math.sin(t * 6) > -0.3; marks.forEach((s, id) => { s.visible = id !== lit; s.position.y = over(id)[1] + (still ? 0 : Math.abs(Math.sin(t * 2.6)) * 0.12); }); if (corners) corners.scale.setScalar(still ? 1 : 1 + Math.sin(t * 4) * 0.02);
+    if (L.led) L.led.visible = Boolean(v.rec) && Math.sin(t * 6) > -0.3; marks.forEach((s, id) => { s.visible = id !== lit; s.position.y = over(id)[1] + (still ? 0 : Math.abs(Math.sin(t * 2.6)) * 0.12); });
     if (plane !== null) { plane += dt / 1.7; if (plane >= 1) { plane = null; dart.visible = false; } else { const at1 = (q) => new T.Vector3(8.6 + (-1.2 - 8.6) * q, 2.8 + Math.sin(q * Math.PI) * 1.9 + q * 1.2, 1.2 + (7.2 - 1.2) * q); dart.position.copy(at1(plane)); dart.lookAt(at1(Math.min(1, plane + 0.02))); dirty = true; } }
   }
   const head = new T.Vector3(); const label = () => { if (inside) return [50, 64]; head.set(sitting ? CHAIR[0] : me.x, 3.05, sitting ? CHAIR[1] : me.z).project(cam); return [clamp((head.x * 0.5 + 0.5) * 100, 9, 91), clamp((0.5 - head.y * 0.5) * 100, 9, 96)]; };
   const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(host); size(); if (start) eyes(true);
   return {
     el, show, frame, go, beside, point, label, fly, busy: () => path.length > 0, near: () => closest(() => true), eyes, inside: () => inside, level: () => level, dirty: () => { dirty = true; },
-    stop() { release(); document.removeEventListener('pointerlockchange', told); dot.remove(); say.remove(); if (ro) ro.disconnect(); el.removeEventListener('webglcontextlost', gone); scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); if (finish) finish.dispose(); gl.dispose(); gl.forceContextLoss(); el.remove(); },
+    stop() { release(); document.removeEventListener('pointerlockchange', caught); outline.stop(); dot.remove(); say.remove(); if (ro) ro.disconnect(); el.removeEventListener('webglcontextlost', gone); scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); if (finish) finish.dispose(); gl.dispose(); gl.forceContextLoss(); el.remove(); },
   };
 }
