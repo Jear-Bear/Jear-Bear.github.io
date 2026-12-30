@@ -135,3 +135,18 @@ test('the desk’s own checks and the suggested verdict', () => {
   assert.deepEqual(tonight({ review: 40, turns: [{ note: 'x' }], toInvoice: ['d'], video: { title: 'v', step: 'Film' }, unvetted: 9 }).map((j) => j.id), ['bank', 'phone', 'desk']);
   assert.deepEqual(tonight({}), []);
 });
+
+test('selfies come from days the desk holds, each once, and only his own can go', async () => {
+  const w = await start(); assert.deepEqual((await w.game()).shots, []);
+  const company = await w.add('companies', { name: 'Sample Tea' });
+  const deal = await w.add('deals', { company_id: company, title: 'Sample', stage: 'paid', quoted: 600, final: 600 });
+  await w.add('payments', { company_id: company, deal_id: deal, amount: 600, paid_on: addDays(today, -400) });
+  await w.add('payments', { company_id: company, deal_id: deal, amount: 500, paid_on: today });
+  const shots = (await w.game()).shots; const at = (key) => shots.find((x) => x.key === key);
+  assert.equal(at('pay:first').on, addDays(today, -400)); assert.equal(at('earned:500').on, addDays(today, -400)); assert.equal(at('earned:1000').on, today);
+  assert.match(at('pay:first:1').label, /^One year since/); assert.equal(at('pay:first:2'), undefined);
+  assert.deepEqual((await w.game()).shots, shots);                                  // looking again takes none twice
+  const mine = (await w.api('POST', 'game/selfie', {})).body; assert.equal(mine.on, today); assert.equal((await w.game()).shots.length, shots.length + 1);
+  assert.equal((await w.api('POST', 'game/selfie-drop', { key: 'pay:first' })).status, 400);
+  assert.equal((await w.api('POST', 'game/selfie-drop', { key: mine.key })).status, 200); assert.equal((await w.game()).shots.length, shots.length);
+});

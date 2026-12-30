@@ -13,7 +13,7 @@ export function setPlaying(on) { try { localStorage.setItem(KEY, on ? 'on' : 'of
 export const APPS = [
   ['mail', '便', 'Inbox', '#a04a40'], ['phone', '話', 'Deals', '#3f6f63'], ['desk', '束', 'Review', '#8a6a34'], ['ask', '問', 'Ask Claude', '#5a5488'],
   ['camera', '撮', 'Video', '#3c628f'], ['week', '週', 'Calendar', '#8f4f6c'], ['bank', '金', 'Money', '#93702a'], ['research', '調', 'Research', '#4d6a3c'],
-  ['stats', '数', 'Stats', '#44505f'], ['shelf', '賞', 'Trophies', '#9a5a34'], ['city', '星', 'Audience', '#3b3f78'],
+  ['stats', '数', 'Stats', '#44505f'], ['album', '写', 'Album', '#7a4a3c'], ['shelf', '賞', 'Trophies', '#9a5a34'], ['city', '星', 'Audience', '#3b3f78'],
 ];
 
 // His hand around the phone, in pixels: the sleeve of the plaid shirt, the palm behind it and the thumb over the edge
@@ -41,14 +41,35 @@ export function createPhone() {
   };
 }
 
-// The pause menu. rows(): the settings as [name, [[label, is it on, press]…]], or [name, a slider]
-export function createPause({ resume, rows, leave, full, quit }) {
-  const box = h('div', { class: 'pau-box' }); const el = h('div', { class: 'pau', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Paused', hidden: true }, box); let page = 'menu'; let since = 0;
+// The album: a selfie for each moment, drawn by the 3D room when it's looked at, with the date in the corner like an old camera
+const stamped = (c, shot) => { const x = c.getContext('2d'); const [y, m, d] = shot.on.split('-'); x.font = `600 ${Math.round(c.height * 0.05)}px "Courier New", monospace`; x.textAlign = 'right'; x.shadowColor = '#ff5a1f'; x.shadowBlur = 6; x.fillStyle = '#ffb347'; const time = shot.at ? `  ${new Date(shot.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}` : ''; x.fillText(`'${y.slice(2)} ${Number(m)} ${Number(d)}${time}`, c.width * 0.95, c.height * 0.95); return c; };
+export function createAlbum({ draw, press, acts, title, date, take, drop, again }) {
+  const kept = new Map(); const queue = []; let busy = false; let open = null;
+  // One at a time, so the room never stalls for the whole album
+  async function next() { if (busy) return; busy = true; while (queue.length) { const [shot, box] = queue.shift(); if (box.isConnected) { const c = kept.get(shot.key) || (await draw(shot)); if (!c) { box.replaceChildren(h('em', {}, 'Your selfies need the 3D room, and this device can’t show it.')); queue.length = 0; break; } if (!kept.has(shot.key)) kept.set(shot.key, stamped(c, shot)); put(box, shot); await new Promise((r) => setTimeout(r, 30)); } } busy = false; }
+  const put = (box, shot) => { const from = kept.get(shot.key); const c = h('canvas', { role: 'img', 'aria-label': `Selfie, ${shot.label}` }); c.width = from.width; c.height = from.height; c.getContext('2d').drawImage(from, 0, 0); box.replaceChildren(c); };
+  const photo = (shot) => { const box = h('span', { class: 'alb-photo' }); if (kept.has(shot.key)) put(box, shot); else { queue.push([shot, box]); setTimeout(next, 60); } return box; };
+  const save = (shot) => { const c = kept.get(shot.key); if (c) c.toBlob((b) => { const a = h('a', { href: URL.createObjectURL(b), download: `selfie-${shot.on}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }); };
+  return {
+    back() { if (!open) return false; open = null; return true; },
+    card(shots) {
+      queue.length = 0; const one = open && shots.find((x) => x.key === open);
+      if (one) return [title(one.label, date(one.on)), h('div', { class: 'alb-one' }, photo(one)), acts(press('Save the picture', () => save(one), { main: true }), press('All selfies', () => { open = null; again(); }), one.key.startsWith('me:') ? press('Remove', async () => { open = null; kept.delete(one.key); await drop(one); }) : null)];
+      return [title('Album', shots.length ? 'One for every milestone and anniversary, and any you take yourself.' : 'The first milestone goes here.'), acts(press('Take a selfie', async () => { const s = await take(); if (s) { open = s.key; again(); } }, { main: true })),
+        h('div', { class: 'alb' }, shots.slice(0, 60).map((s) => h('button', { type: 'button', onclick: () => { open = s.key; again(); } }, photo(s), h('b', {}, s.label), h('small', {}, date(s.on)))))];
+    },
+  };
+}
+
+// The pause menu, and the title the app opens with. rows(): the settings as [name, [[label, is it on, press]…]], or [name, a slider]
+export function createPause({ where = () => '', resume, rows, leave, full, quit }) {
+  const box = h('div', { class: 'pau-box' }); const el = h('div', { class: 'pau', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Paused', hidden: true }, box); let page = 'menu'; let since = 0; let first = false;
   const item = (label, fn) => h('button', { type: 'button', class: 'pau-item', onclick: fn }, label);
   function draw(focus = true) {
     el.classList.toggle('is-live', page === 'settings');
     const at = box.contains(document.activeElement) ? [...box.querySelectorAll('button, input')].indexOf(document.activeElement) : -1;
-    clear(box); if (page === 'menu') box.append(h('p', { class: 'pau-sign', lang: 'ja', 'aria-hidden': 'true' }, '一時停止'), h('h2', {}, 'Paused'), item('Resume', resume), item('Settings', () => { page = 'settings'; draw(); }), item(full() ? 'Back to the normal desk' : 'Play full screen', leave), ...(quit ? [item('Quit', quit)] : []));
+    clear(box); el.classList.toggle('is-title', first && page === 'menu'); if (page === 'menu' && first) box.append(h('p', { class: 'pau-sign', lang: 'ja', 'aria-hidden': 'true' }, 'まだまだ'), h('h2', { class: 'pau-name' }, 'jareddesu', h('br'), 'Studio'), h('p', { class: 'pau-at' }, where()), item('Continue', resume), item('Settings', () => { page = 'settings'; draw(); }), ...(quit ? [item('Quit', quit)] : []));
+    else if (page === 'menu') box.append(h('p', { class: 'pau-sign', lang: 'ja', 'aria-hidden': 'true' }, '一時停止'), h('h2', {}, 'Paused'), item('Resume', resume), item('Settings', () => { page = 'settings'; draw(); }), item(full() ? 'Back to the normal desk' : 'Play full screen', leave), ...(quit ? [item('Quit', quit)] : []));
     else box.append(h('h2', {}, 'Settings'), ...rows(() => draw(false)).map(([name, what]) => h('div', { class: 'pau-row' }, h('span', {}, name), Array.isArray(what) ? h('div', { class: 'pau-pick', role: 'group', 'aria-label': name }, what.map(([label, on, fn]) => h('button', { type: 'button', 'aria-pressed': String(Boolean(on)), onclick: fn }, label))) : what)), item('Back', () => { page = 'menu'; draw(); }));
     const all = [...box.querySelectorAll('button, input')]; const to = focus ? box.querySelector('.pau-pick [aria-pressed="true"]') || all[0] : all[at]; if (to) to.focus();
   }
@@ -56,8 +77,8 @@ export function createPause({ resume, rows, leave, full, quit }) {
     const all = [...box.querySelectorAll('.pau-item, .pau-pick, input')]; const step = { ArrowDown: 1, s: 1, ArrowUp: -1, w: -1 }[e.key];
     if (step && !/^INPUT$/.test(e.target.tagName) || (step && /^Arrow(Up|Down)$/.test(e.key))) { e.preventDefault(); const i = all.findIndex((x) => x.contains(document.activeElement)); const to = all[(i + step + all.length) % all.length]; (to.matches('.pau-pick') ? to.querySelector('[aria-pressed="true"]') || to.querySelector('button') : to).focus(); }
     else if (/^Arrow(Left|Right)$/.test(e.key) && e.target.closest('.pau-pick')) { e.preventDefault(); const to = e.key === 'ArrowRight' ? e.target.nextElementSibling : e.target.previousElementSibling; if (to) to.focus(); }
-    else if (e.key === 'Escape') { e.preventDefault(); if (performance.now() - since < 350) { e.stopPropagation(); return; } if (page === 'settings') { page = 'menu'; draw(); } else resume(); }
+    else if (e.key === 'Escape') { e.preventDefault(); if (performance.now() - since < 350) { e.stopPropagation(); return; } if (page === 'settings') { page = 'menu'; draw(); } else if (!first) resume(); }
     e.stopPropagation();
   });
-  return { el, on: () => !el.hidden, live: () => !el.hidden && page === 'settings', open(on) { if (on === !el.hidden) return; el.hidden = !on; if (on) { since = performance.now(); page = 'menu'; draw(); } } };
+  return { el, on: () => !el.hidden, title: () => !el.hidden && first, again: () => { if (!el.hidden) draw(false); }, live: () => !el.hidden && (first || page === 'settings'), open(on, asTitle = false) { if (on === !el.hidden) return; first = on && asTitle; el.hidden = !on; if (on) { since = performance.now(); page = 'menu'; draw(); } } };
 }

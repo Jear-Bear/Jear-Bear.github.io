@@ -10,6 +10,8 @@ if (desk && location.href.startsWith(desk)) {
     offlineKey: () => ipcRenderer.sendSync('offline-key'),
     signIn: (challenge) => ipcRenderer.send('sign-in', String(challenge)),
     onPass: (fn) => { on('pass', fn); ipcRenderer.send('ready-for-pass'); },
+    play: (on) => ipcRenderer.send('play', Boolean(on)),
+    quit: () => ipcRenderer.send('quit'),
     badge: (n) => ipcRenderer.send('badge', Number(n)),
     notify: (n) => ipcRenderer.send('notify', { title: String(n.title), body: String(n.body), go: String(n.go) }),
   });

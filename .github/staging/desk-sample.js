@@ -58,6 +58,10 @@
         if (what === 'ask') return p.spoken(p.pretendAnswer(desk, body.question || ''));
       }
     }
+    if (method !== 'GET' && area === 'game' && /^selfie/.test(what)) {
+      if (what === 'selfie-drop') { all.game.shots = all.game.shots.filter((x) => x.key !== body.key); return answer({ ok: true }); }
+      const at = new Date().toISOString(), shot = { key: `me:${at}`, at, on: all.game.today, label: 'Selfie', stage: all.game.room.stage, items: get('game').items }; all.game.shots = [shot, ...(all.game.shots || [])]; return answer(shot);
+    }
     if (method !== 'GET') {
       let items = null;
       try { items = rules.toItem(method, name, body, { state: desk, game: get('game'), review: get('review'), mail: { threads }, thread: one, calItem: (x) => calendar().items.find((q) => q.id === x) || null, occurrence: () => null }, { key: crypto.randomUUID(), at: Date.now() }); } catch (err) { return no(err.message, err.status || 400); }
