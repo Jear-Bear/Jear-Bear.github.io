@@ -16,9 +16,9 @@
 import { toHiragana } from '../kanji/romaji.js?v=1';
 import { gridKana, cycleDakuten, romaji } from './kana.js?v=1';
 import { translator, lang, setLang, dateLocale } from '../games/i18n.js?v=1';
-import { plusEligible, plusNudge, mountPlusSection, plusCta } from './plus.js?v=28';
+import { plusEligible, plusNudge, mountPlusSection, plusCta } from './plus.js?v=29';
 import { mountAds } from './ads.js?v=10';
-import { mountDeck } from './deck.js?v=30';
+import { mountDeck } from './deck.js?v=31';
 import { openBrowse } from './browse.js?v=2';
 import { initSync, schedulePush, flush } from './sync.js?v=10';
 import { handleReturn, refresh, isMember, onAccount, archiveDay, currentUser, signedIn, logout, track, info as plusInfo } from './account.js?v=12';

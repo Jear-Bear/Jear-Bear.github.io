@@ -30,7 +30,7 @@
 //   POST /public/plus/week          {}               → { user } starts the free week (once per account)
 //   POST /public/plus/day           { date }         → a past day's puzzles, opened (members)
 //   POST /public/plus/bonus         { id }           → a sealed bonus puzzle, opened (members)
-//   GET  /api/plus                                   accounts for the Sponsor desk (signed in)
+//   GET  /api/plus                                   every account, for the Sponsor desk's Users tab (signed in)
 //   POST /api/plus                  { email, note }  free access for an email
 //   PATCH /api/plus/:id             { revoked } | { granted } | { boardHidden }  (off the site's leaderboards, profile too)
 //                                  | { profile: 'ok' | 'clear' }  (a reported profile, looked at)
@@ -422,11 +422,23 @@ export async function bonusPuzzle(request, env, openSealed, site) {
 }
 
 // --- Sponsor desk -------------------------------------------------------------------------------
+// active_at: the last time an account signed in, saved progress (a page only saves when something
+// changed) or finished a daily puzzle this past month (that covers playing inside Discord). There is
+// no record of page visits, so someone who only looked around since then doesn't show as active.
 export async function listPlus(db) {
-  const { results } = await db.prepare('SELECT u.*, p.site_name, p.site_games, p.site_hidden, p.site_id, p.profile_on, p.profile_games, p.pics_held, (SELECT COUNT(*) FROM profile_reports x WHERE x.user_id = u.id) AS reports, (SELECT group_concat(DISTINCT reason) FROM profile_reports x WHERE x.user_id = u.id) AS reasons FROM plus_users u LEFT JOIN board_profiles p ON p.user_id = u.id ORDER BY u.created_at DESC').all();
+  const since = new Date(Date.now() - 32 * 86400000).toISOString().slice(0, 10);     // keeps the read to a month of results
+  const seen = await db.prepare(`SELECT user_id, MAX(at) AS at FROM (
+      SELECT user_id, updated_at AS at FROM plus_saves
+      UNION ALL SELECT user_id, updated_at FROM tool_saves
+      UNION ALL SELECT user_id, solved_at FROM game_results WHERE game IN ('crossword', 'wordle') AND day >= ?
+    ) GROUP BY user_id`).bind(since).all();
+  const saved = new Map(seen.results.map((r) => [r.user_id, r.at]));
+  const { results } = await db.prepare('SELECT u.*, p.site_name, p.site_games, p.site_hidden, p.site_id, p.profile_on, p.profile_games, p.pics_held, p.discord_id, p.opt_in, (SELECT COUNT(*) FROM profile_reports x WHERE x.user_id = u.id) AS reports, (SELECT group_concat(DISTINCT reason) FROM profile_reports x WHERE x.user_id = u.id) AS reasons FROM plus_users u LEFT JOIN board_profiles p ON p.user_id = u.id ORDER BY u.created_at DESC').all();
   return {
     users: results.map((r) => ({
       id: r.id, email: r.email, name: r.name, google: Boolean(r.google_sub), created_at: r.created_at, last_login: r.last_login,
+      active_at: [r.last_login, saved.get(r.id)].filter(Boolean).sort().pop() || null,
+      discord: Boolean(r.discord_id), discord_board: Boolean(r.opt_in),
       granted: Boolean(r.granted), grant_note: r.grant_note, revoked: Boolean(r.revoked), paid: Boolean(r.stripe_subscription),
       status: r.status, plan: r.plan, period_end: r.period_end, member: isMember(r),
       checkout: Boolean(r.stripe_customer),     // has a Stripe customer: opened the payment form at least once

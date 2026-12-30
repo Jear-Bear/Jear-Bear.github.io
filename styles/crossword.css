@@ -179,30 +179,10 @@ html[data-ui="ja"] [data-ui-only="en"], html:not([data-ui="ja"]) [data-ui-only="
 .cw-theme-name { font-weight: 600; font-size: 15px; }
 .cw-theme-ja { color: var(--muted); }
 
-/* Crossword+ waitlist (plus.js): quiet, never over the grid */
+/* Crossword+ mentions (plus.js): quiet, never over the grid */
 .cw-plus { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--border); background: var(--surface); text-align: left; }
-.cw-plus.is-compact { margin-top: 20px; }
 .cw-plus-title { margin: 0 0 4px; font-weight: 600; font-size: 15px; }
-.cw-plus-body { margin: 0 0 10px; font-size: 14px; line-height: 1.6; color: var(--ink-soft); }
-.cw-plus-wants { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-.cw-plus-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.cw-plus-chip { font: 13px var(--font-gothic); padding: 6px 10px; min-height: 34px; border: 1px solid var(--border-strong); border-radius: 999px; background: transparent; color: var(--ink-soft); cursor: pointer; }
-.cw-plus-chip[aria-pressed="true"] { background: var(--page-color); border-color: var(--page-color); color: #fff; }
-.cw-plus-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.cw-plus-email { flex: 1 1 200px; min-width: 0; font: 15px var(--font-gothic); padding: 9px 10px; min-height: 42px; border: 1px solid var(--border-strong); background: var(--paper); color: var(--ink); }
-.cw-plus-submit { flex: 0 0 auto; }
-.cw-plus-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
-.cw-plus-status { margin: 6px 0 0; font-size: 13px; color: var(--muted); min-height: 1em; }
-.cw-plus-status:empty { display: none; }
 .cw-plus-fine { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
-.cw-plus-not { font-size: 12px; }
-.cw-plus.is-open .cw-plus-not { margin-left: 18px; }
-.cw-plus-thanks { margin: 0; font-size: 14px; }
-.cw-plus-about p { margin: 0 0 10px; line-height: 1.75; }
-.cw-plus .cw-plus-submit { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
-.cw-plus .cw-plus-submit:hover { background: var(--ink); color: var(--paper); }
-.cw-plus-onlist { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-.cw-plus.is-compact { margin-top: 6px; padding: 12px 14px; }
 
 /* ---------------------------------------------------------------- modes: かな · 漢字 · My deck */
 .cw-modes { margin: 0 0 12px; }
@@ -313,7 +293,6 @@ html[data-ui="ja"] [data-ui-only="en"], html:not([data-ui="ja"]) [data-ui-only="
 }
 .cw-plus.is-section { padding: 18px 20px; }
 .cw-plus.is-section .cw-plus-title { font-family: var(--font-mincho); font-size: 1.2rem; margin-bottom: 6px; }
-.cw-plus.is-section .cw-plus-body { color: var(--ink-soft); }
 .cw-plusblock { padding: 14px 16px; }
 .cw-plusblock > p { margin-bottom: 4px; }
 .cw-plusblock-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
@@ -323,7 +302,6 @@ html[data-ui="ja"] [data-ui-only="en"], html:not([data-ui="ja"]) [data-ui-only="
 .cw-modes button[aria-checked="true"] .cw-plus-mark { color: #fff; }
 .cw-locked { padding: 14px 16px; border: 1px solid var(--plus-line); border-left: 4px solid var(--plus); border-radius: 8px; background: var(--plus-tint); text-align: left; }
 .cw-locked-msg { display: block; line-height: 1.7; }
-.cw-plus.is-section .cw-plus-submit { background: var(--plus); border-color: var(--plus); color: #fff; }
 
 /* A free player hit a limit (plus.js paywall) */
 .cw-paywall { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--plus-line); border-left: 4px solid var(--plus); border-radius: 8px; background: var(--plus-tint); }

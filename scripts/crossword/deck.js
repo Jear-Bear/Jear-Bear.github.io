@@ -22,7 +22,7 @@ import { lang } from '../games/i18n.js?v=1';
 import { gridKana, toHira } from './kana.js?v=1';
 import { info, refresh, currentUser, onAccount, signedIn, checkout, portal, bonusPuzzle, deckUse, deckKey, accountId, track, startWeek } from './account.js?v=12';
 import { schedulePush } from './sync.js?v=10';
-import { plusPerks, plusPrice, plusBadge, supportLine, nudge, weekOffered } from './plus.js?v=28';
+import { plusPerks, plusPrice, plusBadge, supportLine, nudge, weekOffered } from './plus.js?v=29';
 import { openBrowse } from './browse.js?v=2';
 import { openSignIn as openSharedSignIn, closeSignIn, legalLine as sharedLegalLine } from '../games/signin.js?v=7';
 
@@ -53,7 +53,7 @@ const T = {
     signInWhy: 'Your free deck puzzle and Crossword+ are tied to your email, so they work on all your devices. The daily puzzles never need an account.',
     emailLabel: 'Your email', sendLink: 'Email me a sign-in link', sending: 'Sending…', sent: 'Check your inbox for a sign-in link (it works for 20 minutes). It can take a minute; check spam too.',
     or: 'or', noSignIn: 'Sign-in isn’t set up yet.',
-    signedInAs: 'Signed in as {email}', signOut: 'Sign out', notOpen: 'Crossword+ isn’t open yet.', joinList: 'Join the list for one email when it is.',
+    signedInAs: 'Signed in as {email}', signOut: 'Sign out', notOpen: 'Crossword+ didn’t load. Please try again in a bit.',
     agreePay: 'By subscribing you agree to the', agreeSignIn: 'Signing in means you agree to the', lTerms: 'Terms', lPrivacy: 'Privacy policy', lRefunds: 'Refunds',
     choose: 'Choose a plan', paying: 'Opening Stripe…', test: 'Test mode: no real charges.', secure: 'Payment by Stripe. Cancel anytime from “Manage subscription”.',
     member: 'Crossword+ member', memberFree: 'Crossword+ (on the house)', renews: 'Renews {date}', ends: 'Ends {date}', pastDue: 'Your last payment didn’t go through; Stripe will try again. Update your card in “Manage subscription”.',
@@ -112,7 +112,7 @@ const T = {
     signInWhy: '無料のデッキパズルもクロスワード＋もメールアドレスにひもづくので、どの端末でも使えます。毎日のパズルにはログイン不要です。',
     emailLabel: 'メールアドレス', sendLink: 'ログインリンクをメールで送る', sending: '送信中…', sent: 'ログインリンクを送りました（20分間有効）。届くまで少しかかることがあります。迷惑メールも確認してください。',
     or: 'または', noSignIn: 'ログインはまだ準備中です。',
-    signedInAs: '{email} でログイン中', signOut: 'ログアウト', notOpen: 'クロスワード＋はまだ準備中です。', joinList: 'リストに登録すると、始まったときにメールを1通だけ送ります。',
+    signedInAs: '{email} でログイン中', signOut: 'ログアウト', notOpen: 'クロスワード＋を読み込めませんでした。少ししてからもう一度お試しください。',
     agreePay: 'ご登録により、次に同意したものとみなされます：', agreeSignIn: 'ログインにより、次に同意したものとみなされます：', lTerms: '利用規約', lPrivacy: 'プライバシーポリシー', lRefunds: '返金について',
     choose: 'プランを選ぶ', paying: 'Stripeを開いています…', test: 'テストモード：実際の請求はありません。', secure: 'お支払いはStripeで。「プランの管理」からいつでも解約できます。',
     member: 'クロスワード＋メンバー', memberFree: 'クロスワード＋（招待）', renews: '{date}に更新', ends: '{date}に終了', pastDue: '前回のお支払いができませんでした。Stripeが再度試みます。「プランの管理」でカードを更新してください。',
@@ -527,7 +527,7 @@ export function mountDeck({ root, play }) {
 
   // --- views
   function plans() {
-    if (!cfg || !cfg.open) return [h('p', { class: 'cw-deck-muted' }, t('notOpen'), ' ', h('a', { href: '#plus-sec' }, t('joinList')))];
+    if (!cfg || !cfg.open) return [h('p', { class: 'cw-deck-muted' }, t('notOpen'))];
     const go = (plan) => () => { track('plan'); if (signedIn()) startCheckout(plan); else openSignIn({ plan }); };
     const days = trialDays();
     const label = (price) => (days ? t('planTrial', { price }) : price);
