@@ -37,10 +37,11 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
   }
 
   // The finish: smooth edges and a soft glow around what's bright. level 2 is everything, 0 is the plain picture
-  let level = 2; let finish = null; let wide = 0; let high = 0;
+  const fixed = (() => { try { const x = localStorage.getItem('crm.3d.level'); return x === null ? null : Number(x); } catch { return null; } })();      // for tests: no stepping down
+  let level = fixed ?? 2; let finish = null; let wide = 0; let high = 0;
   function polish() {
     if (finish) { finish.passes.forEach((p) => p.dispose && p.dispose()); finish.dispose(); finish = null; }
-    const dpr = Math.min(window.devicePixelRatio || 1, [1, 1.25, 2][level]); gl.setPixelRatio(level < 0 ? 0.75 : dpr); gl.setSize(wide, high, false);
+    const dpr = Math.min(window.devicePixelRatio || 1, [1, 1.25, 2][Math.max(0, level)]); gl.setPixelRatio(level < 0 ? 0.75 : dpr); gl.setSize(wide, high, false);
     if (level > 0) { finish = new T.EffectComposer(gl, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: level > 1 ? 4 : 2 })); finish.setPixelRatio(gl.getPixelRatio()); finish.setSize(wide, high); finish.addPass(new T.RenderPass(scene, cam)); finish.addPass(new T.UnrealBloomPass(new T.Vector2(wide / 2, high / 2), 0.32, 0.55, 1)); finish.addPass(new T.OutputPass()); }
     dirty = true;
   }
@@ -131,7 +132,7 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
   function fly() { plane = 0; dart.visible = true; }
 
   // One frame. dx, dy: the keys. Says whether the picture is still moving
-  let slow = 0; let counted = 0;
+  let slow = 0; let counted = 0; let crawl = 0; let busyFor = false;
   function frame(now, dx = 0, dy = 0) {
     if (!v || !wide) return; const dt = Math.min(0.06, (now - last) / 1000 || 0.016); const gapMs = now - last; last = now; const still = calm(); clock += dt;
     const walking = dx || dy || path.length; if (dx || dy) stride(dx, dy, dt);
@@ -144,8 +145,10 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
     pose(still); alive(still, dt);
     if (moved) { gl.shadowMap.needsUpdate = true; moved = false; }
     if (finish) finish.render(); else gl.render(scene, cam); const was = dirty; dirty = false;
-    // Too slow while he walks: take the extras off, one step at a time
-    if (walking && was && gapMs < 400) { counted += 1; slow += gapMs; if (counted >= 45) { if (slow / counted > 25 && level > -1) { level -= 1; if (level < 0) gl.shadowMap.enabled = false; polish(); } counted = 0; slow = 0; } }
+    // Too slow: take the extras off, one step at a time. A device that needs a quarter of a second for a picture loses them at once
+    if (fixed !== null || level < 0) return; const less = (to) => { level = to; if (level < 0) gl.shadowMap.enabled = false; polish(); counted = 0; slow = 0; };
+    crawl = busyFor && gapMs > 250 && gapMs < 6000 ? crawl + 1 : 0; busyFor = was; if (crawl >= 4) { crawl = 0; less(level > 0 ? 0 : -1); return; }
+    if (walking && was && gapMs < 400) { counted += 1; slow += gapMs; if (counted >= 45) { if (slow / counted > 25) less(level - 1); counted = 0; slow = 0; } }
   }
   let swing = 0;
   function pose(still) {

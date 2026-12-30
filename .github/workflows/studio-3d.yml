@@ -24,7 +24,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --prefix "$RUNNER_TEMP/look" --no-audit --no-fund electron@45.8.3
-      - run: xvfb-run -a -s '-screen 0 1600x1000x24' "$RUNNER_TEMP/look/node_modules/.bin/electron" --no-sandbox .github/studio-3d/look.js "$RUNNER_TEMP/pictures"
+      - env: { CALM: '1', QUICK: '1' }
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' "$RUNNER_TEMP/look/node_modules/.bin/electron" --no-sandbox .github/studio-3d/look.js "$RUNNER_TEMP/pictures"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
