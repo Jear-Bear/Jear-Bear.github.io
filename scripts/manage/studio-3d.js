@@ -5,12 +5,13 @@
 
 import * as T from '../../vendor/three/three.min.js?v=190';
 import { steady, mouseSpeed, setMouseSpeed, viewWidth } from './studio-look.js?v=2';
-import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=10';
+import { createThings, REACH } from './studio-3d-things.js?v=1';
+import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=11';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
 const VIEW = { az: 0.62, el: 0.43, far: 21.5 }; const MIDDLE = [5.2, 1.75, 3.1];
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x)); const ease = (from, to, s, dt) => from + (to - from) * (1 - Math.exp(-s * dt));
+const isThing = (id) => String(id).startsWith('thing:'); const clamp = (x, a, b) => Math.max(a, Math.min(b, x)); const ease = (from, to, s, dt) => from + (to - from) * (1 - Math.exp(-s * dt));
 const turnTo = (from, to, s, dt) => { let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return from + d * (1 - Math.exp(-s * dt)); };
 
 let learned = 2;                                                         // how much this device can carry, kept while the page is open
@@ -20,7 +21,7 @@ export function canShow() {
 }
 
 // at: the place that's open, or null. eyes: through his own eyes. pick(id or null, a spot on the floor, whether he stays put) is called on a press, lost() when the device drops the picture
-export function openRoom(host, { at = null, near = null, eyes: start = false, calm, pick, esc = () => {}, lost }) {
+export function openRoom(host, { at = null, near = null, eyes: start = false, calm, pick, esc = () => {}, thud = () => {}, back = () => {}, lost }) {
   const el = document.createElement('canvas'); el.className = 'stu-3d'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Your studio in 3D. The buttons under it open each place.'); host.prepend(el);
   const gl = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' });
   gl.toneMapping = T.ACESFilmicToneMapping; gl.shadowMap.enabled = learned >= 0; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false;
@@ -59,10 +60,10 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   if (sitting) { me.x = CHAIR[0]; me.z = CHAIR[1]; me.rot = Math.PI; me.sit = 1; }
   function show(next) {
     v = next; const want = `${v.stage}|${v.items.join()}|${v.day}`;
-    if (want !== made) { made = want; if (room) { scene.remove(room.group); toss(room.group); } room = buildRoom(v); scene.add(room.group); room.group.updateMatrixWorld(true); outline.take(room.shapes); seat(); if (!sitting) free(); }
+    if (want !== made) { made = want; if (room) { scene.remove(room.group); toss(room.group); } room = buildRoom(v); scene.add(room.group); room.group.updateMatrixWorld(true); outline.take(room.shapes); seat(); things.build(room); if (!sitting) free(); }
     const L = room.live; light(v.day, v.rec); if (shine) shine.strength = v.day ? 0.05 : 0.2; L.papers.forEach((p, i) => { p.visible = i < v.papers; }); L.stamp.visible = v.papers > 0; L.stamp.position.set(10.25, 1.6 + v.papers * 0.055, 1.5);
     L.cups.forEach((c, i) => { c.visible = i < v.stamps; }); L.eyes[1].visible = Boolean(v.daruma); L.led.visible = Boolean(v.rec); L.softbox.material.color.set(v.day ? '#efe9da' : '#cfc7b2').multiplyScalar(v.rec ? 3.2 : v.day ? 0.9 : 0.55); if (L.air) { L.air[0].visible = !v.rec; L.air[1].visible = Boolean(v.rec); } if (L.cat) { L.cat[0].visible = !v.done; L.cat[1].visible = Boolean(v.done); }
-    signs(v.places || []); screensAt = -1; dirty = true; moved = true; relit = true;
+    if (things) things.seen(outline.shown); signs(v.places || []); screensAt = -1; dirty = true; moved = true; relit = true;
   }
   const toss = (g) => g.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material && !m.material.vertexColors) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } });
 
@@ -94,21 +95,23 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
       parts, shown,
       take(shapes) { parts.forEach((list) => list.forEach((m) => { only.remove(m); m.geometry.dispose(); })); parts.clear(); shapes.forEach(({ id, geo, on }) => { const m = new T.Mesh(geo, white); m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.on = on; m.place = id; m.matrixWorld.copy(on.matrixWorld); only.add(m); if (!parts.has(id)) parts.set(id, []); parts.get(id).push(m); }); },
       draw(id) {
-        const dpr = Math.min(1.5, gl.getPixelRatio()); const w = Math.round(wide * dpr); const h = Math.round(high * dpr); if (mask.width !== w || mask.height !== h) mask.setSize(w, h); look.uniforms.px.value.set(dpr / w, dpr / h); look.uniforms.power.value = power; look.uniforms.tint.value.set(...(v.day ? [1, 0.97, 0.84] : [1, 0.86, 0.58]));
+        const dpr = Math.min(1.5, gl.getPixelRatio()); const w = Math.round(wide * dpr); const h = Math.round(high * dpr); if (mask.width !== w || mask.height !== h) mask.setSize(w, h); look.uniforms.px.value.set(dpr / w, dpr / h); look.uniforms.power.value = power; look.uniforms.tint.value.set(...(isThing(id) ? [0.72, 0.95, 1] : v.day ? [1, 0.97, 0.84] : [1, 0.86, 0.58]));
         only.children.forEach((m) => { m.visible = m.place === id && shown(m.on); if (m.visible) m.matrixWorld.copy(m.on.matrixWorld); }); const back = scene.background; const hid = [...marks.values()].filter((m) => m.visible); hid.forEach((m) => { m.visible = false; }); scene.background = null; scene.overrideMaterial = blind;
         gl.setRenderTarget(mask); gl.render(scene, cam); scene.overrideMaterial = null; scene.background = back; hid.forEach((m) => { m.visible = true; }); gl.autoClear = false; gl.render(only, cam); gl.setRenderTarget(null); gl.render(flat, front); gl.autoClear = true;
       },
       stop() { mask.dispose(); look.dispose(); },
     };
   })();
+  const things = createThings({ size: ROOM, clear: (x, z) => clear(x, z), thud, back });
   const same = (id) => (id === 'out' ? 'mail' : id);
   function point(id) { lit = id && same(id); }
   // The thing at that spot of the picture (-1 to 1 both ways), or null. slack: how far beside it still counts, in pixels
-  function under(x, y, ok = () => true, slack = 6, reach = Infinity) {
+  let struck = null; const notThing = (id) => !isThing(id);
+  function under(x, y, ok = notThing, slack = 6, reach = Infinity) {
     const all = []; outline.parts.forEach((list, id) => { if (ok(id)) list.forEach((m) => { if (outline.shown(m.on)) { m.matrixWorld.copy(m.on.matrixWorld); all.push(m); } }); });
     for (let i = 0; i < 9; i++) {
       const a = i * 0.7854; const r = i ? slack : 0; ray.near = 0; ray.far = reach; ray.setFromCamera(new T.Vector2(x + (Math.cos(a) * r * 2) / wide, y + (Math.sin(a) * r * 2) / high), cam); const hit = ray.intersectObjects(all, false)[0]; if (!hit) continue;
-      ray.far = hit.distance - 0.06; if (!ray.intersectObject(room.group, true).some((q) => outline.shown(q.object) && !q.object.material.transparent)) { ray.far = Infinity; return hit.object.place; }
+      ray.far = hit.distance - 0.06; if (!ray.intersectObject(room.group, true).some((q) => outline.shown(q.object) && !q.object.material.transparent)) { ray.far = Infinity; struck = { at: hit.point.clone(), far: hit.distance }; return hit.object.place; }
     }
     ray.far = Infinity; return null;
   }
@@ -141,7 +144,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     const out = []; let p = from; way = way.filter(Boolean); while (way.length) { let i = way.length - 1; while (i > 0 && !seen(p, way[i])) i--; p = way[i]; out.push(p); way = way.slice(i + 1); } return out;
   }
   function go(id, stay = false, spot = null) {
-    open = id; const p = id && SPOTS[id]; dirty = true; if (id) release(); auto = p ? id : null; if (stay && !(p && p.sit)) { path = []; if (!p) stand(); return; }
+    open = id; const p = id && SPOTS[id]; dirty = true; if (id) { release(); things.drop(); } auto = p ? id : null; if (stay && !(p && p.sit)) { path = []; if (!p) stand(); return; }
     if (p && p.sit && sitting) return; if (!p && !spot && !sitting) return; stand(); path = p || spot ? route(...(p ? spotAt(id) : spot)) : [];
     if (calm() && path.length) { [me.x, me.z] = path.pop(); path = []; arrive(); }
   }
@@ -170,7 +173,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   const caught = () => { if (locked()) { had = true; hand.start(performance.now()); } else if (had) { had = false; const own = mineToEnd; mineToEnd = false; if (!own) esc(); } told(); };
   const moving = (e) => { if (locked()) { hand.move(e.movementX, e.movementY, e.timeStamp || performance.now()); dirty = true; } };
   function eyes(on) {
-    if (on === inside) return; inside = on; if (on && !rest) { rest = buildRest(); scene.add(rest); } if (rest) rest.visible = on; bulb.visible = on; him.group.visible = !on; el.classList.toggle('is-eyes', on); if (!on) release();
+    if (on === inside) return; things.drop(); inside = on; if (on && !rest) { rest = buildRest(); scene.add(rest); } if (rest) rest.visible = on; bulb.visible = on; him.group.visible = !on; el.classList.toggle('is-eyes', on); if (!on) release();
     cam.near = on ? 0.06 : 0.5; cam.far = on ? 40 : 80; if (!on) cam.fov = 26; cam.updateProjectionMatrix(); closeUp(on); hover = null; seat(); if (!sitting && room) free(); glass.intensity = v && v.day ? 1.5 : on ? 2.2 : 5;
     if (on && !been && !open) { been = true; path = []; stand(); [me.x, me.z] = open1(5.6, 6.6); me.rot = Math.atan2(7.1 - me.x, 0.8 - me.z); me.aim = me.rot; }                      // the first look is across the room at the desk
     eye.az = me.rot + Math.PI; eye.el = 0.05; auto = open; set = false; relit = true; moved = true; dirty = true; marks.forEach((s) => s.scale.set(...(on ? [0.26, 0.31, 1] : [0.5, 0.59, 1]))); told();
@@ -191,22 +194,34 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   }
   // The thing in the middle of what he sees, when it's close enough to reach. Looked up about ten times a second
   let found = { id: null, at: -1e9 };
+  function glance() { const now = performance.now(); if (now - found.at > 90) { let id = v && wide ? under(0, 0, (x) => x !== 'out', 7, 5.2) : null; if (id && isThing(id) && struck.far > REACH) id = null; found = { id, hit: id && struck, at: now }; } return found; }
   function ahead(ok) {
-    const now = performance.now(); if (now - found.at > 90) found = { id: v && wide ? under(0, 0, (id) => id !== 'out', 7, 5.2) : null, at: now };
-    const id = found.id; if (id === 'mail' && ok('out') && Math.hypot(SPOTS.out.at[0] - me.x, SPOTS.out.at[1] - me.z) < 0.9) return 'out'; return id && ok(id) ? id : null;
+    if (things.held()) return null; const { id } = glance(); if (isThing(id)) return null; if (id === 'mail' && ok('out') && Math.hypot(SPOTS.out.at[0] - me.x, SPOTS.out.at[1] - me.z) < 0.9) return 'out'; return id && ok(id) ? id : null;
   }
+
+  // Picking up: F, the right button or a click on a thing takes it by the spot he looks at. With something in his hand, F puts it
+  // down, a click throws it, the wheel brings it nearer and R stands it up. None of that ever opens a place
+  const way = () => { const c = Math.cos(eye.el); return { x: -Math.sin(eye.az) * c, y: -Math.sin(eye.el), z: -Math.cos(eye.az) * c }; }; const idle = () => inside && !open && !gadget && !sitting;
+  function lift(id = glance().id, hit = found.hit) { if (!idle() || !isThing(id) || !hit) return false; found.at = -1e9; const got = things.take(id.slice(6), hit.at, hit.far); dirty = true; return got; }
+  function grip() { if (!idle()) return false; if (things.held()) { things.drop(); found.at = -1e9; dirty = true; return true; } return lift(); }
+  function fling() { if (!things.held()) return false; things.toss(way()); found.at = -1e9; dirty = true; return true; }
+  const tag = document.createElement('p'); tag.className = 'stu-walk stu-grip'; tag.hidden = true; host.append(tag); let tagged = '';
+  const cue = (list) => { const key1 = JSON.stringify(list); if (key1 === tagged) return; tagged = key1; tag.hidden = !list; tag.replaceChildren(...(list || []).flatMap(([k, text]) => { const b = document.createElement('kbd'); b.textContent = k; const s = document.createElement('span'); s.textContent = text; return [b, s]; })); };
+  function hint() { const name = idle() && things.held(); const { id } = idle() && !name ? glance() : {}; cue(name ? [['F', 'Put down'], ['Click', 'Throw'], ['Wheel', 'Nearer'], ['R', 'Stand it up']] : isThing(id) ? [['F', `Pick up: ${things.label(id.slice(6))}`]] : null); return !name && isThing(id) ? id : null; }
+  const wheel = (e) => { if (!inside || !things.held()) return; e.preventDefault(); things.nearer(-Math.sign(e.deltaY) * 0.18); };
 
   // Dragging turns the room, a press opens what's under it, a press on the floor walks him there
   let hovered = 0; const away = () => { if (hover) { hover = null; dirty = true; el.classList.remove('is-over'); } };
   let hold = null; const ray = new T.Raycaster();
-  const down = (e) => { if (e.button) return; if (locked()) { const id = ahead(() => true); if (id && !open) pick(id, null, true); return; } hold = { x: e.clientX, y: e.clientY, az: inside ? eye.az : want.az, el: inside ? eye.el : want.el, far: false, id: e.pointerId, touch: e.pointerType === 'touch' }; };
+  const down = (e) => { if (e.button === 2 && locked()) { grip(); return; } if (e.button) return; if (locked()) { if (fling() || lift()) return; const id = ahead(() => true); if (id && !open) pick(id, null, true); return; } hold = { x: e.clientX, y: e.clientY, az: inside ? eye.az : want.az, el: inside ? eye.el : want.el, far: false, id: e.pointerId, touch: e.pointerType === 'touch' }; };
   const drag = (e) => { if (locked()) return; if (!hold && !inside && e.pointerType === 'mouse') { const t = performance.now(); if (t - hovered > 90) { hovered = t; const r = el.getBoundingClientRect(); const id = under(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, undefined, 5); if (id !== hover) { hover = id; dirty = true; el.classList.toggle('is-over', Boolean(id)); } } return; } if (!hold || e.pointerId !== hold.id) return; const dx = e.clientX - hold.x; const dy = e.clientY - hold.y; if (!hold.far && Math.hypot(dx, dy) < 7) return; if (!hold.far) { hold.far = true; try { el.setPointerCapture(e.pointerId); } catch { /* gone already */ } } if (inside) { eye.az = hold.az; eye.el = hold.el; turn(-dx * 0.0052, -dy * 0.0042); return; } want.az = clamp(hold.az - dx * 0.006, 0.1, 1.45); if (!hold.touch) want.el = clamp(hold.el + dy * 0.004, 0.16, 1.1); dirty = true; };
   const up = (e) => {
     const h = hold; hold = null; if (!h || h.far || e.type === 'pointercancel') return; if (inside && !h.touch) { if (open) pick(null); grab(); return; } const r = el.getBoundingClientRect();
+    if (inside && things.held()) { things.drop(); dirty = true; return; } if (inside && !open) { const id = under(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, (x) => x !== 'out', 16); if (isThing(id) && struck.far <= REACH) { lift(id, struck); return; } }
     const best = under(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, undefined, h.touch ? 16 : 5); ray.setFromCamera(new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), cam);
     if (best) { pick(best, null, inside); return; } const o = ray.ray.origin; const w = ray.ray.direction; const t = w.y < -0.01 ? -o.y / w.y : -1; const x = o.x + w.x * t; const z = o.z + w.z * t; const floor = t > 0 && x > 0 && x < ROOM.x && z > 0 && z < ROOM.z; pick(null, floor ? [x, z] : null);
   };
-  el.addEventListener('pointerdown', down); el.addEventListener('pointermove', drag); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', away); el.addEventListener('mousemove', moving); document.addEventListener('pointerlockchange', caught);
+  el.addEventListener('pointerdown', down); el.addEventListener('pointermove', drag); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', away); el.addEventListener('mousemove', moving); el.addEventListener('wheel', wheel, { passive: false }); const noMenu = (e) => { if (inside) e.preventDefault(); }; el.addEventListener('contextmenu', noMenu); document.addEventListener('pointerlockchange', caught);
   const gone = (e) => { e.preventDefault(); lost(); }; el.addEventListener('webglcontextlost', gone);
 
   // A paper plane out of the window for every email that goes
@@ -214,7 +229,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   function fly() { plane = 0; dart.visible = true; }
 
   // One frame. dx, dy: the keys. Says whether the picture is still moving
-  let slow = 0; let counted = 0; let crawl = 0; let busyFor = false;
+  let odd = false; let slow = 0; let counted = 0; let crawl = 0; let busyFor = false;
   function frame(now, dx = 0, dy = 0, spin = 0) {
     if (!v || !wide) return; const dt = Math.min(0.25, (now - last) / 1000 || 0.016); const gapMs = now - last; last = now; const still = calm(); clock += dt; if (spin && inside) turn(spin * 2 * dt, 0);
     const walking = dx || dy || path.length; if (dx || dy) for (let left = dt; left > 0; left -= 0.05) stride(dx, dy, Math.min(left, 0.05));
@@ -224,7 +239,9 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     if (me.aim !== undefined) { const r = turnTo(me.rot, me.aim, still ? 1e6 : 13, dt); if (Math.abs(r - me.rot) > 0.002) { moved = true; dirty = true; } me.rot = r; }
     const a1 = still ? asideTo : ease(aside, asideTo, 9, dt); if (a1 !== aside) dirty = true; aside = Math.abs(a1 - asideTo) < 0.5 ? asideTo : a1; if (aside) cam.setViewOffset(wide, high, aside / 2, 0, wide, high); else if (cam.view) cam.clearViewOffset();
     if (inside ? see(dt) : look(dt)) dirty = true;
-    const want1 = hover || lit; const to = want1 && !path.length ? 1 : 0; if (want1 && want1 !== shining) { shining = want1; power = still ? 1 : 0.25; dirty = true; } const p1 = still ? to : ease(power, to, 14, dt); if (Math.abs(p1 - power) > 0.004) dirty = true; power = p1;
+    if (things.busy()) { things.step(dt, { eye: cam.position, dir: way(), x: me.x, z: me.z, inside: inside && !sitting }, level < 1); dirty = true; if (level > 0 || (odd = !odd)) { relit = true; moved = true; } }
+    if (room.live.lamp) lamp.position.set(room.live.lamp.position.x + 0.2, room.live.lamp.position.y + 0.3, room.live.lamp.position.z + 0.7);
+    const thing1 = inside ? hint() : (cue(null), null); const want1 = hover || lit || thing1; const to = want1 && !path.length ? 1 : 0; if (want1 && want1 !== shining) { shining = want1; power = still ? 1 : 0.25; dirty = true; } const p1 = still ? to : ease(power, to, 14, dt); if (Math.abs(p1 - power) > 0.004) dirty = true; power = p1;
     const lively = !still && now - drew > 40; if (!dirty && !lively) return; drew = now;
     pose(still); alive(still, dt);
     if (moved) { if (!inside || relit) gl.shadowMap.needsUpdate = true; moved = false; relit = false; }
@@ -239,7 +256,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     const sit = me.sit; swing = ease(swing, me.pace, 12, 0.016); const s = Math.sin(me.stride * 3.4) * swing; const breath = still ? 0 : Math.sin(clock * 2.1) * 0.012; const type = sit > 0.9 && !still ? Math.sin(clock * 15) * 0.05 : 0; const g = him.group;
     const cx = sitting || sit > 0.02 ? me.x + (CHAIR[0] - me.x) * (sitting ? sit : 0) : me.x; const cz = sitting ? me.z + (CHAIR[1] - 0.05 - me.z) * sit : me.z; g.position.set(cx, Math.abs(Math.cos(me.stride * 3.4)) * 0.07 * swing + sit * 0.14, cz); g.rotation.y = me.rot;
     him.legs[0].rotation.x = s * 0.75 - sit * 1.45; him.legs[1].rotation.x = -s * 0.75 - sit * 1.45; him.arms[0].rotation.x = -s * 0.7 - sit * 0.95 + type; him.arms[1].rotation.x = gadget ? -1.5 : s * 0.7 - sit * 0.95 - type; him.phone.visible = gadget; if (gadget) him.head.rotation.x = 0.2; else him.head.rotation.x = 0; him.arms[0].rotation.z = -0.07; him.arms[1].rotation.z = 0.07; him.body.scale.y = 1 + breath; him.head.position.y = 1.72 + breath * 1.4; him.head.rotation.y = still ? 0 : Math.sin(clock * 0.6) * 0.09 * (1 - swing); him.head.rotation.z = s * 0.03;
-    const c = room.live.chair; if (c) { const [x1, z1, r1] = inside && !sitting ? [...ASIDE, 2.5] : [...CHAIR, sitting ? 0 : 0.45]; const k = still ? 1 : 0.16; if (Math.abs(chair.x - x1) + Math.abs(chair.z - z1) + Math.abs(chair.rot - r1) > 0.004) { chair.x += (x1 - chair.x) * k; chair.z += (z1 - chair.z) * k; chair.rot += (r1 - chair.rot) * k; dirty = true; moved = true; relit = true; } c.position.set(chair.x, 0, chair.z); c.rotation.y = chair.rot; }
+    const c = room.live.chair; if (c) { const [x1, z1, r1] = inside && !sitting ? [...ASIDE, 2.5] : [...CHAIR, sitting ? 0 : 0.45]; const k = still ? 1 : 0.16; if (Math.abs(chair.x - x1) + Math.abs(chair.z - z1) + Math.abs(chair.rot - r1) > 0.004) { chair.x += (x1 - chair.x) * k; chair.z += (z1 - chair.z) * k; chair.rot += (r1 - chair.rot) * k; dirty = true; moved = true; relit = true; } if (c.position.x !== chair.x || c.position.z !== chair.z || c.rotation.y !== chair.rot) { c.position.set(chair.x, 0, chair.z); c.rotation.y = chair.rot; things.follow(c); } }
   }
   function alive(still, dt) {
     const L = room.live; const t = still ? 0 : clock; const beat = Math.floor(t * 4); if (beat !== screensAt) { screensAt = beat; drawScreens(L, v, t); }
@@ -251,7 +268,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   const head = new T.Vector3(); const label = () => { if (inside) return [50, 64]; head.set(sitting ? CHAIR[0] : me.x, 3.05, sitting ? CHAIR[1] : me.z).project(cam); return [clamp((head.x * 0.5 + 0.5) * 100, 9, 91), clamp((0.5 - head.y * 0.5) * 100, 9, 96)]; };
   const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(host); size(); if (start) eyes(true);
   return {
-    el, show, frame, go, beside, point, label, fly, busy: () => path.length > 0, near: () => closest(() => true), eyes, letGo: release, aside: (px) => { asideTo = px; dirty = true; }, phone: (on) => { gadget = on; moved = true; dirty = true; told(); },
+    el, show, frame, go, beside, point, label, fly, busy: () => path.length > 0, near: () => closest(() => true), eyes, letGo: release, grip, stand: (on) => things.upright(on), holding: () => Boolean(things.held()), untidy: () => things.untidy(), tidy() { things.tidy(calm()); dirty = true; }, aside: (px) => { asideTo = px; dirty = true; }, phone: (on) => { gadget = on; moved = true; dirty = true; told(); },
     // While the title shows, the room turns slowly
     show3: (on) => { drift = on; dirty = true; if (!on) want.az = VIEW.az; },
     // A picture of him at arm's length with the room behind, as a canvas. shot: { key, stage, items, on, at }
@@ -266,6 +283,6 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     },
     // Take the mouse again after the menu: a browser wants a moment after Esc
     hold() { if (!inside || open) return; grab(); setTimeout(() => { if (inside && !locked() && !open && !gadget) grab(); }, 1400); }, inside: () => inside, level: () => level, dirty: () => { dirty = true; },
-    stop() { release(); document.removeEventListener('pointerlockchange', caught); outline.stop(); dot.remove(); say.remove(); if (ro) ro.disconnect(); el.removeEventListener('webglcontextlost', gone); scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); if (finish) finish.dispose(); gl.dispose(); gl.forceContextLoss(); el.remove(); },
+    stop() { release(); document.removeEventListener('pointerlockchange', caught); outline.stop(); things.stop(); tag.remove(); dot.remove(); say.remove(); if (ro) ro.disconnect(); el.removeEventListener('webglcontextlost', gone); scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); if (finish) finish.dispose(); gl.dispose(); gl.forceContextLoss(); el.remove(); },
   };
 }

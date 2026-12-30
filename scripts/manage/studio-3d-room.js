@@ -93,17 +93,21 @@ export class Kit {
     return this;
   }
 
+  // While Kit.hard is a list, what's big enough to stop something also counts as solid (studio-3d-things.js)
+  solid(finish, x, y, z, w, h, d, o) { if (!Kit.hard || finish === 'glow' || finish === 'wall' || finish === 'carpet' || y + h <= 0) return; const [, b] = [w, h, d].sort((p, q) => q - p); if (b < 0.1) return; (this.stops ??= []).push({ shape: ['box', w / 2, h / 2, d / 2], at: place(x + w / 2, y + h / 2, z + d / 2, { rx: o.rx, ry: o.ry, rz: o.rz }) }); }
+
   // From its lowest corner. o: round (corner), rx ry rz (turned about its middle), glow
   box(finish, color, x, y, z, w, h, d, o = {}) {
+    this.solid(finish, x, y, z, w, h, d, o);
     const low = Math.min(w, h, d); const r = o.round ?? Math.min(0.035, low * 0.3);
     const geo = low < 0.07 || r <= 0 ? new T.BoxGeometry(w, h, d) : new T.RoundedBoxGeometry(w, h, d, 2, r);
     this.add(finish, color, geo, place(x + w / 2, y + h / 2, z + d / 2, o), o.glow); return this;
   }
 
   // Standing on (x, y, z)
-  tube(finish, color, x, y, z, r, h, o = {}) { this.add(finish, color, new T.CylinderGeometry(o.top ?? r, r, h, o.sides || 20), place(x, y + h / 2, z, o), o.glow); return this; }
+  tube(finish, color, x, y, z, r, h, o = {}) { if (r > 0.04) this.solid(finish, x - r * 0.9, y, z - r * 0.9 * (o.sz || 1), r * 1.8, h, r * 1.8 * (o.sz || 1), o); this.add(finish, color, new T.CylinderGeometry(o.top ?? r, r, h, o.sides || 20), place(x, y + h / 2, z, o), o.glow); return this; }
 
-  ball(finish, color, x, y, z, r, o = {}) { this.add(finish, color, new T.SphereGeometry(r, o.sides || 20, Math.round((o.sides || 20) * 0.7)), place(x, y, z, o), o.glow); return this; }
+  ball(finish, color, x, y, z, r, o = {}) { if (Kit.hard && r > 0.09 && finish !== 'glow') (this.stops ??= []).push({ shape: ['ball', r * 0.95 * Math.min(o.sx || 1, o.sy || 1, o.sz || 1)], at: place(x, y, z, {}) }); this.add(finish, color, new T.SphereGeometry(r, o.sides || 20, Math.round((o.sides || 20) * 0.7)), place(x, y, z, o), o.glow); return this; }
 
   // A rod from a to b
   rod(finish, color, a, b, r) {
@@ -121,13 +125,13 @@ export class Kit {
   wire(finish, color, points, r, o = {}) { this.add(finish, color, new T.TubeGeometry(new T.CatmullRomCurve3(points.map((q) => new T.Vector3(...q))), points.length * 8, r, 6), place(0, 0, 0, o), o.glow); return this; }
 
   done(group = new T.Group(), { cast = true } = {}) {
-    const mats = materials();
+    const mats = materials(); if (this.stops && Kit.hard) this.stops.forEach((q) => Kit.hard.push({ ...q, on: group })); this.stops = null;
     if (this.owned) { this.owned.forEach((list, id) => Kit.shapes.push({ id, geo: T.mergeGeometries(list), on: group })); this.owned = null; }
     this.piles.forEach((list, finish) => { const m = new T.Mesh(T.mergeGeometries(list), mats[finish]); list.forEach((g) => g.dispose()); m.castShadow = cast && finish !== 'glow'; m.receiveShadow = finish !== 'glow'; group.add(m); });
     this.piles.clear(); return group;
   }
 }
-Kit.owner = null; Kit.shapes = []; const mine = (id) => { Kit.owner = id; };
+Kit.owner = null; Kit.shapes = []; Kit.hard = null; const mine = (id) => { Kit.owner = id; };
 function place(x, y, z, o) { return new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(o.rx || 0, o.ry || 0, o.rz || 0)), new T.Vector3(o.sx || 1, o.sy || 1, o.sz || 1)); }
 
 // A small picture drawn on a canvas: prints, screens, signs
@@ -142,9 +146,9 @@ const frog = (rows, ink, sheet) => picture(20, 27, (x) => { x.fillStyle = sheet;
 
 // The game controller, in the colors of his: teal with magenta underneath, yellow squiggles, magenta sticks. No logo.
 // Seen from above, front (the bumpers) away from him; one unit across is about half of it
-function controller() {
+function controller(k) {
   const outline = (q) => { const half = [[0, 0.3], [0.2, 0.31], [0.42, 0.35], [0.6, 0.24], [0.72, -0.06], [0.79, -0.4], [0.72, -0.63], [0.57, -0.62], [0.43, -0.36], [0.28, -0.2], [0, -0.19]]; const all = [...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])]; const curve = new T.CatmullRomCurve3(all.map(([x, y]) => new T.Vector3(x * q, y * q, 0)), true); return new T.Shape(curve.getPoints(72).map((v) => new T.Vector2(v.x, v.y))); };
-  const slab = (q, depth, bevel) => new T.ExtrudeGeometry(outline(q), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 5, curveSegments: 4 }); const flat = (y) => place(0, y, 0, { rx: -Math.PI / 2 }); const k = new Kit(); const TOP = 0.35;
+  const slab = (q, depth, bevel) => new T.ExtrudeGeometry(outline(q), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 5, curveSegments: 4 }); const flat = (y) => place(0, y, 0, { rx: -Math.PI / 2 }); const TOP = 0.35;
   k.add('plastic', '#b3245f', slab(0.93, 0.06, 0.07), flat(0.1)); k.add('plastic', '#2f9fae', slab(0.93, 0.05, 0.06), flat(0.24));
   k.box('plastic', '#d8dade', -0.3, 0.13, 0.16, 0.6, 0.1, 0.05, { round: 0.02 });                                                                             // the pale strip along the front edge
   const stick = (x, z) => k.tube('plastic', '#17323a', x, TOP - 0.02, z, 0.17, 0.035).tube('plastic', '#141218', x, TOP + 0.01, z, 0.135, 0.02).tube('plastic', '#141218', x, TOP + 0.02, z, 0.05, 0.1).tube('plastic', '#d92a73', x, TOP + 0.11, z, 0.115, 0.045, { top: 0.125 }).tube('plastic', '#a81e57', x, TOP + 0.153, z, 0.082, 0.006);
@@ -154,7 +158,6 @@ function controller() {
   k.tube('metal', '#e8eaee', 0, TOP - 0.01, -0.17, 0.075, 0.03).tube('glow', '#ffffff', 0, TOP + 0.018, -0.17, 0.05, 0.006, { glow: 0.95 }); [-0.13, 0.13].forEach((x) => k.tube('plastic', '#111016', x, TOP - 0.01, -0.06, 0.03, 0.03)); k.box('plastic', '#111016', -0.045, TOP - 0.005, 0.0, 0.09, 0.02, 0.035, { round: 0.008 });
   [-1, 1].forEach((s) => k.box('plastic', '#1b2a30', s * 0.4 - 0.2, 0.24, -0.4, 0.4, 0.1, 0.1, { round: 0.04, ry: s * -0.16 }).box('plastic', '#141218', s * 0.43 - 0.13, 0.08, -0.45, 0.26, 0.16, 0.16, { round: 0.06, ry: s * -0.16, rx: 0.3 }));      // bumpers and triggers
   const line = (pts) => k.wire('plastic', '#e6e04a', pts.map(([x, z]) => [x, TOP + 0.004, z]), 0.012); line([[-0.62, 0.12], [-0.55, 0.2], [-0.62, 0.28], [-0.55, 0.36], [-0.64, 0.42]]); line([[0.55, 0.14], [0.64, 0.2], [0.56, 0.28], [0.66, 0.34], [0.6, 0.44]]); line([[-0.2, -0.2], [-0.12, -0.24], [-0.06, -0.19]].map(([x, z]) => [x - 0.1, z]));
-  return k.done();
 }
 
 // --- Him ----------------------------------------------------------------------------------------------------
@@ -191,7 +194,16 @@ export function person() {
 // --- The room ---------------------------------------------------------------------------------------------------
 // what: { stage, items, day }. Gives back the model, what moves in it, and what can't be walked through
 export function buildRoom({ stage: st, items, day }) {
-  const has = (i) => items.includes(i); const g = new T.Group(); const k = new Kit(); const live = {}; const solid = []; Kit.shapes = []; mine(null);
+  const has = (i) => items.includes(i); const g = new T.Group(); const k = new Kit(); const live = {}; const solid = []; const loose = []; Kit.shapes = []; mine(null); Kit.hard = [];
+  // A small thing that can be picked up. make draws it around its own corner, at: where that corner stands, o: turned (rx ry rz) and
+  // scaled about it, shapes: what it feels like, in the same place as it's drawn (without any, the box around it). top: its up
+  const thing = (name, label, mass, at, make, o = {}) => {
+    const c = new T.Group(); const q = new Kit(); const was = Kit.owner; const stops = Kit.hard; const from = Kit.shapes.length; Kit.hard = null; mine(`thing:${name}`); make(q, c); q.done(c); mine(was); Kit.hard = stops; const n = o.scale || 1;
+    const all = new T.Box3(); c.children.forEach((x) => { x.updateMatrix(); x.geometry.computeBoundingBox(); all.union(x.geometry.boundingBox.clone().applyMatrix4(x.matrix)); }); const mid = all.getCenter(new T.Vector3()); const half = all.getSize(new T.Vector3()).multiplyScalar(n / 2);
+    c.children.forEach((x) => { x.position.sub(mid).multiplyScalar(n); x.scale.setScalar(n); }); Kit.shapes.slice(from).forEach((x) => { if (x.on === c) x.geo.translate(-mid.x, -mid.y, -mid.z).scale(n, n, n); });
+    c.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); c.position.copy(mid).multiplyScalar(n).applyEuler(c.rotation).add(new T.Vector3(...at)); g.add(c);
+    loose.push({ name, label, mass, group: c, top: o.top || [0, 1, 0], shapes: o.shapes ? o.shapes.map(({ shape: [kind, ...r], at: [x, y, z] }) => ({ shape: [kind, ...r.map((v) => v * n)], at: [(x - mid.x) * n, (y - mid.y) * n, (z - mid.z) * n] })) : [{ shape: o.can ? ['can', half.x, half.y * 2] : ['box', half.x, half.y, half.z], at: [0, 0, 0] }] }); return c;
+  };
   const block = (x0, z0, x1, z1) => solid.push([x0, z0, x1, z1]);
   const { x: X, z: Z, y: Y } = ROOM; const WALL = '#c3b799'; const RED = '#7d2f26'; const BLACK = '#1b191f'; const SHELF = '#96633f';
 
@@ -237,7 +249,7 @@ export function buildRoom({ stage: st, items, day }) {
   // The corner shelf, where companies get looked up
   mine('research');
   k.box('wood', '#3d2a22', 0.02, 0.7, 0.02, 0.08, 4.5, 1).box('wood', '#3d2a22', 0.02, 0.7, 0.02, 1, 4.5, 0.08); [0.72, 1.62, 2.56, 3.5, 4.42].forEach((y) => k.box('wood', '#6b4a38', 0.02, y, 0.02, 1.06, 0.09, 1.06));
-  const book = (x, y, z, w, h, c, d = 0.62, band = null) => { k.box('paper', c, x, y, z, w * 0.96, h, d, { round: 0.02 }); k.box('paper', '#f4eee0', x + 0.02, y + 0.02, z + 0.02, w * 0.96 - 0.04, h - 0.012, d - 0.06, { round: 0 }); if (band) k.box('paper', band, x - 0.004, y + h * 0.66, z + d - 0.02, w * 0.96 + 0.008, h * 0.13, 0.026, { round: 0 }); };
+  const book = (x, y, z, w, h, c, d = 0.62, band = null, k1 = k) => { k1.box('paper', c, x, y, z, w * 0.96, h, d, { round: 0.02 }); k1.box('paper', '#f4eee0', x + 0.02, y + 0.02, z + 0.02, w * 0.96 - 0.04, h - 0.012, d - 0.06, { round: 0 }); if (band) k1.box('paper', band, x - 0.004, y + h * 0.66, z + d - 0.02, w * 0.96 + 0.008, h * 0.13, 0.026, { round: 0 }); };
   const row = (x, y, z, list, d) => { let a = x; list.forEach(([w, h, c, band]) => { book(a, y, z, w, h, c, d, band); a += w; }); };
   row(0.16, 3.59, 0.18, [[0.2, 0.62, '#2f8f72', '#f2d24a'], [0.18, 0.66, '#d9604e'], [0.16, 0.6, '#e8e2d2', '#7a9a4a'], [0.2, 0.66, '#d8cfba', '#d9483b']]); row(0.55, 2.65, 0.18, [[0.16, 0.62, '#2b55a8'], [0.13, 0.66, '#e8ecf4', '#2b55a8'], [0.14, 0.64, '#24479a']]); row(0.16, 1.71, 0.18, [[0.24, 0.66, '#3fae5a', '#e9f6ea'], [0.13, 0.6, '#f2efe6', '#e8925a'], [0.13, 0.62, '#f2efe6', '#d9483b'], [0.14, 0.6, '#d95a68'], [0.13, 0.62, '#efe9da', '#d95a68']]);
   k.box('plastic', '#e9ebee', 0.24, 4.53, 0.3, 0.66, 0.4, 0.44, { round: 0.12 }).box('plastic', '#26242c', 0.29, 4.62, 0.72, 0.56, 0.24, 0.05).box('plastic', '#cfd3d8', 0.3, 4.9, 0.34, 0.54, 0.09, 0.3);      // headset
@@ -250,13 +262,15 @@ export function buildRoom({ stage: st, items, day }) {
   const frame = (x, y, z, w, h, o = {}) => { if (o.left) k.box('wood', '#a8743f', x, y, z, 0.09, h, w, { round: 0.02, rz: o.lean || 0 }); else k.box('wood', '#a8743f', x, y, z, w, h, 0.09, { round: 0.02 }); };
   frame(1.55, 3.05, 0, 1.24, 1.62); hang(g, frog(FROG, '#234f38', '#efe7d2'), 2.17, 3.86, 0.1, 1.06, 1.43);
   if (st >= 1) [[8.5, '#234f38'], [9.62, '#7a4a2c']].forEach(([x, ink]) => { frame(x, 3.72, 0, 0.86, 1.12); hang(g, frog(LITTLE, ink, '#efe7d2'), x + 0.43, 4.28, 0.1, 0.72, 0.97); });
-  else { const lean = 0.16; k.box('wood', '#a8743f', 1.42, 0.02, 6.05, 0.08, 1.12, 0.86, { rz: lean, round: 0.02 }); const m = hang(g, frog(LITTLE, '#234f38', '#efe7d2'), 1.505, 0.59, 6.48, 0.72, 0.97, {}); m.rotation.set(0, Math.PI / 2, 0); m.rotateX(-lean); block(0.9, 6, 1.65, 6.95); }
+  else { thing('frog', 'Frog print', 0.9, [1.5, 0.004, 6.05], (q, c) => { q.box('wood', '#a8743f', 0, 0, 0, 0.08, 1.12, 0.86, { round: 0.02 }); hang(c, frog(LITTLE, '#234f38', '#efe7d2'), 0.0845, 0.56, 0.43, 0.72, 0.97, { ry: Math.PI / 2 }); }, { rz: 0.16, shapes: [{ shape: ['box', 0.04, 0.56, 0.43], at: [0.04, 0.56, 0.43] }] }); block(0.9, 6, 1.65, 6.95); }
 
   // Two staggered shelves on black brackets
   const plank = (x, y, w, legs) => { k.box('wood', SHELF, x, y, 0.02, w, 0.13, 0.85, { round: 0.02 }); legs.forEach((q) => k.box('metal', '#2a2830', x + q, y - 0.42, 0.01, 0.07, 0.42, 0.05).box('metal', '#2a2830', x + q, y - 0.05, 0.01, 0.07, 0.05, 0.72)); };
   plank(2.75, 3.38, 5.3, [0.4, 2.5, 4.8]); plank(3.35, 4.88, 4.1, [0.35, 2, 3.65]);
   const T2 = 5.01; const B2 = 3.51; // the tops of the planks
-  k.box('paper', '#3f5488', 3.5, T2, 0.32, 0.62, 0.98, 0.07, { rx: -0.1 }).box('paper', '#f0d83a', 3.51, T2 + 0.02, 0.4, 0.6, 0.32, 0.03, { rx: -0.1 }).box('paper', '#c4504a', 3.72, T2 + 0.45, 0.36, 0.36, 0.24, 0.03, { rx: -0.1 }).box('paper', '#f4f1e8', 4.15, T2, 0.3, 0.12, 0.78, 0.5).box('paper', '#a9aca8', 4.32, T2, 0.32, 0.48, 0.8, 0.07, { rx: -0.1 }).box('paper', '#dfe2e0', 4.37, T2 + 0.12, 0.38, 0.38, 0.5, 0.03, { rx: -0.1 }).box('paper', '#e9f2f6', 4.84, T2, 0.3, 0.12, 0.7, 0.5).box('paper', '#4a9ac4', 4.97, T2, 0.3, 0.12, 0.66, 0.5);
+  thing('atlas', 'Big book', 0.9, [3.5, T2 + 0.001, 0.36], (q) => q.box('paper', '#3f5488', 0, 0, 0, 0.62, 0.98, 0.07).box('paper', '#f0d83a', 0.01, 0.02, 0.068, 0.6, 0.32, 0.02, { round: 0 }).box('paper', '#c4504a', 0.22, 0.45, 0.068, 0.36, 0.24, 0.02, { round: 0 }), { rx: -0.1 });
+  thing('white', 'White book', 0.7, [4.15, T2 + 0.001, 0.3], (q) => q.box('paper', '#f4f1e8', 0, 0, 0, 0.12, 0.78, 0.5)); thing('grey', 'Grey book', 0.7, [4.32, T2 + 0.001, 0.36], (q) => q.box('paper', '#a9aca8', 0, 0, 0, 0.48, 0.8, 0.07).box('paper', '#dfe2e0', 0.05, 0.12, 0.068, 0.38, 0.5, 0.02, { round: 0 }), { rx: -0.1 });
+  thing('pale', 'Pale book', 0.7, [4.84, T2 + 0.001, 0.3], (q) => q.box('paper', '#e9f2f6', 0, 0, 0, 0.12, 0.7, 0.5)); thing('blue', 'Blue book', 0.7, [4.97, T2 + 0.001, 0.3], (q) => q.box('paper', '#4a9ac4', 0, 0, 0, 0.12, 0.66, 0.5));
   mine('shelf');
   const cert = picture(28, 36, (x) => { x.fillStyle = '#f1ece2'; x.fillRect(0, 0, 28, 36); x.fillStyle = '#a8663c'; x.fillRect(8, 5, 12, 2); x.fillStyle = '#c9bfae'; [11, 15, 19, 23].forEach((y, i) => x.fillRect(5, y, i === 3 ? 10 : 18, 1)); x.fillStyle = '#d99a92'; x.fillRect(18, 27, 5, 5); }); // a frame with no words in it
   k.box('wood', '#4a2c22', 5.2, T2, 0.14, 0.72, 0.94, 0.07, { rx: -0.06 }); hang(g, cert, 5.56, T2 + 0.48, 0.222, 0.58, 0.78, { rx: -0.06 });
@@ -264,14 +278,15 @@ export function buildRoom({ stage: st, items, day }) {
   live.eyes = [-1, 1].map((s) => { const q = new Kit(); q.ball('matte', '#fffaf0', 6.2 + s * 0.09, T2 + 0.36, 0.72, 0.06, { sides: 10 }); q.done(g); const e = new Kit().ball('plastic', '#17121c', 6.2 + s * 0.09, T2 + 0.36, 0.765, 0.034, { sides: 8 }).done(); g.add(e); return e; });
   live.cups = Array.from({ length: 5 }, (_, i) => { const c = new Kit().box('wood', '#2a1815', -0.08, 0, -0.08, 0.16, 0.09, 0.16).tube('metal', '#f2b84a', 0, 0.09, 0, 0.03, 0.1, { sides: 10 }).tube('metal', '#ffcf5a', 0, 0.18, 0, 0.05, 0.17, { top: 0.1, sides: 14 }).done(); c.position.set(6.66 + i * 0.17, T2, 0.42 + (i % 2) * 0.16); g.add(c); return c; });
   mine(null);
-  k.box('paper', '#22383c', 2.95, B2, 0.3, 0.62, 0.66, 0.07, { rx: -0.1 }).box('paper', '#d9c25a', 3.05, B2 + 0.45, 0.37, 0.36, 0.1, 0.03, { rx: -0.1 });
-  [['#7a4a30', 0.64], ['#d9466a', 0.7], ['#d9466a', 0.7], ['#e8b04a', 0.64], ['#26345e', 0.65], ['#f2efe6', 0.7]].forEach(([c, h], i) => book(3.05 + i * 0.145, B2, 0.42, 0.145, h, c, 0.42));
+  thing('green', 'Green book', 0.6, [2.9, B2 + 0.001, 0.14], (q) => q.box('paper', '#22383c', 0, 0, 0, 0.62, 0.66, 0.07).box('paper', '#d9c25a', 0.1, 0.45, 0.068, 0.36, 0.1, 0.02, { round: 0 }), { rx: -0.1 });
+  const manga = (name, x, z, h, c, d) => thing(name, 'Book', 0.45, [x, B2 + 0.001, z], (q) => book(0, 0, 0, 0.145, h, c, d, null, q));
+  [['#7a4a30', 0.64], ['#d9466a', 0.7], ['#d9466a', 0.7], ['#e8b04a', 0.64], ['#26345e', 0.65], ['#f2efe6', 0.7]].forEach(([c, h], i) => manga(`a${i}`, 3.05 + i * 0.145, 0.42, h, c, 0.42));
   // The hako: a wooden box with a small light grid on it, this week's calendar
   mine('week');
   k.box('wood', '#a06a42', 4.05, B2, 0.24, 0.95, 0.8, 0.4, { round: 0.05 }).box('plastic', '#0c1420', 4.12, B2 + 0.08, 0.6, 0.81, 0.64, 0.05);
   const grid = picture(32, 24, () => {}, { glow: 1.7 }); hang(g, grid, 4.525, B2 + 0.4, 0.653, 0.74, 0.56); live.grid = grid;
   mine(null);
-  [['#efe9da', 0.66], ['#d9483b', 0.64], ['#e8d9a8', 0.6], ['#efe9da', 0.66], ['#a8302a', 0.6], ['#a8302a', 0.6], ['#efe9da', 0.66], ['#f0d83a', 0.58]].forEach(([c, h], i) => book(5.15 + i * 0.145, B2, 0.2, 0.145, h, c, 0.5)); k.box('matte', '#b5542a', 6.4, B2, 0.2, 0.56, 0.56, 0.5);
+  [['#efe9da', 0.66], ['#d9483b', 0.64], ['#e8d9a8', 0.6], ['#efe9da', 0.66], ['#a8302a', 0.6], ['#a8302a', 0.6], ['#efe9da', 0.66], ['#f0d83a', 0.58]].forEach(([c, h], i) => manga(`b${i}`, 5.15 + i * 0.145, 0.2, h, c, 0.5)); thing('orange', 'Orange box', 0.7, [6.4, B2 + 0.001, 0.2], (q) => q.box('matte', '#b5542a', 0, 0, 0, 0.56, 0.56, 0.5));
   // Coin cat
   mine('bank');
   k.ball('plastic', '#f2b84a', 7.5, B2 + 0.3, 0.44, 0.3, { sy: 1.05 }).ball('plastic', '#f2b84a', 7.5, B2 + 0.68, 0.46, 0.24).box('plastic', '#d9483b', 7.3, B2 + 0.46, 0.27, 0.4, 0.06, 0.4, { round: 0.03 }).tube('metal', '#ffe08a', 7.5, B2 + 0.17, 0.74, 0.13, 0.04, { rx: Math.PI / 2 }); [-1, 1].forEach((s) => k.box('plastic', '#f2b84a', 7.5 + s * 0.16 - 0.07, B2 + 0.8, 0.4, 0.14, 0.16, 0.1, { rz: s * -0.3 }).ball('plastic', '#1c1426', 7.5 + s * 0.09, B2 + 0.72, 0.68, 0.028, { sides: 8 })); k.ball('matte', '#d9483b', 7.5, B2 + 0.65, 0.695, 0.022, { sides: 6 });
@@ -295,7 +310,7 @@ export function buildRoom({ stage: st, items, day }) {
 
   mine(null);
   // The instrument case that leans on the wall
-  { const c = new T.Group(); c.position.set(3.72, 0, 0.62); c.rotation.set(-0.16, 0, 0.05); new Kit().tube('leather', '#3a3843', 0, 0.42, 0, 0.42, 0.24, { rx: Math.PI / 2 }).tube('leather', '#3a3843', 0, 1.0, 0, 0.31, 0.22, { rx: Math.PI / 2 }).box('leather', '#4b4a55', -0.11, 1.2, -0.1, 0.22, 1.15, 0.2, { round: 0.06 }).box('leather', '#4b4a55', -0.15, 2.25, -0.1, 0.3, 0.34, 0.2, { round: 0.07 }).box('metal', '#a9a6b4', -0.015, 0.3, 0.115, 0.03, 1.9, 0.02).ball('plastic', '#e08a92', 0, 0.55, 0.15, 0.05, { sides: 8 }).done(c); g.add(c); block(3.25, 0, 4.25, 0.95); }
+  { thing('case', 'Ukulele case', 2.4, [3.72, 0.02, 0.62], (q) => q.tube('leather', '#3a3843', 0, 0.42, 0, 0.42, 0.24, { rx: Math.PI / 2 }).tube('leather', '#3a3843', 0, 1.0, 0, 0.31, 0.22, { rx: Math.PI / 2 }).box('leather', '#4b4a55', -0.11, 1.2, -0.1, 0.22, 1.15, 0.2, { round: 0.06 }).box('leather', '#4b4a55', -0.15, 2.25, -0.1, 0.3, 0.34, 0.2, { round: 0.07 }).box('metal', '#a9a6b4', -0.015, 0.3, 0.115, 0.03, 1.9, 0.02).ball('plastic', '#e08a92', 0, 0.55, 0.15, 0.05, { sides: 8 }), { rx: -0.16, rz: 0.05, shapes: [{ shape: ['box', 0.36, 0.36, 0.115], at: [0, 0.42 + 0.12, 0] }, { shape: ['box', 0.26, 0.26, 0.105], at: [0, 1.11, 0] }, { shape: ['box', 0.11, 0.6, 0.1], at: [0, 1.8, 0] }, { shape: ['box', 0.15, 0.17, 0.1], at: [0, 2.42, 0] }] }); block(3.25, 0, 4.25, 0.95); }
 
   // The desk: glossy red-brown, black underneath
   k.box('lacquer', '#8a3b27', 4.45, 1.45, 0.12, 6.2, 0.15, 2.35, { round: 0.04 }).box('matte', BLACK, 4.5, 1.28, 0.2, 6.1, 0.17, 2.15); [[4.55, 0.25], [4.55, 2.15], [10.42, 0.25], [10.42, 2.15]].forEach(([a, b]) => k.box('metal', BLACK, a, 0, b, 0.13, 1.3, 0.13)); k.box('metal', BLACK, 4.55, 0.1, 0.25, 0.13, 0.1, 2).box('metal', BLACK, 10.42, 0.1, 0.25, 0.13, 0.1, 2);
@@ -305,40 +320,45 @@ export function buildRoom({ stage: st, items, day }) {
   // Screens
   const monitor = (x, w, h, turn) => { const m = new T.Group(); m.position.set(x, D, 0.72); m.rotation.y = turn; new Kit().tube('metal', '#1d1b22', 0, 0, -0.02, 0.42, 0.045, { sides: 6, sz: 0.68, top: 0.39 }).box('metal', '#1d1b22', -0.08, 0.03, -0.17, 0.16, 0.5, 0.09, { round: 0.02 }).box('plastic', '#17151b', -w / 2, 0.2, -0.05, w, h, 0.11, { round: 0.025 }).box('plastic', '#211f27', -w / 2 + 0.12, 0.34, -0.12, w - 0.24, h - 0.32, 0.09, { round: 0.03 }).ball('glow', '#9fd4ff', w / 2 - 0.09, 0.231, 0.062, 0.009, { sides: 6, glow: 1.4 }).done(m); g.add(m); return m; };
   const screen = (m, w, h, name) => { const s = picture(name === 'left' ? 72 : 96, name === 'left' ? 48 : 58, () => {}, { glow: 1.25 }); const p = hang(m, s, 0, 0.2 + h / 2, 0.062, w - 0.12, h - 0.12); p.receiveShadow = false; live[name] = s; };
-  mine('ask'); screen(monitor(6.35, 1.95, 1.3, 0.14), 1.95, 1.3, 'left'); mine('mail'); screen(monitor(8.65, 2.35, 1.45, -0.1), 2.35, 1.45, 'right');
+  mine('ask'); screen(monitor(6.45, 1.8, 1.24, 0.14), 1.8, 1.24, 'left'); mine('mail'); screen(monitor(8.65, 2.35, 1.45, -0.1), 2.35, 1.45, 'right');
   k.box('plastic', '#f2f0ea', 8.45, 3.25, 0.6, 0.4, 0.2, 0.22, { round: 0.07 }).tube('plastic', '#17151b', 8.65, 3.29, 0.83, 0.06, 0.04, { rx: Math.PI / 2 });
   mine(null);
   // Speakers: a wooden box, a black front, a small and a large cone in their rings, and knobs on the right one
-  [5.02, 10.1].forEach((x, i) => {
-    k.box('wood', '#7a4630', x, D, 0.42, 0.5, 0.92, 0.6, { round: 0.03 }).box('matte', '#1b191f', x + 0.03, D + 0.03, 1.0, 0.44, 0.86, 0.035, { round: 0.02 });
-    [[0.66, 0.085], [0.28, 0.175]].forEach(([y, r], n) => { k.add('plastic', '#4a4752', new T.TorusGeometry(r, 0.016, 10, 32), place(x + 0.25, D + y, 1.045, {})).add('plastic', '#0e0d11', new T.CylinderGeometry(r, r * 0.42, 0.05, 28, 1, true), place(x + 0.25, D + y, 1.02, { rx: Math.PI / 2 })); k.tube('plastic', '#2a2831', x + 0.25, D + y - 0.005, 1.037, r * 0.96, 0.008, { rx: Math.PI / 2 }).ball('plastic', n ? '#17161b' : '#8d8a96', x + 0.25, D + y, 1.04, r * (n ? 0.4 : 0.5), { sz: 0.5 }); });
-    if (i) [0.1, 0.2, 0.3].forEach((q) => k.tube('metal', '#8d8a96', x + 0.05 + q, D + 0.8, 1.05, 0.02, 0.03, { rx: Math.PI / 2, sides: 12 })); else k.box('paper', '#efe9da', x + 0.03, D + 0.92, 0.5, 0.44, 0.08, 0.44).box('paper', '#c9c2b0', x + 0.06, D + 1, 0.52, 0.4, 0.07, 0.4);
+  [5.02, 10.1].forEach((x0, i) => { thing(i ? 'speakerR' : 'speakerL', 'Speaker', 3.5, [x0, D + 0.001, 0.42], (k) => { const x = 0; const D = 0; const z0 = 0.42;
+    k.box('wood', '#7a4630', x, D, 0, 0.5, 0.92, 0.6, { round: 0.03 }).box('matte', '#1b191f', x + 0.03, D + 0.03, 1.0 - z0, 0.44, 0.86, 0.035, { round: 0.02 });
+    [[0.66, 0.085], [0.28, 0.175]].forEach(([y, r], n) => { k.add('plastic', '#4a4752', new T.TorusGeometry(r, 0.016, 10, 32), place(x + 0.25, D + y, 1.045 - z0, {})).add('plastic', '#0e0d11', new T.CylinderGeometry(r, r * 0.42, 0.05, 28, 1, true), place(x + 0.25, D + y, 1.02 - z0, { rx: Math.PI / 2 })); k.tube('plastic', '#2a2831', x + 0.25, D + y - 0.005, 1.037 - z0, r * 0.96, 0.008, { rx: Math.PI / 2 }).ball('plastic', n ? '#17161b' : '#8d8a96', x + 0.25, D + y, 1.04 - z0, r * (n ? 0.4 : 0.5), { sz: 0.5 }); });
+    if (i) [0.1, 0.2, 0.3].forEach((q) => k.tube('metal', '#8d8a96', x + 0.05 + q, D + 0.8, 1.05 - z0, 0.02, 0.03, { rx: Math.PI / 2, sides: 12 }));
+    }, { shapes: [{ shape: ['box', 0.25, 0.46, 0.31], at: [0.25, 0.46, 0.31] }] });
   });
+  thing('noteA', 'Notebook', 0.4, [5.05, D + 0.922, 0.5], (q) => q.box('paper', '#efe9da', 0, 0, 0, 0.44, 0.08, 0.44)); thing('noteB', 'Notebook', 0.35, [5.08, D + 1.003, 0.52], (q) => q.box('paper', '#c9c2b0', 0, 0, 0, 0.4, 0.07, 0.4));
   // The lamp: a lit paper cylinder on a wooden foot
-  k.tube('wood', '#8a5a36', 4.8, D, 0.76, 0.25, 0.05, { sides: 32 }).tube('glow', day ? '#fff3dc' : '#ffcf87', 4.8, D + 0.05, 0.76, 0.225, 0.88, { sides: 36, glow: day ? 0.95 : 2.1 }); [0.05, 0.9].forEach((y) => k.add('matte', '#e9dcc0', new T.TorusGeometry(0.226, 0.012, 8, 40), place(4.8, D + y, 0.76, { rx: Math.PI / 2 })));
+  live.lamp = thing('lamp', 'Paper lamp', 0.8, [4.75, D + 0.001, 0.76], (q) => { q.tube('wood', '#8a5a36', 0, 0, 0, 0.25, 0.05, { sides: 32 }).tube('glow', day ? '#fff3dc' : '#ffcf87', 0, 0.05, 0, 0.225, 0.88, { sides: 36, glow: day ? 0.95 : 2.1 }); [0.05, 0.9].forEach((y) => q.add('matte', '#e9dcc0', new T.TorusGeometry(0.226, 0.012, 8, 40), place(0, y, 0, { rx: Math.PI / 2 }))); }, { can: true });
   // The mat, and on it the keyboard: white keys, black ones around them, and a red Esc
-  k.box('cloth', '#1c1a21', 6.55, D, 1.32, 3.25, 0.02, 1.0, { round: 0 }).box('plastic', '#1f1d24', 6.93, D + 0.02, 1.5, 1.39, 0.075, 0.6, { round: 0.025 });
+  k.box('cloth', '#1c1a21', 6.55, D, 1.32, 3.25, 0.02, 1.0, { round: 0 }); live.cords = {};
+  thing('keyboard', 'Keyboard', 1.1, [6.93, D + 0.021, 1.5], (k) => { k.box('plastic', '#1f1d24', 0, 0, 0, 1.39, 0.075, 0.6, { round: 0.025 });
   const WH = '#f3f0e7'; const BL = '#2b2932'; const U = 0.0885; [[[1, '#d9483b'], [0.35], ...Array(4).fill([1, WH]), [0.2], ...Array(4).fill([1, BL]), [0.2], ...Array(4).fill([1, WH]), [0.25], [1, BL]], [...Array(13).fill([1, WH]), [2, BL]], [[1.5, BL], ...Array(12).fill([1, WH]), [1.5, BL]], [[1.75, BL], ...Array(11).fill([1, WH]), [2.25, BL]], [[2.25, BL], ...Array(10).fill([1, WH]), [1.75, BL], [1, BL]], [[1.25, BL], [1.25, BL], [1.25, BL], [6.25, WH], [1, BL], [1, BL], [1, BL], [1, BL], [1, BL]]]
-    .forEach((list, j) => { let x = 6.963; list.forEach(([w, c]) => { if (c) k.cap('plastic', c, x + 0.004, D + 0.092 - j * 0.004, 1.532 + j * 0.0895, w * U - 0.008, 0.055, 0.081); x += w * U; }); });
-  k.box('wood', '#c79a5e', 7.05, D, 2.16, 1.15, 0.05, 0.17, { round: 0.02 }).wire('plastic', '#141218', [[7.6, D + 0.05, 1.5], [7.55, D + 0.04, 1.25], [7.3, D + 0.03, 1.0], [7.2, D + 0.02, 0.6]], 0.014);
+    .forEach((list, j) => { let x = 0.033; list.forEach(([w, c]) => { if (c) k.cap('plastic', c, x + 0.004, 0.072 - j * 0.004, 0.032 + j * 0.0895, w * U - 0.008, 0.055, 0.081); x += w * U; }); }); });
+  thing('rest', 'Wrist rest', 0.5, [7.05, D + 0.021, 2.13], (q) => q.box('wood', '#c79a5e', 0, 0, 0, 1.15, 0.05, 0.17, { round: 0.02 }));
+  live.cords.keyboard = new Kit().wire('plastic', '#141218', [[7.6, D + 0.05, 1.5], [7.55, D + 0.04, 1.25], [7.3, D + 0.03, 1.0], [7.2, D + 0.02, 0.6]], 0.014).done(); g.add(live.cords.keyboard);      // a cable only shows while its thing is in its place
   // The mouse: two buttons with a gap, a wheel, and its cable
-  { const m = new T.Group(); m.position.set(8.62, D + 0.02, 1.86); m.rotation.y = -0.12; new Kit().ball('plastic', '#2a2930', 0, 0.02, 0.02, 0.13, { sy: 0.72, sz: 1.5 }).box('plastic', '#141318', -0.125, 0, -0.12, 0.25, 0.04, 0.26, { round: 0.018 }).box('plastic', '#050507', -0.004, 0.066, -0.17, 0.008, 0.035, 0.16, { round: 0, rx: 0.3 }).tube('plastic', '#6a6772', 0.012, 0.078, -0.09, 0.026, 0.024, { rz: Math.PI / 2, sides: 14 }).box('plastic', '#4b4853', -0.13, 0.035, -0.06, 0.012, 0.02, 0.07).wire('plastic', '#141218', [[0, 0.02, -0.17], [0.02, 0.015, -0.3], [0.16, 0.015, -0.5], [0.12, 0.015, -0.8], [0.3, 0.015, -1.15]], 0.011).done(m); g.add(m); }
-  { const c = controller(); c.position.set(9.3, D + 0.02, 1.83); c.rotation.y = 0.3; c.scale.setScalar(0.43); g.add(c); }
+  thing('mouse', 'Mouse', 0.3, [8.62, D + 0.021, 1.86], (q) => q.ball('plastic', '#2a2930', 0, 0.02, 0.02, 0.13, { sy: 0.72, sz: 1.5 }).box('plastic', '#141318', -0.125, 0, -0.12, 0.25, 0.04, 0.26, { round: 0.018 }).box('plastic', '#050507', -0.004, 0.066, -0.17, 0.008, 0.035, 0.16, { round: 0, rx: 0.3 }).tube('plastic', '#6a6772', 0.012, 0.078, -0.09, 0.026, 0.024, { rz: Math.PI / 2, sides: 14 }).box('plastic', '#4b4853', -0.13, 0.035, -0.06, 0.012, 0.02, 0.07), { ry: -0.12, shapes: [{ shape: ['box', 0.115, 0.055, 0.18], at: [0, 0.055, 0.02] }] }); live.cords.mouse = new Kit().wire('plastic', '#141218', [[0, 0.02, -0.17], [0.02, 0.015, -0.3], [0.16, 0.015, -0.5], [0.12, 0.015, -0.8], [0.3, 0.015, -1.15]], 0.011).done(); live.cords.mouse.position.set(8.62, D + 0.02, 1.86); live.cords.mouse.rotation.y = -0.12; g.add(live.cords.mouse);
+  thing('controller', 'Controller', 0.45, [9.3, D + 0.011, 1.83], (q) => controller(q), { ry: 0.3, scale: 0.43, shapes: [{ shape: ['box', 0.72, 0.14, 0.3], at: [0, 0.2, -0.08] }, { shape: ['box', 0.17, 0.12, 0.3], at: [-0.6, 0.18, 0.36] }, { shape: ['box', 0.17, 0.12, 0.3], at: [0.6, 0.18, 0.36] }] });
   // A wooden coaster
-  k.tube('wood', '#c79a5e', 7.55, D, 0.98, 0.13, 0.035, { sides: 32 }).tube('wood', '#8a6238', 7.55, D + 0.03, 0.98, 0.105, 0.008, { sides: 32 });
+  thing('coaster', 'Coaster', 0.25, [7.55, D + 0.001, 0.98], (q) => q.tube('wood', '#c79a5e', 0, 0, 0, 0.13, 0.035, { sides: 32 }).tube('wood', '#8a6238', 0, 0.03, 0, 0.105, 0.008, { sides: 32 }), { can: true });
   // The microphone on its arm: a foam head, a body with a switch, a cradle, and the cable down the arm
   k.tube('metal', '#17151b', 5.72, D, 1.75, 0.17, 0.045, { sides: 32 }).tube('metal', '#2a2830', 5.72, D + 0.045, 1.75, 0.06, 0.05).rod('metal', '#17151b', [5.72, D, 1.75], [5.72, D + 0.55, 1.75], 0.026).ball('metal', '#d9483b', 5.72, D + 0.55, 1.75, 0.045, { sides: 12 }).rod('metal', '#17151b', [5.72, D + 0.55, 1.75], [5.97, D + 0.7, 1.8], 0.024);
   { const m = new T.Group(); m.position.set(6.12, D + 0.76, 1.83); m.rotation.z = -0.25; const across = { rz: Math.PI / 2 }; const q = new Kit(); const bar = (c, f, x, r, w, o = {}) => q.tube(f, c, x + w / 2, -w / 2, 0, r, w, { ...across, sides: 24, ...o }); bar('#24222a', 'plastic', -0.3, 0.075, 0.3); bar('#4b4853', 'metal', -0.02, 0.08, 0.02); bar('#1b1a1f', 'cloth', 0, 0.098, 0.3); q.ball('cloth', '#1b1a1f', 0.3, 0, 0, 0.098).ball('plastic', '#24222a', -0.3, 0, 0, 0.074); bar('#d9483b', 'metal', -0.2, 0.083, 0.03); bar('#d9483b', 'metal', -0.08, 0.083, 0.02);
     q.box('plastic', '#8d8a96', -0.2, -0.02, 0.07, 0.05, 0.035, 0.015).rod('metal', '#17151b', [-0.14, -0.06, 0], [-0.17, -0.13, 0], 0.02).wire('plastic', '#141218', [[-0.37, 0, 0], [-0.46, -0.1, 0], [-0.42, -0.4, 0.02], [-0.44, -0.72, 0.1]], 0.012).done(m); g.add(m); }
-  if (has('soda')) k.tube('metal', '#c4283a', 5.4, D, 1.5, 0.12, 0.36).tube('metal', '#d3d6de', 5.4, D + 0.36, 1.5, 0.105, 0.03);
+  if (has('soda')) thing('soda', 'Soda', 0.4, [5.4, D + 0.001, 1.5], (q) => q.tube('metal', '#c4283a', 0, 0, 0, 0.12, 0.36).tube('metal', '#d3d6de', 0, 0.36, 0, 0.105, 0.03), { can: true });
   // The paper pile is the number of things waiting in Review
   mine('desk');
   live.papers = Array.from({ length: 12 }, (_, i) => { const q = new Kit(); for (let n = 0; n < 4; n++) q.box('paper', (i + n) % 2 ? '#fff8e8' : '#efe0c0', -0.33 + ((n * 7 + i) % 3) * 0.008, n * 0.0135, -0.24 + ((n * 5 + i) % 3) * 0.008, 0.64, 0.009, 0.47, { round: 0 }); q.box('paper', '#8f4a42', -0.27, 0.0502, -0.19, 0.2, 0.0012, 0.03, { round: 0 }); [0.52, 0.46, 0.5, 0.3, 0.48, 0.4].forEach((w, n) => q.box('paper', '#6d675c', -0.27, 0.0502, -0.12 + n * 0.045, w, 0.0012, 0.014, { round: 0 })); const s = q.done(); s.position.set(10.05 + ((i * 5) % 3) * 0.025, D + i * 0.055, 1.62 + ((i * 7) % 4) * 0.012); s.rotation.y = 0.2 + ((i * 37) % 10) * 0.018; g.add(s); return s; });
   live.stamp = new Kit().tube('plastic', '#c4352a', 0, 0, 0, 0.045, 0.025, { sides: 24 }).tube('wood', '#a8743f', 0, 0.025, 0, 0.042, 0.17, { sides: 24, top: 0.036 }).ball('wood', '#a8743f', 0, 0.195, 0, 0.036).done(); g.add(live.stamp);
   mine(null);
   // A pole with a plush on it, by the end of the desk
-  k.tube('metal', '#2a2830', 10.55, D, 0.3, 0.035, 3, { sides: 10 }).ball('cloth', '#9a5426', 10.42, 4.0, 0.42, 0.22).ball('cloth', '#a8602e', 10.42, 4.3, 0.44, 0.17).ball('cloth', '#9a5426', 10.3, 4.45, 0.44, 0.06, { sides: 8 }).ball('cloth', '#9a5426', 10.54, 4.45, 0.44, 0.06, { sides: 8 }).box('cloth', '#6fc05a', 10.24, 4.12, 0.3, 0.36, 0.07, 0.3, { round: 0.03 });
-  [-1, 1].forEach((s) => k.ball('plastic', '#17121c', 10.42 + s * 0.06, 4.33, 0.6, 0.022, { sides: 6 }));
+  k.tube('metal', '#2a2830', 10.55, D, 0.3, 0.035, 3, { sides: 10 });
+  thing('plush', 'Plush', 0.35, [10.42, 4.0, 0.42], (k) => { k.ball('cloth', '#9a5426', 0, 0, 0, 0.22).ball('cloth', '#a8602e', 0, 0.3, 0.02, 0.17).ball('cloth', '#9a5426', -0.12, 0.45, 0.02, 0.06, { sides: 8 }).ball('cloth', '#9a5426', 0.12, 0.45, 0.02, 0.06, { sides: 8 }).box('cloth', '#6fc05a', -0.18, 0.12, -0.12, 0.36, 0.07, 0.3, { round: 0.03 });
+  [-1, 1].forEach((s) => k.ball('plastic', '#17121c', s * 0.06, 0.33, 0.18, 0.022, { sides: 6 })); }, { shapes: [{ shape: ['ball', 0.21], at: [0, 0, 0] }, { shape: ['ball', 0.17], at: [0, 0.3, 0.02] }] });
 
   // The chair
   live.chair = new T.Group(); live.chair.position.set(CHAIR[0], 0, CHAIR[1]); { const q = new Kit(); for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; q.rod('metal', '#26242c', [0, 0.2, 0], [Math.cos(a) * 0.55, 0.12, Math.sin(a) * 0.55], 0.045).ball('plastic', '#141219', Math.cos(a) * 0.56, 0.07, Math.sin(a) * 0.56, 0.075, { sides: 8 }); }
@@ -382,7 +402,7 @@ export function buildRoom({ stage: st, items, day }) {
     live.cat = [sit.done(), nap.done()]; live.cat.forEach((c) => { c.position.set(3.75, st >= 1 ? 0.07 : 0, 4.85); c.rotation.y = 0.7; g.add(c); }); live.tail = new T.Group(); live.tail.position.set(0, 0.12, -0.26); new Kit().rod('cloth', fur, [0, 0, 0], [0.24, 0.05, -0.2], 0.05).rod('cloth', fur, [0.24, 0.05, -0.2], [0.42, 0.3, -0.2], 0.045).done(live.tail); live.cat[0].add(live.tail); block(3.4, 4.5, 4.1, 5.2);
   }
 
-  k.done(g); return { group: g, live, solid, shapes: Kit.shapes };
+  k.done(g); const hard = Kit.hard; Kit.hard = null; return { group: g, live, solid, shapes: Kit.shapes, loose, hard };
 }
 function air(x, on) { x.fillStyle = on ? '#ff4a3a' : '#5a2226'; x.fillRect(0, 0, 48, 15); x.fillStyle = on ? '#fff6dc' : '#c08a7c'; x.font = '700 11px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ON AIR', 24, 8); }
 
