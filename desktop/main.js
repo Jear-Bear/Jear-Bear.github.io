@@ -3,7 +3,7 @@
 // in here. What it adds: its own window and icon, a number on the icon, notes from the computer, and
 // staying signed in. docs/studio-app.md
 
-const { app, BrowserWindow, Menu, Tray, Notification, ipcMain, shell, safeStorage, session, nativeImage, nativeTheme } = require('electron');
+const { app, BrowserWindow, Menu, Tray, Notification, ipcMain, net, shell, safeStorage, session, nativeImage, nativeTheme } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,7 +20,7 @@ const save = (changes) => {
   Object.assign(saved, changes);
   try { fs.writeFileSync(`${file()}.new`, JSON.stringify(saved), { mode: 0o600 }); fs.renameSync(`${file()}.new`, file()); } catch (err) { console.error('Not saved:', err.message); }
 };
-const FIRST = 'test';                      // the desk a new install opens: 'live' once the studio is released
+const FIRST = 'live';                      // the desk a new install opens: 'live' once the studio is released
 const which = () => (DESKS[saved.desk] ? saved.desk : FIRST);
 const home = () => DESKS[which()];
 // The only pages this window ever shows
@@ -98,9 +98,11 @@ function handlers() {
     const key = crypto.randomBytes(32).toString('base64'); save({ offline: { ...saved.offline, [which()]: safeStorage.encryptString(key).toString('base64') } }); return key;
   });
   ipcMain.on('sign-in', (e, challenge) => { if (fromUs(e) && /^[\w-]{43}$/.test(String(challenge))) shell.openExternal(`${home()}sign-in/#app=${challenge}`); });
+  ipcMain.on('ready-for-update', (e) => { if (fromUs(e) && ready) e.sender.send('update', ready); });
   ipcMain.on('ready-for-pass', (e) => { if (fromUs(e) && pendingPass) { e.sender.send('pass', pendingPass); pendingPass = null; } });
   ipcMain.on('play', (e, on) => { if (!fromUs(e) || smoke) return; save({ play: Boolean(on) }); if (win.isFullScreen() !== Boolean(on)) win.setFullScreen(Boolean(on)); });
   ipcMain.on('quit', (e) => { if (fromUs(e)) { quitting = true; app.quit(); } });
+  ipcMain.on('update', (e) => { if (fromUs(e)) update(); });
   ipcMain.on('badge', (e, n) => {
     if (!fromUs(e)) return; const count = Math.max(0, Math.min(99, Math.floor(Number(n) || 0)));
     if (mac) app.setBadgeCount(count);
@@ -141,6 +143,23 @@ function menu() {
   }
 }
 
+// --- Keeping up ---
+// The desk itself is the site's own page, so it's always the newest. This is for the app around it. Windows gets the new
+// one by itself and changes over when the app is quit, or at once when he says so. A Mac only lets a signed app replace
+// itself, so there it says that a new one is ready and opens the download.
+const FEED = 'https://github.com/Jear-Bear/Jear-Bear.github.io/releases/download/studio-app/'; const DMG = 'jareddesu-studio-mac.dmg';
+let ready = null;                                                 // { version, how: 'restart' or 'download' }
+const newer = (a, b) => { const [x, y] = [a, b].map((v) => String(v).split('.').map(Number)); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+const offered = (text) => { const v = /^version: ['"]?(\d+\.\d+\.\d+)/m.exec(text); return v ? v[1] : null; };
+function tellReady(version, how) { if (ready && ready.version === version) return; ready = { version, how }; if (win && ours(win.webContents.getURL())) win.webContents.send('update', ready); }
+function update() { if (!ready) return; if (ready.how === 'download') { shell.openExternal(FEED + DMG); return; } quitting = true; require('electron-updater').autoUpdater.quitAndInstall(true, true); }
+function updates() {
+  if (!app.isPackaged) return; let look;
+  if (mac) look = async () => { const r = await net.fetch(`${FEED}latest-mac.yml`, { cache: 'no-store' }); const v = r.ok && offered(await r.text()); if (v && newer(v, app.getVersion())) tellReady(v, 'download'); };
+  else { const { autoUpdater } = require('electron-updater'); autoUpdater.logger = null; autoUpdater.autoInstallOnAppQuit = true; autoUpdater.disableDifferentialDownload = true; autoUpdater.on('error', () => {}); autoUpdater.on('update-downloaded', (i) => tellReady(i.version, 'restart')); look = () => autoUpdater.checkForUpdates(); }
+  const go = () => Promise.resolve().then(look).catch(() => { /* no connection: next time */ }); setTimeout(go, 15000); setInterval(go, 4 * 3600 * 1000);
+}
+
 // --- Start ---
 if (!smoke && !app.requestSingleInstanceLock()) app.quit();
 else {
@@ -153,12 +172,12 @@ else {
   app.on('activate', show);
   app.whenReady().then(() => {
     load(); handlers();
-    // Nothing on the page needs the camera, the microphone or a place. It may copy text
-    const allow = (what) => what === 'clipboard-sanitized-write';
+    // Nothing on the page needs the camera, the microphone or a place. It may copy text, and take the mouse for looking around
+    const allow = (what) => ['clipboard-sanitized-write', 'pointerLock', 'fullscreen', 'keyboardLock'].includes(what);
     session.defaultSession.setPermissionRequestHandler((_wc, what, done) => done(allow(what)));
     session.defaultSession.setPermissionCheckHandler((_wc, what) => allow(what));
     if (smoke) { check(); return; }
-    menu(); create();
+    menu(); create(); updates();
     const url = process.argv.find((a) => a.startsWith(`${SCHEME}://`)); if (url) arrived(url);
   });
 }
@@ -183,7 +202,7 @@ async function check() {
     }
     const click = (text) => `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.startsWith(${JSON.stringify(text)})); if (b) b.click(); return Boolean(b); })()`;
     // It opens on its title. Continue goes into the room, Q pulls the phone out and Esc puts it away and then pauses
-    await win.loadURL(`${home()}sample/#/studio`); await wait(12000); if (!(await js("Boolean(document.querySelector('.pau.is-title:not([hidden])'))"))) throw new Error('no title screen'); fs.writeFileSync(path.join(out, `${process.platform}-title.png`), (await win.webContents.capturePage()).toPNG()); await js(click('Continue')); await wait(4000);
+    await win.loadURL(`${home()}sample/#/studio`); await wait(12000); if (!(await js("Boolean(document.querySelector('.pau.is-title:not([hidden])'))"))) throw new Error('no title screen'); fs.writeFileSync(path.join(out, `${process.platform}-title.png`), (await win.webContents.capturePage()).toPNG()); await js(click('Continue')); await wait(4000); if (!newer('1.0.1', '1.0.0') || newer('1.0.0', '1.0.0') || newer('0.9.9', '1.0.0') || offered('version: 1.2.3\nfiles:') !== '1.2.3') throw new Error('versions are compared wrong'); console.log(`mouse for looking around: ${await win.webContents.executeJavaScript("new Promise((r) => { const c = document.querySelector('.stu-3d'); if (!c) { r('no 3D here'); return; } const done = (x) => { if (document.pointerLockElement) document.exitPointerLock(); r(x); }; Promise.resolve(c.requestPointerLock()).then(() => done('yes'), (e) => done(e.name)); })", true)}`);
     const key = async (k, ms = 900) => { win.focus(); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: k }); await wait(60); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: k }); await wait(ms); };
     await js(click('Later')); await key('Q', 1500); if (!(await js("Boolean(document.querySelector('.pho.is-out .pho-apps'))"))) throw new Error('no phone'); await js(click('写')); await wait(9000); fs.writeFileSync(path.join(out, `${process.platform}-phone.png`), (await win.webContents.capturePage()).toPNG()); console.log(`selfies: ${await js("document.querySelectorAll('.alb-photo canvas').length")}`);
     await key('Escape'); await key('Escape'); await key('Escape'); if (!(await js("Boolean(document.querySelector('.pau:not([hidden])'))"))) throw new Error('Esc doesn’t pause'); await js(click('Back to the normal desk')); await wait(800); await js("[...document.querySelectorAll('.stu-mode button')][0].click()"); await wait(800);

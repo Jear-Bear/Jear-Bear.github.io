@@ -62,14 +62,14 @@ export function createAlbum({ draw, press, acts, title, date, take, drop, again 
 }
 
 // The pause menu, and the title the app opens with. rows(): the settings as [name, [[label, is it on, press]…]], or [name, a slider]
-export function createPause({ where = () => '', resume, rows, leave, full, quit }) {
+export function createPause({ where = () => '', resume, rows, leave, full, quit, tidy = () => null }) {
   const box = h('div', { class: 'pau-box' }); const el = h('div', { class: 'pau', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Paused', hidden: true }, box); let page = 'menu'; let since = 0; let first = false;
   const item = (label, fn) => h('button', { type: 'button', class: 'pau-item', onclick: fn }, label);
   function draw(focus = true) {
     el.classList.toggle('is-live', page === 'settings');
     const at = box.contains(document.activeElement) ? [...box.querySelectorAll('button, input')].indexOf(document.activeElement) : -1;
     clear(box); el.classList.toggle('is-title', first && page === 'menu'); if (page === 'menu' && first) box.append(h('p', { class: 'pau-sign', lang: 'ja', 'aria-hidden': 'true' }, 'まだまだ'), h('h2', { class: 'pau-name' }, 'jareddesu', h('br'), 'Studio'), h('p', { class: 'pau-at' }, where()), item('Continue', resume), item('Settings', () => { page = 'settings'; draw(); }), ...(quit ? [item('Quit', quit)] : []));
-    else if (page === 'menu') box.append(h('p', { class: 'pau-sign', lang: 'ja', 'aria-hidden': 'true' }, '一時停止'), h('h2', {}, 'Paused'), item('Resume', resume), item('Settings', () => { page = 'settings'; draw(); }), item(full() ? 'Back to the normal desk' : 'Play full screen', leave), ...(quit ? [item('Quit', quit)] : []));
+    else if (page === 'menu') box.append(h('p', { class: 'pau-sign', lang: 'ja', 'aria-hidden': 'true' }, '一時停止'), h('h2', {}, 'Paused'), item('Resume', resume), item('Settings', () => { page = 'settings'; draw(); }), ...(tidy() ? [item('Clean up the room', tidy())] : []), item(full() ? 'Back to the normal desk' : 'Play full screen', leave), ...(quit ? [item('Quit', quit)] : []));
     else box.append(h('h2', {}, 'Settings'), ...rows(() => draw(false)).map(([name, what]) => h('div', { class: 'pau-row' }, h('span', {}, name), Array.isArray(what) ? h('div', { class: 'pau-pick', role: 'group', 'aria-label': name }, what.map(([label, on, fn]) => h('button', { type: 'button', 'aria-pressed': String(Boolean(on)), onclick: fn }, label))) : what)), item('Back', () => { page = 'menu'; draw(); }));
     const all = [...box.querySelectorAll('button, input')]; const to = focus ? box.querySelector('.pau-pick [aria-pressed="true"]') || all[0] : all[at]; if (to) to.focus();
   }

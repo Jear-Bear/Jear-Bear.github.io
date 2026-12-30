@@ -18,7 +18,7 @@ import { button, toast, toastError, panelOpen } from './ui.js';
 import { createInbox, waitingMail } from './inbox.js?v=4';
 import { createOutbox, outboxCount, outboxOpen } from './outbox.js?v=1';
 import { net, whenNet, sync, heldItems } from './offline.js';
-import { playing, setPlaying, createPhone, createPause, createAlbum } from './studio-play.js?v=3';
+import { playing, setPlaying, createPhone, createPause, createAlbum } from './studio-play.js?v=4';
 import { mouseSpeed, setMouseSpeed, viewWidth, setViewWidth } from './studio-look.js?v=2';
 
 // x: where a press walks him to. by: where he stands to open it from the keyboard, and box: what lights up then
@@ -65,6 +65,14 @@ function chime(kind) {
       const o = audio.createOscillator(); const g = audio.createGain(); o.type = 'square'; o.frequency.value = hz; o.connect(g); g.connect(audio.destination);
       g.gain.setValueAtTime(0.03, at + wait); g.gain.exponentialRampToValueAtTime(0.0001, at + wait + 0.16); o.start(at + wait); o.stop(at + wait + 0.17);
     });
+  } catch { /* no sound here */ }
+}
+
+// Something landed: a dull knock, lower and louder the heavier it is
+function thud(speed, weight) {
+  if (!soundOn() || !window.AudioContext) return;
+  try {
+    audio = audio || new AudioContext(); const at = audio.currentTime; const o = audio.createOscillator(); const g = audio.createGain(); const loud = Math.min(0.16, 0.012 * speed * (0.6 + weight * 0.25)); o.type = 'triangle'; o.frequency.setValueAtTime(260 / (1 + weight * 0.5), at); o.frequency.exponentialRampToValueAtTime(46, at + 0.09); o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.13); o.start(at); o.stop(at + 0.14);
   } catch { /* no sound here */ }
 }
 
@@ -155,7 +163,7 @@ export function studioView(root, params) {
   root.replaceChildren(h('div', { class: 'stu' }, h('h1', { class: 'stu-title' }, 'Studio'), above, hud,
     h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, tip, hint, float, quests, ways1, mode), side), phone.el, around,
     h('p', { class: 'stu-foot crm-muted' }, h('span', { class: 'stu-keys' }, 'Walk with the arrow keys or WASD, press E to open what you’re next to, and Esc to step away. '), 'The tabs above hold the same things in full. ',
-      h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }), ' ', h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setSound(!soundOn()); foot(); chime('coin'); } }))));
+      h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }), ' ', h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setSound(!soundOn()); foot(); chime('coin'); } }), window.studioApp ? null : ' ', window.studioApp ? null : h('a', { class: 'crm-link-btn', href: '#/settings' }, 'Get the app for Mac or Windows 11'))));
   const foot = () => { const [a, b] = root.querySelectorAll('.stu-foot button'); a.textContent = studioOff() ? 'Open the desk here' : 'Open the desk on the dashboard instead'; b.textContent = soundOn() ? 'Turn sounds off' : 'Turn sounds on'; };
   foot();
 
@@ -191,8 +199,8 @@ export function studioView(root, params) {
     if (!on) { keepIt(false); const near = session.at || deep.near(); deep.stop(); deep = null; canvas.hidden = false; me.x = near ? PLACES[near].x : HOME; me.y = Math.max(FRONT, floorAt(me.x)); goal = me.x; arrive(); size(); drawMode(); return; }
     opening = true; drawMode();
     try {
-      const room = await import('./studio-3d.js?v=10'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
-      deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (id || spot || session.at) go(id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
+      const room = await import('./studio-3d.js?v=12'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
+      deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (id || spot || session.at) go(id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, thud, back: (names) => toast(names.length > 1 ? `${names.length} things went out of reach, so they’re back in their places.` : `${names[0]}: out of reach, so it’s back in its place.`), lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
       canvas.hidden = true; keepIt(true); drawRoom();
     } catch (err) {
       if (deep) { deep.stop(); deep = null; } canvas.hidden = false; if (!alive) return; console.warn(err); solid.title = `It didn’t open: ${err.message}`;
@@ -210,7 +218,7 @@ export function studioView(root, params) {
   const again3d = async () => { if (!deep) return; const eyes = deep.inside(); await setDeep(false); await setDeep(true, { eyes }); };
   const menu = createPause({
     where: () => (game ? `Level ${game.level}, ${game.rank}. ${jobs().length ? `${jobs().length} ${jobs().length === 1 ? 'thing' : 'things'} for tonight.` : 'Nothing left tonight.'}` : 'Opening the studio…'),
-    resume: () => { if (menu.title()) { begin(); return; } pause(false); if (deep && deep.inside()) deep.hold(); }, leave: () => { const on = !full; pause(false); play(on); }, full: () => full, quit: window.studioApp && window.studioApp.quit ? () => window.studioApp.quit() : null,
+    resume: () => { if (menu.title()) { begin(); return; } pause(false); if (deep && deep.inside()) deep.hold(); }, leave: () => { const on = !full; pause(false); play(on); }, full: () => full, tidy: () => (deep && deep.untidy() ? () => { menu.open(false); pause(false); deep.tidy(); if (deep.inside()) deep.hold(); } : null), quit: window.studioApp && window.studioApp.quit ? () => window.studioApp.quit() : null,
     rows: (redraw) => {
       const then = (p) => Promise.resolve(p).then(redraw); const level = (() => { try { return localStorage.getItem('crm.3d.level'); } catch { return null; } })(); const setLevel = (x) => { try { if (x === null) localStorage.removeItem('crm.3d.level'); else localStorage.setItem('crm.3d.level', x); } catch { /* storage blocked */ } return again3d(); };
       const pace = h('input', { type: 'range', min: '0.2', max: '3', step: '0.05', value: String(mouseSpeed()), 'aria-label': 'Mouse speed', oninput: (e) => setMouseSpeed(Number(e.target.value)) }); const shown = h('output', {}, `${Math.round(viewWidth())}°`); const width = h('input', { type: 'range', min: '60', max: '120', step: '1', value: String(viewWidth()), 'aria-label': 'Field of view', oninput: (e) => { setViewWidth(Number(e.target.value)); shown.textContent = `${Math.round(viewWidth())}°`; if (deep) deep.dirty(); } });
@@ -291,12 +299,13 @@ export function studioView(root, params) {
       try { localStorage.setItem('crm.walked', '1'); } catch { /* storage blocked */ }
       return true;
     }
+    if ((k === 'f' || k === 'r') && deep && deep.inside()) { e.preventDefault(); if (k === 'r') deep.stand(true); else if (!e.repeat && deep.grip()) chime('tap'); return true; }
     if (k === 'q' && !e.repeat) { e.preventDefault(); pull(true); return true; }
     const near = (k === 'e' || (e.key === 'Enter' && !/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) && !e.repeat ? beside() : null;
     if (near) { e.preventDefault(); letGo(); go(near, { stay: true }); }
     return Boolean(near);
   }
-  const keyUp = (e) => { const k = e.code || letter(e); if (!held.has(k)) return; held.delete(k); if (!held.size) { me.pose = 'idle'; session.x = me.x; session.y = me.y; if (!deep) drawRoom(); } };
+  const keyUp = (e) => { if (deep && letter(e) === 'r') deep.stand(false); const k = e.code || letter(e); if (!held.has(k)) return; held.delete(k); if (!held.size) { me.pose = 'idle'; session.x = me.x; session.y = me.y; if (!deep) drawRoom(); } };
 
   function go(id, opts = {}) {
     look = null; session.at = id; session.said = ''; if ('brand' in opts) session.brand = opts.brand; if (held1) { render(true); return; }
@@ -491,7 +500,7 @@ export function studioView(root, params) {
   let studio2 = null;
   const album = createAlbum({
     press, acts, title, date: (d) => fmtDate(d, { year: true }), again: () => render(true),
-    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=10'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
+    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=12'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
     take: async () => { let shot = null; await act(async () => { shot = await request('POST', 'game/selfie'); }, { state: false }); if (shot) chime('coin'); return shot; },
     drop: (shot) => act(() => request('POST', 'game/selfie-drop', { key: shot.key }), { state: false }),
   });

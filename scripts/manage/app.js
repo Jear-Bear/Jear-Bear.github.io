@@ -14,8 +14,8 @@ import { insightsView, invalidateInsights } from './insights-view.js';
 import { trafficView } from './traffic-view.js?v=16';
 import { usersView } from './users-view.js?v=2';
 import { botView } from './bot-view.js?v=1';
-import { studioView, studioOff } from './studio.js?v=22';
-import { desktop } from './desktop.js?v=22';
+import { studioView, studioOff } from './studio.js?v=24';
+import { desktop, appSettings } from './desktop.js?v=24';
 import { net, begin, whenNet, sync, warm, lost, forget, hasCopy, reachable, waitingItems } from './offline.js';
 import { offlineSettings, summed } from './outbox.js?v=1';
 import { today } from './store.js';
@@ -161,6 +161,19 @@ window.addEventListener('focus', () => { if (Date.now() - lastSync >= AWAY_MS) f
 setInterval(() => { if (Date.now() - lastSync >= (document.hidden ? 3 * EVERY_MS : EVERY_MS) && (!document.hidden || window.studioApp)) freshen(); }, 30 * 1000);
 desktop();
 
+// A window that stays open for days still gets the newest desk: it looks now and then whether the page it was made from
+// has changed. Out of sight it loads the new one by itself, unless something typed would be lost. Otherwise it asks
+const codeAt = (text) => { const v = /manage\/app\.js\?v=(\d+)/.exec(text); return v ? Number(v[1]) : 0; };
+const mineAt = codeAt([...document.scripts].map((s) => s.src).join(' ')); let told = 0; let newest = mineAt;
+const typed = () => panelOpen() || [...document.querySelectorAll('textarea, input[type="text"]')].some((x) => x.value !== x.defaultValue && x.offsetParent !== null) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement ? document.activeElement.tagName : '');
+const swap = () => { if (newest > mineAt && document.hidden && !typed() && !net.off) location.reload(); };
+async function lookForNew() {
+  if (net.off || !mineAt) return;
+  try { const r = await fetch(location.pathname, { cache: 'no-store', credentials: 'omit' }); if (r.ok) newest = Math.max(newest, codeAt(await r.text())); } catch { return; }
+  if (newest <= mineAt) return; if (document.hidden) { swap(); return; } if (told !== newest) { told = newest; toast('There’s a new version of your desk.', { ms: 30000, action: 'Load it', onAction: () => location.reload() }); }
+}
+setInterval(lookForNew, 20 * 60 * 1000); document.addEventListener('visibilitychange', () => setTimeout(swap, 1500));
+
 // --- Settings --------------------------------------------------------------------------
 function settingsView(root) {
   const render = () => {
@@ -288,6 +301,7 @@ function settingsView(root) {
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Appearance'),
         h('div', { class: 'crm-seg', role: 'group', 'aria-label': 'Theme' }, themes)),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Inbox and Claude'), inboxEl),
+      h('section', { class: 'crm-section', id: 'desk-app' }, h('h2', { class: 'crm-section-title' }, 'Desktop app'), appSettings()),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Without a connection'), offlineSettings(button)),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Import'),
         h('p', { class: 'crm-note' }, 'Bring in your spreadsheet tracker. You’ll see how each column maps, and a preview, before anything is saved. Re-importing skips deals that are already here.'),
