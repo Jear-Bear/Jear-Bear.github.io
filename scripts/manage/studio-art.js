@@ -7,6 +7,13 @@ export const W = 384;
 export const H = 200;
 const FLOOR = 150;
 
+// Where he can put his feet. Everything stands against the wall side, so the floor is one line that dips
+// around what sticks out: how far back he can go at x, with the room's own extras counted
+export const FRONT = 181; const BACK = 163; const FEET = 9; export const EDGE = [14, 370, 196];
+const SOLID = [[52, 70, 166], [282, 317, 181]];                                                    // the softbox's legs, the chair
+const EXTRA = { bonsai: [88, 108, 164], fish: [149, 162, 167], cat: [176, 202, 188] };
+export const ground = (x, items = []) => [...SOLID, ...items.map((i) => EXTRA[i]).filter(Boolean)].reduce((y, [a, b, d]) => (x > a - FEET && x < b + FEET ? Math.max(y, d) : y), BACK);
+
 const PAL = {
   k: '#17121c', h: '#2c201d', H: '#463229', s: '#f0c39e', S: '#d49a79', e: '#1c1426', m: '#a85a55',
   t: '#3c628f', T: '#28466b', l: '#a9c0d6', w: '#f2efe6', p: '#33353f', P: '#25262f', r: '#b9d3e4', o: '#e8925a', c: '#f7e3bf',
@@ -78,7 +85,7 @@ const FONT = {
   N: ['101', '111', '111', '111', '101'], A: ['010', '101', '111', '101', '101'], R: ['110', '101', '110', '101', '101'], ' ': ['0', '0', '0', '0', '0'],
 };
 
-// v: { stage 0 to 4, items [], papers, ring, coin, rec, done, rest, day, daruma, me { x, pose, flip }, t, marks [{ x, y }] }
+// v: { stage 0 to 4, items [], papers, ring, coin, rec, done, rest, day, daruma, me { x, y, pose, flip }, t, marks [{ x, y }], near [x, y, w, h] }
 export function draw(x, v) {
   const R = (a, b, w, h, c) => { x.fillStyle = c; x.fillRect(Math.round(a), Math.round(b), w, h); };
   const spr = (rows, a, b, flip) => rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const c = PAL[row[flip ? row.length - 1 - i : i]]; if (c) R(a + i, b + j, 1, 1, c); } });
@@ -250,15 +257,17 @@ export function draw(x, v) {
   if (!v.me || v.me.pose !== 'sit') chair(285);
 
   // Whoever is playing
-  const m = v.me;
+  const m = v.me; const feet = m && m.y ? Math.round(m.y) : FRONT;
   if (m) {
     const sit = m.pose === 'sit'; const bob = m.pose === 'idle' && Math.floor(t / 9) % 2 ? 1 : 0; const a = Math.round(m.x) - 14;
-    x.globalAlpha = 0.28; R(m.x - 13, 181, 27, 3, '#120d16'); x.globalAlpha = 1;
+    x.globalAlpha = 0.28; R(m.x - 13, feet, 27, 3, '#120d16'); x.globalAlpha = 1;
     if (sit) chair(a - 4);
-    spr(hero(sit ? 'sit' : 'up', m.pose === 'walk' ? 1 + (Math.floor(t / 2) % 2) : 0, bob), a, sit ? 116 : 127, m.flip);
+    spr(hero(sit ? 'sit' : 'up', m.pose === 'walk' ? 1 + (Math.floor(t / 2) % 2) : 0, bob), a, sit ? 116 : feet - 54, m.flip);
   }
   // An email on its way out of the window
   if (v.plane != null && v.plane >= 0 && v.plane <= 1) { const q = v.plane; const a = 342 + (26 - 342) * q; const b = 96 - Math.sin(q * Math.PI) * 62 + q * -20; [[0, 0, 11, 1], [2, 1, 9, 1], [4, 2, 6, 1], [6, 3, 3, 1], [8, -1, 3, 1], [9, -2, 2, 1]].forEach(([i, j, w, hh]) => R(a + i, b + j, w, hh, j > 1 ? '#d8c9a8' : '#fffaf0')); for (let i = 1; i < 5; i++) R(a + 12 + i * 6, b + 2 + i, 3, 1, '#fff4dc88'); }
+  // Corners around what he can open from where he stands
+  if (v.near) { const [a, b, w, hh] = v.near; const o = Math.floor(t / 6) % 2; [[a - o, b - o, 1, 1], [a + w - 1 + o, b - o, -1, 1], [a - o, b + hh - 1 + o, 1, -1], [a + w - 1 + o, b + hh - 1 + o, -1, -1]].forEach(([i, j, p, q]) => { [['#1c1426', 1], ['#ffd76a', 0]].forEach(([c, k]) => { R(p > 0 ? i - k : i - 5 - k, j - k, 6 + k * 2, 1 + k * 2, c); R(i - k, q > 0 ? j - k : j - 5 - k, 1 + k * 2, 6 + k * 2, c); }); }); }
   // Marks over the places that need something
   v.marks.forEach((q) => { const y = q.y - (Math.floor(t / 5) % 2); R(q.x - 5, y - 13, 11, 12, '#1c1426'); R(q.x - 4, y - 12, 9, 10, '#ffe9b8'); R(q.x - 1, y - 1, 3, 2, '#1c1426'); R(q.x, y - 10, 1, 5, '#d9483b'); R(q.x, y - 4, 1, 1, '#d9483b'); });
 }
