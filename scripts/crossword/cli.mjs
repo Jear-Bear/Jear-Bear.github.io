@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { gridKana, romaji, toHira } from './kana.js';
 import { build, rng, themeMatcher, SIZES, SHAPES, LEVELS, WORD_LEVELS, JAPANESE_CLUES } from './construct.mjs';
 import { buildFree } from './freeform.mjs';
+import { buildTwist, twistFor, twistProblem } from './twists.mjs';
 import { createHash } from 'node:crypto';
 import { READY } from './ahead.mjs';
 
@@ -35,6 +36,7 @@ const DRAFTS = path.join(DIR, 'drafts');
 const PUZZLES = path.join(DIR, 'puzzles');
 const INDEX = path.join(DIR, 'index.json');
 const THEMES = path.join(DIR, 'themes.json');
+const PICTURES = path.join(DIR, 'pictures.json');
 const SOURCE = 'https://raw.githubusercontent.com/jamsinclair/open-anki-jlpt-decks/1ad66734417aca9dbcca6b2d5ee440cb13ab3ba0/src';
 // Don't reuse an answer of 3+ kana at the same level for this many days. The
 // beginner list is small (about 1,300 words, ~45 used a day), so it gets a
@@ -159,6 +161,10 @@ function draft(date) {
   const { themes } = readJson(THEMES, { themes: [] });
   const theme = (published && published.theme && themes.find((t) => t.id === published.theme.id)) || themeFor(date);
   if (theme) console.log(`Theme: ${theme.en} (${theme.ja})`);
+  // Now and then one size gets a twist at every level (twists.mjs)
+  const twist = twistFor(date, shapeFor);
+  if (twist) console.log(`Twist: ${twist.kind}, ${twist.size}`);
+  const { pictures } = readJson(PICTURES, { pictures: {} });
   const puzzles = [];
   for (const level of levels) {
     const recent = recentAnswers(date, level);
@@ -166,11 +172,13 @@ function draft(date) {
       const t = Date.now();
       const exclude = new Set([...today, ...recent]);
       const shape = shapeFor(date, size);
-      const p = build({ size, level, words: list, seed: `${date}:${level}:${size}`, exclude, theme, shape });
+      const seed = `${date}:${level}:${size}`;
+      const twisted = twist && twist.size === size ? buildTwist({ ...twist, level, words: list, seed: `twist:${seed}`, exclude, theme, pictures }) : null;
+      const p = twisted || build({ size, level, words: list, seed, exclude, theme, shape });
       p.entries.forEach((e) => today.add(e.answer));
       today.add(p.keyword.answer);                                     // no repeated keyword either
       puzzles.push(p);
-      console.log(`${level} ${size}: ${p.entries.length} entries, ${p.entries.filter((e) => e.theme).length} on theme, keyword ${p.keyword.answer}${p.keyword.theme ? ' (theme)' : ''}${p.shape ? `, shape ${p.shape}` : shape ? `, shape ${shape} didn't fill (plain grid)` : ''} (${Date.now() - t} ms)`);
+      console.log(`${level} ${size}: ${p.entries.length} entries, ${p.entries.filter((e) => e.theme).length} on theme, keyword ${p.keyword.answer}${p.keyword.theme ? ' (theme)' : ''}${p.shape ? `, shape ${p.shape}` : shape ? `, shape ${shape} didn't fill (plain grid)` : ''}${p.twist ? `, twist ${p.twist.kind}` : twist && twist.size === size ? `, twist didn't fill (plain grid)` : ''} (${Date.now() - t} ms)`);
     }
   }
   writeJson(out, { date, theme: theme ? { id: theme.id, en: theme.en, ja: theme.ja } : null, note: 'Fill in every "clue" (entries and keyword), then run: node scripts/crossword/cli.mjs publish ' + date + '. Clues may nod to the theme; don’t force it.', puzzles });
@@ -210,9 +218,9 @@ export function clueProblems(p) {
 // A draft puzzle as the player loads it (answers lightly encoded)
 function toPublished(p, id) {
   return {
-    id, ...(p.mode ? { mode: p.mode } : {}), size: p.size, level: p.level, width: p.width, height: p.height, ...(p.shape ? { shape: p.shape } : {}), ...(p.free ? { free: true } : {}),
+    id, ...(p.mode ? { mode: p.mode } : {}), size: p.size, level: p.level, width: p.width, height: p.height, ...(p.shape ? { shape: p.shape } : {}), ...(p.free ? { free: true } : {}), ...(p.twist ? { twist: p.twist } : {}),
     grid: p.rows.map((r) => r.replace(/[^#]/g, '.')),
-    clues: p.entries.map((e) => ({ num: e.num, dir: e.dir, row: e.row, col: e.col, len: e.len, clue: e.clue.trim() })),
+    clues: p.entries.map((e) => ({ num: e.num, dir: e.dir, row: e.row, col: e.col, len: e.len, clue: e.clue.trim(), ...(e.pic ? { pic: e.pic } : {}) })),
     keyword: p.keyword ? { cells: p.keyword.cells, clue: p.keyword.clue.trim() } : null,
     key: encode({
       rows: p.rows,
@@ -422,7 +430,7 @@ function puzzleProblem(p) {
     return c && [...e.answer].every((ch, i) => k.rows[c.dir === 'across' ? c.row : c.row + i][c.dir === 'across' ? c.col + i : c.col] === ch);
   });
   const kw = !p.keyword || p.keyword.cells.map(([r, c]) => [...k.rows[r]][c]).join('') === k.keyword.answer;
-  return `${ok ? '' : 'grid mismatch '}${answersFit ? '' : 'answers don’t fit '}${kw ? '' : 'keyword mismatch'}`.trim();
+  return `${ok ? '' : 'grid mismatch '}${answersFit ? '' : 'answers don’t fit '}${kw ? '' : 'keyword mismatch '}${twistProblem(p, k.rows, p.twist && p.twist.kind === 'pictures' ? readJson(PICTURES, { pictures: {} }).pictures : null)}`.trim();
 }
 const dayProblems = (f) => f.puzzles.map((p) => { const why = puzzleProblem(p); return why && `${p.id}: ${why}`; }).filter(Boolean);
 

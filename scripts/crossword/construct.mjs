@@ -72,7 +72,7 @@ export function pool(words, level, { exclude = new Set(), theme = null } = {}) {
   return list;
 }
 
-function indexPool(list, maxLen) {
+export function indexPool(list, maxLen) {
   const byLen = [];
   for (let L = 2; L <= maxLen; L++) {
     const ids = [];
@@ -172,7 +172,7 @@ const partner = (i, n, shape) => (UPRIGHT.has(shape) ? Math.floor(i / n) * n + (
 // lists, keep entries to 5 kana: each level has only ~10-45 words of seven
 // kana, and long slots were the main reason those grids failed to fill.
 const SHORT = new Set(['beginner', 'advanced']);
-const maxRunFor = (size, level, shape) => (shape || SHORT.has(level) ? Math.min(SIZES[size].maxRun, 5) : SIZES[size].maxRun);
+export const maxRunFor = (size, level, shape) => (shape || SHORT.has(level) ? Math.min(SIZES[size].maxRun, 5) : SIZES[size].maxRun);
 
 // Unchecked squares ("unches"): white squares in only one entry. Solvers find
 // them unfair (no second clue to help), so of several valid patterns we keep
@@ -254,7 +254,9 @@ function onePattern(size, rand, shape = null, maxRun = SIZES[size].maxRun) {
 }
 
 // --- Fill ---------------------------------------------------------------------------------
-function fill(size, list, idx, rand, { budget = 12000, seeds = 0, shape = null, width = 24, maxRun, tries = 1 } = {}) {
+// "place" (twists.mjs) picks entries that must be in the grid: given the pattern's slots, it returns
+// [[slot, word id], …], or null to try another pattern. Words marked "only" are used no other way.
+export function fill(size, list, idx, rand, { budget = 12000, seeds = 0, shape = null, width = 24, maxRun, tries = 1, place = null } = {}) {
   const pat = pattern(size, rand, shape, maxRun, tries);
   if (!pat) return null;
   const { n } = SIZES[size];
@@ -283,7 +285,7 @@ function fill(size, list, idx, rand, { budget = 12000, seeds = 0, shape = null, 
     const out = [];
     for (const id of src) {
       const w = list[id].a;
-      if (used.has(w)) continue;
+      if (list[id].only || used.has(w)) continue;
       let ok = true;
       for (let i = 0; i < L; i++) { const ch = letters[s.cells[i]]; if (ch && w[i] !== ch) { ok = false; break; } }
       if (ok) { out.push(id); if (out.length >= limit) break; }
@@ -319,6 +321,16 @@ function fill(size, list, idx, rand, { budget = 12000, seeds = 0, shape = null, 
     }
     return false;
   };
+  if (place) {
+    const placed = place(slots);
+    if (!placed) return null;
+    for (const [k, id] of placed) {
+      const w = list[id].a;
+      if (used.has(w) || slots[k].cells.some((c, i) => letters[c] && letters[c] !== w[i])) return null;
+      slots[k].cells.forEach((c, i) => { letters[c] = w[i]; });
+      assigned[k] = id; used.add(w);
+    }
+  }
   // Theme seeds: drop a few theme words into slots that don't cross each
   // other, then let the search fill in around them.
   if (seeds) {
@@ -346,13 +358,13 @@ function fill(size, list, idx, rand, { budget = 12000, seeds = 0, shape = null, 
 }
 
 // Keyword: a word whose kana can be found in distinct squares of the grid
-function keyword(size, filled, list, rand) {
+export function keyword(size, filled, list, rand) {
   const [lo, hi] = SIZES[size].keyword;
   const answers = new Set(filled.assigned.map((id) => list[id].a));
   const where = new Map();
   filled.letters.forEach((ch, i) => { if (ch) { if (!where.has(ch)) where.set(ch, []); where.get(ch).push(i); } });
   // Theme words first, so the bonus word usually lands on the theme
-  const cands = list.filter((w) => w.a.length >= lo && w.a.length <= hi && !answers.has(w.a) && !w.a.includes('ー'))
+  const cands = list.filter((w) => w.a.length >= lo && w.a.length <= hi && !answers.has(w.a) && !w.only && !w.a.includes('ー'))
     .map((w) => ({ w, key: rand() + (w.th ? 0 : 1) })).sort((a, b) => a.key - b.key);
   for (const { w } of cands) {
     const taken = new Set();
@@ -408,7 +420,7 @@ export function build({ size, level, words, seed, exclude = new Set(), theme = n
   throw new Error(`Couldn't build a ${level} ${size} puzzle for seed ${seed}`);
 }
 
-function toDraft({ size, level, f, list, kw }) {
+export function toDraft({ size, level, f, list, kw }) {
   const { n } = f;
   const starts = new Map();
   let num = 0;

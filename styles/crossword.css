@@ -426,3 +426,23 @@ html.cw-lock, html.cw-lock body { overflow: hidden; }
 .gm-discord { margin: 10px 0 4px; }
 .gm-discord p { margin: 4px 0 0; font-size: 12.5px; }
 .gm-discord-btn { width: 100%; max-width: 320px; }
+
+/* ---------------------------------------------------------------- twists: picture clues, same kana */
+.cw-twist { margin: 0 0 14px; padding: 8px 12px; border: 1px solid var(--page-color); font: 14px/1.6 var(--font-gothic); color: var(--ink-soft); }
+.cw-twist strong { color: var(--page-ink); margin-right: 6px; }
+.cw-theme:not([hidden]) + .cw-twist { margin-top: -6px; }
+.cw-cell.is-twist:not(.is-word):not(.is-cur) { background: color-mix(in srgb, var(--page-color) 9%, var(--cw-cell)); }
+.cw-cell.is-mate { outline: 3px solid var(--page-ink); outline-offset: -3px; }
+.cw-drawing { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cw-drawing.is-inline { width: 1.5em; height: 1.5em; vertical-align: -0.4em; margin-right: 6px; color: var(--page-ink); }
+/* Large while the square is empty; tucked into the corner once there's a kana in it */
+.cw-sym { position: absolute; inset: 0; margin: auto; width: 60%; height: 60%; display: grid; place-items: center; font: 400 48cqi/1 'Noto Sans JP', sans-serif; color: var(--page-ink); pointer-events: none; transform-origin: 100% 0; transition: transform .2s ease, opacity .2s ease; }
+span.cw-sym { opacity: .55; }
+.cw-cell.is-filled .cw-sym { transform: translate(28%, -28%) scale(.44); opacity: 1; }
+.cw-cell.is-twist .cw-letter, .cw-cell.is-twist .cw-num { z-index: 1; }
+.cw-cell.is-twist.is-preview .cw-sym { opacity: .15; }
+.cw-cell.is-twist:not(.is-filled) .cw-sym:has(~ .cw-letter[data-tail]:not([data-tail=""])) { transform: translate(28%, -28%) scale(.44); opacity: 1; }
+.cw-words-btn { margin-top: 6px; padding: 8px 12px; min-height: 40px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font: 14px var(--font-gothic); cursor: pointer; }
+.cw-pic-words { color: var(--ink-soft); }
+.cw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .cw-sym { transition: none; } }
