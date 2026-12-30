@@ -1,0 +1,73 @@
+# Draws the pictures in the Discord bot's daily posts, because drawing takes more CPU than the
+# site's Worker gets for free. How they're used: docs/discord-bot.md, "Pictures"
+#   crossword  the banner for each coming day's crossword, committed to images/discord/crossword/
+#   results    yesterday's results card, kept in the Worker's database. The names on it never
+#              reach the repository or this log, which are public
+name: Discord pictures
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/crossword/puzzles/**'
+      - 'workers/sponsor-crm/scripts/pictures/**'
+      - '.github/workflows/discord-pictures.yml'
+  schedule:                 # UTC. GitHub can start these late, so there are two before the 9:05 AM post in Chicago
+    - cron: '20 8 * * *'    # after midnight in Chicago and before 4 AM
+    - cron: '20 13 * * *'   # again, for results that came in overnight: only what changed is redrawn
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-pictures
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: workers/sponsor-crm
+
+jobs:
+  crossword:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Draw
+        run: node scripts/pictures/run.mjs crossword
+      - name: Commit if changed
+        working-directory: .
+        run: |
+          git add images/discord/crossword
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Crossword pictures"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+  results:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Draw
+        run: node scripts/pictures/run.mjs results
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLOUDFARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFARE_ACCOUNT_ID }}
