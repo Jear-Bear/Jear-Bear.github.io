@@ -12,6 +12,8 @@ if (desk && location.href.startsWith(desk)) {
     onPass: (fn) => { on('pass', fn); ipcRenderer.send('ready-for-pass'); },
     play: (on) => ipcRenderer.send('play', Boolean(on)),
     quit: () => ipcRenderer.send('quit'),
+    onUpdate: (fn) => { on('update', (u) => fn({ version: String(u.version), how: String(u.how) })); ipcRenderer.send('ready-for-update'); },
+    update: () => ipcRenderer.send('update'),
     badge: (n) => ipcRenderer.send('badge', Number(n)),
     notify: (n) => ipcRenderer.send('notify', { title: String(n.title), body: String(n.body), go: String(n.go) }),
   });

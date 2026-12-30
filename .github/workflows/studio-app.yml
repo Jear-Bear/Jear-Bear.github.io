@@ -7,6 +7,11 @@ on:
   push:
     paths: ['desktop/**', '.github/workflows/studio-app.yml']
   workflow_dispatch:
+    inputs:
+      release:
+        description: Put the files behind the desk's download buttons
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,7 +47,7 @@ jobs:
       - name: Open the built app and look at it
         run: |
           mkdir -p shots
-          if [ "$RUNNER_OS" = macOS ]; then app=$(ls -d dist/mac*/*.app | grep "$( [ "$(uname -m)" = arm64 ] && echo arm64 || echo 'mac/')" | head -1); codesign --verify --deep --strict "$app"; run="$app/Contents/MacOS/jareddesu Studio"; else run="dist/win-unpacked/jareddesu Studio.exe"; fi
+          if [ "$RUNNER_OS" = macOS ]; then app=$(ls -d dist/mac-universal/*.app | head -1); codesign --verify --deep --strict "$app"; run="$app/Contents/MacOS/jareddesu Studio"; else run="dist/win-unpacked/jareddesu Studio.exe"; fi
           SMOKE_OUT="$PWD/shots" "$run" --smoke 2>&1 | tee smoke.log
           grep -q 'SMOKE OK' smoke.log
       - uses: actions/upload-artifact@v4
@@ -57,4 +62,30 @@ jobs:
           path: |
             desktop/dist/*.dmg
             desktop/dist/*.exe
+            desktop/dist/latest*.yml
           retention-days: 30
+
+  # The downloads in the desk's Settings: the same two files, kept with the repository's releases and never in its history.
+  # Only from main, or by hand. The version in desktop/package.json has to go up for the apps already out there to notice
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: jareddesu-studio-*
+          merge-multiple: true
+          path: files
+      - run: |
+          cd files; find . -type f | xargs ls -la; for f in jareddesu-studio-mac.dmg jareddesu-studio-windows.exe latest.yml latest-mac.yml; do test -s "$f"; done; version=$(sed -n 's/^version: //p' latest.yml); test "$version" = "$(sed -n 's/^version: //p' latest-mac.yml)"
+          gh release view studio-app > /dev/null 2>&1 || gh release create studio-app --latest=false --target "$GITHUB_SHA" --title 'Studio app' --notes 'The desk for its owner, as an app for Mac and Windows 11. It holds no data and opens only with his sign-in.'
+          # The files first, the lists that announce them last
+          gh release upload studio-app jareddesu-studio-mac.dmg jareddesu-studio-windows.exe --clobber
+          gh release upload studio-app latest.yml latest-mac.yml --clobber

@@ -4,7 +4,7 @@ name: Studio 3D
 
 on:
   push:
-    paths: ['.github/studio-3d/**', '.github/workflows/studio-3d.yml', 'scripts/manage/studio*.js', 'vendor/three/**']
+    paths: ['.github/studio-3d/**', '.github/workflows/studio-3d.yml', 'scripts/manage/studio*.js', 'vendor/**']
     branches-ignore: ['claude/staging-both']
 
 permissions:
