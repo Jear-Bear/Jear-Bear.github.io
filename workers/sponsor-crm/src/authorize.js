@@ -45,9 +45,8 @@ async function hmac(env, data) {
 function page(body, { status = 200, nonce, headers = [] } = {}) {
   return new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Connect Claude · Sponsor desk</title>
-<meta name="color-scheme" content="light dark"><style nonce="${nonce}">
-:root{color-scheme:light dark;--paper:#f4efe4;--field:#f9f6ef;--ink:#1f1c18;--soft:#4b453d;--muted:#6b6358;--rule:#d8cfbe;--line:#b8ac97;--mark:#95483f;--bad:#a3322a}
-@media (prefers-color-scheme:dark){:root{--paper:#171512;--field:#211e1a;--ink:#ece5d8;--soft:#c8bfb0;--muted:#9a9184;--rule:#37322b;--line:#51493e;--mark:#d99a8f;--bad:#ea8f83}}
+<style nonce="${nonce}">
+:root{--paper:#f4efe4;--field:#f9f6ef;--ink:#1f1c18;--soft:#4b453d;--muted:#6b6358;--rule:#d8cfbe;--line:#b8ac97;--mark:#95483f;--bad:#a3322a}
 body{margin:0;min-height:100vh;box-sizing:border-box;display:grid;place-items:center;background:var(--paper);color:var(--ink);font:15px/1.6 'Hiragino Sans','Yu Gothic',system-ui,sans-serif;padding:24px}
 main{width:min(380px,100%)}h1{font:600 1.5rem/1.3 'Hiragino Mincho ProN','Yu Mincho',serif;margin:0 0 12px}
 p{color:var(--soft);margin:0 0 12px}.mark{letter-spacing:.3em;color:var(--mark);font-size:13px}

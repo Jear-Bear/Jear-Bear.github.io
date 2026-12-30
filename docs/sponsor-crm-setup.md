@@ -307,13 +307,6 @@ saved the password works again if its secret is still set.
 npx wrangler d1 execute sponsor-crm --remote --command "DELETE FROM settings WHERE key = 'desk_owner'"
 ```
 
-## Light and dark
-
-The desk follows the computer's setting. The half-filled circle at the top
-switches it, and **Settings → Appearance** goes back to matching the computer.
-The colors are at the top of `styles/manage.css`; `scripts/manage/theme.js` picks
-one before the page draws. Printed invoices are always black on white.
-
 ## Running it locally
 
 Needs Node 20+.

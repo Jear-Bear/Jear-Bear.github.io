@@ -62,8 +62,7 @@ export const invalidate = () => { cache.data = null; };
 let activeCal = null;
 onCalendarChange(() => { invalidate(); if (activeCal && document.contains(activeCal.el)) activeCal.cal.refetchEvents(); });
 
-// In styles/manage.css, so they change with the theme
-const SOURCE_COLOR = { plan: 'var(--page-color)', me: 'var(--ink)', claude: 'var(--plum)', rules: 'var(--due)' };
+const SOURCE_COLOR = { plan: '#95483f', me: '#1f1c18', claude: '#6a4c93', rules: '#9c4f12' };
 
 function toEvent(it) {
   const classes = ['crm-ev', `src-${it.source}`, `st-${it.status}`, `ty-${it.type}`];
@@ -82,7 +81,7 @@ function toEvent(it) {
     allDay,
     className: classes.join(' '),
     color: SOURCE_COLOR[it.source] || SOURCE_COLOR.me,
-    contrastColor: 'var(--paper-light)',
+    contrastColor: '#f9f6ef',
     editable: movable,
     durationEditable: movable && !(allDay && it.type !== 'event'),
     extendedProps: { item: it },
