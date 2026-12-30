@@ -1,0 +1,332 @@
+// studio-3d-room.js: the studio's room as a 3D model. The same room as studio-art.js draws flat, folded
+// back into its corner: the window and the paper screen on the left wall, the shelves and the desk on the
+// right one. Everything is built here from boxes and round shapes, and every surface (wood grain, plaster,
+// carpet, cloth) is drawn on a canvas when it opens, so there are no image files and nothing is copied.
+// x runs along the right wall, z along the left one, y is up. One unit is about a step.
+
+import * as T from '../../vendor/three/three.min.js?v=188';
+import { FROG, LITTLE } from './studio-art.js?v=5';
+
+export const ROOM = { x: 10.8, z: 8.6, y: 6.6 };
+export const CHAIR = [8, 3.35];
+
+// Where he stands to open each place (at), what lights up (box: x, y, z, then width, height, depth), and where its mark hangs
+export const SPOTS = {
+  mail: { at: [8, 4.55], box: [7.5, 1.75, 0.45, 2.3, 1.5, 0.5], sit: true, reach: 1.15 },
+  ask: { at: [6.15, 3.2], box: [5.35, 1.75, 0.45, 2, 1.35, 0.5] },
+  desk: { at: [9.75, 3.25], box: [9.65, 1.6, 1.2, 0.85, 1.1, 0.85] },
+  phone: { at: [2.2, 2.05], box: [1.6, 1.32, 0.3, 1.3, 0.75, 0.9] },
+  camera: { at: [3.55, 3.05], box: [3.05, 1.7, 1.55, 1.25, 0.95, 0.85], reach: 1.15 },
+  research: { at: [1.55, 1.6], box: [0.05, 0.75, 0.05, 1.05, 4.5, 1.05] },
+  bank: { at: [6.9, 3.2], box: [7.1, 3.5, 0.1, 0.8, 1, 0.75] },
+  week: { at: [4.6, 3.2], box: [4, 3.5, 0.15, 1.05, 0.95, 0.5] },
+  shelf: { at: [5.4, 3.2], box: [5.3, 5, 0.15, 2.05, 0.9, 0.5] },
+  city: { at: [2.05, 7.25], box: [-0.05, 2.25, 6.25, 0.25, 3.4, 2], reach: 1.7 },
+  out: { at: [9.05, 3.6], box: [7.5, 1.75, 0.45, 2.3, 1.5, 0.5], sit: true },
+};
+
+// --- Surfaces: a height map becomes the shading, the bumps and the roughness ------------------------
+function noise(seed) {
+  const p = new Float32Array(4096); let s = seed; for (let i = 0; i < 4096; i++) { s = (s * 16807) % 2147483647; p[i] = s / 2147483647; }
+  const at = (x, y, n) => p[(((x % n) + n) % n) * 61 + (((y % n) + n) % n) * 7 + n * 13 & 4095]; const ease = (t) => t * t * (3 - 2 * t);
+  const one = (x, y, n) => { const i = Math.floor(x); const j = Math.floor(y); const a = ease(x - i); const b = ease(y - j); return (at(i, j, n) * (1 - a) + at(i + 1, j, n) * a) * (1 - b) + (at(i, j + 1, n) * (1 - a) + at(i + 1, j + 1, n) * a) * b; };
+  return (u, v, n, oct) => { let out = 0; let amp = 0.5; let f = n; for (let o = 0; o < oct; o++) { out += amp * one(u * f, v * f, f); f *= 2; amp *= 0.5; } return out / (1 - 0.5 ** oct); };
+}
+const KINDS = {
+  wood: { size: 512, bump: 2.2, dark: 0.42, make: (n) => (u, v) => { const warp = n(u, v, 3, 3) * 0.16; const g = n(u * 0.25, v + warp, 28, 3); const ring = 0.5 + 0.5 * Math.sin((v + warp) * Math.PI * 22); const pore = n(u * 0.5, v, 128, 1); return g * 0.55 + ring * 0.28 + (pore > 0.82 ? -0.35 : 0.17); } },
+  plaster: { size: 512, bump: 1.5, dark: 0.12, make: (n) => (u, v) => n(u, v, 6, 5) * 0.5 + n(v, u, 90, 2) * 0.5 },
+  carpet: { size: 512, bump: 5, dark: 0.55, make: (n) => (u, v) => { const loop = Math.abs(Math.sin(u * Math.PI * 64 + n(u, v, 16, 1) * 3) * Math.sin(v * Math.PI * 64 + n(v, u, 16, 1) * 3)); return loop * 0.55 + n(u, v, 128, 1) * 0.45; } },
+  cloth: { size: 256, bump: 2, dark: 0.22, make: (n) => (u, v) => 0.5 + 0.25 * (Math.sin(u * Math.PI * 80) * Math.sign(Math.sin(v * Math.PI * 40)) + Math.sin(v * Math.PI * 80) * Math.sign(Math.sin(u * Math.PI * 40))) * 0.8 + (n(u, v, 24, 2) - 0.5) * 0.4 },
+  leather: { size: 256, bump: 3, dark: 0.18, make: (n) => (u, v) => { const a = n(u, v, 22, 2); return Math.abs(a - 0.5) * 1.6 + n(v, u, 40, 1) * 0.2; } },
+  paper: { size: 256, bump: 0.8, dark: 0.1, make: (n) => (u, v) => n(u * 0.4, v, 40, 2) * 0.6 + n(u, v * 0.4, 30, 2) * 0.4 },
+  plain: { size: 256, bump: 0.5, dark: 0.07, make: (n) => (u, v) => n(u, v, 48, 3) },
+};
+let surfaces = null;
+function skins() {
+  if (surfaces) return surfaces; surfaces = {};
+  Object.entries(KINDS).forEach(([kind, k], seed) => {
+    const N = k.size; const h = new Float32Array(N * N); const f = k.make(noise(7919 * (seed + 3))); let lo = Infinity; let hi = -Infinity;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = f(i / N, j / N); h[j * N + i] = q; if (q < lo) lo = q; if (q > hi) hi = q; }
+    const layer = (put) => { const c = document.createElement('canvas'); c.width = N; c.height = N; const x = c.getContext('2d'); const d = x.createImageData(N, N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = (j * N + i) * 4; const [r, g, b] = put(i, j, (h[j * N + i] - lo) / (hi - lo || 1)); d.data[o] = r; d.data[o + 1] = g; d.data[o + 2] = b; d.data[o + 3] = 255; } x.putImageData(d, 0, 0); return c; };
+    const at = (i, j) => (h[((j + N) % N) * N + ((i + N) % N)] - lo) / (hi - lo || 1);
+    const tex = (c, color) => { const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace; return t; };
+    surfaces[kind] = {
+      map: tex(layer((i, j, q) => { const s = 255 * (1 - k.dark * (1 - q)); return [s, s, s]; }), true),
+      normalMap: tex(layer((i, j) => { const dx = (at(i - 1, j) - at(i + 1, j)) * k.bump; const dy = (at(i, j - 1) - at(i, j + 1)) * k.bump; const l = 127.5 / Math.hypot(dx, dy, 1); return [dx * l + 127.5, -dy * l + 127.5, l + 127.5]; })),
+      roughnessMap: tex(layer((i, j, q) => { const s = 255 * (1 - 0.3 * q); return [s, s, s]; })),
+    };
+  });
+  return surfaces;
+}
+// name: [surface, how rough, how metallic, how many times it repeats in one unit]
+const FINISH = {
+  wood: ['wood', 0.72, 0, 0.42], lacquer: ['wood', 0.34, 0, 0.3], wall: ['plaster', 0.98, 0, 0.22], carpet: ['carpet', 1, 0, 0.34], cloth: ['cloth', 0.95, 0, 0.9], leather: ['leather', 0.5, 0, 0.8], paper: ['paper', 0.92, 0, 0.6],
+  matte: ['plain', 0.8, 0, 0.7], plastic: ['plain', 0.42, 0, 0.7], metal: ['plain', 0.34, 0.85, 0.7],
+};
+let finishes = null;
+export function materials() {
+  if (finishes) return finishes; const s = skins(); finishes = {};
+  Object.entries(FINISH).forEach(([name, [skin, roughness, metalness]]) => { finishes[name] = new T.MeshStandardMaterial({ ...s[skin], roughness, metalness, vertexColors: true }); });
+  finishes.glow = new T.MeshBasicMaterial({ vertexColors: true });
+  return finishes;
+}
+
+// --- Building: every part goes into one pile for its material, so a whole room is a dozen things to draw ---
+const unit = { box: null, cyl: new Map(), ball: null };
+export class Kit {
+  constructor() { this.piles = new Map(); this.n = 0; }
+
+  add(finish, color, geo, matrix, glow = 1) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone(); const pos = g.attributes.position; const nor = g.attributes.normal; const uv = new Float32Array(pos.count * 2); const col = new Float32Array(pos.count * 3);
+    g.computeBoundingBox(); const size = g.boundingBox.getSize(new T.Vector3()); const long = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2; const rep = (FINISH[finish] || [])[3] || 1;
+    this.n += 1; const ou = (this.n * 0.377) % 1; const ov = (this.n * 0.713) % 1; const c = new T.Color(color); const p = [0, 0, 0];
+    for (let i = 0; i < pos.count; i++) {
+      p[0] = pos.getX(i); p[1] = pos.getY(i); p[2] = pos.getZ(i); const nx = Math.abs(nor.getX(i)); const ny = Math.abs(nor.getY(i)); const nz = Math.abs(nor.getZ(i));
+      const flat = nx >= ny && nx >= nz ? 0 : ny >= nz ? 1 : 2; let [a, b] = [[2, 1], [0, 2], [0, 1]][flat]; if (b === long) [a, b] = [b, a];      // the grain runs the long way
+      uv[i * 2] = p[a] * rep + ou; uv[i * 2 + 1] = p[b] * rep + ov; col[i * 3] = c.r * glow; col[i * 3 + 1] = c.g * glow; col[i * 3 + 2] = c.b * glow;
+    }
+    g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.applyMatrix4(matrix);
+    if (!this.piles.has(finish)) this.piles.set(finish, []); this.piles.get(finish).push(g);
+  }
+
+  // From its lowest corner. o: round (corner), rx ry rz (turned about its middle), glow
+  box(finish, color, x, y, z, w, h, d, o = {}) {
+    const low = Math.min(w, h, d); const r = o.round ?? Math.min(0.035, low * 0.3);
+    const geo = low < 0.07 || r <= 0 ? new T.BoxGeometry(w, h, d) : new T.RoundedBoxGeometry(w, h, d, 2, r);
+    this.add(finish, color, geo, place(x + w / 2, y + h / 2, z + d / 2, o), o.glow); return this;
+  }
+
+  // Standing on (x, y, z)
+  tube(finish, color, x, y, z, r, h, o = {}) { this.add(finish, color, new T.CylinderGeometry(o.top ?? r, r, h, o.sides || 20), place(x, y + h / 2, z, o), o.glow); return this; }
+
+  ball(finish, color, x, y, z, r, o = {}) { this.add(finish, color, new T.SphereGeometry(r, o.sides || 20, Math.round((o.sides || 20) * 0.7)), place(x, y, z, o), o.glow); return this; }
+
+  // A rod from a to b
+  rod(finish, color, a, b, r) {
+    const A = new T.Vector3(...a); const B = new T.Vector3(...b); const way = B.clone().sub(A); const m = new T.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), way.clone().normalize()), new T.Vector3(1, 1, 1));
+    this.add(finish, color, new T.CylinderGeometry(r, r, way.length(), 10), m); return this;
+  }
+
+  done(group = new T.Group(), { cast = true } = {}) {
+    const mats = materials();
+    this.piles.forEach((list, finish) => { const m = new T.Mesh(T.mergeGeometries(list), mats[finish]); list.forEach((g) => g.dispose()); m.castShadow = cast && finish !== 'glow'; m.receiveShadow = finish !== 'glow'; group.add(m); });
+    this.piles.clear(); return group;
+  }
+}
+function place(x, y, z, o) { return new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(o.rx || 0, o.ry || 0, o.rz || 0)), new T.Vector3(o.sx || 1, o.sy || 1, o.sz || 1)); }
+
+// A small picture drawn on a canvas: prints, screens, signs
+function picture(w, h, draw, { glow = 0, crisp = true } = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x, c);
+  const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; if (crisp) map.magFilter = T.NearestFilter; map.anisotropy = 4;
+  const mat = glow ? new T.MeshBasicMaterial({ map, color: new T.Color(glow, glow, glow) }) : new T.MeshStandardMaterial({ map, roughness: 0.85 });
+  return { mat, map, x, c };
+}
+function hang(group, pic, x, y, z, w, h, o = {}) { const m = new T.Mesh(new T.PlaneGeometry(w, h), pic.mat); m.position.set(x, y, z); m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); m.receiveShadow = true; group.add(m); return m; }
+const frog = (rows, ink, sheet) => picture(20, 27, (x) => { x.fillStyle = sheet; x.fillRect(0, 0, 20, 27); const ox = Math.floor((20 - rows[0].length) / 2); const oy = 24 - rows.length; rows.forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') { x.fillStyle = c === 'G' ? ink : '#fffaf0'; x.fillRect(ox + i, oy + j, 1, 1); } })); x.fillStyle = '#d9483b'; x.fillRect(16, 2, 2, 3); });
+
+// --- Him ----------------------------------------------------------------------------------------------------
+export function person() {
+  const g = new T.Group(); const part = (x, y, z, make) => { const p = new T.Group(); p.position.set(x, y, z); const k = new Kit(); make(k); k.done(p); g.add(p); return p; };
+  const SKIN = '#f0bd94'; const HAIR = '#33241f'; const SHIRT = '#3c628f'; const PANTS = '#33353f';
+  const leg = (s) => part(0.24 * s, 0.82, 0, (k) => { k.box('cloth', PANTS, -0.19, -0.66, -0.2, 0.38, 0.72, 0.4, { round: 0.06 }).box('matte', '#eceae2', -0.2, -0.82, -0.2, 0.4, 0.18, 0.56, { round: 0.07 }).box('matte', '#c9c5b8', -0.2, -0.82, -0.2, 0.4, 0.05, 0.56); });
+  const legs = [leg(-1), leg(1)];
+  const body = part(0, 0.8, 0, (k) => {
+    k.box('cloth', '#f2efe6', -0.4, 0, -0.24, 0.8, 0.86, 0.5, { round: 0.1 });
+    [-1, 1].forEach((s) => { k.box('cloth', SHIRT, s < 0 ? -0.52 : 0.2, -0.06, -0.3, 0.32, 0.94, 0.62, { round: 0.07 }); for (let i = 0; i < 3; i++) k.box('cloth', i === 1 ? '#a9c0d6' : '#28466b', s < 0 ? -0.525 : 0.195, 0.12 + i * 0.26, -0.305, 0.33, 0.07, 0.63, { round: 0 }); k.box('cloth', '#28466b', s < 0 ? -0.4 : 0.32, -0.055, -0.306, 0.07, 0.92, 0.632, { round: 0 }); });
+    k.box('cloth', SHIRT, -0.5, -0.06, -0.33, 1, 0.94, 0.2, { round: 0.07 }).box('cloth', SHIRT, -0.3, 0.8, -0.26, 0.6, 0.13, 0.34, { round: 0.05 }).box('matte', SKIN, -0.17, 0.82, -0.14, 0.34, 0.16, 0.3, { round: 0.05 });
+  });
+  const arm = (s) => part(0.62 * s, 1.58, 0, (k) => { k.box('cloth', SHIRT, -0.15, -0.56, -0.17, 0.3, 0.64, 0.34, { round: 0.09 }).box('cloth', '#a9c0d6', -0.155, -0.3, -0.175, 0.31, 0.07, 0.35, { round: 0 }).box('cloth', '#28466b', -0.155, -0.56, -0.175, 0.31, 0.08, 0.35, { round: 0 }).box('matte', SKIN, -0.12, -0.78, -0.13, 0.24, 0.26, 0.26, { round: 0.07 }); });
+  const arms = [arm(-1), arm(1)];
+  const head = part(0, 1.72, 0, (k) => {
+    k.box('matte', SKIN, -0.52, 0, -0.44, 1.04, 0.92, 0.92, { round: 0.16 }).box('matte', '#e3ab84', -0.07, 0.3, 0.45, 0.14, 0.12, 0.09, { round: 0.03 });
+    [-1, 1].forEach((s) => { k.box('plastic', '#1c1426', s * 0.24 - 0.065, 0.36, 0.45, 0.13, 0.21, 0.045, { round: 0.02 }).box('glow', '#ffffff', s * 0.24 - 0.01, 0.49, 0.482, 0.045, 0.05, 0.02, { round: 0, glow: 0.9 }).box('matte', HAIR, s * 0.24 - 0.1, 0.63, 0.45, 0.2, 0.05, 0.045, { round: 0, rz: s * -0.08 }).box('matte', '#eb9c82', s * 0.37 - 0.08, 0.21, 0.46, 0.16, 0.08, 0.025, { round: 0 }); });
+    k.box('matte', '#8c4640', -0.1, 0.15, 0.462, 0.2, 0.055, 0.025, { round: 0 });
+    // Shaggy hair, in tufts
+    k.box('cloth', HAIR, -0.58, 0.62, -0.53, 1.16, 0.46, 0.94, { round: 0.17 }).box('cloth', HAIR, -0.57, 0.12, -0.54, 1.14, 0.72, 0.42, { round: 0.14 });
+    [[-0.5, 0.66, 0.34, 0.26, -0.2], [-0.27, 0.72, 0.38, 0.3, 0.14], [0.0, 0.7, 0.39, 0.28, -0.1], [0.23, 0.67, 0.34, 0.29, 0.2]].forEach(([x, y, z, w, rz]) => k.box('cloth', '#3d2b24', x, y, z, w, 0.27, 0.2, { round: 0.07, rz }));
+    [[-0.44, 1, -0.2, 0.3, 0.3, 0.35], [-0.1, 1.03, -0.02, 0.34, 0.24, -0.2], [0.16, 0.99, -0.3, 0.3, 0.26, -0.4], [-0.2, 1.02, -0.42, 0.32, 0.22, 0.1]].forEach(([x, y, z, w, h, rz]) => k.box('cloth', '#463229', x, y, z, w, h * 0.7, 0.34, { round: 0.07, rz, rx: rz * 0.4 }));
+    [-1, 1].forEach((s) => k.box('cloth', HAIR, s < 0 ? -0.585 : 0.445, 0.36, -0.2, 0.14, 0.5, 0.5, { round: 0.05 }));
+    // Pale blue headphones
+    for (let i = 0; i <= 8; i++) { const a = Math.PI * (i / 8); k.box('plastic', '#d5e4ee', Math.cos(a) * 0.68 - 0.1, 0.48 + Math.sin(a) * 0.76, -0.12, 0.2, 0.1, 0.18, { round: 0.03, rz: a - Math.PI / 2 }); }
+    [-1, 1].forEach((s) => k.tube('plastic', '#b9d3e4', s * 0.65, 0.31, -0.02, 0.27, 0.2, { rz: Math.PI / 2 }).tube('leather', '#8fb0c6', s * 0.56, 0.35, -0.02, 0.23, 0.12, { rz: Math.PI / 2 }));
+  });
+  head.scale.setScalar(0.96);
+  return { group: g, legs, arms, body, head };
+}
+
+// --- The room ---------------------------------------------------------------------------------------------------
+// what: { stage, items, day }. Gives back the model, what moves in it, and what can't be walked through
+export function buildRoom({ stage: st, items, day }) {
+  const has = (i) => items.includes(i); const g = new T.Group(); const k = new Kit(); const live = {}; const solid = [];
+  const block = (x0, z0, x1, z1) => solid.push([x0, z0, x1, z1]);
+  const { x: X, z: Z, y: Y } = ROOM; const WALL = '#c3b799'; const RED = '#7d2f26'; const BLACK = '#1b191f'; const SHELF = '#96633f';
+
+  // Floor and walls: the left one has a real hole for the window, so daylight falls through it
+  k.box('carpet', '#7d766c', 0, -0.25, 0, X, 0.25, Z, { round: 0 }).box('wood', '#4a3a2e', -0.3, -0.42, -0.3, X + 0.3, 0.17, Z + 0.3, { round: 0 });
+  k.box('wall', WALL, -0.3, -0.25, -0.3, X + 0.3, Y + 0.25, 0.3, { round: 0 });
+  const [wz0, wz1, wy0, wy1] = [6.35, 8.15, 2.35, 5.55];
+  k.box('wall', WALL, -0.3, -0.25, 0, 0.3, Y + 0.25, wz0, { round: 0 }).box('wall', WALL, -0.3, -0.25, wz1, 0.3, Y + 0.25, Z - wz1, { round: 0 }).box('wall', WALL, -0.3, -0.25, wz0, 0.3, wy0 + 0.25, wz1 - wz0, { round: 0 }).box('wall', WALL, -0.3, wy1, wz0, 0.3, Y - wy1, wz1 - wz0, { round: 0 });
+  k.box('matte', '#efe8d8', 0, 0, 0, X, 0.28, 0.06).box('matte', '#efe8d8', 0, 0, 0, 0.06, 0.28, Z);
+  k.box('matte', '#efe8d8', -0.3, Y, -0.3, X + 0.3, 0.06, 0.36, { round: 0 }).box('matte', '#efe8d8', -0.3, Y, -0.3, 0.36, 0.06, Z + 0.3, { round: 0 });
+  // Shade where the walls meet the floor and each other
+  const shade = picture(4, 64, (x) => { const f = x.createLinearGradient(0, 0, 0, 64); f.addColorStop(0, 'rgba(12,8,10,0.55)'); f.addColorStop(0.35, 'rgba(12,8,10,0.18)'); f.addColorStop(1, 'rgba(12,8,10,0)'); x.fillStyle = f; x.fillRect(0, 0, 4, 64); }, { glow: 1, crisp: false });
+  shade.mat.transparent = true; shade.mat.depthWrite = false; const soft = (...a) => { const m = hang(g, shade, ...a); m.receiveShadow = false; m.renderOrder = 1; return m; };
+  soft(X / 2, 0.012, 0.6, X, 1.2, { rx: -Math.PI / 2 }); { const m = soft(0.6, 0.012, Z / 2, Z, 1.2); m.rotation.set(-Math.PI / 2, 0, Math.PI / 2); } { const m = soft(0.35, Y / 2, 0.012, Y, 0.7); m.rotation.z = Math.PI / 2; } { const m = soft(0.012, Y / 2, 0.35, Y, 0.7); m.rotation.set(0, Math.PI / 2, -Math.PI / 2, 'YXZ'); }
+
+  // The window: only ever a plain sky. It fills up as the room grows
+  const sky = picture(72, 128, (x) => {
+    const f = x.createLinearGradient(0, 0, 0, 128); (day ? ['#8fc4e2', '#bfe0ec', '#e2f0ee'] : ['#0f0e26', '#1d1b40', '#3f3568']).forEach((c, i) => f.addColorStop(i / 2, c)); x.fillStyle = f; x.fillRect(0, 0, 72, 128);
+    const n = noise(4241); if (day) { x.fillStyle = '#ffffff'; [[12, 62, 26, 7], [18, 57, 14, 7], [42, 88, 22, 6], [46, 84, 11, 5], [38, 34, 20, 5]].forEach((q) => x.fillRect(...q)); } else { for (let i = 0; i < 18 + st * 16; i++) { x.fillStyle = i % 4 ? '#f4ecff' : '#9a8bc4'; x.fillRect(Math.floor(n(i * 0.137, 0.3, 32, 1) * 72), Math.floor(n(0.7, i * 0.173, 32, 1) * 118), 1, i % 7 ? 1 : 2); } x.fillStyle = '#fff3d0'; x.beginPath(); x.arc(47, 40, 8, 0, 7); x.fill(); }
+  }, { glow: day ? 1.5 : 0.95 });
+  hang(g, sky, -0.24, (wy0 + wy1) / 2, (wz0 + wz1) / 2, wz1 - wz0, wy1 - wy0, { ry: Math.PI / 2 });
+  const FRAME = '#efe8d8'; k.box('matte', FRAME, -0.2, wy0 - 0.12, wz0 - 0.14, 0.3, 0.14, wz1 - wz0 + 0.28).box('matte', FRAME, -0.2, wy1, wz0 - 0.14, 0.27, 0.14, wz1 - wz0 + 0.28).box('matte', FRAME, -0.2, wy0, wz0 - 0.14, 0.27, wy1 - wy0, 0.14).box('matte', FRAME, -0.2, wy0, wz1, 0.27, wy1 - wy0, 0.14).box('matte', BLACK, -0.18, (wy0 + wy1) / 2 - 0.03, wz0, 0.08, 0.07, wz1 - wz0);
+  for (let i = 0; i < 9; i++) k.box('matte', '#e6e2d6', -0.07, wy1 - 0.12 - i * 0.1, wz0 + 0.04, 0.1, 0.02, wz1 - wz0 - 0.08, { rz: 0.5, round: 0 });
+  k.tube('matte', '#b9b4a4', 0.02, 3.6, wz0 + 0.24, 0.012, 1.2, { sides: 6 });
+
+  // The folding paper screen, lit from behind
+  const PAPER = day ? ['#fff8ea', 1.05] : ['#ffc26a', 1.9]; let edge = 1.35;
+  [[1.35, 4.85, 0.2], [1.6, 5.15, -0.2], [1.4, 4.75, 0.2]].forEach(([w, h, turn], n) => {
+    const p = new T.Group(); const q = new Kit(); p.position.set(0.62, 0, edge + w / 2); p.rotation.y = turn; edge += w * 0.985; const T1 = 0.1;
+    q.box('lacquer', RED, -0.06, 0, -w / 2, 0.12, h, T1).box('lacquer', RED, -0.06, 0, w / 2 - T1, 0.12, h, T1).box('lacquer', RED, -0.06, h - T1, -w / 2, 0.12, T1, w).box('lacquer', RED, -0.06, 0.12, -w / 2, 0.12, T1, w).box('lacquer', RED, -0.05, 0.2, -w / 2, 0.1, 0.42, w);
+    const cols = 4; for (let i = 1; i <= cols; i++) q.box('lacquer', RED, -0.045, 0.6, -w / 2 + (w * i) / (cols + 1) - 0.018, 0.09, h - 0.65, 0.036, { round: 0 });
+    const rowsN = Math.round((h - 0.7) / 0.46); for (let i = 1; i < rowsN; i++) q.box('lacquer', RED, -0.045, 0.62 + ((h - 0.72) * i) / rowsN, -w / 2, 0.09, 0.036, w, { round: 0 });
+    q.done(p);
+    const sheet = picture(64, 160, (x) => { const c = x.createRadialGradient(32, 86, 8, 32, 86, 104); (day ? ['#fffdf6', '#f7f0df', '#e6dcc6'] : [['#d8a35c', '#a87842', '#6d4a2c'], ['#ffd58c', '#e2a457', '#8f5f34'], ['#e8b468', '#b9834a', '#744f30']][n]).forEach((s, i) => c.addColorStop(i / 2, s)); x.fillStyle = c; x.fillRect(0, 0, 64, 160); const f = noise(99 + n); for (let i = 0; i < 160; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,0.10)' : 'rgba(110,70,30,0.10)'; x.fillRect(f(i * 0.071, 0.2, 64, 1) * 64, f(0.4, i * 0.093, 64, 1) * 160, 2 + (i % 9), 1); } }, { glow: PAPER[1], crisp: false });
+    sheet.mat.side = T.DoubleSide; const m = new T.Mesh(new T.PlaneGeometry(w - 0.12, h - 0.7), sheet.mat); m.rotation.y = Math.PI / 2; m.position.set(0, 0.6 + (h - 0.7) / 2, 0); p.add(m); g.add(p);
+  });
+  block(0, 1.2, 1.1, 5.75);
+
+  // The corner shelf, where companies get looked up
+  k.box('wood', '#3d2a22', 0.02, 0.7, 0.02, 0.08, 4.5, 1).box('wood', '#3d2a22', 0.02, 0.7, 0.02, 1, 4.5, 0.08); [0.72, 1.62, 2.56, 3.5, 4.42].forEach((y) => k.box('wood', '#6b4a38', 0.02, y, 0.02, 1.06, 0.09, 1.06));
+  const book = (x, y, z, w, h, c, d = 0.62, band = null) => { k.box('paper', c, x, y, z, w * 0.96, h, d, { round: 0.02 }); k.box('paper', '#f4eee0', x + 0.02, y + 0.02, z + 0.03, w * 0.96 - 0.04, h - 0.01, d - 0.02, { round: 0 }); if (band) k.box('paper', band, x - 0.004, y + h * 0.66, z + d - 0.02, w * 0.96 + 0.008, h * 0.13, 0.026, { round: 0 }); };
+  const row = (x, y, z, list, d) => { let a = x; list.forEach(([w, h, c, band]) => { book(a, y, z, w, h, c, d, band); a += w; }); };
+  row(0.16, 3.59, 0.18, [[0.2, 0.62, '#2f8f72', '#f2d24a'], [0.18, 0.66, '#d9604e'], [0.16, 0.6, '#e8e2d2', '#7a9a4a'], [0.2, 0.66, '#d8cfba', '#d9483b']]); row(0.55, 2.65, 0.18, [[0.16, 0.62, '#2b55a8'], [0.13, 0.66, '#e8ecf4', '#2b55a8'], [0.14, 0.64, '#24479a']]); row(0.16, 1.71, 0.18, [[0.24, 0.66, '#3fae5a', '#e9f6ea'], [0.13, 0.6, '#f2efe6', '#e8925a'], [0.13, 0.62, '#f2efe6', '#d9483b'], [0.14, 0.6, '#d95a68'], [0.13, 0.62, '#efe9da', '#d95a68']]);
+  k.box('plastic', '#e9ebee', 0.24, 4.53, 0.3, 0.66, 0.4, 0.44, { round: 0.12 }).box('plastic', '#26242c', 0.29, 4.62, 0.72, 0.56, 0.24, 0.05).box('plastic', '#cfd3d8', 0.3, 4.9, 0.34, 0.54, 0.09, 0.3);      // headset
+  k.box('plastic', '#eceef0', 0.2, 2.65, 0.4, 0.13, 0.42, 0.14, { round: 0.05 }).box('plastic', '#eceef0', 0.37, 2.65, 0.44, 0.13, 0.42, 0.14, { round: 0.05 }).ball('plastic', '#dfe2e6', 0.27, 3.1, 0.47, 0.1).ball('plastic', '#dfe2e6', 0.44, 3.1, 0.51, 0.1);
+  k.box('matte', '#2a1815', 0.38, 0.81, 0.42, 0.34, 0.1, 0.34).rod('wood', '#4a2e26', [0.55, 0.88, 0.58], [0.5, 1.2, 0.55], 0.03).rod('wood', '#4a2e26', [0.5, 1.15, 0.55], [0.74, 1.3, 0.62], 0.02).rod('wood', '#4a2e26', [0.52, 1.12, 0.56], [0.3, 1.28, 0.66], 0.02);
+  [[0.5, 1.32, 0.55], [0.66, 1.35, 0.6], [0.8, 1.3, 0.64], [0.34, 1.34, 0.66], [0.24, 1.26, 0.6], [0.58, 1.44, 0.5], [0.42, 1.42, 0.48], [0.72, 1.42, 0.48]].forEach(([a, b, c], i) => k.ball('cloth', i % 2 ? '#f3b3d0' : '#e58ab4', a, b, c, 0.095, { sides: 8 }));
+  block(0, 0, 1.12, 1.12);
+
+  // Frog prints
+  const frame = (x, y, z, w, h, o = {}) => { if (o.left) k.box('wood', '#a8743f', x, y, z, 0.09, h, w, { round: 0.02, rz: o.lean || 0 }); else k.box('wood', '#a8743f', x, y, z, w, h, 0.09, { round: 0.02 }); };
+  frame(1.55, 3.05, 0, 1.24, 1.62); hang(g, frog(FROG, '#234f38', '#efe7d2'), 2.17, 3.86, 0.1, 1.06, 1.43);
+  if (st >= 1) [[8.5, '#234f38'], [9.62, '#7a4a2c']].forEach(([x, ink]) => { frame(x, 3.72, 0, 0.86, 1.12); hang(g, frog(LITTLE, ink, '#efe7d2'), x + 0.43, 4.28, 0.1, 0.72, 0.97); });
+  else { const lean = 0.16; k.box('wood', '#a8743f', 1.42, 0.02, 6.05, 0.08, 1.12, 0.86, { rz: lean, round: 0.02 }); const m = hang(g, frog(LITTLE, '#234f38', '#efe7d2'), 1.505, 0.59, 6.48, 0.72, 0.97, {}); m.rotation.set(0, Math.PI / 2, 0); m.rotateX(-lean); block(0.9, 6, 1.65, 6.95); }
+
+  // Two staggered shelves on black brackets
+  const plank = (x, y, w, legs) => { k.box('wood', SHELF, x, y, 0.02, w, 0.13, 0.85, { round: 0.02 }); legs.forEach((q) => k.box('metal', '#2a2830', x + q, y - 0.42, 0.01, 0.07, 0.42, 0.05).box('metal', '#2a2830', x + q, y - 0.05, 0.01, 0.07, 0.05, 0.72)); };
+  plank(2.75, 3.38, 5.3, [0.4, 2.5, 4.8]); plank(3.35, 4.88, 4.1, [0.35, 2, 3.65]);
+  const T2 = 5.01; const B2 = 3.51; // the tops of the planks
+  k.box('paper', '#3f5488', 3.5, T2, 0.32, 0.62, 0.98, 0.07, { rx: -0.1 }).box('paper', '#f0d83a', 3.51, T2 + 0.02, 0.4, 0.6, 0.32, 0.03, { rx: -0.1 }).box('paper', '#c4504a', 3.72, T2 + 0.45, 0.36, 0.36, 0.24, 0.03, { rx: -0.1 }).box('paper', '#f4f1e8', 4.15, T2, 0.3, 0.12, 0.78, 0.5).box('paper', '#a9aca8', 4.32, T2, 0.32, 0.48, 0.8, 0.07, { rx: -0.1 }).box('paper', '#dfe2e0', 4.37, T2 + 0.12, 0.38, 0.38, 0.5, 0.03, { rx: -0.1 }).box('paper', '#e9f2f6', 4.84, T2, 0.3, 0.12, 0.7, 0.5).box('paper', '#4a9ac4', 4.97, T2, 0.3, 0.12, 0.66, 0.5);
+  const cert = picture(28, 36, (x) => { x.fillStyle = '#f1ece2'; x.fillRect(0, 0, 28, 36); x.fillStyle = '#a8663c'; x.fillRect(8, 5, 12, 2); x.fillStyle = '#c9bfae'; [11, 15, 19, 23].forEach((y, i) => x.fillRect(5, y, i === 3 ? 10 : 18, 1)); x.fillStyle = '#d99a92'; x.fillRect(18, 27, 5, 5); }); // a frame with no words in it
+  k.box('wood', '#4a2c22', 5.2, T2, 0.14, 0.72, 0.94, 0.07, { rx: -0.06 }); hang(g, cert, 5.56, T2 + 0.49, 0.2, 0.58, 0.78, { rx: -0.06 });
+  k.ball('plastic', '#c9302a', 6.2, T2 + 0.29, 0.42, 0.31, { sy: 0.95 }).ball('matte', '#fbe6c4', 6.2, T2 + 0.31, 0.545, 0.21, { sz: 0.92 }).box('matte', '#d9a24a', 6.07, T2 + 0.06, 0.68, 0.26, 0.05, 0.03);
+  live.eyes = [-1, 1].map((s) => { const q = new Kit(); q.ball('matte', '#fffaf0', 6.2 + s * 0.09, T2 + 0.36, 0.72, 0.06, { sides: 10 }); q.done(g); const e = new Kit().ball('plastic', '#17121c', 6.2 + s * 0.09, T2 + 0.36, 0.765, 0.034, { sides: 8 }).done(); g.add(e); return e; });
+  live.cups = Array.from({ length: 5 }, (_, i) => { const c = new Kit().box('wood', '#2a1815', -0.08, 0, -0.08, 0.16, 0.09, 0.16).tube('metal', '#f2b84a', 0, 0.09, 0, 0.03, 0.1, { sides: 10 }).tube('metal', '#ffcf5a', 0, 0.18, 0, 0.05, 0.17, { top: 0.1, sides: 14 }).done(); c.position.set(6.66 + i * 0.17, T2, 0.42 + (i % 2) * 0.16); g.add(c); return c; });
+  k.box('paper', '#22383c', 2.95, B2, 0.3, 0.62, 0.66, 0.07, { rx: -0.1 }).box('paper', '#d9c25a', 3.05, B2 + 0.45, 0.37, 0.36, 0.1, 0.03, { rx: -0.1 });
+  [['#7a4a30', 0.64], ['#d9466a', 0.7], ['#d9466a', 0.7], ['#e8b04a', 0.64], ['#26345e', 0.65], ['#f2efe6', 0.7]].forEach(([c, h], i) => book(3.05 + i * 0.145, B2, 0.42, 0.145, h, c, 0.42));
+  // The hako: a wooden box with a small light grid on it, this week's calendar
+  k.box('wood', '#a06a42', 4.05, B2, 0.24, 0.95, 0.8, 0.4, { round: 0.05 }).box('plastic', '#0c1420', 4.12, B2 + 0.08, 0.6, 0.81, 0.64, 0.05);
+  const grid = picture(32, 24, () => {}, { glow: 1.7 }); hang(g, grid, 4.525, B2 + 0.4, 0.653, 0.74, 0.56); live.grid = grid;
+  [['#efe9da', 0.66], ['#d9483b', 0.64], ['#e8d9a8', 0.6], ['#efe9da', 0.66], ['#a8302a', 0.6], ['#a8302a', 0.6], ['#efe9da', 0.66], ['#f0d83a', 0.58]].forEach(([c, h], i) => book(5.15 + i * 0.145, B2, 0.2, 0.145, h, c, 0.5)); k.box('matte', '#b5542a', 6.4, B2, 0.2, 0.56, 0.56, 0.5);
+  // Coin cat
+  k.ball('plastic', '#f2b84a', 7.5, B2 + 0.3, 0.44, 0.3, { sy: 1.05 }).ball('plastic', '#f2b84a', 7.5, B2 + 0.68, 0.46, 0.24).box('plastic', '#d9483b', 7.3, B2 + 0.46, 0.27, 0.4, 0.06, 0.4, { round: 0.03 }).tube('metal', '#ffe08a', 7.5, B2 + 0.17, 0.74, 0.13, 0.04, { rx: Math.PI / 2 }); [-1, 1].forEach((s) => k.box('plastic', '#f2b84a', 7.5 + s * 0.16 - 0.07, B2 + 0.8, 0.4, 0.14, 0.16, 0.1, { rz: s * -0.3 }).ball('plastic', '#1c1426', 7.5 + s * 0.09, B2 + 0.72, 0.68, 0.028, { sides: 8 })); k.ball('matte', '#d9483b', 7.5, B2 + 0.65, 0.695, 0.022, { sides: 6 });
+  live.paw = new T.Group(); live.paw.position.set(7.74, B2 + 0.42, 0.52); new Kit().box('plastic', '#f2b84a', -0.06, 0, -0.06, 0.13, 0.46, 0.13, { round: 0.05 }).done(live.paw); g.add(live.paw);
+
+  // A side table with the phone on it
+  k.box('wood', '#7a4c34', 1.5, 1.2, 0.18, 1.45, 0.12, 1.15); [[1.58, 0.26], [2.75, 0.26], [1.58, 1.13], [2.75, 1.13]].forEach(([a, b]) => k.box('wood', '#5a3826', a, 0, b, 0.12, 1.2, 0.12)); k.box('wood', '#5e3a28', 1.58, 0.42, 0.26, 1.29, 0.07, 0.98);
+  k.box('plastic', '#c03a30', 1.8, 1.32, 0.42, 0.85, 0.24, 0.68, { round: 0.07 }).box('plastic', '#c03a30', 1.88, 1.52, 0.46, 0.69, 0.14, 0.4, { round: 0.06 }).tube('plastic', '#fff4dc', 2.22, 1.5, 0.86, 0.2, 0.05, { rx: 0.5 }).tube('plastic', '#d9483b', 2.22, 1.53, 0.87, 0.07, 0.05, { rx: 0.5 });
+  live.horn = new T.Group(); live.horn.position.set(2.22, 1.72, 0.64); new Kit().box('plastic', '#1f1a24', -0.56, 0, -0.09, 1.12, 0.12, 0.18, { round: 0.05 }).box('plastic', '#1f1a24', -0.6, -0.11, -0.13, 0.27, 0.16, 0.26, { round: 0.06 }).box('plastic', '#1f1a24', 0.33, -0.11, -0.13, 0.27, 0.16, 0.26, { round: 0.06 }).done(live.horn); g.add(live.horn);
+  live.rings = new Kit().box('glow', '#ffe9b8', -0.98, 0.1, 0, 0.2, 0.04, 0.04, { rz: -0.4, glow: 1.8 }).box('glow', '#ffe9b8', 0.78, 0.1, 0, 0.2, 0.04, 0.04, { rz: 0.4, glow: 1.8 }).box('glow', '#ffe9b8', -0.98, -0.12, 0, 0.2, 0.04, 0.04, { glow: 1.8 }).box('glow', '#ffe9b8', 0.78, -0.12, 0, 0.2, 0.04, 0.04, { glow: 1.8 }).done(); live.rings.position.copy(live.horn.position); g.add(live.rings);
+  block(1.4, 0, 3.05, 1.42);
+
+  // Camera on its tripod, pointed at the desk
+  { const c = new T.Group(); c.position.set(3.6, 0, 2); c.rotation.y = -0.12; const q = new Kit(); [[0.42, 0], [-0.22, 0.38], [-0.22, -0.38]].forEach(([a, b]) => q.rod('metal', '#2a2830', [0, 1.5, 0], [a, 0, b], 0.035)); q.tube('metal', '#33303a', 0, 1.1, 0, 0.05, 0.65).tube('plastic', '#e8743a', 0, 1.42, 0, 0.08, 0.06).box('plastic', '#26232b', -0.16, 1.72, -0.12, 0.32, 0.06, 0.24);
+    q.box('plastic', '#2c2932', -0.38, 1.78, -0.21, 0.72, 0.52, 0.42, { round: 0.06 }).box('plastic', '#26232b', -0.16, 2.28, -0.12, 0.32, 0.12, 0.24).tube('plastic', '#3c3844', 0.48, 1.85, 0, 0.19, 0.36, { rz: Math.PI / 2, }).tube('metal', '#55515f', 0.66, 1.84, 0, 0.21, 0.08, { rz: Math.PI / 2 }).tube('glow', '#4f8fb0', 0.69, 1.98, 0, 0.14, 0.06, { rz: Math.PI / 2, glow: 0.5 }).box('plastic', '#17151b', -0.42, 1.86, -0.18, 0.05, 0.34, 0.36); q.done(c);
+    live.led = new Kit().ball('glow', '#ff3a2c', -0.2, 2.42, 0.02, 0.05, { sides: 8, glow: 3 }).done(); c.add(live.led); g.add(c); block(3.22, 1.6, 4.02, 2.42); }
+
+  // The instrument case that leans on the wall
+  { const c = new T.Group(); c.position.set(3.72, 0, 0.62); c.rotation.set(-0.16, 0, 0.05); new Kit().tube('leather', '#3a3843', 0, 0.42, 0, 0.42, 0.24, { rx: Math.PI / 2 }).tube('leather', '#3a3843', 0, 1.0, 0, 0.31, 0.22, { rx: Math.PI / 2 }).box('leather', '#4b4a55', -0.11, 1.2, -0.1, 0.22, 1.15, 0.2, { round: 0.06 }).box('leather', '#4b4a55', -0.15, 2.25, -0.1, 0.3, 0.34, 0.2, { round: 0.07 }).box('metal', '#a9a6b4', -0.015, 0.3, 0.115, 0.03, 1.9, 0.02).ball('plastic', '#e08a92', 0, 0.55, 0.15, 0.05, { sides: 8 }).done(c); g.add(c); block(3.25, 0, 4.25, 0.95); }
+
+  // The desk: glossy red-brown, black underneath
+  k.box('lacquer', '#8a3b27', 4.45, 1.45, 0.12, 6.2, 0.15, 2.35, { round: 0.04 }).box('matte', BLACK, 4.5, 1.28, 0.2, 6.1, 0.17, 2.15); [[4.55, 0.25], [4.55, 2.15], [10.42, 0.25], [10.42, 2.15]].forEach(([a, b]) => k.box('metal', BLACK, a, 0, b, 0.13, 1.3, 0.13)); k.box('metal', BLACK, 4.55, 0.1, 0.25, 0.13, 0.1, 2).box('metal', BLACK, 10.42, 0.1, 0.25, 0.13, 0.1, 2);
+  const D = 1.6; block(4.35, 0, X, 2.55);
+  // The computer, with three lit fans
+  k.box('plastic', '#131217', 9.45, 0.06, 0.75, 0.8, 1.16, 1.45, { round: 0.04 }).box('plastic', '#201e26', 9.49, 0.1, 2.19, 0.72, 1.08, 0.03); live.fans = [0, 1, 2].map((i) => { const f = new T.Mesh(new T.TorusGeometry(0.13, 0.022, 8, 28), new T.MeshBasicMaterial({ color: new T.Color('#ff3040').multiplyScalar(2.4) })); f.position.set(9.85, 0.3 + i * 0.34, 2.235); g.add(f); return f; });
+  // Screens
+  const monitor = (x, w, h, turn) => { const m = new T.Group(); m.position.set(x, D, 0.72); m.rotation.y = turn; new Kit().box('metal', '#1d1b22', -0.38, 0, -0.26, 0.76, 0.04, 0.5).box('metal', '#1d1b22', -0.07, 0, -0.16, 0.14, 0.5, 0.1).box('plastic', '#17151b', -w / 2, 0.2, -0.05, w, h, 0.11, { round: 0.03 }).done(m); g.add(m); return m; };
+  const screen = (m, w, h, name) => { const s = picture(name === 'left' ? 72 : 96, name === 'left' ? 48 : 58, () => {}, { glow: 1.25 }); const p = hang(m, s, 0, 0.2 + h / 2, 0.062, w - 0.12, h - 0.12); p.receiveShadow = false; live[name] = s; };
+  screen(monitor(6.35, 1.95, 1.3, 0.14), 1.95, 1.3, 'left'); screen(monitor(8.65, 2.35, 1.45, -0.1), 2.35, 1.45, 'right');
+  k.box('plastic', '#f2f0ea', 8.45, 3.25, 0.6, 0.4, 0.2, 0.22, { round: 0.07 }).tube('plastic', '#17151b', 8.65, 3.29, 0.83, 0.06, 0.04, { rx: Math.PI / 2 });
+  // Speakers, lamp, keyboard, mouse, controller, wrist rest
+  [5.02, 10.1].forEach((x, i) => { k.box('wood', '#7a4630', x, D, 0.42, 0.5, 0.92, 0.6, { round: 0.03 }).box('matte', '#1b191f', x + 0.04, D + 0.04, 1.0, 0.42, 0.84, 0.04); [[0.62, 0.08], [0.27, 0.16]].forEach(([y, r]) => k.tube('plastic', '#3a3743', x + 0.25, D + y - 0.02, 1.05, r, 0.04, { rx: Math.PI / 2 })); if (!i) k.box('paper', '#efe9da', x + 0.03, D + 0.92, 0.5, 0.44, 0.08, 0.44).box('paper', '#c9c2b0', x + 0.06, D + 1, 0.52, 0.4, 0.07, 0.4); });
+  k.box('wood', '#2a1815', 4.6, D, 0.55, 0.42, 0.08, 0.42).box('glow', day ? '#fff3dc' : '#ffcf87', 4.58, D + 0.1, 0.53, 0.46, 0.82, 0.46, { round: 0.04, glow: day ? 0.95 : 2.1 }); [[4.56, 0.51], [5.0, 0.51], [4.56, 0.95], [5.0, 0.95]].forEach(([a, b]) => k.box('wood', '#5a3420', a, D + 0.06, b, 0.05, 0.92, 0.05)); k.box('wood', '#5a3420', 4.56, D + 0.94, 0.51, 0.49, 0.05, 0.49);
+  k.box('cloth', '#1c1a21', 6.55, D, 1.35, 2.6, 0.02, 0.95, { round: 0 }).box('plastic', '#26242c', 6.95, D + 0.02, 1.52, 1.35, 0.09, 0.56, { round: 0.03 }); for (let j = 0; j < 4; j++) for (let i = 0; i < 12; i++) k.box('plastic', j === 0 && i === 11 ? '#d9483b' : i === 0 || i === 11 ? '#55515f' : '#f6f3ea', 6.985 + i * 0.108, D + 0.1, 1.555 + j * 0.128, 0.092, 0.06, 0.108, { round: 0 });
+  k.ball('plastic', '#141218', 8.62, D + 0.05, 1.85, 0.12, { sy: 0.55, sz: 1.5 }).box('plastic', '#3ac0c4', 9.0, D + 0.01, 1.5, 0.44, 0.1, 0.24, { round: 0.05, ry: 0.3 }).ball('plastic', '#d9486a', 9.03, D + 0.06, 1.72, 0.1).ball('plastic', '#3ac0c4', 9.36, D + 0.06, 1.62, 0.1).box('wood', '#c79a5e', 7.05, D, 2.14, 1.15, 0.05, 0.18);
+  // The microphone, on an arm
+  k.tube('metal', '#17151b', 5.72, D, 1.75, 0.16, 0.05).rod('metal', '#17151b', [5.72, D, 1.75], [5.72, D + 0.55, 1.75], 0.028).rod('metal', '#17151b', [5.72, D + 0.55, 1.75], [6.0, D + 0.7, 1.8], 0.026).tube('plastic', '#24222a', 6.18, D + 0.55, 1.83, 0.1, 0.46, { rz: Math.PI / 2 - 0.25 }).tube('metal', '#d9483b', 6.0, D + 0.7, 1.8, 0.115, 0.04, { rz: Math.PI / 2 - 0.25 });
+  if (has('soda')) k.tube('metal', '#c4283a', 5.4, D, 1.5, 0.12, 0.36).tube('metal', '#d3d6de', 5.4, D + 0.36, 1.5, 0.105, 0.03);
+  // The paper pile is the number of things waiting in Review
+  live.papers = Array.from({ length: 12 }, (_, i) => { const s = new Kit().box('paper', i % 2 ? '#fff4dc' : '#ead8b3', -0.33, 0, -0.24, 0.66, 0.05, 0.48, { round: 0 }).done(); s.position.set(10.05 + ((i * 5) % 3) * 0.025, D + i * 0.055, 1.62 + ((i * 7) % 4) * 0.012); s.rotation.y = 0.2 + ((i * 37) % 10) * 0.018; g.add(s); return s; });
+  live.stamp = new Kit().box('plastic', '#d9483b', -0.07, 0, -0.07, 0.14, 0.12, 0.14).done(); g.add(live.stamp);
+  // A pole with a plush on it, by the end of the desk
+  k.tube('metal', '#2a2830', 10.55, D, 0.3, 0.035, 3, { sides: 10 }).ball('cloth', '#9a5426', 10.42, 4.0, 0.42, 0.22).ball('cloth', '#a8602e', 10.42, 4.3, 0.44, 0.17).ball('cloth', '#9a5426', 10.3, 4.45, 0.44, 0.06, { sides: 8 }).ball('cloth', '#9a5426', 10.54, 4.45, 0.44, 0.06, { sides: 8 }).box('cloth', '#6fc05a', 10.24, 4.12, 0.3, 0.36, 0.07, 0.3, { round: 0.03 });
+  [-1, 1].forEach((s) => k.ball('plastic', '#17121c', 10.42 + s * 0.06, 4.33, 0.6, 0.022, { sides: 6 }));
+
+  // The chair
+  live.chair = new T.Group(); live.chair.position.set(CHAIR[0], 0, CHAIR[1]); { const q = new Kit(); for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; q.rod('metal', '#26242c', [0, 0.2, 0], [Math.cos(a) * 0.55, 0.12, Math.sin(a) * 0.55], 0.045).ball('plastic', '#141219', Math.cos(a) * 0.56, 0.07, Math.sin(a) * 0.56, 0.075, { sides: 8 }); }
+    q.tube('metal', '#8d8a94', 0, 0.2, 0, 0.06, 0.5).box('leather', '#26232b', -0.55, 0.68, -0.52, 1.1, 0.22, 1.08, { round: 0.09 }).box('leather', '#2b2831', -0.52, 0.86, 0.44, 1.04, 1.22, 0.2, { round: 0.09, rx: 0.1 }); [1.12, 1.45, 1.78].forEach((y) => q.box('leather', '#312e38', -0.46, y - 0.1, 0.36 + (y - 1) * 0.1, 0.92, 0.27, 0.1, { round: 0.05, rx: 0.1 })); [-1, 1].forEach((s) => q.box('metal', '#26242c', s * 0.6 - 0.035, 0.78, 0, 0.07, 0.44, 0.09).box('leather', '#1d1b21', s * 0.6 - 0.07, 1.2, -0.28, 0.14, 0.08, 0.62, { round: 0.04 })); q.done(live.chair); } g.add(live.chair);
+  block(CHAIR[0] - 0.62, 2.55, CHAIR[0] + 0.62, CHAIR[1] + 0.62);
+
+  // The softbox on its stand, facing him
+  { const c = new T.Group(); c.position.set(2.35, 0, 5.85); c.rotation.y = 0.42; const q = new Kit(); [[0.5, 0.1], [-0.3, 0.42], [-0.3, -0.42]].forEach(([a, b]) => q.rod('metal', '#1d1b22', [0, 0.85, 0], [a, 0, b], 0.03)); q.tube('metal', '#26242c', 0, 0.5, 0, 0.04, 2.3).box('plastic', '#26242c', -0.4, 2.7, -0.16, 0.5, 0.34, 0.32, { round: 0.06, rz: -0.18 }); q.done(c);
+    const head = new T.Group(); head.position.set(0.08, 2.85, 0); head.rotation.z = -Math.PI / 2 - 0.18; const cone = new T.Mesh(new T.CylinderGeometry(0.82, 0.14, 0.95, 8, 1, true), materials().cloth.clone()); cone.material.vertexColors = false; cone.material.color.set('#24222a'); cone.material.side = T.DoubleSide; cone.position.y = 0.5; cone.castShadow = true; head.add(cone);
+    live.softbox = new T.Mesh(new T.CylinderGeometry(0.8, 0.8, 0.03, 8), new T.MeshBasicMaterial({ color: '#fff' })); live.softbox.position.y = 0.95; head.add(live.softbox); c.add(head); g.add(c); block(1.95, 5.4, 2.8, 6.3); }
+
+  // Under the window: a cart and a few loose cables, then an editor's desk once the room has grown
+  if (st < 1 && !has('arcade')) {
+    k.box('matte', BLACK, 0.1, 0.1, 6.55, 0.95, 0.08, 1.75).box('matte', BLACK, 0.1, 2.0, 6.55, 0.95, 0.08, 1.75); [[0.1, 6.55], [0.95, 6.55], [0.1, 8.2], [0.95, 8.2]].forEach(([a, b]) => k.box('metal', BLACK, a, 0, b, 0.1, 2.05, 0.1)); [0.22, 1.12].forEach((y) => k.box('cloth', '#e8e4da', 0.16, y, 6.68, 0.88, 0.8, 1.48, { round: 0.06 })); for (let i = 1; i < 5; i++) [0.22, 1.12].forEach((y) => k.box('matte', '#2a2730', 1.035, y, 6.68 + i * 0.29, 0.02, 0.8, 0.02, { round: 0 })); [0.48, 0.76, 1.38, 1.66].forEach((y) => k.box('matte', '#2a2730', 1.035, y, 6.68, 0.02, 0.02, 1.48, { round: 0 })); k.box('cloth', '#f2eee4', 0.14, 2.08, 6.6, 0.88, 0.14, 1.64, { round: 0.06 }); block(0, 6.4, 1.2, Z);
+  }
+  if (st < 1) [[[3.2, 0.02, 6.6], [4.1, 0.02, 6.2]], [[4.1, 0.02, 6.2], [4.9, 0.02, 6.6]], [[9.2, 0.02, 3.4], [9.9, 0.02, 3.9]]].forEach(([a, b]) => k.rod('plastic', '#26242c', a, b, 0.025));
+  const rug = (x, z, w, d, a, b) => { k.box('cloth', a, x, 0, z, w, 0.05, d, { round: 0.02 }).box('cloth', b, x + 0.18, 0.01, z + 0.18, w - 0.36, 0.055, d - 0.36, { round: 0.02 }).box('cloth', a, x + 0.34, 0.02, z + 0.34, w - 0.68, 0.06, d - 0.68, { round: 0.02 }); };
+  if (st >= 1) rug(3.1, 4.3, 5, 2.6, '#8f3432', '#e6c08a'); if (st >= 2) rug(5.6, 7.05, 3.6, 1.35, '#2f5f6a', '#cfe0cc');
+  if (st >= 3) {
+    k.box('wood', '#b98256', 0.1, 1.35, 6.3, 1.5, 0.13, 2.1); [[0.18, 6.4], [1.42, 6.4], [0.18, 8.22], [1.42, 8.22]].forEach(([a, b]) => k.box('wood', '#7a4c3a', a, 0, b, 0.11, 1.35, 0.11)); k.box('plastic', '#17151b', 0.5, 1.7, 6.75, 0.1, 0.9, 1.3).box('metal', '#26242c', 0.4, 1.48, 7.2, 0.4, 0.3, 0.3);
+    const cut = picture(44, 30, () => {}, { glow: 1.2 }); hang(g, cut, 0.61, 2.15, 7.4, 1.2, 0.8, { ry: Math.PI / 2 }); live.cut = cut; block(0, 6.2, 1.75, Z);
+  }
+  if (st >= 4) {
+    k.box('matte', '#1c1426', 8.0, 5.25, 0.04, 2.7, 0.85, 0.12).box('cloth', '#c0392f', 8.06, 5.31, 0.1, 2.58, 0.73, 0.08); const sign = picture(76, 18, (x) => { x.fillStyle = '#a93027'; x.fillRect(0, 0, 76, 18); x.fillStyle = '#fff0b8'; x.font = '700 13px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('FULL TIME', 38, 10); }, { crisp: false }); hang(g, sign, 9.35, 5.675, 0.19, 2.5, 0.64);
+    [[0.55, 5.4, 6.0], [2.9, 5.6, 0.55], [0.55, 5.4, 1.2]].forEach(([a, b, c]) => k.ball('glow', '#e0483a', a, b, c, 0.32, { sy: 0.86, glow: day ? 1 : 1.7 }).tube('matte', '#1c1426', a, b + 0.24, c, 0.12, 0.07).tube('matte', '#1c1426', a, b - 0.31, c, 0.12, 0.07).tube('matte', '#1c1426', a, b + 0.3, c, 0.012, Y - b - 0.3, { sides: 6 }));
+  }
+
+  // Things picked at a level up
+  if (has('onair')) { k.box('metal', '#1c1426', 0.55, 5.2, 0.02, 2.05, 0.72, 0.16); live.air = [picture(48, 15, (x) => air(x, false), { crisp: false }), picture(48, 15, (x) => air(x, true), { glow: 1.9, crisp: false })].map((p) => hang(g, p, 1.575, 5.56, 0.19, 1.9, 0.6)); }
+  if (has('neon')) { const c = '#ff7ab2'; const L = (x, y, w, h) => k.box('glow', c, x, y, 0.1, w, h, 0.05, { round: 0, glow: day ? 1.3 : 2.6 }); [[8.6, 5.05, 0.5, 0.05], [8.6, 5.35, 0.5, 0.05], [8.6, 5.65, 0.5, 0.05], [8.6, 5.05, 0.05, 0.65], [9.05, 5.05, 0.05, 0.65], [9.35, 5.48, 0.72, 0.05], [9.685, 5.0, 0.05, 0.75], [9.52, 5.12, 0.38, 0.05]].forEach((q) => { if (st < 4) L(...q); else L(q[0] - 5.55, q[1] - 0.12, q[2], q[3]); }); [[9.53, 5.3, 0.75], [9.89, 5.3, -0.75]].forEach(([x, y, rz]) => k.box('glow', c, x - (st < 4 ? 0 : 5.55) - 0.19, y - (st < 4 ? 0 : 0.12), 0.1, 0.38, 0.05, 0.05, { round: 0, rz, glow: day ? 1.3 : 2.6 })); }
+  if (has('bonsai')) { k.box('wood', '#5a2f27', 1.35, 0.02, 4.55, 0.75, 0.5, 0.75).box('plastic', '#2f5f6a', 1.47, 0.52, 4.67, 0.5, 0.24, 0.5, { round: 0.05 }).rod('wood', '#6d4536', [1.72, 0.7, 4.92], [1.62, 1.15, 4.86], 0.05).rod('wood', '#6d4536', [1.62, 1.12, 4.86], [1.9, 1.4, 5.0], 0.035); [[1.52, 1.25, 4.8, 0.24], [1.78, 1.45, 4.95, 0.27], [1.98, 1.32, 5.08, 0.19], [1.66, 1.52, 4.72, 0.18]].forEach(([a, b, c, r], i) => k.ball('cloth', i % 2 ? '#57ab68' : '#3f8f5a', a, b, c, r, { sy: 0.62 })); block(1.3, 4.45, 2.2, 5.35); }
+  if (has('turntable')) { k.box('wood', '#4a2c22', 1.68, 0.49, 0.36, 1.05, 0.2, 0.78); live.disc = new Kit().tube('plastic', '#141219', 0, 0, 0, 0.32, 0.03, { sides: 32 }).tube('paper', '#d9483b', 0, 0.03, 0, 0.1, 0.006).box('paper', '#fff4dc', 0.03, 0.036, -0.02, 0.05, 0.004, 0.04, { round: 0 }).done(); live.disc.position.set(2.12, 0.7, 0.76); g.add(live.disc); k.rod('metal', '#c9ccd8', [2.6, 0.78, 0.5], [2.35, 0.76, 0.9], 0.015); }
+  if (has('arcade')) {
+    const c = new T.Group(); if (st >= 3) { c.position.set(1.9, 0, 3.0); c.rotation.y = Math.PI / 2; } else { c.position.set(0.75, 0, 7.35); c.rotation.y = Math.PI / 2; } const q = new Kit(); q.box('plastic', '#26304f', -0.6, 0, -0.55, 1.2, 1.35, 1.1).box('plastic', '#26304f', -0.6, 1.3, -0.55, 1.2, 1.35, 0.6).box('plastic', '#3c4a78', -0.6, 1.3, 0, 1.2, 0.16, 0.62, { rx: 0.15 }).box('glow', '#d9483b', -0.56, 2.42, -0.2, 1.12, 0.34, 0.32, { glow: 1.6 }).tube('plastic', '#d9483b', -0.28, 1.45, 0.34, 0.03, 0.16).ball('plastic', '#d9483b', -0.28, 1.63, 0.34, 0.07); [['#f2d24a', 0.1], ['#57ab68', 0.3]].forEach(([a, b]) => q.tube('plastic', a, b, 1.45, 0.34, 0.06, 0.05)); q.done(c);
+    const play = picture(18, 16, () => {}, { glow: 1.6 }); hang(c, play, 0, 1.95, 0.06, 0.98, 0.8, { rx: -0.12 }); live.play = play; g.add(c); if (st >= 3) block(1.2, 2.35, 2.6, 3.65); else block(0, 6.6, 1.5, 8.1);
+  }
+  if (has('fish')) { k.box('wood', '#5a2f27', 9.75, 0, 3.95, 0.72, 0.85, 0.72); const bowl = new T.Mesh(new T.SphereGeometry(0.4, 28, 20, 0, Math.PI * 2, 0.55, Math.PI), new T.MeshStandardMaterial({ color: '#bfe6f0', transparent: true, opacity: 0.32, roughness: 0.05, side: T.DoubleSide, depthWrite: false })); bowl.position.set(10.11, 1.22, 4.31); g.add(bowl); const water = new T.Mesh(new T.CylinderGeometry(0.36, 0.36, 0.02, 24), new T.MeshStandardMaterial({ color: '#7fc4d8', transparent: true, opacity: 0.55, roughness: 0.05 })); water.position.set(10.11, 1.36, 4.31); g.add(water); live.water = water; live.fish = new Kit().ball('plastic', '#f0803a', 0, 0, 0, 0.09, { sx: 1.5, sy: 0.8, sz: 0.6 }).box('plastic', '#ffb27a', -0.22, -0.06, -0.01, 0.1, 0.13, 0.02, { round: 0 }).done(); live.fish.position.set(10.11, 1.18, 4.31); g.add(live.fish); block(9.65, 3.85, 10.6, 4.8); }
+  if (has('cat')) {
+    const fur = '#e8925a'; const cream = '#f7e3bf'; const sit = new Kit().ball('cloth', fur, 0, 0.32, 0, 0.32, { sy: 1.1 }).ball('cloth', cream, 0, 0.3, 0.12, 0.24, { sy: 1.1 }).box('cloth', fur, -0.24, 0.6, -0.1, 0.48, 0.4, 0.42, { round: 0.13 }); const nap = new Kit().ball('cloth', fur, 0, 0.2, 0, 0.4, { sy: 0.55, sz: 0.85 }).ball('cloth', cream, 0.1, 0.26, 0.1, 0.22, { sy: 0.6 }).box('cloth', fur, 0.18, 0.14, 0.14, 0.38, 0.3, 0.34, { round: 0.11 });
+    [-1, 1].forEach((s) => { sit.box('cloth', fur, s * 0.15 - 0.06, 0.95, 0, 0.12, 0.15, 0.08, { rz: s * -0.25 }).ball('plastic', '#1c1426', s * 0.1, 0.82, 0.32, 0.03, { sides: 8 }).box('cloth', cream, s * 0.13 - 0.06, 0, 0.2, 0.12, 0.1, 0.18); nap.box('cloth', fur, 0.37 + s * 0.12 - 0.05, 0.4, 0.26, 0.1, 0.12, 0.07, { rz: s * -0.25 }); }); sit.ball('matte', '#d9786a', 0, 0.75, 0.325, 0.022, { sides: 6 });
+    live.cat = [sit.done(), nap.done()]; live.cat.forEach((c) => { c.position.set(3.75, st >= 1 ? 0.07 : 0, 4.85); c.rotation.y = 0.7; g.add(c); }); live.tail = new T.Group(); live.tail.position.set(0, 0.12, -0.26); new Kit().rod('cloth', fur, [0, 0, 0], [0.24, 0.05, -0.2], 0.05).rod('cloth', fur, [0.24, 0.05, -0.2], [0.42, 0.3, -0.2], 0.045).done(live.tail); live.cat[0].add(live.tail); block(3.4, 4.5, 4.1, 5.2);
+  }
+
+  k.done(g); return { group: g, live, solid };
+}
+function air(x, on) { x.fillStyle = on ? '#ff4a3a' : '#5a2226'; x.fillRect(0, 0, 48, 15); x.fillStyle = on ? '#fff6dc' : '#c08a7c'; x.font = '700 11px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ON AIR', 24, 8); }
+
+// --- What the screens show -------------------------------------------------------------------------------------
+export function drawScreens(live, v, t) {
+  const beat = Math.floor(t * 2); const R = (x, a, b, w, h, c) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
+  { const { x, map } = live.left; R(x, 0, 0, 72, 48, '#0d1822'); R(x, 0, 0, 72, 5, '#20465a'); if (v.think) for (let i = 0; i < 6; i++) R(x, 6, 10 + i * 6, i < Math.floor(t * 5) % 7 ? 58 - ((i * 13) % 26) : 0, 3, '#f2a968'); else { for (let i = 0; i < 9; i++) { const h = 6 + ((i * 7 + 4) % 24); R(x, 6 + i * 7, 42 - h, 5, h, i % 2 ? '#2f9ac0' : '#5ad8f0'); } R(x, 5, 43, 62, 1, '#3c5a6a'); } map.needsUpdate = true; }
+  { const { x, map } = live.right; R(x, 0, 0, 96, 58, '#132a38'); R(x, 0, 0, 96, 6, '#2a5f78'); [[34, '#8fd0e0'], [46, '#5a93b0'], [40, '#5a93b0'], [22, '#f2a968'], [42, '#5a93b0']].forEach(([w, c], i) => R(x, 6, 13 + i * 8, w - (beat % 5 === i ? 4 : 0), 3, c));
+    if (v.mail) { R(x, 58, 16, 30, 21, '#fff4dc'); for (let i = 0; i < 15; i++) { R(x, 58 + i, 16 + Math.round(i * 0.75), 1, 1, '#b79a76'); R(x, 87 - i, 16 + Math.round(i * 0.75), 1, 1, '#b79a76'); } R(x, 81, 10, 12, 12, '#e8483a'); R(x, 86, 12, 2, 5, '#fff4dc'); R(x, 86, 18, 2, 2, '#fff4dc'); } else { R(x, 62, 14, 22, 28, '#d9483b'); R(x, 66, 20, 14, 12, '#fff4dc'); } map.needsUpdate = true; }
+  { const { x, map } = live.grid; R(x, 0, 0, 32, 24, '#060c14'); for (let j = 0; j < 5; j++) for (let i = 0; i < 7; i++) R(x, 2 + i * 4, 2 + j * 4, 3, 3, j === 0 ? '#5d6a70' : v.rest && j === 2 && i === 5 ? '#6fd08a' : j === 2 && i === 3 ? '#ffb05a' : ['#0f3a50', '#1c6a88', '#2f9ac0', '#0b2230'][(i * 3 + j * 5) % 4]); map.needsUpdate = true; }
+  if (live.cut) { const { x, map } = live.cut; R(x, 0, 0, 44, 30, '#1c1730'); R(x, 4, 3, 36, 14, '#3a3060'); for (let i = 0; i < 9; i++) R(x, 4 + i * 4, 19 + (i % 2) * 4, 3, 3, ['#f2a968', '#8fe0d0', '#d9483b'][i % 3]); R(x, 4 + (beat % 36), 18, 1, 10, '#fff4dc'); map.needsUpdate = true; }
+  if (live.play) { const { x, map } = live.play; R(x, 0, 0, 18, 16, '#0a1018'); for (let i = 0; i < 4; i++) R(x, 1 + ((i * 5 + beat) % 15), 2 + i * 3, 2, 2, ['#8fe0d0', '#f2d24a', '#ff8fc0', '#7fc3ff'][i]); map.needsUpdate = true; }
+}

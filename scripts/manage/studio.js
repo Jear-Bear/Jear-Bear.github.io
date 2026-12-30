@@ -8,7 +8,7 @@ import { store, reload, today, live, company, companyName, deal, dealTitle, dash
 import { WON_STAGES } from './schema.js';
 import { addDays, weekStart, floorFor } from './rules.js';
 import { ITEMS, CHECKS, PACK, brandKey, autoChecks, suggestVerdict, tonight } from './game.js';
-import { W, H, draw as paint, ground, FRONT, EDGE } from './studio-art.js?v=4';
+import { W, H, draw as paint, ground, FRONT, EDGE } from './studio-art.js?v=5';
 import { refreshReviewCount, proposalCard } from './review.js?v=2';
 import { openDeal, openCompany, openVideo, openPayment } from './panels.js';
 import { fetchRange, itemsFor } from './cal-view.js';
@@ -146,34 +146,60 @@ export function studioView(root, params) {
   const ctx = canvas.getContext('2d'); const buffer = document.createElement('canvas'); buffer.width = W; buffer.height = H; const bx = buffer.getContext('2d');
   const hud = h('div', { class: 'stu-hud' }); const above = h('div', { class: 'stu-top' }); const side = h('div', { class: 'stu-side', tabindex: '-1' }); const around = h('nav', { class: 'stu-around', 'aria-label': 'Places in the room' });
   const tip = h('p', { class: 'stu-tip', 'aria-hidden': 'true', hidden: true }); const hint = h('p', { class: 'stu-walk', hidden: true }, h('kbd', {}, 'W'), h('kbd', {}, 'A'), h('kbd', {}, 'S'), h('kbd', {}, 'D'), ' or arrow keys to walk');
+  const flat = h('button', { type: 'button', onclick: () => setDeep(false) }, '2D'); const solid = h('button', { type: 'button', onclick: () => setDeep(true) }, '3D'); const mode = h('div', { class: 'stu-mode', role: 'group', 'aria-label': 'How the room looks' }, flat, solid);
   const float = h('p', { class: 'stu-float', 'aria-live': 'polite' });
   root.replaceChildren(h('div', { class: 'stu' }, h('h1', { class: 'stu-title' }, 'Studio'), above, hud,
-    h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, tip, hint, float), side), around,
+    h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, tip, hint, float, mode), side), around,
     h('p', { class: 'stu-foot crm-muted' }, h('span', { class: 'stu-keys' }, 'Walk with the arrow keys or WASD, press E to open what you’re next to, and Esc to step away. '), 'The tabs above hold the same things in full. ',
       h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }), ' ', h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setSound(!soundOn()); foot(); chime('coin'); } }))));
   const foot = () => { const [a, b] = root.querySelectorAll('.stu-foot button'); a.textContent = studioOff() ? 'Open the desk here' : 'Open the desk on the dashboard instead'; b.textContent = soundOn() ? 'Turn sounds off' : 'Turn sounds on'; };
   foot();
 
   // The picture
-  let view = W; let cam = 0; let plane = null; let thinking = 0;
+  let view = W; let cam = 0; let plane = null; let thinking = 0; let deep = null; let opening = false;      // deep: the 3D room (studio-3d.js), when that's on
   const size = () => { const w = canvas.clientWidth || 700; const hh = canvas.clientHeight || Math.round((w * H) / W); view = Math.max(170, Math.min(W, Math.round((w / hh) * H))); canvas.width = view; canvas.height = H; drawRoom(); };
   function drawRoom() {
     const list = jobs(); const d = dash() || { toInvoice: [] }; const near = beside();
-    paint(bx, {
+    const now = {
       stage: look ?? (game ? game.room.stage : 0), items: game ? game.items : [], papers: Math.min(12, Math.ceil(waiting().length / 6)), ring: turns().length > 0 && session.at !== 'phone', coin: d.toInvoice.length > 0,
       stamps: game ? game.stamps.filter((s) => s.on || s.month).length : 0, daruma: game ? game.recent.some((e) => e.kind === 'video') : false,
       rec: session.at === 'camera', done: Boolean(game) && !list.length, day: window.deskTheme ? window.deskTheme.now() === 'light' : false,
       mail: waitingMail().length, think: thinking > 0, plane: plane === null ? null : (t - plane) / 22,
-      me, near: near ? PLACES[near].box : null, t: calm() ? 0 : t, marks: !game || look !== null ? [] : list.filter((j) => j.id !== session.at).map((j) => ({ x: PLACES[j.id].mark[0], y: PLACES[j.id].mark[1] })),
-    });
+      me, near: near ? PLACES[near].box : null, t: calm() ? 0 : t, marks: !game || look !== null ? [] : list.filter((j) => j.id !== session.at).map((j) => ({ x: PLACES[j.id].mark[0], y: PLACES[j.id].mark[1] })), places: !game || look !== null ? [] : list.filter((j) => j.id !== session.at).map((j) => j.id),
+    };
+    hint.hidden = Boolean(session.at) || !game || walked();
+    if (deep) { deep.show(now); return; }
+    paint(bx, now);
     cam = Math.max(0, Math.min(W - view, Math.round(me.x - view / 2)));
     ctx.imageSmoothingEnabled = false; ctx.drawImage(buffer, -cam, 0);
-    tip.hidden = !near; if (near) { if (tip.dataset.at !== near) { tip.dataset.at = near; tip.replaceChildren(h('kbd', {}, 'E'), PLACES[near].name); } tip.style.left = `${Math.max(14, Math.min(86, ((me.x - cam) / view) * 100))}%`; tip.style.top = `${((me.y - 56) / H) * 100}%`; }
-    hint.hidden = Boolean(session.at) || !game || walked();
+    tell(near, Math.max(14, Math.min(86, ((me.x - cam) / view) * 100)), ((me.y - 56) / H) * 100);
   }
+  // The name over his head of what E would open
+  function tell(near, left, top) {
+    tip.hidden = !near; if (!near) return;
+    if (tip.dataset.at !== near) { tip.dataset.at = near; tip.replaceChildren(h('kbd', {}, 'E'), PLACES[near].name); }
+    tip.style.left = `${left}%`; tip.style.top = `${top}%`;
+  }
+  // 2D or 3D. The 3D room is loaded the first time it's wanted, and anything that goes wrong leaves the flat one
+  async function setDeep(on, { quiet = false } = {}) {
+    if (opening || on === Boolean(deep)) return; const keepIt = (x) => { try { localStorage.setItem('crm.3d', x ? 'on' : 'off'); } catch { /* storage blocked */ } };
+    letGo(); goal = null;
+    if (!on) { keepIt(false); const near = session.at || deep.near(); deep.stop(); deep = null; canvas.hidden = false; me.x = near ? PLACES[near].x : HOME; me.y = Math.max(FRONT, floorAt(me.x)); goal = me.x; arrive(); size(); drawMode(); return; }
+    opening = true; drawMode();
+    try {
+      const room = await import('./studio-3d.js?v=1'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
+      deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), calm, pick: (id, spot) => { if (id || spot || session.at) go(id, { spot }); }, lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
+      canvas.hidden = true; keepIt(true); drawRoom();
+    } catch (err) {
+      if (deep) { deep.stop(); deep = null; } canvas.hidden = false; if (!alive) return; console.warn(err);
+      if (!quiet) toast(net.off ? 'The 3D room needs a connection the first time you open it.' : 'This device can’t show the room in 3D, so it stays 2D.', { kind: 'error' });
+    } finally { opening = false; if (alive) drawMode(); }
+  }
+  function drawMode() { flat.setAttribute('aria-pressed', String(!deep)); solid.setAttribute('aria-pressed', String(Boolean(deep))); solid.textContent = opening ? 'Opening…' : '3D'; solid.disabled = opening; }
   // What he's next to while nothing is open, or null
   function beside() {
     if (session.at || !game || goal !== null || look !== null) return null;
+    if (deep) return deep.beside((id) => id !== 'out' || outboxOpen());
     let best = null; let gap = Infinity;
     Object.entries(PLACES).forEach(([id, p]) => { if (id === 'out' && !outboxOpen()) return; const d = Math.abs(me.x - p.by); if (d < gap && d <= (p.reach || 15)) { best = id; gap = d; } });
     return best;
@@ -183,6 +209,7 @@ export function studioView(root, params) {
     if (!document.contains(canvas)) { stop(); return; }
     if (document.hidden) return; let moved = false;
     if (held.size && !free()) letGo();
+    if (deep) { deep.frame(now, ...ways()); const near = beside(); deep.point(near); tell(near, ...(near ? deep.label() : [0, 0])); return; }
     if (held.size && now - walkedAt >= 28) { stride(Math.min(0.07, (now - walkedAt) / 1000)); walkedAt = now; moved = true; }
     if (!calm() && now - last >= 70) { last = now; t += 1; moved = true; if (plane !== null && t - plane > 22) plane = null; if (goal !== null) toGoal(); }
     if (moved) drawRoom();
@@ -202,11 +229,12 @@ export function studioView(root, params) {
   const WAY = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0], ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowRight: [1, 0] };
   const letter = (e) => (/^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code[3].toLowerCase() : e.key);      // a Japanese keyboard mode sends kana
   const free = () => Boolean(game) && !session.at && !busyNow && !panelOpen();
-  const inSight = () => { const r = canvas.getBoundingClientRect(); return r.bottom > 90 && r.top < window.innerHeight - 90; };
+  const inSight = () => { const r = (deep ? deep.el : canvas).getBoundingClientRect(); return r.bottom > 90 && r.top < window.innerHeight - 90; };
   const walked = () => { try { return localStorage.getItem('crm.walked') === '1'; } catch { return true; } };
   function letGo() { if (!held.size) return; held.clear(); if (me.pose === 'walk' && goal === null) me.pose = 'idle'; session.x = me.x; session.y = me.y; }
+  function ways() { let dx = 0; let dy = 0; held.forEach(([a, b]) => { dx += a; dy -= b; }); return [Math.sign(dx), Math.sign(dy)]; }      // right and up
   function stride(s) {
-    let dx = 0; let dy = 0; held.forEach(([a, b]) => { dx += a; dy += b; }); dx = Math.sign(dx); dy = Math.sign(dy);
+    let [dx, dy] = ways(); dy = -dy;
     if (!dx && !dy) { me.pose = 'idle'; return; }
     const x = Math.max(EDGE[0], Math.min(EDGE[1], me.x + dx * 112 * s)); const need = floorAt(x); me.pose = 'walk'; if (dx) me.flip = dx < 0;
     if (need > me.y) { me.y = Math.min(need, me.y + 70 * s); return; }                  // something is in the way: around it
@@ -218,7 +246,7 @@ export function studioView(root, params) {
     const k = letter(e);
     if (WAY[k]) {
       e.preventDefault(); if (e.repeat || held.has(e.code || k)) return true;
-      goal = null; held.set(e.code || k, WAY[k]); stride(0.05); walkedAt = 0; drawRoom();
+      goal = null; held.set(e.code || k, WAY[k]); if (deep) hint.hidden = true; else { stride(0.05); walkedAt = 0; drawRoom(); }
       try { localStorage.setItem('crm.walked', '1'); } catch { /* storage blocked */ }
       return true;
     }
@@ -226,15 +254,15 @@ export function studioView(root, params) {
     if (near) { e.preventDefault(); letGo(); go(near, { stay: true }); }
     return Boolean(near);
   }
-  const keyUp = (e) => { const k = e.code || letter(e); if (!held.has(k)) return; held.delete(k); if (!held.size) { me.pose = 'idle'; session.x = me.x; session.y = me.y; drawRoom(); } };
+  const keyUp = (e) => { const k = e.code || letter(e); if (!held.has(k)) return; held.delete(k); if (!held.size) { me.pose = 'idle'; session.x = me.x; session.y = me.y; if (!deep) drawRoom(); } };
 
   function go(id, opts = {}) {
     look = null; session.at = id; session.said = ''; if ('brand' in opts) session.brand = opts.brand;
-    if (opts.stay && !(id && PLACES[id].pose)) { goal = null; me.pose = 'idle'; session.x = me.x; session.y = me.y; } else walk(id ? PLACES[id].x : HOME);
+    if (deep) { deep.go(id, Boolean(opts.stay), opts.spot || null); session.x = id ? PLACES[id].x : HOME; session.y = FRONT; } else if (opts.stay && !(id && PLACES[id].pose)) { goal = null; me.pose = 'idle'; session.x = me.x; session.y = me.y; } else walk(id ? PLACES[id].x : HOME);
     render(true);
   }
   // A paper plane out of the window for every email that goes
-  function fly() { if (!calm()) plane = t; chime('send'); }
+  function fly() { if (!calm()) { if (deep) deep.fly(); else plane = t; } chime('send'); }
   function pop(text) { float.textContent = text; float.classList.remove('is-up'); void float.offsetWidth; float.classList.add('is-up'); }
 
   // --- Reading and writing ---
@@ -498,9 +526,10 @@ export function studioView(root, params) {
   const theme = () => drawRoom();
   document.addEventListener('keydown', keys); document.addEventListener('keyup', keyUp); window.addEventListener('blur', letGo); window.addEventListener('desk-theme', theme);
   const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(canvas);
-  stop = () => { alive = false; cancelAnimationFrame(raf); unhook(); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); window.removeEventListener('blur', letGo); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
+  stop = () => { alive = false; cancelAnimationFrame(raf); if (deep) { deep.stop(); deep = null; } unhook(); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); window.removeEventListener('blur', letGo); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
   const unhook = whenNet((what) => { if (alive && what !== 'keep') render(what === 'done' && session.at === 'out'); });
-  size(); render(); load(); raf = requestAnimationFrame(tick);
+  drawMode(); size(); render(); load(); raf = requestAnimationFrame(tick);
+  try { if (localStorage.getItem('crm.3d') === 'on') setDeep(true, { quiet: true }); } catch { /* storage blocked */ }
   const again = () => { if (alive && !busyNow) render(); };
   running = { root, canvas, load, again };
   return again;

@@ -79,6 +79,9 @@ function hero(pose, step, bob) {
   });
 }
 
+export const FROG = ['...GG....GG.....', '..GwwG..GwwG....', '..GwGGGGGGwG....', '..GGGGGGGGGGG...', '..GGG.....GGG...', '.GGG........GG..', '.GG..........G..', '.GG..........G..', 'GGG..........G..', 'GGG..........GG.', 'GGGG........GGG.', 'GGGGG......G.GGG', '.GGGGG....GG.GG.', '.G.G.GGGGG...G.G'];
+export const LITTLE = ['..GG..GG..', '.GwGGGGwG.', '.GGGGGGGG.', '.GG....GG.', 'GG......G.', 'GG......GG', 'GGG....G.G', '.G.GGGG..G'];
+
 const FONT = {
   F: ['111', '100', '110', '100', '100'], U: ['101', '101', '101', '101', '111'], L: ['100', '100', '100', '100', '111'], T: ['111', '010', '010', '010', '010'],
   I: ['111', '010', '010', '010', '111'], M: ['101', '111', '111', '101', '101'], E: ['111', '100', '110', '100', '111'], O: ['010', '101', '101', '101', '010'],
@@ -143,8 +146,6 @@ export function draw(x, v) {
   R(155, 128, 2, 8, '#4a2e26'); R(152, 130, 7, 1, '#4a2e26'); R(151, 135, 10, 2, '#2a1815'); [[148, 125], [151, 122], [155, 123], [159, 121], [162, 125], [149, 129], [160, 129], [156, 126], [153, 126]].forEach(([a, b], i) => { R(a, b, 3, 2, i % 2 ? '#f3b3d0' : '#e58ab4'); R(a + 1, b + 2, 1, 1, '#f9d3e4'); });   // blossom tree
 
   // Frog prints: one on the wall, and two that wait on the floor until the room gets its first upgrade
-  const FROG = ['...GG....GG.....', '..GwwG..GwwG....', '..GwGGGGGGwG....', '..GGGGGGGGGGG...', '..GGG.....GGG...', '.GGG........GG..', '.GG..........G..', '.GG..........G..', 'GGG..........G..', 'GGG..........GG.', 'GGGG........GGG.', 'GGGGG......G.GGG', '.GGGGG....GG.GG.', '.G.G.GGGGG...G.G'];
-  const LITTLE = ['..GG..GG..', '.GwGGGGwG.', '.GGGGGGGG.', '.GG....GG.', 'GG......G.', 'GG......GG', 'GGG....G.G', '.G.GGGG..G'];
   const framed = (a, b, w, h, rows, ink, m) => { R(a - 2, b - 2, w + 4, h + 4, '#8a5f34'); R(a - 2, b - 2, w + 4, 1, '#c79a5e'); R(a - 1, b - 1, w + 2, h + 2, '#b98a50'); R(a, b, w, h, m); const ox = a + Math.floor((w - rows[0].length) / 2), oy = b + h - rows.length - (h > 20 ? 5 : 2); rows.forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') R(ox + i, oy + j, 1, 1, c === 'G' ? ink : '#fffaf0'); })); R(a + w - 4, b + 2, 3, 4, '#c9483b'); R(a + w - 3, b + 3, 1, 2, m); };
   framed(177, 60, 20, 27, FROG, '#234f38', '#efe7d2');
   if (st >= 1) { framed(337, 54, 13, 17, LITTLE, '#234f38', '#efe7d2'); framed(356, 54, 13, 17, LITTLE, '#7a4a2c', '#efe7d2'); }
