@@ -1,30 +1,22 @@
 // account-page.js — /account/: signing in and what's synced, themes, offline downloads.
-import { boardCall, info, googleButton, sendEmailLink, verifyCode, handleReturn, refresh, currentUser, signedIn, onAccount, logout, deleteAccount } from '../crossword/account.js?v=12';
+import { boardCall, handleReturn, refresh, currentUser, signedIn, onAccount, logout, deleteAccount } from '../crossword/account.js?v=12';
 import { APPS, meta, problem, syncAll, ready, ago } from './sync.js?v=6';
 import { lookPanel, canLook } from './look.js?v=2';
 import { sharing } from './board.js?v=4';
 import * as O from './offline.js?v=1';
-import { discordConfig, startDiscord, unlinkDiscord } from '../games/discord.js?v=5';
+import { discordConfig, unlinkDiscord } from '../games/discord.js?v=6';
+import { h, signInForm } from './signin-form.js?v=1';
 
 const $ = (id) => document.getElementById(id);
-function h(tag, attrs, ...kids) {
-  const n = document.createElement(tag);
-  Object.entries(attrs || {}).forEach(([k, v]) => {
-    if (v == null || v === false) return;
-    if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v);
-  });
-  n.append(...kids.flat().filter((c) => c != null && c !== false));
-  return n;
-}
-
 // ------------------------------------------------------------------ the account
 const box = $('ac-account');
 let flash = '';
 const NAMES = { kana: 'Kana Trainer', kanji: 'Kanji Trainer', nandoku: 'Nandoku Trainer', guide: 'The guide' };
 
-// Linking Discord, so the tools inside Discord (activity/) open with this account's progress.
-// A Discord Activity sends people here with ?link=discord
-const wantsDiscord = new URLSearchParams(location.search).get('link') === 'discord';
+// Discord is linked on /link/, and unlinked here. Activities opened before /link/ existed send people
+// here with ?link=discord, and an email asked for there comes back here (?login=…&next=link)
+const arrived = new URLSearchParams(location.search);
+if (arrived.get('link') === 'discord') location.replace('../link/?from=discord');
 let discord = null;                              // { on, user: { username } | null } once it's loaded
 let discordFor = null;
 async function loadDiscord() {
@@ -37,7 +29,7 @@ async function loadDiscord() {
 function discordLine() {
   if (!discord || !(discord.on || discord.user)) return null;
   const say = (e) => { flash = e.message || 'That didn’t work. Please try again.'; drawAccount(); };
-  const link = h('button', { type: 'button', class: wantsDiscord ? 'btn' : 'btn-link', onclick: () => { link.disabled = true; startDiscord('link').catch(say); } }, 'Link Discord');
+  const link = h('a', { class: 'inline-link', href: '../link/?back=/account/' }, 'Link Discord');
   const unlink = h('button', { type: 'button', class: 'btn-link', onclick: async () => {
     if (!confirm('Unlink Discord? Your progress stays in this account, but the tools inside Discord won’t have it anymore.')) return;
     unlink.disabled = true;
@@ -46,39 +38,7 @@ function discordLine() {
   return h('li', {}, h('b', {}, 'Discord'), h('span', {}, discord.user ? [`${discord.user.username || 'Linked'} `, unlink] : link));
 }
 
-async function drawSignIn() {
-  const cfg = await info();
-  if (signedIn()) return;
-  const msg = h('p', { class: 'ac-msg', role: 'status' }, flash); flash = '';
-  const say = (t, bad) => { msg.textContent = t; msg.classList.toggle('is-error', Boolean(bad)); };
-  const google = h('div', { class: 'ac-google' });
-  const email = h('input', { type: 'email', autocomplete: 'email', inputmode: 'email', placeholder: 'you@example.com', 'aria-label': 'Email', maxlength: 254, required: true });
-  const send = h('button', { type: 'submit', class: 'btn' }, 'Email me');
-  const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, 'aria-label': 'Six-digit code', placeholder: '000000' });
-  const go = h('button', { type: 'submit', class: 'btn' }, 'Sign in');
-  const codeForm = h('form', { class: 'ac-row ac-code', hidden: true, onsubmit: async (e) => {
-    e.preventDefault(); go.disabled = true; say('Checking…');
-    try { flash = 'You’re signed in.'; await verifyCode(email.value.trim(), code.value); } catch (err) { flash = ''; say(err.message, true); code.select(); }
-    go.disabled = false;
-  } }, code, go);
-  code.addEventListener('input', () => { if (code.value.replace(/\D/g, '').length === 6 && !go.disabled) codeForm.requestSubmit(); });
-  const mailForm = h('form', { class: 'ac-row', onsubmit: async (e) => {
-    e.preventDefault(); send.disabled = true; say('Sending…');
-    try {
-      const r = await sendEmailLink(email.value.trim(), 'account');
-      if (r.code) { codeForm.hidden = false; code.value = ''; code.focus(); say('Check your email for a six-digit code. The link in it works too.'); } else say('Check your email for a sign-in link.');
-      send.textContent = 'Send again';
-    } catch (err) { say(err.message, true); }
-    send.disabled = false;
-  } }, email, send);
-  box.replaceChildren(
-    wantsDiscord ? h('p', {}, h('b', {}, 'To link your Discord, sign in first.')) : '',
-    h('p', {}, 'Sign in to study on your phone and carry on from your computer. It’s the same account as the crossword and Wordle, and there’s no password.'),
-    cfg.google || cfg.email ? h('div', { class: 'ac-form' }, google, cfg.email ? mailForm : null, codeForm) : h('p', { class: 'ac-msg' }, 'Sign-in can’t be reached right now. Check your connection and try again.'),
-    msg,
-    h('p', { class: 'ac-fine' }, 'By signing in you agree to the ', h('a', { class: 'inline-link', href: '../terms/' }, 'terms'), ' and ', h('a', { class: 'inline-link', href: '../privacy/' }, 'privacy policy'), '.'));
-  if (cfg.google) googleButton(google, { page: 'account', onError: (e) => say(e.message, true) });
-}
+const drawSignIn = () => { const said = flash; flash = ''; return signInForm(box, { page: 'account', said, tell: (t) => { flash = t; } }); };
 
 function drawAccount() {
   const u = currentUser(), m = meta(), bad = Object.keys(problem);
@@ -95,7 +55,6 @@ function drawAccount() {
       h('li', {}, h('b', {}, 'Leaderboards'), h('span', {}, h('a', { class: 'inline-link', href: '../tools/leaderboard/' }, sharing().length ? 'You’re on them' : 'Join'))),
       h('li', {}, h('b', {}, 'Your profile'), h('span', {}, h('a', { class: 'inline-link', href: '../tools/profile/' }, 'Open'))),
       discordLine()),
-    wantsDiscord && discord ? h('p', {}, discord.user ? 'Your Discord is linked. Go back to Discord and press “I’ve linked it”.' : 'Link your Discord here, and the tools inside Discord open with this progress.') : '',
     msg,
     h('div', { class: 'ac-do' }, again,
       h('button', { type: 'button', class: 'btn-link', onclick: async () => { if (confirm('Sign out on all your devices? Trainer and guide progress stays in this browser. Crossword and Wordle progress is cleared here, and comes back when you sign in.')) { msg.textContent = 'Saving your latest progress, then signing out…'; flash = 'You’re signed out.'; await logout(); } } }, 'Sign out everywhere'),
@@ -107,7 +66,7 @@ function drawAccount() {
 const draw = () => { if (!signedIn()) { discord = null; discordFor = null; return drawSignIn(); } loadDiscord(); return drawAccount(); };
 onAccount(draw);
 addEventListener('jd-synced', () => { if (signedIn()) drawAccount(); });
-handleReturn().then((r) => { if (r) { flash = r.kind === 'signedIn' ? 'You’re signed in.' : r.message || ''; draw(); } else { draw(); if (signedIn()) refresh(); } });
+handleReturn().then((r) => { if (r && r.kind === 'signedIn' && arrived.get('next') === 'link') { location.replace('../link/'); return; } if (r) { flash = r.kind === 'signedIn' ? 'You’re signed in.' : r.message || ''; draw(); } else { draw(); if (signedIn()) refresh(); } });
 ready.then(() => { if (signedIn()) drawAccount(); });
 
 // ------------------------------------------------------------------ themes

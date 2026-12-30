@@ -41,6 +41,11 @@ jobs:
           source: ./
           destination: ./_site
 
+      # The Worker's code runs on node:sqlite here (replies.mjs)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Mark it as staging
         run: |
           sudo chown -R "$(id -u)" _site
@@ -51,9 +56,18 @@ jobs:
           # shows them in a normal browser, without Discord (docs/discord-activity.md)
           printf '/.proxy/site/* /:splat 200\n' > _site/_redirects
           # What isn't live yet, for the Discord Activities: the profile pictures come from here, and
-          # an account is linked in Kana Wordle's Settings on the live site
+          # "Link my account" goes to the account page, where linking works with the live Worker
           sed -i 's|`${SITE}/images/activity/|`https://staging.jareddesu.com/images/activity/|' _site/scripts/activity/presence.js
-          sed -i 's|`${SITE}/account/?link=discord`|`${SITE}/tools/wordle/`|' _site/scripts/activity/activity.js
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' https://www.jareddesu.com/link/)" != 200 ]; then
+            sed -i 's|`${SITE}/link/?from=discord`|`${SITE}/account/?link=discord`|' _site/scripts/activity/activity.js
+          fi
+          # /link/ runs on made-up accounts here, and /try/ is a pretend Discord with the bots' real
+          # answers, so linking can be walked from start to end before the Worker has it (docs/staging.md)
+          cp .github/staging/link-api.js _site/scripts/link/api.js
+          cp .github/staging/pretend.js .github/staging/pretend-state.js _site/scripts/link/
+          mkdir -p _site/try
+          cp .github/staging/discord.html _site/try/index.html
+          node .github/staging/replies.mjs > _site/try/replies.json
           grep -q 'staging.jareddesu.com/images/activity/' _site/scripts/activity/presence.js
           # A small tag in the corner of every page. In an Activity it also says what happened to the last
           # profile update (activity.js, stamp)

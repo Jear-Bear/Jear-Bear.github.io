@@ -65,7 +65,8 @@ test('/leaderboard is the bot’s own, as text with a button that opens the full
   assert.equal(r.type, 4);
   assert.match(r.data.embeds[0].description, /Aiko: 15/);
   assert.deepEqual(r.data.allowed_mentions, { parse: [] });
-  const button = r.data.components[0].components[0];
+  const [join, button] = r.data.components[0].components;
+  assert.equal(join.custom_id, 'board:join');
   assert.deepEqual(await press(w, button.custom_id), { status: 200, type: 12 });
   assert.equal(await takeOpen(w.env, ME), 'scores');
   assert.equal((await press(w, 'open:nothing')).type, 4);

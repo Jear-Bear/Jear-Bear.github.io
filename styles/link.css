@@ -1,0 +1,24 @@
+/* /link/: linking a Discord account (scripts/link/link.js). The rest is account.css */
+.ln-steps { list-style: none; counter-reset: ln; }
+.ln-steps li { counter-increment: ln; display: flex; gap: 14px; padding: 9px 0; color: var(--muted); }
+.ln-steps li::before { content: counter(ln, cjk-ideographic); font: 600 1rem/1.75 var(--font-mincho); }
+.ln-steps li.is-done::before { content: "済"; }
+.ln-steps li[aria-current] { color: var(--ink); font-weight: 500; }
+.ln-steps li[aria-current]::before { color: var(--page-color); }
+
+#ln-box h2 { font-size: clamp(1.4rem, 2vw, 1.7rem); line-height: 1.4; }
+#ln-box h2:focus { outline: none; }
+#ln-box h2 + p, #ln-form { margin-top: 10px; }
+.ln-pair { margin: 24px 0 0; border-top: 1px solid var(--rule); }
+.ln-pair > div { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 2px 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.ln-pair img, .ln-pair .ln-mark { grid-row: 1 / 3; width: 44px; height: 44px; border-radius: 50%; }
+.ln-pair .ln-mark { display: grid; place-items: center; background: var(--ink); color: var(--paper-light); font: 600 1.2rem/1 var(--font-mincho); }
+.ln-pair dt { font-size: 14px; line-height: 1.5; color: var(--muted); }
+.ln-pair dd { margin: 0; color: var(--ink); font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.ln-pair + p { margin-top: 18px; }
+.ln-note { margin: 18px 0; padding: 14px 16px; border: 1px solid var(--rule-strong); }
+.ln-board { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; margin-top: 22px; cursor: pointer; }
+.ln-board input { width: 20px; height: 20px; margin: 4px 0 0; accent-color: var(--page-color); }
+.ln-board b { color: var(--ink); font-weight: 500; }
+.ln-board span { display: block; font-size: 15px; line-height: 1.7; }
+@media (max-width: 899px) { .ln-steps li { padding: 5px 0; } }

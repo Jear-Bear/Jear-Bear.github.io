@@ -70,9 +70,10 @@ export async function tidy(db, id) {
 }
 export async function getSite(request, env) { return siteProfile(env.DB, (await needUser(request, env)).id); }
 
-// Results no board needs any more: neither the Discord one nor this game's one here
+// Results nobody needs any more: not the Discord leaderboard, not this game's one here, and not
+// /mystats, which shows someone with Discord linked their own (only to them)
 export const PURGE = `DELETE FROM game_results WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM board_profiles p WHERE p.user_id = game_results.user_id
-  AND (p.opt_in = 1 OR ',' || COALESCE(p.site_games, '') || ',' || COALESCE(p.profile_games, '') || ',' LIKE '%,' || game_results.game || ',%'))`;
+  AND (p.opt_in = 1 OR p.discord_id IS NOT NULL OR ',' || COALESCE(p.site_games, '') || ',' || COALESCE(p.profile_games, '') || ',' LIKE '%,' || game_results.game || ',%'))`;
 
 async function readBody(request) { try { return JSON.parse((await request.text()).slice(0, 8000)) || {}; } catch { return {}; } }
 

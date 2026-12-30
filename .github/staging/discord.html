@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Pretend Discord · staging</title>
+  <link rel="icon" href="../images/logo.png">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #1a1b1e; color: #dfe0e2; font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 20px 16px 80px; }
+    .bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; border: 1px dashed #d9622b; border-radius: 8px; font-size: 15px; }
+    .bar p { margin: 0; } .bar label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    select, button { font: inherit; } select { height: 44px; padding: 0 10px; background: #2b2d31; color: inherit; border: 1px solid #4a4c52; border-radius: 6px; width: 100%; min-width: 0; }
+    button, a.b { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #3e4046; color: #fff; font-weight: 500; text-decoration: none; cursor: pointer; }
+    .s1 { background: #5865f2; } button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    #chat { display: grid; gap: 22px; margin: 24px 0; }
+    .m { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 14px; }
+    .m img { width: 40px; height: 40px; border-radius: 50%; } .m .who { font-weight: 600; } .m p { margin: 2px 0; }
+    .m small { display: block; font-size: 13px; color: #a6a8ae; }
+    .e { margin: 6px 0; padding: 10px 14px; border-left: 4px solid #42602d; border-radius: 4px; background: #242529; }
+    .e b { display: block; } .f { margin-top: 8px; font-size: 15px; white-space: pre-line; }
+    .r { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+    .cmd { display: flex; flex-wrap: wrap; gap: 8px; } h1 { font-size: 18px; margin: 0; }
+  </style>
+</head>
+<body>
+<!-- Staging only (staging.yml): a pretend Discord with the bots' real answers (replies.mjs), so the whole
+     way from a command to a linked account and back can be walked before the live Worker has it -->
+<main>
+  <section class="bar">
+    <h1>Pretend Discord, for trying it out</h1>
+    <p>The replies are the bots’ real words. The accounts and players are made up, and nothing is sent.</p>
+    <label>You are <select id="person"></select></label>
+    <label>Bot <select id="bot"><option value="bot">まだまだたん</option><option value="tools">まだまだ日本語</option></select></label>
+    <p id="count" role="status"></p>
+  </section>
+  <div id="chat" aria-live="polite"></div>
+  <div class="cmd" id="cmd"></div>
+</main>
+<script type="module" src="../scripts/link/pretend.js?v=1"></script>
+</body>
+</html>

@@ -139,7 +139,7 @@ test('in DMs, before it’s in any server, it answers its owner and nobody else'
   const ask = (name, o = [], user = OWNER) => command(app, w.env, name, o, { dm: true, user }).then((r) => r.data);
   assert.match((await ask('leaderboard', opt({ period: 'month' }))).content, /everyone/);
   assert.equal((await ask('leaderboard')).flags, undefined);
-  assert.match((await ask('mystats')).content, /isn’t linked/);
+  assert.match((await ask('mystats')).content, /^Link your jareddesu.com account/);
   assert.ok((await ask('crossword')).embeds || (await ask('crossword')).content);
   assert.match((await ask('bot', sub('status'))).content, /Test mode/);
   assert.ok(!/only works/.test((await ask('bot', sub('preview', opt({ post: 'crossword' })))).content));
@@ -212,9 +212,9 @@ test('names can’t ping or format', async () => {
 
 test('/mystats: not linked, linked, and playing', async () => {
   const { env } = world();
-  assert.match((await myStats(env, '700000000000000009')).content, /isn’t linked/);
+  assert.match((await myStats(env, '700000000000000009')).content, /^Link your jareddesu.com account/);
   player(env, { name: 'Off', discord: '700000000000000008', optIn: 0 });
-  assert.match((await myStats(env, '700000000000000008')).content, /Your Discord is linked/);
+  assert.match((await myStats(env, '700000000000000008')).content, /You’re linked\. Finish a daily/);
   const a = player(env, { name: 'Aiko', discord: '700000000000000001' });
   ['27', '28', '29'].forEach((d) => solve(env, a, `2026-12-${d}-kanji-beginner-mini`, { seconds: 75, points: 10 }));
   const s = JSON.stringify(await myStats(env, '700000000000000001', '2026-12-29'));

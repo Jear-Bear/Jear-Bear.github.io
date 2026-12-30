@@ -4,7 +4,8 @@
 //
 //   /crossword                          today's theme, a warm-up clue and links to play
 //   /leaderboard [game] [period] [scope]  the results the site already has (game_results)
-//   /mystats                            your own day, streak and points; only you see it
+//   /mystats                            your own day, streak and points; only you see it. All it takes is a linked Discord
+//   [Show me here] [Take me off]        buttons on both: on or off the leaderboard in one press
 //   /bot status|setup|preview|live      Manage Server only; only you see the replies
 //
 // Discord sends each command here and the reply goes back in the response, so nothing has to stay
@@ -18,10 +19,10 @@
 // DISCORD_BOT_PUBLIC_KEY, DISCORD_BOT_GUILD_ID and DISCORD_BOT_OWNER_ID are looked up by the deploy from the bot's
 // token, and the commands registered (scripts/discord-bot.mjs).
 
-import { GAMES, buildPost, rankGame, streakOn, chicagoDate, shortDay, dayLabel, esc, medal, fmtSeconds, displayName, avatarUrl } from './board.js';
+import { GAMES, setShown, catchUp, buildPost, rankGame, streakOn, chicagoDate, shortDay, dayLabel, esc, medal, fmtSeconds, displayName, avatarUrl } from './board.js';
 import { monday } from './board-site.js';
 import { addDays } from '../../../scripts/crossword/streak.js';
-import { SNOWFLAKE, LINKS, botSettings, saveSettings, lastError, botApi, buildAnnouncement, crosswordEmbed, playButtons, checkMembers, markMember } from './bot-daily.js';
+import { SNOWFLAKE, LINKS, botSettings, saveSettings, lastError, botApi, buildAnnouncement, crosswordEmbed, playButtons, playButton, linkButton, checkMembers, markMember } from './bot-daily.js';
 
 const EPHEMERAL = 64;                    // only the person who ran the command sees the reply
 const MANAGE = 0x20n | 0x8n;             // Manage Server, Administrator
@@ -31,12 +32,31 @@ const GAME = { crossword: 'Daily Crossword', wordle: 'Kana Wordle', all: 'Every 
 const PERIOD = { today: 'Today', week: 'This week', month: 'This month' };
 const SCOPE = { server: 'this server', everyone: 'everyone' };
 const pick = (map, v, fallback) => (Object.prototype.hasOwnProperty.call(map, v) ? v : fallback);
-const TURN_ON = `Sign in at ${LINKS.crossword} and turn on **Discord leaderboard** in Settings to show up here.`;
+
+// --- the leaderboard's buttons, on both bots' replies (discord-tools.js too) ----------------------------
+const row = (label, custom_id, style) => [{ type: 1, components: [{ type: 2, style, label, custom_id }] }];
+const JOIN = row('Show me here', 'board:join', 1), JOIN_MINE = row('Show me on the leaderboard', 'board:join', 1), LEAVE = row('Take me off the leaderboard', 'board:leave', 2);
+const SEEN = '\n-# **Show me here** adds your Discord name and daily results, for everyone in this server to see.';
+// → { type, data }: 4 is a new reply only they see, 7 changes the one the button is on (only ever theirs)
+export async function boardPress(env, id, user) {
+  const p = await env.DB.prepare('SELECT user_id, opt_in, discord_username FROM board_profiles WHERE discord_id = ?').bind(user).first();
+  if (!p) return { type: 4, data: { content: 'Link your jareddesu.com account, and you’ll be on the leaderboard too.', components: linkButton(true) } };
+  if (id === 'board:leave') {
+    await setShown(env, p.user_id, false);
+    return { type: 7, data: { content: 'You’re off the leaderboard. Only you can see your results now, with /mystats.', embeds: [], components: JOIN } };
+  }
+  if (!p.opt_in) await setShown(env, p.user_id, true);
+  await markMember(env, user);
+  await caught(env, p.user_id);
+  return { type: 4, data: { content: `You’re on the leaderboard as **${esc(p.discord_username || 'your Discord name')}**. Everyone in this server can see your daily crossword and Wordle results.`, components: LEAVE } };
+}
+// Discord waits 3 seconds for an answer, so what was played before linking gets half of that
+const caught = (env, userId) => Promise.race([catchUp(env, userId).catch((err) => console.error('Discord catch-up', err && err.message)), new Promise((r) => setTimeout(r, 1500))]);
 
 // --- commands ----------------------------------------------------------------------------------------
 async function crossword(env) {
   const embed = await crosswordEmbed(env, chicagoDate());
-  if (!embed) return { content: `Today’s crossword isn’t up yet. ${LINKS.crossword}` };
+  if (!embed) return { content: 'Today’s crossword isn’t up yet.', components: playButtons() };
   return { embeds: [embed], components: playButtons() };
 }
 
@@ -59,24 +79,24 @@ const since = (period, today) => (period === 'week' ? monday(today) : `${today.s
 export async function leaderboard(env, { game, period, scope }, today = chicagoDate()) {
   const games = gamesOf(game);
   const head = `**${GAME[game]} · ${PERIOD[period]} · ${SCOPE[scope]}**`;
-  const more = scope === 'server' ? '\n-# This server counts players who linked Discord on the site. Try scope: Everyone for the rest.' : '';
   if (period === 'today') {
     const { results } = await env.DB.prepare(`SELECT r.*, p.* FROM game_results r JOIN board_profiles p ON p.user_id = r.user_id AND p.opt_in = 1${here(scope)} WHERE r.day = ? AND r.game IN (${marks(games)})`).bind(today, ...games).all();
-    if (!results.length) return { content: `${head}\nNobody has finished one yet. ${TURN_ON}${more}` };
+    if (!results.length) return { content: `${head}\nNobody here has finished today’s yet.${SEEN}`, components: JOIN };
     const embeds = games.flatMap((g) => {
       const entry = GAMES[g];
       const { byPuzzle } = rankGame(entry, results.filter((r) => r.game === g));
       return byPuzzle.size ? entry.embeds({ day: today, byPuzzle, esc, medal, fmtSeconds, displayName, avatarUrl, name: (r) => esc(displayName(r)), dayShort: shortDay(today) }) : [];
     });
     const n = new Set(results.map((r) => r.user_id)).size;
-    return { content: `${head}\n${n} ${n === 1 ? 'player' : 'players'} so far, ${dayLabel(today)}${more}`, embeds: embeds.slice(0, 10) };
+    return { content: `${head}\n${n} ${n === 1 ? 'player' : 'players'} so far, ${dayLabel(today)}${SEEN}`, embeds: embeds.slice(0, 10), components: JOIN };
   }
   const from = since(period, today);
   const rows = await standings(env, games, from, today, scope);
-  if (!rows.length) return { content: `${head}\nNobody has played yet. ${TURN_ON}${more}` };
+  if (!rows.length) return { content: `${head}\nNobody here has played ${PERIOD[period].toLowerCase()} yet.${SEEN}`, components: JOIN };
   const top = rows.slice(0, 15);
   return {
-    content: `${head}${more}`,
+    content: `${head}${SEEN}`,
+    components: JOIN,
     embeds: [{
       title: `Points · ${shortDay(from)} to ${shortDay(today)}`,
       color: 0xc9a227,
@@ -86,11 +106,16 @@ export async function leaderboard(env, { game, period, scope }, today = chicagoD
   };
 }
 
+// Only for the person who asked, so it needs a linked Discord and nothing else
 export async function myStats(env, discordId, today = chicagoDate()) {
   const p = await env.DB.prepare('SELECT user_id, opt_in FROM board_profiles WHERE discord_id = ?').bind(discordId).first();
-  if (!p) return { content: `Your Discord isn’t linked to a jareddesu.com account yet. Sign in at ${LINKS.crossword}, then open Settings → **Discord account** → Link.` };
-  if (!p.opt_in) return { content: `Your Discord is linked. ${TURN_ON}` };
-  const { results } = await env.DB.prepare('SELECT * FROM game_results WHERE user_id = ? AND day = ? ORDER BY solved_at').bind(p.user_id, today).all();
+  if (!p) return { content: 'Link your jareddesu.com account to see your results here.', components: linkButton() };
+  const day = () => env.DB.prepare('SELECT * FROM game_results WHERE user_id = ? AND day = ? ORDER BY solved_at').bind(p.user_id, today).all();
+  let { results } = await day();
+  if (!results.length) { await caught(env, p.user_id); ({ results } = await day()); }
+  if (!results.length && !(await env.DB.prepare('SELECT 1 AS x FROM game_results WHERE user_id = ? LIMIT 1').bind(p.user_id).first())) {
+    return { content: 'You’re linked. Finish a daily crossword or Kana Wordle, and your results show up here.', components: playButton };
+  }
   const all = Object.keys(GAMES);
   const fields = [];
   for (const g of all) {
@@ -102,11 +127,20 @@ export async function myStats(env, discordId, today = chicagoDate()) {
     fields.push({ name: `${GAME[g]}${streak ? ` · 🔥 ${streak} ${streak === 1 ? 'day' : 'days'}` : ''}`, value: (lines.join('\n') || 'Not yet today').slice(0, 1024) });
   }
   for (const period of ['week', 'month']) {
-    const rows = await standings(env, all, since(period, today), today, 'everyone');
-    const me = rows.find((r) => r.id === p.user_id);
-    fields.push({ name: PERIOD[period], value: me ? `${me.pts} points · ${me.rank} of ${rows.length}` : 'No points yet', inline: true });
+    const s = await myPoints(env, p, all, period, today);
+    fields.push({ name: PERIOD[period], value: s.pts == null ? 'No points yet' : `${s.pts} points${s.rank ? ` · ${s.rank} of ${s.of}` : ''}`, inline: true });
   }
-  return { embeds: [{ title: `Your day · ${dayLabel(today)}`, color: 0x42602d, fields }] };
+  return { embeds: [{ title: `Your day · ${dayLabel(today)}`, color: 0x42602d, fields }], components: p.opt_in ? LEAVE : JOIN_MINE };
+}
+// Someone's points in a week or month, and their place among everyone on the leaderboard if they're on it
+async function myPoints(env, p, games, period, today) {
+  if (p.opt_in) {
+    const rows = await standings(env, games, since(period, today), today, 'everyone');
+    const me = rows.find((r) => r.id === p.user_id);
+    return { pts: me ? me.pts : null, rank: me ? me.rank : null, of: rows.length };
+  }
+  const r = await env.DB.prepare(`SELECT SUM(points) AS pts FROM game_results WHERE user_id = ? AND day BETWEEN ? AND ? AND game IN (${marks(games)})`).bind(p.user_id, since(period, today), today, ...games).first();
+  return { pts: r ? r.pts : null, rank: null, of: 0 };
 }
 // '2026-12-29-kanji-beginner-mini' → 'Kanji beginner mini'; 'wordle-2026-12-29-mixed-4' → 'Mixed · 4 kana'
 function puzzleName(id) {
@@ -194,11 +228,17 @@ export async function interactions(request, env, ctx) {
   try { msg = JSON.parse(body); } catch { return new Response('Bad request', { status: 400 }); }
   if (msg.type === 1) return send({ type: 1 });                                        // Discord's PING
   const name = msg.type === 2 && msg.data && msg.data.name;
+  const pressed = msg.type === 3 && msg.data ? String(msg.data.custom_id || '') : '';
   const guildId = String(msg.guild_id || '');
   const user = String(((msg.member && msg.member.user) || msg.user || {}).id || '');
   const dm = !guildId && msg.context === BOT_DM && SNOWFLAKE.test(user) && user === String(env.DISCORD_BOT_OWNER_ID || '');
   if (!dm && (!guildId || guildId !== String(env.DISCORD_BOT_GUILD_ID || ''))) return reply({ content: 'This bot only works in Jared’s server.' }, true);
   try {
+    if (pressed) {
+      if (!/^board:(join|leave)$/.test(pressed)) return reply({ content: 'That button is out of date.' }, true);
+      const r = await boardPress(env, pressed, user);
+      return r.type === 7 ? send({ type: 7, data: { ...r.data, allowed_mentions: { parse: [] } } }) : reply(r.data, true);
+    }
     if (name === 'bot') {
       // Discord hides /bot from everyone else (default_member_permissions); checked here too
       let can = dm;
@@ -225,4 +265,4 @@ export async function interactions(request, env, ctx) {
 }
 
 // For the picture cards (discord-pictures.js), so a card and the text can't disagree
-export { standings, since, puzzleName, GAME, PERIOD, SCOPE };
+export { standings, myPoints, since, puzzleName, GAME, PERIOD, SCOPE };

@@ -8,7 +8,7 @@
 // someone who shares them on the site (board_stats); -1 there means they don't share their XP.
 
 import { GAMES, streakOn, chicagoDate, dayLabel, fmtSeconds, displayName, avatarUrl } from './board.js';
-import { standings, since, puzzleName, GAME, PERIOD, SCOPE } from './bot.js';
+import { standings, myPoints, since, puzzleName, GAME, PERIOD, SCOPE } from './bot.js';
 import { leaderboardCard, statsCard } from './board-cards.js';
 import { rankOf } from '../../../scripts/study-progress.js';
 
@@ -27,15 +27,14 @@ export async function leaderboardPicture(env, { game, period, scope }, today = c
 }
 
 export async function statsPicture(env, discordId, today = chicagoDate()) {
-  const p = await env.DB.prepare('SELECT * FROM board_profiles WHERE discord_id = ? AND opt_in = 1').bind(discordId).first();
+  const p = await env.DB.prepare('SELECT * FROM board_profiles WHERE discord_id = ?').bind(discordId).first();
   if (!p) return null;
   const all = Object.keys(GAMES);
   const { results } = await env.DB.prepare('SELECT * FROM game_results WHERE user_id = ? AND day = ? ORDER BY solved_at').bind(p.user_id, today).all();
   const { results: trained } = await env.DB.prepare('SELECT game, xp FROM board_stats WHERE user_id = ? AND xp > 0').bind(p.user_id).all();
   const points = await Promise.all(['week', 'month'].map(async (period) => {
-    const rows = await standings(env, all, since(period, today), today, 'everyone');
-    const me = rows.find((r) => r.id === p.user_id);
-    return { label: PERIOD[period], pts: me ? me.pts : 0, rank: me ? me.rank : null, of: rows.length };
+    const s = await myPoints(env, p, all, period, today);
+    return { label: PERIOD[period], pts: s.pts || 0, rank: s.rank, of: s.of };
   }));
   return statsCard({
     name: displayName(p), avatarUrl: avatarUrl(p), day: dayLabel(today), points,

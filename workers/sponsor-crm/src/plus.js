@@ -315,8 +315,8 @@ export async function loginEmail(request, env, origin) {
   await env.DB.prepare('INSERT INTO plus_logins (token_hash, email, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), email, now + LOGIN_MINUTES * 60).run();
   // Back to the page they signed in from (one account and session for the whole site)
   const wordle = body.page === 'wordle';
-  const account = body.page === 'account';
-  if (account) return accountEmail(env, email, `${siteFor(origin)}/account/?login=${token}`, now);
+  // /link/ (linking Discord) signs in on the account page, which goes straight on to it
+  if (body.page === 'account' || body.page === 'link') return accountEmail(env, email, `${siteFor(origin)}/account/?login=${token}${body.page === 'link' ? '&next=link' : ''}`, now);
   const link = `${siteFor(origin)}/tools/${wordle ? 'wordle' : 'crossword'}/?login=${token}`;
   const ja = body.lang === 'ja';
   const sent = await sendEmail(env, {
