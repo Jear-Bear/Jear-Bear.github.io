@@ -412,7 +412,7 @@ export function studioView(root, params) {
       side.scrollTop = 0; side.focus({ preventScroll: true });
       const here = side.querySelector('.stu-here'); // a draft or a plan sits under the email it answers: bring it up
       if (here && side.scrollHeight > side.clientHeight + 4) side.scrollTop = here.getBoundingClientRect().top - side.getBoundingClientRect().top - 12;
-      else if (here && here.scrollIntoView) here.scrollIntoView({ block: 'nearest' });
+      else if (here && here.scrollIntoView) here.scrollIntoView({ block: 'start' });
     } else side.scrollTop = top;
     drawRoom();
   }

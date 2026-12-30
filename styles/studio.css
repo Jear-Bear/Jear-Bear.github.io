@@ -132,3 +132,4 @@
   .stu-moves { position: sticky; bottom: -18px; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 0 18px; background: var(--paper-light); border-top: 2px solid var(--line); }
   .stu-side .stu-moves .stu-btn { min-width: 0; font-size: 13px; padding: 4px 9px; line-height: 1.25; }
 }
+.stu-here { scroll-margin-top: 72px; }
