@@ -10,7 +10,9 @@ export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n *
 export const mondayOf = (day) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
 
 export const ACTIVE_DAYS = 30;
-export const PLANS = [['all', 'Everyone'], ['paying', 'Paying'], ['week', 'Free week'], ['free', 'Free access'], ['none', 'No Crossword+'], ['invited', 'Invited, not signed in']];
+// What paying gets someone, by name: the only place the Users tab spells it
+export const PLAN = 'Crossword+';
+export const PLANS = [['all', 'Everyone'], ['paying', 'Paying'], ['week', 'Free week'], ['free', 'Free access'], ['none', `No ${PLAN}`], ['invited', 'Invited, not signed in']];
 
 // How an account has Crossword+ right now, one answer each
 export function planOf(u) {
