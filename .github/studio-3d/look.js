@@ -50,6 +50,12 @@ app.whenReady().then(async () => {
     if (process.env.AUTO && Number(await js("document.querySelector('.stu-3d').dataset.level")) > 0) problems.push('it didn’t get lighter on a slow computer');
     await open('light'); await shot('7-day'); if (process.env.AUTO && !(Number(await js("document.querySelector('.stu-3d').dataset.level")) <= 2)) problems.push('no level');
     if (all) { grown = true; await open('dark'); await shot('8-grown-night'); await open('light'); await shot('9-grown-day'); grown = false; win.setContentSize(430, 860); await open('dark'); await shot('10-phone'); await press('First person'); await wait(4000); await shot('18-phone-eyes'); await js("(() => { const el = document.querySelector('.stu-3d'); const r = el.getBoundingClientRect(); const at = (type, x) => el.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', button: 0, bubbles: true, clientX: r.x + x, clientY: r.y + 150 })); at('pointerdown', 300); at('pointermove', 200); at('pointermove', 60); at('pointerup', 60); })()"); await wait(2000); await shot('19-phone-dragged'); }
+    if (all) {
+      // The way the app opens: the title over the room, then in
+      const w2 = new BrowserWindow({ width: 1200, height: 760, show: true, useContentSize: true, webPreferences: { preload: path.join(__dirname, 'app.js') } }); const js2 = (code) => w2.webContents.executeJavaScript(code); const shot2 = async (name) => { const img = await w2.webContents.capturePage(); (img.toJPEG(82).toString('base64').match(/.{1,6000}/g) || []).forEach((l) => console.log(`PIC ${name} ${l}`)); };
+      await w2.loadURL('http://127.0.0.1:8123/desk/sample/'); await js2("localStorage.removeItem('crm.play'); localStorage.setItem('crm.3d', 'eyes'); localStorage.setItem('crm.3d.level', '2')"); await w2.loadURL(`http://127.0.0.1:8123/desk/sample/?${Date.now()}#/studio`); await wait(16000); await shot2('32-title'); if (!(await js2("Boolean(document.querySelector('.pau.is-title:not([hidden])'))"))) problems.push('no title');
+      await js2("[...document.querySelectorAll('.pau button')].find((b) => b.textContent.startsWith('Continue')).click()"); await wait(9000); await shot2('33-in');
+    }
     console.log(problems.length ? `PROBLEMS: ${problems.join(' | ')}` : 'LOOK OK'); app.exit(problems.length ? 1 : 0);
   } catch (err) { console.log(`FAILED: ${err.stack}`); app.exit(1); }
 });

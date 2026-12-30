@@ -191,7 +191,7 @@ export function studioView(root, params) {
     if (!on) { keepIt(false); const near = session.at || deep.near(); deep.stop(); deep = null; canvas.hidden = false; me.x = near ? PLACES[near].x : HOME; me.y = Math.max(FRONT, floorAt(me.x)); goal = me.x; arrive(); size(); drawMode(); return; }
     opening = true; drawMode();
     try {
-      const room = await import('./studio-3d.js?v=8'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
+      const room = await import('./studio-3d.js?v=10'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
       deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (id || spot || session.at) go(id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
       canvas.hidden = true; keepIt(true); drawRoom();
     } catch (err) {
@@ -227,8 +227,8 @@ export function studioView(root, params) {
   function pause(on) { if (on && menu.on()) return; if (on) { letGo(); if (deep) deep.letGo(); } menu.open(on); root.querySelector('.stu').classList.toggle('is-paused', on); if (on && deep) deep.dirty(); if (!on) root.querySelector('.stu').focus({ preventScroll: true }); }
   // The app opens on its title, with the room turning slowly behind it. Continue goes into the room the way he last played it
   let after = null;
-  async function greet() { greeted = true; after = (() => { try { return localStorage.getItem('crm.3d') || 'eyes'; } catch { return 'eyes'; } })(); menu.open(true, true); root.querySelector('.stu').classList.add('is-title'); if (after !== 'off') await setDeep(true, { quiet: true, keep: false }); if (deep && menu.title()) deep.show3(true); }
-  async function begin() { menu.open(false); root.querySelector('.stu').classList.remove('is-title'); chime('level'); if (deep) { deep.show3(false); if (after === 'eyes') await setDeep(true, { eyes: true }); else if (after === 'on') await setDeep(true); } root.querySelector('.stu').focus({ preventScroll: true }); if (deep && deep.inside()) deep.hold(); }
+  async function greet() { greeted = true; after = (() => { try { return localStorage.getItem('crm.3d') || 'eyes'; } catch { return 'eyes'; } })(); menu.open(true, true); root.querySelector('.stu').classList.add('is-title'); if (after !== 'off') await setDeep(true, { quiet: true, keep: false }); if (deep && menu.title()) { deep.show3(true); deep.aside(window.innerWidth > 900 ? -340 : 0); } }
+  async function begin() { menu.open(false); root.querySelector('.stu').classList.remove('is-title'); if (deep) deep.aside(0); render(true); chime('level'); if (deep) { deep.show3(false); if (after === 'eyes') await setDeep(true, { eyes: true }); else if (after === 'on') await setDeep(true); } root.querySelector('.stu').focus({ preventScroll: true }); if (deep && deep.inside()) deep.hold(); }
   // The phone: the side panel moves into its screen, and what he opens there leaves him where he stands
   function pull(on) {
     if (on === held1 || (on && (!game || busyNow || menu.on()))) return; if (on && session.at) go(null, { stay: true }); letGo(); held1 = on; if (deep) { deep.letGo(); deep.phone(on); }
@@ -491,7 +491,7 @@ export function studioView(root, params) {
   let studio2 = null;
   const album = createAlbum({
     press, acts, title, date: (d) => fmtDate(d, { year: true }), again: () => render(true),
-    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=8'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
+    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=10'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
     take: async () => { let shot = null; await act(async () => { shot = await request('POST', 'game/selfie'); }, { state: false }); if (shot) chime('coin'); return shot; },
     drop: (shot) => act(() => request('POST', 'game/selfie-drop', { key: shot.key }), { state: false }),
   });
@@ -556,7 +556,7 @@ export function studioView(root, params) {
     const top = side.scrollTop;
     const p = PLACES[session.at] || (held1 && session.at === 'stats' ? { tab: ['insights', 'Insights tab'] } : held1 && session.at === 'album' ? { tab: ['dashboard', 'Dashboard'] } : null); const cards = { stats: statsCard, album: () => album.card(game.shots || []), out: outbox.card, mail: mailbox.listCard, ask: mailbox.askCard, desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
     const gifting = !held1 && game.picks > 0 && !session.at && session.noGift !== game.level && ITEMS.some((i) => !game.items.includes(i.id)); const body = gifting ? gift() : p ? cards[session.at]() : held1 ? phone.home({ game, jobs: jobs(), press, go, count: counts() }) : homeCard();
-    root.querySelector('.stu').classList.toggle('is-open', Boolean(p || gifting) && !held1); if (deep) deep.aside(full && Boolean(p || gifting) && !held1 && window.innerWidth > 719 ? 452 : 0); if (full) quests.replaceChildren(...jobs().map((j) => h('li', { class: session.at === j.id ? 'is-on' : '' }, h('b', {}, j.name), h('span', {}, j.note))));
+    root.querySelector('.stu').classList.toggle('is-open', Boolean(p || gifting) && !held1); if (deep) deep.aside(menu.title() ? (window.innerWidth > 900 ? -340 : 0) : full && Boolean(p || gifting) && !held1 && window.innerWidth > 719 ? 452 : 0); if (full) quests.replaceChildren(...jobs().map((j) => h('li', { class: session.at === j.id ? 'is-on' : '' }, h('b', {}, j.name), h('span', {}, j.note))));
     clear(side); side.append(...[p ? h('div', { class: 'stu-back' }, press(held1 ? 'Home' : 'Room', () => go(null), { key: 'Esc' }), h('a', { href: `#/${p.tab[0]}` }, p.tab[1])) : null, ...body].flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
     if (focus) {
       side.scrollTop = 0; side.focus({ preventScroll: true });
