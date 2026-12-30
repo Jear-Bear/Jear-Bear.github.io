@@ -134,8 +134,8 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
   // One frame. dx, dy: the keys. Says whether the picture is still moving
   let slow = 0; let counted = 0; let crawl = 0; let busyFor = false;
   function frame(now, dx = 0, dy = 0) {
-    if (!v || !wide) return; const dt = Math.min(0.06, (now - last) / 1000 || 0.016); const gapMs = now - last; last = now; const still = calm(); clock += dt;
-    const walking = dx || dy || path.length; if (dx || dy) stride(dx, dy, dt);
+    if (!v || !wide) return; const dt = Math.min(0.25, (now - last) / 1000 || 0.016); const gapMs = now - last; last = now; const still = calm(); clock += dt;
+    const walking = dx || dy || path.length; if (dx || dy) for (let left = dt; left > 0; left -= 0.05) stride(dx, dy, Math.min(left, 0.05));
     else if (path.length) { let left = GLIDE * dt; while (left > 0 && path.length) { const [x, z] = path[0]; const g = Math.hypot(x - me.x, z - me.z); if (g <= left) { me.x = x; me.z = z; me.stride += g; left -= g; path.shift(); } else { me.aim = Math.atan2(x - me.x, z - me.z); me.x += ((x - me.x) / g) * left; me.z += ((z - me.z) / g) * left; me.stride += left; left = 0; } } me.pace = 1; moved = true; dirty = true; if (!path.length) arrive(); }
     else me.pace = 0;
     const sat = ease(me.sit, sitting ? 1 : 0, still ? 1e6 : 11, dt); if (Math.abs(sat - me.sit) > 0.001) { moved = true; dirty = true; } me.sit = sat;
