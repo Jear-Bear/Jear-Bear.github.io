@@ -25,6 +25,9 @@ const ANNOUNCE = 'bot-crossword';       // the announcement's kind in discord_po
 // live: the one switch above. channel: the results, and today's crossword unless crosswordChannel
 // says otherwise. wordleChannel: Kana Wordle's own post, or null for the same one. role,
 // resultsRole, wordleRole: the one role each post pings, or null for nobody. …On: each post's own switch. …At: Chicago time. IDs or null
+// minPlayers: with fewer people than this to show, a post with results or points in it isn't sent (the webhook's too)
+export const MIN_MAX = 50;
+export const minOk = (v) => Number.isInteger(v) && v >= 1 && v <= MIN_MAX;
 export const TIME = /^([01]\d|2[0-3]):[0-5][05]$/;                                       // the timer runs every 5 minutes
 export async function botSettings(env) {
   const r = await env.DB.prepare("SELECT value FROM discord_bot WHERE key = 'settings'").first();
@@ -37,8 +40,11 @@ export async function botSettings(env) {
     live: s.live === true, channel: id(s.channel), wordleChannel: id(s.wordleChannel), crosswordChannel: id(s.crosswordChannel), role: id(s.role), resultsRole: id(s.resultsRole), wordleRole: id(s.wordleRole),
     resultsOn: s.resultsOn !== false, wordleOn: s.wordleOn !== false, crosswordOn: s.crosswordOn !== false,
     resultsAt: at(s.resultsAt), crosswordAt: at(s.crosswordAt),
+    minPlayers: minOk(s.minPlayers) ? s.minPlayers : Number(env.DISCORD_MIN_PLAYERS) || 3,
   };
 }
+// n people did it (`did`), and that's too few to post
+export const tooFew = (n, did, min) => `${n === 1 ? 'only 1 person' : n ? `only ${n} people` : 'nobody'} ${did}, and the minimum is ${min}`;
 export const putBot = (env, key, value) => env.DB.prepare('INSERT INTO discord_bot (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
   .bind(key, JSON.stringify(value), new Date().toISOString()).run();
 export const saveSettings = (env, s) => putBot(env, 'settings', s);
@@ -178,12 +184,14 @@ export async function checkMembers(env, now = Date.now()) {
     const res = await botApi(env, 'GET', `/guilds/${env.DISCORD_BOT_GUILD_ID}/members/${p.discord_id}`);
     // 404: not in the server. Anything else (a rate limit, an outage) isn't an answer: stop, keep what's there
     const member = res.ok ? 1 : res.status === 404 ? 0 : null;
-    res.body?.cancel().catch(() => {});
+    const name = member ? nameIn(await res.json().catch(() => null)) : (res.body?.cancel().catch(() => {}), null);
     if (member == null) { console.error('Discord bot: member check stopped', res.status); break; }
-    await env.DB.prepare('UPDATE board_profiles SET discord_member = ?, discord_member_at = ? WHERE user_id = ? AND discord_id = ?').bind(member, new Date(now).toISOString(), p.user_id, p.discord_id).run();
+    await env.DB.prepare('UPDATE board_profiles SET discord_member = ?, discord_member_at = ?, discord_name = COALESCE(?, discord_name) WHERE user_id = ? AND discord_id = ?').bind(member, new Date(now).toISOString(), name, p.user_id, p.discord_id).run();
     checked++;
   }
   return { checked };
 }
-// Someone who runs a command there is in the server
-export const markMember = (env, discordId) => env.DB.prepare('UPDATE board_profiles SET discord_member = 1, discord_member_at = ? WHERE discord_id = ?').bind(new Date().toISOString(), discordId).run();
+// The name a member goes by there: their nickname in the server, or else their display name
+export const nameIn = (m) => String((m && (m.nick || (m.user && (m.user.global_name || m.user.username)))) || '').replace(/\s+/g, ' ').trim().slice(0, 40) || null;
+// Someone who runs a command there is in the server. member: as Discord sends it with the command
+export const markMember = (env, discordId, member) => env.DB.prepare('UPDATE board_profiles SET discord_member = 1, discord_member_at = ?, discord_name = COALESCE(?, discord_name) WHERE discord_id = ?').bind(new Date().toISOString(), nameIn(member), discordId).run();
