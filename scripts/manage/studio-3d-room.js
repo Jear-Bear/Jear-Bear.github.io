@@ -37,7 +37,7 @@ const KINDS = {
   plaster: { size: 256, bump: 0.55, dark: 0.07, make: (n) => (u, v) => n(u, v, 6, 5) * 0.5 + n(v, u, 90, 2) * 0.5 },
   carpet: { size: 512, bump: 5, dark: 0.55, make: (n) => (u, v) => { const loop = Math.abs(Math.sin(u * Math.PI * 64 + n(u, v, 16, 1) * 3) * Math.sin(v * Math.PI * 64 + n(v, u, 16, 1) * 3)); return loop * 0.55 + n(u, v, 128, 1) * 0.45; } },
   cloth: { size: 256, bump: 2, dark: 0.22, make: (n) => (u, v) => 0.5 + 0.25 * (Math.sin(u * Math.PI * 80) * Math.sign(Math.sin(v * Math.PI * 40)) + Math.sin(v * Math.PI * 80) * Math.sign(Math.sin(u * Math.PI * 40))) * 0.8 + (n(u, v, 24, 2) - 0.5) * 0.4 },
-  leather: { size: 256, bump: 3, dark: 0.18, make: (n) => (u, v) => { const a = n(u, v, 22, 2); return Math.abs(a - 0.5) * 1.6 + n(v, u, 40, 1) * 0.2; } },
+  leather: { size: 256, bump: 1.1, dark: 0.18, make: (n) => (u, v) => { const a = n(u, v, 22, 2); return Math.abs(a - 0.5) * 1.6 + n(v, u, 40, 1) * 0.2; } },
   paper: { size: 256, bump: 0.8, dark: 0.1, make: (n) => (u, v) => n(u * 0.4, v, 40, 2) * 0.6 + n(u, v * 0.4, 30, 2) * 0.4 },
   plain: { size: 256, bump: 0.5, dark: 0.07, make: (n) => (u, v) => n(u, v, 48, 3) },
 };
@@ -60,13 +60,13 @@ function skins() {
 }
 // name: [surface, how rough, how metallic, how many times it repeats in one unit]
 const FINISH = {
-  wood: ['wood', 0.72, 0, 0.42], lacquer: ['wood', 0.34, 0, 0.3], wall: ['plaster', 0.98, 0, 0.3], carpet: ['carpet', 1, 0, 0.34], cloth: ['cloth', 0.95, 0, 0.9], leather: ['leather', 0.5, 0, 0.8], paper: ['paper', 0.92, 0, 0.6],
+  wood: ['wood', 0.72, 0, 0.42], lacquer: ['wood', 0.46, 0, 0.3], wall: ['plaster', 0.98, 0, 0.3], carpet: ['carpet', 1, 0, 0.34], cloth: ['cloth', 0.95, 0, 0.9], leather: ['leather', 0.62, 0, 0.8], paper: ['paper', 0.92, 0, 0.6],
   matte: ['plain', 0.8, 0, 0.7], plastic: ['plain', 0.42, 0, 0.7], metal: ['plain', 0.34, 0.85, 0.7],
 };
 let finishes = null;
 export function materials() {
   if (finishes) return finishes; const s = skins(); finishes = {};
-  Object.entries(FINISH).forEach(([name, [skin, roughness, metalness]]) => { finishes[name] = new T.MeshStandardMaterial({ ...s[skin], roughness, metalness, vertexColors: true }); });
+  Object.entries(FINISH).forEach(([name, [skin, roughness, metalness]]) => { finishes[name] = new T.MeshStandardMaterial({ ...s[skin], roughness, metalness, vertexColors: true }); if (name === 'lacquer') finishes[name].normalScale.setScalar(0.3); });
   finishes.glow = new T.MeshBasicMaterial({ vertexColors: true });
   return finishes;
 }
@@ -148,7 +148,7 @@ export function person() {
     [[-0.44, 1, -0.2, 0.3, 0.3, 0.35], [-0.1, 1.03, -0.02, 0.34, 0.24, -0.2], [0.16, 0.99, -0.3, 0.3, 0.26, -0.4], [-0.2, 1.02, -0.42, 0.32, 0.22, 0.1]].forEach(([x, y, z, w, h, rz]) => k.box('cloth', '#463229', x, y, z, w, h * 0.7, 0.34, { round: 0.07, rz, rx: rz * 0.4 }));
     [-1, 1].forEach((s) => k.box('cloth', HAIR, s < 0 ? -0.585 : 0.445, 0.36, -0.2, 0.14, 0.5, 0.5, { round: 0.05 }));
     // Pale blue headphones
-    for (let i = 0; i <= 8; i++) { const a = Math.PI * (i / 8); k.box('plastic', '#d5e4ee', Math.cos(a) * 0.68 - 0.1, 0.48 + Math.sin(a) * 0.76, -0.12, 0.2, 0.1, 0.18, { round: 0.03, rz: a - Math.PI / 2 }); }
+    k.add('plastic', '#cfdfea', new T.TorusGeometry(0.66, 0.075, 12, 40, Math.PI), place(0, 0.48, -0.02, { sy: 1.13, sz: 1.5 }));
     [-1, 1].forEach((s) => k.tube('plastic', '#b9d3e4', s * 0.65, 0.31, -0.02, 0.27, 0.2, { rz: Math.PI / 2 }).tube('leather', '#8fb0c6', s * 0.56, 0.35, -0.02, 0.23, 0.12, { rz: Math.PI / 2 }));
   });
   head.scale.setScalar(0.96);

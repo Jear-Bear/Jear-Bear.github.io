@@ -43,7 +43,7 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
     if (finish) { finish.passes.forEach((p) => p.dispose && p.dispose()); finish.dispose(); finish = null; }
     const dpr = Math.min(window.devicePixelRatio || 1, [1, 1.25, 2][Math.max(0, level)]); gl.setPixelRatio(level < 0 ? 0.75 : dpr); gl.setSize(wide, high, false);
     if (level > 0) { finish = new T.EffectComposer(gl, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: level > 1 ? 4 : 2 })); finish.setPixelRatio(gl.getPixelRatio()); finish.setSize(wide, high); finish.addPass(new T.RenderPass(scene, cam)); finish.addPass(shine = new T.UnrealBloomPass(new T.Vector2(wide / 2, high / 2), v && v.day ? 0.05 : 0.2, 0.5, 1.35)); finish.addPass(new T.OutputPass()); }
-    dirty = true;
+    el.dataset.level = level; dirty = true;
   }
   function size() { const w = host.clientWidth || 700; const h = Math.round(el.clientHeight || w * 0.52); if (w === wide && h === high) return; wide = w; high = h; cam.aspect = w / h; cam.updateProjectionMatrix(); polish(); }
 
@@ -109,7 +109,7 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
   const view = { az: VIEW.az, el: VIEW.el, far: VIEW.far, x: MIDDLE[0], y: MIDDLE[1], z: MIDDLE[2] }; const want = { az: VIEW.az, el: VIEW.el }; let set = false;
   function look(dt) {
     const p = open && SPOTS[open]; const lean = cam.aspect < 1.5 ? 0.85 : 0.42; let tx = MIDDLE[0] + (me.x - MIDDLE[0]) * lean; let ty = MIDDLE[1]; let tz = MIDDLE[2] + (me.z - MIDDLE[2]) * lean; let far = VIEW.far * (cam.aspect < 1.5 ? 0.92 : 1);
-    if (p) { const [x, y, z, w, h, d] = p.box; tx = (x + w / 2) * 0.62 + me.x * 0.38; ty = (y + h / 2) * 0.6 + 0.8; tz = (z + d / 2) * 0.62 + me.z * 0.38; far *= 0.6; }
+    if (p) { const [x, y, z, w, h, d] = p.box; tx = (x + w / 2) * 0.62 + me.x * 0.38; ty = (y + h / 2) * 0.6 + 0.8; tz = (z + d / 2) * 0.62 + me.z * 0.38; far *= 0.6; tx = Math.min(tx, 7.5); }
     const s = set && !calm() ? 4.2 : 1e6; set = true; const old = [view.x, view.y, view.z, view.far, view.az, view.el]; view.x = ease(view.x, tx, s, dt); view.y = ease(view.y, ty, s, dt); view.z = ease(view.z, tz, s, dt); view.far = ease(view.far, far, s, dt); view.az = ease(view.az, want.az, 14, dt); view.el = ease(view.el, want.el, 14, dt);
     const c = Math.cos(view.el); cam.position.set(view.x + Math.sin(view.az) * c * view.far, view.y + Math.sin(view.el) * view.far, view.z + Math.cos(view.az) * c * view.far); cam.lookAt(view.x, view.y, view.z); cam.updateMatrixWorld();
     return [view.x, view.y, view.z, view.far, view.az, view.el].some((n, i) => Math.abs(n - old[i]) > 0.0008);
