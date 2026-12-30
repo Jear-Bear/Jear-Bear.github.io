@@ -136,7 +136,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   function see(dt) {
     const p = open && SPOTS[open]; const seat = sitting; const s = set && !calm() ? (open || me.sit > 0.02 ? 7 : 30) : 1e6; const still = calm(); set = true; const old = [eye.x, eye.y, eye.z, eye.az, eye.el, eye.fov];
     const wide1 = (across, most) => Math.min(most, (Math.atan(across / cam.aspect) * 360) / Math.PI); const fov = seat ? wide1(0.98, 76) : p && !path.length ? wide1(0.85, 56) : wide1(1.12, 70);
-    eye.x = ease(eye.x, seat ? CHAIR[0] - 0.38 : me.x, s, dt); eye.z = ease(eye.z, seat ? 3.2 : me.z, s, dt); eye.y = ease(eye.y, seat ? 2.55 : 2.35, s, dt); eye.fov = ease(eye.fov, fov, still ? 1e6 : 6, dt);
+    eye.x = ease(eye.x, seat ? CHAIR[0] - 0.42 : me.x, s, dt); eye.z = ease(eye.z, seat ? 3.42 : me.z, s, dt); eye.y = ease(eye.y, seat ? 2.55 : 2.35, s, dt); eye.fov = ease(eye.fov, fov, still ? 1e6 : 6, dt);
     if (path.length) eye.az = turnTo(eye.az, (me.aim ?? me.rot) + Math.PI, still ? 1e6 : 5, dt), eye.el = ease(eye.el, 0.05, 5, dt);
     else if (auto && SPOTS[auto]) { const [x, y, z, w, h, d] = seat ? [6.4, 1.7, 0.45, 2.5, 1.4, 0.5] : SPOTS[auto].box; const dx = x + w / 2 - eye.x; const dz = z + d / 2 - eye.z; eye.az = turnTo(eye.az, Math.atan2(dx, dz) + Math.PI, still ? 1e6 : 6, dt); eye.el = ease(eye.el, Math.atan2(eye.y - y - h / 2, Math.hypot(dx, dz)), still ? 1e6 : 6, dt); }
     const sway = still || seat ? 0 : swing; const c = Math.cos(eye.el); const px = eye.x; const py = eye.y + Math.sin(me.stride * 5) * 0.022 * sway; cam.position.set(px, py, eye.z); cam.lookAt(px - Math.sin(eye.az) * c, py - Math.sin(eye.el), eye.z - Math.cos(eye.az) * c); cam.updateMatrixWorld();

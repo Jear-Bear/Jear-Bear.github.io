@@ -38,6 +38,14 @@ floor walks there. Nothing of it is loaded until it's switched on; then the desk
 - `.github/workflows/studio-3d.yml` opens it with made-up data after each change, walks, opens things and prints
   its pictures into the log as `PIC name base64…` lines (JPEG).
 
+### Through his own eyes
+
+**First person**, next to 3D: the same room at eye height. A press on the picture gives the room the mouse to look
+around with, and Esc gives it back; without that, or on a phone, a drag looks around. WASD walks where he looks, the
+left and right arrows turn, and E (or a click) opens what's in the middle of the picture. Opening something always
+frees the mouse. The inbox sits him down in front of the screens. `buildRest` in `studio-3d-room.js` adds the two walls,
+the door, the ceiling and its fan, which the picture from outside leaves out.
+
 ## Getting it
 
 GitHub → Actions → **Studio app** → the newest run → Artifacts. Runs start when `desktop/` changes, and each
