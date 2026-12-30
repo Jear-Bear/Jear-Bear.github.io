@@ -184,12 +184,14 @@ export async function checkMembers(env, now = Date.now()) {
     const res = await botApi(env, 'GET', `/guilds/${env.DISCORD_BOT_GUILD_ID}/members/${p.discord_id}`);
     // 404: not in the server. Anything else (a rate limit, an outage) isn't an answer: stop, keep what's there
     const member = res.ok ? 1 : res.status === 404 ? 0 : null;
-    res.body?.cancel().catch(() => {});
+    const name = member ? nameIn(await res.json().catch(() => null)) : (res.body?.cancel().catch(() => {}), null);
     if (member == null) { console.error('Discord bot: member check stopped', res.status); break; }
-    await env.DB.prepare('UPDATE board_profiles SET discord_member = ?, discord_member_at = ? WHERE user_id = ? AND discord_id = ?').bind(member, new Date(now).toISOString(), p.user_id, p.discord_id).run();
+    await env.DB.prepare('UPDATE board_profiles SET discord_member = ?, discord_member_at = ?, discord_name = COALESCE(?, discord_name) WHERE user_id = ? AND discord_id = ?').bind(member, new Date(now).toISOString(), name, p.user_id, p.discord_id).run();
     checked++;
   }
   return { checked };
 }
-// Someone who runs a command there is in the server
-export const markMember = (env, discordId) => env.DB.prepare('UPDATE board_profiles SET discord_member = 1, discord_member_at = ? WHERE discord_id = ?').bind(new Date().toISOString(), discordId).run();
+// The name a member goes by there: their nickname in the server, or else their display name
+export const nameIn = (m) => String((m && (m.nick || (m.user && (m.user.global_name || m.user.username)))) || '').replace(/\s+/g, ' ').trim().slice(0, 40) || null;
+// Someone who runs a command there is in the server. member: as Discord sends it with the command
+export const markMember = (env, discordId, member) => env.DB.prepare('UPDATE board_profiles SET discord_member = 1, discord_member_at = ?, discord_name = COALESCE(?, discord_name) WHERE discord_id = ?').bind(new Date().toISOString(), nameIn(member), discordId).run();

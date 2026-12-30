@@ -106,7 +106,7 @@ async function link(env, userId, d) {
   const before = await env.DB.prepare('SELECT discord_id FROM board_profiles WHERE user_id = ?').bind(userId).first();
   const at = new Date().toISOString();
   const stmts = [env.DB.prepare(`INSERT INTO board_profiles (user_id, nickname, opt_in, updated_at, discord_id, discord_username, discord_avatar) VALUES (?, '', 0, ?, ?, ?, ?)
-    ON CONFLICT(user_id) DO UPDATE SET discord_id = excluded.discord_id, discord_username = excluded.discord_username, discord_avatar = excluded.discord_avatar, discord_member = NULL, discord_member_at = NULL, updated_at = excluded.updated_at`)
+    ON CONFLICT(user_id) DO UPDATE SET discord_id = excluded.discord_id, discord_username = excluded.discord_username, discord_name = NULL, discord_avatar = excluded.discord_avatar, discord_member = NULL, discord_member_at = NULL, updated_at = excluded.updated_at`)
     .bind(userId, at, d.id, d.username, d.avatar)];
   // Linking a different Discord account replaces the old one: its Activity results go too
   if (before && before.discord_id && before.discord_id !== d.id) stmts.push(...forget(env, before.discord_id));
@@ -222,7 +222,7 @@ export async function unlink(request, env) {
   const p = await env.DB.prepare('SELECT discord_id, nickname, opt_in FROM board_profiles WHERE user_id = ?').bind(u.id).first();
   const at = new Date().toISOString();
   const off = Boolean(p && p.opt_in && !p.nickname);
-  const stmts = [env.DB.prepare(`UPDATE board_profiles SET discord_id = NULL, discord_username = NULL, discord_avatar = NULL, discord_member = NULL, discord_member_at = NULL${off ? ', opt_in = 0' : ''}, updated_at = ? WHERE user_id = ?`).bind(at, u.id)];
+  const stmts = [env.DB.prepare(`UPDATE board_profiles SET discord_id = NULL, discord_username = NULL, discord_name = NULL, discord_avatar = NULL, discord_member = NULL, discord_member_at = NULL${off ? ', opt_in = 0' : ''}, updated_at = ? WHERE user_id = ?`).bind(at, u.id)];
   stmts.push(env.DB.prepare(PURGE).bind(u.id));
   if (p && p.discord_id) stmts.push(...forget(env, p.discord_id));
   await env.DB.batch(stmts);

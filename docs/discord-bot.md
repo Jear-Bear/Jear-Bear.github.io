@@ -10,8 +10,8 @@ starts in **test mode**, where it posts nothing.
 |---|---|
 | **Each morning, 9:05 Chicago** | Yesterday's results as a drawn card, then "Today's crossword is up!" with a banner (the date, the theme and the empty grid), one clue from that grid and Play buttons. It can ping one role |
 | `/crossword` | The same card for today, any time |
-| `/leaderboard` | Crossword, Kana Wordle or both · today, this week or this month · this server or everyone |
-| `/mystats` | Your own results today, streaks, points and place. Only you see it |
+| `/leaderboard` | A card with everyone's profile banner. Crossword, Kana Wordle or both · today, this week or this month · this server or everyone |
+| `/mystats` | Your card: level, place, points and streaks, with today's results. Only you see it |
 | **All day** | It shows as online, with a new line of Japanese under its name each day |
 | `/bot status · setup · preview · live` | For people with Manage Server. Only you see the replies |
 
@@ -82,6 +82,28 @@ accepts the session: every `/api/bot` route answers 401 without one.
 `/bot setup` still works and changes the same settings; it puts the crossword and the results in
 one channel. The timer that sends everything runs every 5 minutes.
 
+## Player cards
+
+`/leaderboard` and `/mystats` answer with a picture made of one template: a player's picture, name,
+level and numbers over their banner.
+
+- **What's on it:** `src/discord-pictures.js`. The numbers come from the same queries as the text.
+  Picture, banner and colors are the ones from someone's jareddesu.com profile, while it's on. With
+  no banner it's one of the site's patterns, always the same one for that person. With the profile
+  off, hidden or its pictures held after reports, it's a pattern and their Discord picture. A GIF
+  shows as its still.
+- **Levels:** `src/levels.js`: 50 points for level 2, then 25 more for each level. Change it there.
+- **How it looks:** `src/player-card.js`. The left edge is a little darker for depth. Each piece of text
+  picks light or dark from what's right behind it, with a soft glow where neither reads. `test/player-card.test.mjs`
+  draws it on hard banners and fails under 4.5 to 1 (3 to 1 for the big numbers).
+- **Where it's drawn:** `src/card-room.js`, a Durable Object, because a card takes up to a second of
+  computing. That's in the free plan. A card is kept under what's on it, so a new result or banner
+  makes a new one. After 600 cards in a day, replies are text until 00:00 UTC, which leaves the
+  online status its share of the free allowance.
+- **If it can't be drawn,** the reply is the text. `DISCORD_CARDS = "off"` in `wrangler.toml` makes
+  it always the text.
+- **Names** are what people go by in the server: their nickname there, or else their display name.
+
 ## Showing as online
 
 Discord shows a bot as online only while something holds a connection to it open, so that part is
@@ -118,7 +140,7 @@ There's no copy to sync: the bot reads what the site reads.
 - **Scores:** `game_results`, the rows the crossword and Wordle pages already send when someone
   finishes. Weeks start on Monday and a season is a calendar month, as on the site.
 - **Accounts:** the Discord link people make on `/link/` (`board_profiles.discord_id`); replies to someone who hasn't get a **Link my account** button.
-  Only players who pressed **Show me here** (or turned on **Discord leaderboard** in a game's Settings) appear, by Discord name or nickname. `/mystats` needs only the link. Nobody
+  Only players who pressed **Show me here** (or turned on **Discord leaderboard** in a game's Settings) appear, by the name they go by in the server. `/mystats` needs only the link. Nobody
   signs up for the bot.
 - **"This server"** means linked players whose Discord is in the server. The bot looks each one up
   about once a day (up to 25 a day) and when they run a command. It keeps a yes or no on their
