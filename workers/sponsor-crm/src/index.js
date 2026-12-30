@@ -1,6 +1,8 @@
-// Sponsor CRM Worker — the private backend for /sponsorships/manage/.
+// Sponsor CRM Worker — the private backend for the Sponsor desk, /desk/.
 //
-//   POST /api/login                 { password } -> { token, expiresAt }
+//   GET  /api/login                 what the sign-in page needs (owner.js)
+//   POST /api/login/google          the owner's Google account -> { token, expiresAt } (owner.js)
+//   POST /api/login                 { password } -> { token, expiresAt }, until the first Google sign-in
 //   POST /api/logout-all            sign out every device
 //   GET  /api/state                 everything the app needs
 //   GET  /api/dashboard             computed metrics (same code as the app)
@@ -52,7 +54,7 @@
 // A daily cron refreshes the uploads (capturing 30-day views) and the history; another, every
 // 5 minutes, sends the Discord posts and scheduled messages that are due.
 //
-// Every route but /api/login and /api/health needs a Bearer session token.
+// Every route but /api/login[/google] and /api/health needs a Bearer session token.
 
 import {
   configured, passwordMatches, ingestKeyMatches, issueToken, verifyToken, lockState, recordFailure, recordSuccess,
@@ -71,6 +73,7 @@ import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { createMcpHandler } from 'agents/mcp/server';
 import { createServer } from './mcp.js';
 import { handleAuthorize, redirectAllowed } from './authorize.js';
+import { startLogin, loginOwner, ownerOf, passwordOpen } from './owner.js';
 import { listReview, passProposal, dismissProposal, decideIdea } from './claude.js';
 import { ingestStats, pullPublicStats, loadInsights, putIncome, decideRateRule } from './stats.js';
 import { handleGo, recordClick, recordView, sponsorCards, createInvoice } from './growth.js';
@@ -134,6 +137,7 @@ async function readJson(request) {
 const epochOf = (db) => getSetting(db, 'session_epoch', 1);
 
 async function login(request, env) {
+  if (!passwordOpen(env, await ownerOf(env.DB))) throw new HttpError(403, 'The password is off. Use Google to sign in.');
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
   const nowS = Math.floor(Date.now() / 1000);
   const lock = await lockState(env.DB, ip, nowS);
@@ -152,7 +156,7 @@ async function login(request, env) {
 async function requireSession(request, env) {
   const auth = request.headers.get('Authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  const session = token && (await verifyToken(env, token, await epochOf(env.DB)));
+  const session = token && (await verifyToken(env, token, ...(await Promise.all([epochOf(env.DB), ownerOf(env.DB)]))));
   if (!session) throw new HttpError(401, 'Please sign in again');
   return session;
 }
@@ -165,7 +169,9 @@ async function route(request, env, url) {
 
   if (m === 'GET' && a === 'health') return { ok: true, configured: configured(env) };
   if (!configured(env)) throw new HttpError(503, 'The CRM isn’t configured yet (missing secrets)');
+  if (m === 'GET' && a === 'login' && !b) return startLogin(env);
   if (m === 'POST' && a === 'login' && !b) return login(request, env);
+  if (m === 'POST' && a === 'login' && b === 'google' && !c) return loginOwner(request, env, (await readJson(request)) || {});
   if (m === 'POST' && a === 'ingest' && b === 'stats' && !c) {
     const auth = request.headers.get('Authorization') || '';
     if (!(await ingestKeyMatches(env, auth.startsWith('Bearer ') ? auth.slice(7) : ''))) throw new HttpError(401, 'Bad ingest key');
@@ -301,7 +307,7 @@ const app = {
       if (!configured(env)) return new Response('Not configured', { status: 503 });
       return toolsInteractions(request, env, ctx);
     }
-    if (url.pathname === '/authorize') {
+    if (url.pathname === '/authorize' || url.pathname === '/authorize/google') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });
       return handleAuthorize(request, env);
     }

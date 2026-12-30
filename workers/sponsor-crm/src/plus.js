@@ -43,6 +43,7 @@ import { isUuid } from '../../../scripts/manage/schema.js';
 import { hmacHex, bump, text } from './public.js';
 import { setHidden, forget } from './board-site.js';
 import { reviewProfile } from './profile-site.js';
+import { googleClaims } from './google.js';
 
 const SESSION_DAYS = 90;
 const LOGIN_MINUTES = 20;
@@ -61,7 +62,6 @@ export const STAGING = 'https://staging.jareddesu.com';
 export const siteFor = (origin) => (origin && (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || origin === STAGING) ? origin : SITE);
 
 const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const fromB64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
 export async function sha256(s) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -175,31 +175,11 @@ export function publicUser(env, u) {
 }
 
 // --- Google ----------------------------------------------------------------------------------------
-let googleKeys = null;
-async function googleKey(env, kid) {
-  if (!googleKeys || !googleKeys.keys.some((k) => k.kid === kid) || googleKeys.at < Date.now() - 3600000) {
-    const res = await fetch(env.GOOGLE_CERTS_URL || 'https://www.googleapis.com/oauth2/v3/certs', { cf: { cacheTtl: 3600 } });   // override: local tests only
-    if (!res.ok) throw new HttpError(502, 'Couldn’t reach Google');
-    googleKeys = { ...(await res.json()), at: Date.now() };
-  }
-  const jwk = googleKeys.keys.find((k) => k.kid === kid);
-  if (!jwk) throw new HttpError(401, 'Google sign-in didn’t check out');
-  return crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-}
-
 export async function loginGoogle(request, env) {
   if (!env.GOOGLE_CLIENT_ID) throw new HttpError(503, 'Google sign-in isn’t set up');
   await limit(request, env, 'plus-g', 30);
   const body = await readBody(request);
-  const parts = String(body.credential || '').split('.');
-  if (parts.length !== 3) throw new HttpError(400, 'Bad Google sign-in');
-  let head, claims;
-  try { head = JSON.parse(new TextDecoder().decode(fromB64url(parts[0]))); claims = JSON.parse(new TextDecoder().decode(fromB64url(parts[1]))); } catch { throw new HttpError(400, 'Bad Google sign-in'); }
-  if (head.alg !== 'RS256') throw new HttpError(400, 'Bad Google sign-in');
-  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', await googleKey(env, head.kid), fromB64url(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
-  const now = Date.now() / 1000;
-  if (!ok || !['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss) || claims.aud !== env.GOOGLE_CLIENT_ID
-    || !(claims.exp > now) || !claims.email || claims.email_verified !== true) throw new HttpError(401, 'Google sign-in didn’t check out');
+  const claims = await googleClaims(env, body.credential);
   // The same Google account keeps its account even if its email changes
   let u = await env.DB.prepare('SELECT * FROM plus_users WHERE google_sub = ?').bind(String(claims.sub)).first();
   if (!u) u = await userFor(env.DB, claims.email, { google_sub: String(claims.sub), name: claims.given_name || null }, weekFor(env, body));
