@@ -7,7 +7,7 @@ import { h, fmtDate } from './dom.js';
 import { request } from './api.js';
 import { button, busy, toast, openPanel, closePanel, panelOpen } from './ui.js';
 import { num, compact, section, s, niceMax, tile, barList } from './parts.js?v=1';
-import { PLANS, ACTIVE_DAYS, planOf, dayOf, summarizeUsers, filterUsers } from './users.js?v=1';
+import { PLAN, PLANS, ACTIVE_DAYS, planOf, dayOf, summarizeUsers, filterUsers } from './users.js?v=1';
 
 const PAGE = 50;                      // rows drawn at a time, so a long list stays quick
 const list = { q: '', plan: 'all', shown: PAGE };
@@ -80,14 +80,14 @@ function openUser(u, reload) {
         row('Signs in with', u.last_login ? (u.google ? 'Google' : 'An email link or code') : 'Hasn’t signed in yet'),
         u.last_login ? row('Last sign-in', day(u.last_login)) : null,
         u.active_at ? row('Last active', day(u.active_at)) : null,
-        row('Crossword+', plusLong(u)),
+        row(PLAN, plusLong(u)),
         row('Discord', u.discord ? 'Linked' : 'Not linked'),
         row('Leaderboards', on.length ? `${on.join(' and ')}${u.board_hidden ? ' (hidden by you)' : ''}` : 'Not on them'),
         u.profile ? row('Profile', u.profile.on ? h('a', { href: profileUrl(u), target: '_blank', rel: 'noopener' }, `${u.profile.name || 'Open it'}`) : 'Made one, turned off') : null),
       h('h3', { class: 'crm-subhead' }, 'Actions'),
       h('div', { class: 'crm-chip-row' },
         u.granted && !u.revoked ? act('Remove free access', { granted: false }, 'Free access removed') : null,
-        act(u.revoked ? 'Turn Crossword+ back on' : 'Turn Crossword+ off', { revoked: !u.revoked }, u.revoked ? 'Turned back on' : 'Turned off'),
+        act(u.revoked ? `Turn ${PLAN} back on` : `Turn ${PLAN} off`, { revoked: !u.revoked }, u.revoked ? 'Turned back on' : 'Turned off'),
         act('Sign out everywhere', { signOut: true }, 'Signed out everywhere'),
         u.board_name || u.profile ? act(u.board_hidden ? 'Show on leaderboard and profile' : 'Hide from leaderboard and profile', { boardHidden: !u.board_hidden }, u.board_hidden ? 'Showing again' : 'Hidden') : null,
         button('Delete', async (ev) => {
@@ -97,7 +97,7 @@ function openUser(u, reload) {
           closePanel();
           reload();
         }, { kind: 'chip' })),
-      h('p', { class: 'crm-method' }, 'Turning Crossword+ off doesn’t cancel their Stripe subscription; cancel or refund that in Stripe. Delete removes the account and its saved progress; one with a live subscription has to be cancelled in Stripe first.')),
+      h('p', { class: 'crm-method' }, `Turning ${PLAN} off doesn’t cancel their Stripe subscription; cancel or refund that in Stripe. Delete removes the account and its saved progress; one with a live subscription has to be cancelled in Stripe first.`)),
   });
 }
 
@@ -123,7 +123,7 @@ function everyone(users, sum, reload) {
     const found = filterUsers(users, list);
     const flag = (t) => h('span', { class: 'crm-vstatus' }, t);
     rows.replaceChildren(...(found.length ? [
-      h('div', { class: 'crm-row is-head is-user', 'aria-hidden': 'true' }, ['Person', 'Crossword+', 'Signs in with', 'Last sign-in', 'Joined', ''].map((t) => h('span', {}, t))),
+      h('div', { class: 'crm-row is-head is-user', 'aria-hidden': 'true' }, ['Person', PLAN, 'Signs in with', 'Last sign-in', 'Joined', ''].map((t) => h('span', {}, t))),
       ...found.slice(0, list.shown).map((u) => h('button', { type: 'button', class: 'crm-row is-user', onclick: () => openUser(u, reload) },
         h('span', { class: 'crm-row-main' }, h('strong', {}, u.email), u.name || u.board_name ? h('span', { class: 'crm-muted' }, u.name || u.board_name) : null),
         h('span', { class: 'crm-plan', dataset: { plan: u.revoked ? 'off' : planOf(u) } }, plusShort(u)),
@@ -167,7 +167,7 @@ function bonusTile(b) {
 const FUNNEL_STEPS = {
   visit: ['Visited the crossword', 'browsers a day, summed', null, 'visits'],
   solve: ['Finished a puzzle', '', null, 'visits'],
-  offer: ['Saw a Crossword+ offer', 'solved screen, Crossword+ tab, a locked day', 'solve', 'solves'],
+  offer: [`Saw a ${PLAN} offer`, `solved screen, ${PLAN} tab, a locked day`, 'solve', 'solves'],
   account: ['Made an account', 'first sign-in', 'offer', 'offers'],
   week: ['Started a free week', 'no card; new accounts get it at sign-in', 'account', 'accounts'],
   plan: ['Picked a plan', 'pressed a plan button, signed in or not', 'offer', 'offers'],
@@ -241,7 +241,7 @@ function plusSection(m, bonus, funnel, picker, reload) {
   const yearly = paid.filter((u) => u.plan === 'year').length;
   const free = users.filter((u) => u.granted && !u.revoked);
   const waiting = free.filter((u) => !u.last_login).length;
-  return section('Crossword+',
+  return section(PLAN,
     h('div', { class: 'crm-tiles' },
       tile('Paying members', num.format(paid.length), `${monthly} monthly · ${yearly} yearly`),
       tile('Monthly revenue', `$${(monthly * 2.99 + yearly * 24.99 / 12).toFixed(2)}`, 'before Stripe’s fees (yearly spread over 12)'),
@@ -296,7 +296,7 @@ export function usersView(root) {
         tile('Users', num.format(sum.total), `have signed in at least once${sum.invited ? ` · ${num.format(sum.invited)} more invited` : ''}`),
         tile('New this week', num.format(sum.thisWeek), `since Monday · ${num.format(sum.lastWeek)} last week`),
         tile(`Active in the last ${ACTIVE_DAYS} days`, num.format(sum.active), 'signed in or saved progress'),
-        tile('Have Crossword+', num.format(sum.member), `${num.format(p.paying)} paying · ${num.format(p.week)} free week · ${num.format(p.free)} free access`)),
+        tile(`Have ${PLAN}`, num.format(sum.member), `${num.format(p.paying)} paying · ${num.format(p.week)} free week · ${num.format(p.free)} free access`)),
       section('New users per week', weekChart(sum.weeks),
         h('p', { class: 'crm-method' }, 'Each week starts on Monday, and the lighter bar is this week so far. “Active” is anyone who signed in, or whose progress was saved, in the last 30 days. People stay signed in for up to 90 days, so someone who only looked around isn’t counted.')),
       reportedSection(users, loadUsers),
