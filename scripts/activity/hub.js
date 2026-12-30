@@ -12,6 +12,8 @@ import { mount, saveNow, TOOLS } from './mount.js?v=1';
 
 const FRAME = '/.proxy/site/activity/tool/';
 const $ = (id) => document.getElementById(id);
+const NOFRAME = 'jareddesu.activity.noframe';       // this session's frames don't work: don't wait for one again
+const noFrame = (on) => { try { if (on) sessionStorage.setItem(NOFRAME, '1'); return sessionStorage.getItem(NOFRAME) === '1'; } catch { return false; } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const late = (ms, what) => wait(ms).then(() => { throw new Error(what); });
 
@@ -32,7 +34,7 @@ async function openFrame(id) {
   asks = said;
   frame.src = new URL(FRAME, location.origin).href;
   document.body.append(frame);
-  await Promise.race([came, late(8000, 'the frame didn’t load')]);
+  await Promise.race([came, loaded, late(8000, 'the frame didn’t load')]).catch((e) => { noFrame(true); throw e; });
   await Promise.race([loaded, late(25000, 'it took too long')]);
   shown(id);
   document.body.classList.add('has-tool');
@@ -53,7 +55,7 @@ export async function open(id) {
   // Signed in first if it's quick, so the tool opens with the player's own progress
   await Promise.race([signedIn, wait(6000)]);
   try {
-    try { await openFrame(id); } catch (e) { stamp(`on the menu's page, because ${(e && e.message) || e}`); drop(); await openHere(id); }
+    try { if (noFrame()) throw new Error('frames don’t work here'); await openFrame(id); } catch (e) { stamp(`on the menu's page, because ${(e && e.message) || e}`); drop(); await openHere(id); }
     status.textContent = /^(Opening|Couldn’t open)/.test(before) ? '' : before;
   } catch (e) {
     opening = null;

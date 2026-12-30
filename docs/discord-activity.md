@@ -64,12 +64,18 @@ three. An Activity works once its app's secret is set (discord.js `apps`).
 Discord connects to one page per Activity, **once**. A page that's loaded again never gets an answer
 (the SDK then writes to the page's own address, and Discord takes one hello per frame), so nothing
 here may reload or move to another address: the profile would stop changing and results wouldn't be
-sent. `hub.js` gives each tool a frame of its own inside the hub: it fetches the tool's page and
-writes its `<main>`, dialogs, tabs, styles and scripts there (`tool.js`), without the site's header,
-footer, web fonts or analytics. There are no copies: a change to a trainer's page shows up in Discord
-by itself. **All tools** takes the frame away. If a phone reloads the hub by itself, `activity.js`
-carries on with the sign-in it kept for that frame.
+sent. `hub.js` gives each tool a frame of its own inside the hub: an empty page of ours
+(`activity/tool/`), where `tool.js` and `mount.js` fetch the tool's page and add its `<main>`, dialogs,
+tabs, styles and scripts, without the site's header, footer, web fonts or analytics. There are no
+copies: a change to a trainer's page shows up in Discord by itself. **All tools** takes the frame away.
 
+- **What Discord blocks:** `document.open()`, `write()` and `writeln()` throw ("disabled in embedded
+  apps"; not in Discord's docs, seen on an iPhone on Dec 29, 2026). Its proxy only lets a page load what
+  the URL Mappings cover (its content rules, `blocked:csp`), links and pop-ups need `openExternalLink`,
+  and `localStorage` is this app's own. A frame of our own through the proxy is allowed.
+- **If the frame can't be used**, the tool goes on the hub's own page. The profile still follows it.
+  Going back then reloads the page, and `activity.js` carries on with the sign-in it kept for that frame.
+  It does the same if a phone reloads the hub by itself.
 - **On staging** the tag in the corner says what happened to the last profile update, and when.
 
 - **A new tool:** add it to `TOOLS` in `hub.js`, `TOOL` in `presence.js`, a button in

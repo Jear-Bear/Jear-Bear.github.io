@@ -40,6 +40,7 @@ body.has-tool { position: fixed; top: 0; left: 0; right: 0; display: flex; flex-
 .act-tool { display: block; flex: 1; width: 100%; min-height: 0; border: 0; background: var(--paper); }
 /* The bar above the frame already keeps clear of the top of a phone's screen, and so does the menu */
 html[data-inhub] #view-review:not([hidden]) { padding-top: 10px; }
+html[data-inhub] [data-staging] { display: none !important; }      /* the hub's own says more */
 #act-menu { padding-top: var(--discord-safe-area-inset-top, env(safe-area-inset-top, 0px)); }
 .act-tool.is-opening { position: fixed; inset: 0; height: 100%; visibility: hidden; }
 
