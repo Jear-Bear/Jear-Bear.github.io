@@ -29,6 +29,9 @@ with views, the rate card, and the email sync state.
 - `save_insight`: the Monday commentary, shown at the top of the dashboard
   (earlier ones stay under "Earlier insights").
 - `update_sync_cursor`: where the email sync stopped.
+- `save_research`: what Claude found about a brand you asked it to look into
+  (`get_research_requests`). It lands in the brand's file in the Studio's research
+  corner and never changes your checks, your verdict or the company.
 - `complete_draft_request`: marks a draft you asked for as done, after Claude
   saves it in Gmail with the Gmail connector (drafts only, never sent).
 
@@ -78,6 +81,16 @@ Sponsor desk email sync. Use the Sponsor desk and Gmail connectors. Never send e
 6. update_sync_cursor to "after:YYYY/MM/DD" for the newest message processed.
 7. Call get_draft_requests. For each: write the email in Gmail with create_draft to the given address (never send). Pitch: start from the template text, replace every [bracketed] part with one specific, true line about the brand (check their site), keep the numbers as given, keep it under 150 words. Follow-up: a short, friendly nudge on the original thread's subject. Recap: the numbers given (views at 30 days vs estimate, clicks), one line on what worked, and a renewal offer at the given price. Then complete_draft_request with the draft's subject, or cancelled with the reason.
 Reply in two lines: what you logged and filed, and which drafts you saved.
+```
+
+### Brand research: weekdays at 7:40 AM (Central), or whenever you ask
+
+```
+Sponsor desk brand research. Use the Sponsor desk connector and web search. Never contact a brand, fill in a form or sign in anywhere.
+1. Call get_research_requests. If it's empty, stop and reply "Nothing to research."
+2. For each brand (up to 5): read their own site, their creator or partner page if they have one, and two or three independent pages: sponsored videos on YouTube, reviews, complaints. Answer the questions given. Start with what I asked to know.
+3. save_research once per brand: a two or three sentence summary, how they pay (a flat fee, commission only, or not stated), who they've sponsored, good signs, warning signs, and the pages you read. Say what you couldn't find. Never guess a price. Use only pages you opened as sources.
+Reply with one line per brand.
 ```
 
 ### 2. Weekly insight: Mondays at 8:00 AM (Central)

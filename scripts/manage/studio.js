@@ -1,0 +1,429 @@
+// studio.js: the desk as a pixel studio. You walk to a place in the room and the real work opens
+// beside it: Review as a stack, the deals that wait on you, the next video, the week, the money, and
+// the research corner. The other tabs are the same data in full. Rules: game.js. Drawing: studio-art.js.
+
+import { h, clear, fmtDate, fmtMoney } from './dom.js';
+import { api, request } from './api.js';
+import { store, reload, today, live, company, companyName, deal, dealTitle, dash, video } from './store.js';
+import { WON_STAGES } from './schema.js';
+import { addDays, weekStart, floorFor } from './rules.js';
+import { gmailComposeUrl } from './pitching.js';
+import { ITEMS, CHECKS, PACK, brandKey, autoChecks, suggestVerdict, tonight } from './game.js';
+import { W, H, draw as paint } from './studio-art.js?v=1';
+import { refreshReviewCount, proposalCard } from './review.js?v=2';
+import { openDeal, openCompany, openVideo, openPayment } from './panels.js';
+import { fetchRange, itemsFor } from './cal-view.js';
+import { openCalItem, openRuleItem } from './cal-panel.js';
+import { invalidateInsights } from './insights-view.js';
+import { button, toast, toastError, panelOpen } from './ui.js';
+
+const PLACES = {
+  desk: { name: 'Paper pile', x: 294, pose: 'sit', flip: true, mark: [276, 100], tab: ['review', 'Review tab'] },
+  phone: { name: 'Phone', x: 160, mark: [171, 100], tab: ['pipeline', 'Pipeline tab'] },
+  camera: { name: 'Camera', x: 206, flip: true, mark: [240, 113], tab: ['videos', 'Videos tab'] },
+  research: { name: 'Research corner', x: 222, mark: [218, 18], tab: ['companies', 'Companies tab'] },
+  bank: { name: 'Coin cat', x: 350, mark: [361, 64], tab: ['payments', 'Payments tab'] },
+  week: { name: 'Calendar', x: 252, mark: [252, 14], tab: ['calendar', 'Calendar tab'] },
+  shelf: { name: 'Trophies', x: 326, tab: ['dashboard', 'Dashboard'] },
+  city: { name: 'Window', x: 64, tab: ['insights', 'Insights tab'] },
+};
+// Where a press on the picture goes, checked in this order
+const HIT = [
+  ['week', 238, 12, 28, 34], ['bank', 350, 60, 24, 26], ['shelf', 270, 14, 110, 34], ['research', 206, 10, 24, 126], ['research', 270, 64, 78, 26],
+  ['phone', 156, 98, 32, 28], ['camera', 222, 108, 32, 54], ['city', 0, 10, 116, 146], ['desk', 262, 88, 122, 80],
+];
+const HOME = 190;
+const num = new Intl.NumberFormat('en-US');
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Where you were survives a refresh of the data
+const session = { at: null, brand: null, video: null, pack: null, later: [], x: HOME, said: '', call: null, words: null, draft: null, find: '' };
+let game = null; let review = null; let stop = null; let running = null;
+
+export const studioOff = () => { try { return localStorage.getItem('crm.studio') === 'off'; } catch { return false; } };
+export function setStudioOff(off) { try { if (off) localStorage.setItem('crm.studio', 'off'); else localStorage.removeItem('crm.studio'); } catch { /* storage blocked */ } }
+
+// --- What each place has waiting -------------------------------------------------------------------
+const inbound = (p) => { const d = p.proposed.deal || {}; return d.stage !== 'Researching' || d.quoted != null || d.paid_amount != null; };
+const isBrand = (p) => p.kind === 'new_company_deal' && !inbound(p);      // a brand Claude found, nobody has written yet
+
+function waiting() {
+  const r = review || { proposals: [], suggestions: [], ideas: [] };
+  const later = new Set(session.later);
+  const all = [
+    ...r.proposals.filter((p) => !isBrand(p)).map((p) => ({ id: p.id, type: 'proposal', p })),
+    ...r.suggestions.map((s) => ({ id: s.id, type: 'task', s })),
+    ...r.ideas.map((i) => ({ id: i.id, type: 'idea', i })),
+    ...r.proposals.filter(isBrand).map((p) => ({ id: p.id, type: 'brand', p })),
+  ];
+  return [...all.filter((x) => !later.has(x.id)), ...all.filter((x) => later.has(x.id))];
+}
+
+// Deals where the next move is his
+function turns() {
+  const d = dash(); if (!d) return [];
+  const out = new Map(); const add = (x, note, rank) => { if (x && !out.has(x.id)) out.set(x.id, { d: x, note, rank }); };
+  live(store.state.deals).filter((x) => ['Negotiating', 'In conversation'].includes(x.stage) && (!x.next_action_date || x.next_action_date <= d.today))
+    .forEach((x) => add(x, x.next_action || 'They wrote back', x.stage === 'Negotiating' ? 0 : 1));
+  d.overdue.forEach((o) => add(deal(o.dealId), `${o.action || 'Next step'}, due ${fmtDate(o.date)}`, 2));
+  d.followUpsDue.forEach((f) => add(deal(f.dealId), `${f.label}, due ${fmtDate(f.due)}`, 3));
+  return [...out.values()].sort((a, b) => a.rank - b.rank);
+}
+
+const STEPS = [['script', 'Script', 'The words are ready'], ['filmed', 'Film', 'It’s on the card'], ['edited', 'Edit', 'The cut is done']];
+const stepDone = (v, id) => Boolean(game && game.steps.includes(`${v.id}:${id}`));
+function nextVideos() {
+  const t = addDays(today(), -14);
+  return live(store.state.videos).filter((v) => !v.youtube_id && v.publish_date && v.publish_date >= t).sort((a, b) => a.publish_date.localeCompare(b.publish_date)).slice(0, 4);
+}
+function currentVideo() { const all = nextVideos(); return all.find((v) => v.id === session.video) || all[0] || null; }
+
+// Every brand once: the ones Claude found, then the companies, with their files
+function brands() {
+  const files = new Map((game ? game.files : []).map((f) => [f.brand, f])); const out = new Map();
+  ((review && review.proposals) || []).filter((p) => p.kind === 'new_company_deal').forEach((p) => {
+    const c = p.proposed.company || {}; const key = brandKey(c.name); if (!key) return;
+    out.set(key, { ...c, brand: key, proposal: p, email: (p.proposed.contact || {}).email, file: files.get(key) || null });
+  });
+  live(store.state.companies).forEach((c) => {
+    const key = brandKey(c.name); const has = out.get(key) || {};
+    const who = live(store.state.contacts).find((x) => x.company_id === c.id && x.email);
+    out.set(key, { ...has, ...c, brand: key, company_id: c.id, email: who ? who.email : has.email, file: files.get(key) || null });
+  });
+  files.forEach((f, key) => { if (!out.has(key)) out.set(key, { brand: key, name: f.name, website: f.website, file: f }); });
+  const rank = (b) => { const f = b.file || {}; return f.research && !f.verdict && !f.waiting ? 0 : f.waiting ? 3 : !f.verdict && b.proposal ? 1 : !f.verdict && b.fit !== 'Low' ? 2 : 4; };
+  return [...out.values()].map((b) => ({ ...b, rank: rank(b) })).sort((a, b) => a.rank - b.rank || String(a.name).localeCompare(String(b.name)));
+}
+
+function jobs() {
+  const d = dash() || { toInvoice: [] }; const v = currentVideo(); const left = v && STEPS.find(([id]) => !stepDone(v, id));
+  return tonight({
+    review: waiting().length, turns: turns().map((t) => ({ note: `${companyName(t.d.company_id)}: ${t.note}` })), toInvoice: d.toInvoice,
+    video: left ? { title: v.title, step: { script: 'Finish the script', filmed: 'Film your next video', edited: 'Finish the edit' }[left[0]] } : null,
+    unvetted: brands().filter((b) => b.rank < 3).length,
+  });
+}
+
+const safe = (url) => { try { const u = new URL(url); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null; } catch { return null; } };
+const link = (url, text) => (safe(url) ? h('a', { href: safe(url), target: '_blank', rel: 'noopener noreferrer' }, text) : null);
+
+// --- The view ------------------------------------------------------------------------------------------
+export function studioView(root, params) {
+  const ask = params && params.get('at');
+  if (running && running.root === root && !ask && root.contains(running.canvas)) { running.load({ quiet: true }); return running.again; }      // a refresh, not a new visit
+  if (stop) stop();
+  if (ask && PLACES[ask]) { session.at = ask; session.x = PLACES[ask].x; }
+  let alive = true; let raf = 0; let last = 0; let t = 0; let stamp = null; let busyNow = false; let look = null;
+  const at0 = PLACES[session.at];
+  const me = { x: session.x, pose: (at0 && at0.pose) || 'idle', flip: Boolean(at0 && at0.flip) }; let goal = null;
+
+  const canvas = h('canvas', { role: 'img', 'aria-label': 'Your studio. The buttons under it open each place.' });
+  const ctx = canvas.getContext('2d'); const buffer = document.createElement('canvas'); buffer.width = W; buffer.height = H; const bx = buffer.getContext('2d');
+  const hud = h('div', { class: 'stu-hud' }); const side = h('div', { class: 'stu-side', tabindex: '-1' }); const around = h('nav', { class: 'stu-around', 'aria-label': 'Places in the room' });
+  const float = h('p', { class: 'stu-float', 'aria-live': 'polite' });
+  root.replaceChildren(h('div', { class: 'stu' }, h('h1', { class: 'stu-title' }, 'Studio'), hud,
+    h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, float), side), around,
+    h('p', { class: 'stu-foot crm-muted' }, 'The tabs above hold the same things in full. ',
+      h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }))));
+  const foot = () => { root.querySelector('.stu-foot button').textContent = studioOff() ? 'Open the desk here' : 'Open the desk on the dashboard instead'; };
+  foot();
+
+  // The picture
+  let view = W; let cam = 0;
+  const size = () => { const w = canvas.clientWidth || 700; const hh = canvas.clientHeight || Math.round((w * H) / W); view = Math.max(170, Math.min(W, Math.round((w / hh) * H))); canvas.width = view; canvas.height = H; drawRoom(); };
+  function drawRoom() {
+    const list = jobs(); const d = dash() || { toInvoice: [] };
+    paint(bx, {
+      stage: look ?? (game ? game.room.stage : 0), items: game ? game.items : [], papers: Math.min(12, Math.ceil(waiting().length / 6)), ring: turns().length > 0 && session.at !== 'phone', coin: d.toInvoice.length > 0,
+      stamps: game ? game.stamps.filter((s) => s.on || s.month).length : 0, daruma: game ? game.recent.some((e) => e.kind === 'video') : false,
+      rec: session.at === 'camera', done: Boolean(game) && !list.length, day: window.deskTheme ? window.deskTheme.now() === 'light' : false,
+      me, t: calm() ? 0 : t, marks: !game || look !== null ? [] : list.filter((j) => j.id !== session.at).map((j) => ({ x: PLACES[j.id].mark[0], y: PLACES[j.id].mark[1] })),
+    });
+    cam = Math.max(0, Math.min(W - view, Math.round(me.x - view / 2)));
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(buffer, -cam, 0);
+  }
+  function tick(now) {
+    if (!alive) return; raf = requestAnimationFrame(tick);
+    if (!document.contains(canvas)) { stop(); return; }
+    if (calm() || document.hidden || now - last < 70) return; last = now; t += 1;
+    if (goal !== null) { const gap = goal - me.x; if (Math.abs(gap) <= 9) arrive(); else { me.x += Math.sign(gap) * 9; me.pose = 'walk'; me.flip = gap < 0; } }
+    drawRoom();
+  }
+  function arrive() { if (goal !== null) me.x = goal; goal = null; session.x = me.x; const p = PLACES[session.at]; me.pose = (p && p.pose) || 'idle'; me.flip = Boolean(p && p.flip); }
+  function walk(x) { goal = x; session.x = x; if (calm()) { arrive(); drawRoom(); } }
+  function go(id, opts = {}) {
+    look = null; session.at = id; session.said = ''; if ('brand' in opts) session.brand = opts.brand;
+    walk(id ? PLACES[id].x : HOME); render(true);
+  }
+  function pop(text) { float.textContent = text; float.classList.remove('is-up'); void float.offsetWidth; float.classList.add('is-up'); }
+
+  // --- Reading and writing ---
+  async function load({ quiet = false, focus = false } = {}) {
+    const before = game;
+    const [g, r] = await Promise.all([request('GET', 'game').catch((err) => { if (!quiet) toastError(err); return null; }), refreshReviewCount()]);
+    if (g) game = g; if (r) review = r;
+    if (!alive) return;
+    if (before && g && g.total > before.total) {
+      pop(`+${g.total - before.total}`);
+      if (g.level > before.level) toast(`Level ${g.level}. Pick something for the room.`, { kind: 'ok', ms: 6000 });
+    }
+    render(focus);
+  }
+  // One action at a time, then everything is read again so the room shows what's true
+  async function act(fn, { mark = null, said = '', state = true } = {}) {
+    if (busyNow) return false; busyNow = true;
+    try {
+      stamp = mark; if (mark) render();
+      const res = await fn();
+      if (state) { invalidateInsights(); await reload(); }
+      stamp = null; session.said = said; busyNow = false; await load({ quiet: true, focus: true });
+      return res === undefined ? true : res;
+    } catch (err) { stamp = null; busyNow = false; toastError(err); render(); return false; }
+  }
+
+  // --- The bar on top ---
+  function drawHud() {
+    if (!game) { hud.replaceChildren(h('p', { class: 'crm-muted' }, 'Opening the studio…')); return; }
+    const fill = h('i'); fill.style.width = `${Math.round((game.into / game.need) * 100)}%`;
+    hud.replaceChildren(
+      h('div', { class: 'stu-plate' }, h('b', {}, `Lv ${game.level}`), h('span', {}, game.rank),
+        h('span', { class: 'stu-bar', role: 'img', 'aria-label': `${game.into} of ${game.need} points to level ${game.level + 1}` }, fill), h('small', {}, `${game.into} / ${game.need}`)),
+      h('dl', { class: 'stu-purse' },
+        h('div', {}, h('dt', {}, 'Received this month'), h('dd', {}, fmtMoney(game.money.received))),
+        h('div', {}, h('dt', {}, 'Agreed, not paid yet'), h('dd', {}, fmtMoney(game.money.agreed))),
+        h('div', {}, h('dt', {}, 'Points this week'), h('dd', {}, num.format(game.week)))));
+  }
+  function drawAround() {
+    const count = { desk: waiting().length, phone: turns().length, research: brands().filter((b) => b.rank === 0).length };
+    around.replaceChildren(...Object.entries(PLACES).map(([id, p]) => h('button', { type: 'button', class: ['stu-chip', session.at === id && 'is-on'], 'aria-pressed': String(session.at === id), onclick: () => go(id) },
+      p.name, count[id] ? h('span', { class: 'stu-count' }, count[id] > 99 ? '99+' : count[id]) : null)));
+  }
+
+  // --- Pieces ---
+  const press = (label, fn, { key, main, disabled, small, on } = {}) => h('button', { type: 'button', class: ['stu-btn', main && 'is-main', on && 'is-on'], disabled, dataset: key ? { key } : null, onclick: fn, 'aria-pressed': on === undefined ? null : String(Boolean(on)) },
+    h('span', {}, label, small ? h('small', {}, small) : null), key ? h('kbd', {}, key) : null);
+  const acts = (...kids) => h('div', { class: 'stu-acts' }, kids);
+  const title = (text, sub) => [h('h2', {}, text), sub ? h('p', { class: 'stu-sub' }, sub) : null];
+  const said = () => (session.said ? h('p', { class: 'stu-said' }, session.said) : null);
+  const rows = (list) => h('ul', { class: 'stu-rows' }, list.map(([a, b, fn]) => h('li', {}, fn ? h('button', { type: 'button', onclick: fn }, h('b', {}, a), h('span', {}, b)) : [h('b', {}, a), h('span', {}, b)])));
+
+  // --- Places ---
+  function homeCard() {
+    const list = jobs();
+    const grow = game.room.goal ? h('p', { class: 'crm-muted' }, game.room.next
+      ? `The room grows at ${fmtMoney(game.room.next)} a month. Your last three months average ${fmtMoney(game.room.average)}.` : 'The room is as big as it gets. You did that.')
+      : h('p', { class: 'crm-muted' }, 'The room grows with your income once you set your monthly goal in ', h('a', { href: '#/insights' }, 'Insights'), '.');
+    if (!list.length) return [title('That’s everything for tonight', 'Nobody is waiting on you.'), grow, recent()];
+    return [title('Tonight', list.length === 1 ? 'One thing, then you’re done.' : `${list.length === 3 ? 'Three' : 'Two'} things, then you’re done.`),
+      h('div', { class: 'stu-jobs' }, list.map((j, i) => press(j.name, () => go(j.id), { key: String(i + 1), small: j.note, main: !i }))), grow, recent()];
+  }
+  const recent = () => (game.recent.length ? h('details', { class: 'stu-recent' }, h('summary', {}, 'Where your points came from'),
+    rows(game.recent.slice(0, 8).map((e) => [e.label || e.kind, `+${e.points}, ${fmtDate(e.on_day)}`]))) : null);
+  const gift = () => [title(`Level ${game.level}`, 'Pick something for the room.'),
+    h('div', { class: 'stu-jobs' }, ITEMS.filter((i) => !game.items.includes(i.id)).slice(0, 3).map((i, n) => press(i.name, () => act(() => request('POST', 'game/item', { id: i.id }), { state: false }), { key: String(n + 1), small: i.why, main: !n }))),
+    acts(press('Later', () => { session.noGift = game.level; render(true); }))];
+
+  function deskCard() {
+    const list = waiting(); if (!list.length) return [title('Inbox clear', 'New mail gets sorted for you on weekday mornings.'), said()];
+    const next = list[0]; const others = list.filter((x) => x.type !== 'brand').length; const brandsLeft = list.length - others;
+    if (next.type === 'brand') {
+      if (!session.pack || session.pack.day !== today()) session.pack = { day: today(), done: 0, size: PACK };
+      if (session.pack.done >= session.pack.size) {
+        return [title('That’s the pack', `${brandsLeft} more for another night.`), said(), acts(press('Back to the room', () => go(null), { main: true, key: '1' }), press('Open another ten', () => { session.pack.size += PACK; render(true); }, { key: '2' }))];
+      }
+      return brandCard(next, brandsLeft);
+    }
+    const mark = stampEl();
+    if (next.type === 'proposal') {
+      const card = proposalCard(next.p, { selected: new Set(), onDone: (o = {}) => { if (!o.selectionOnly) act(async () => {}, { said: '' }); } });
+      return [title('From your email', `${others} to go through${brandsLeft ? `, then ${Math.min(PACK, brandsLeft)} new brands` : ''}.`), said(), h('div', { class: 'stu-sheet is-full' }, card, mark), laterBtn(next)];
+    }
+    const task = next.type === 'task'; const x = task ? next.s : next.i;
+    const yes = () => act(() => request('POST', task ? `cal-items/${x.id}/accept` : `ideas/${x.id}/keep`), { mark: 'yes' });
+    const no = () => act(() => request('POST', task ? `cal-items/${x.id}/dismiss` : `ideas/${x.id}/dismiss`), { mark: 'no' });
+    return [title(task ? 'A task for your calendar' : 'A video idea', `${others} to go through.`), said(),
+      h('div', { class: 'stu-sheet' }, h('h3', {}, x.title), task ? h('p', { class: 'crm-muted' }, `${fmtDate(x.start, { year: true })}${x.start.length > 10 ? `, ${x.start.slice(11)}` : ''}`) : null,
+        h('p', {}, (task ? x.suggestion_reason : x.why) || ''), !task && x.evidence && x.evidence.length ? h('ul', {}, x.evidence.map((e) => h('li', {}, e))) : null, mark),
+      acts(press(task ? 'Add it' : 'Add to Videos', yes, { main: true, key: 'A' }), press('No thanks', no, { key: 'P' }), press('Later', () => later(next), { key: 'S' }))];
+  }
+  const stampEl = () => (stamp ? h('i', { class: ['stu-hanko', `is-${stamp}`], lang: 'ja', 'aria-hidden': 'true' }, stamp === 'yes' ? '済' : '却') : null);
+  const later = (x) => { session.later = [...session.later.filter((i) => i !== x.id), x.id]; render(true); };
+  const laterBtn = (x) => acts(press('Later', () => later(x), { key: 'S' }));
+
+  const FIT = { High: 'Good fit', Medium: 'Could fit', Low: 'Weak fit' };
+  function brandCard(x, left) {
+    const p = x.p; const b = brands().find((q) => q.proposal && q.proposal.id === p.id) || { ...p.proposed.company, proposal: p };
+    const auto = autoChecks(store.state, b, today()).filter((a) => a.state === 'warn' || a.state === 'bad');
+    const done = (n) => { session.pack.done += 1; return n; };
+    const keep = () => act(async () => done(await request('POST', `proposals/${p.id}/pass`, {})), { mark: 'yes', said: `${b.name} is in your pipeline.` });
+    const drop = () => act(async () => done(await request('POST', `proposals/${p.id}/dismiss`, { reason: 'Not for the channel' })), { mark: 'no', said: `${b.name} is out.` });
+    return [title(b.name || 'A new brand', `${Math.min(session.pack.done + 1, session.pack.size)} of ${Math.min(session.pack.size, left + session.pack.done)} in this pack`), said(),
+      h('div', { class: 'stu-sheet' }, h('p', { class: 'stu-tags' }, b.fit ? h('span', { class: `is-${b.fit}` }, FIT[b.fit]) : null, b.category ? h('span', {}, b.category) : null),
+        h('p', {}, b.notes || p.reason || ''), b.notes && p.reason ? h('p', { class: 'crm-muted' }, p.reason) : null,
+        auto.length ? h('ul', { class: 'stu-auto' }, auto.map((a) => h('li', { class: `is-${a.state}` }, a.text))) : null, link(b.website, 'Open their site'), stampEl()),
+      acts(press('Keep', keep, { main: true, key: 'A' }), press('Not for me', drop, { key: 'P' }), press('Look into them', () => go('research', { brand: b.brand || brandKey(b.name) }), { key: 'R' }), press('Later', () => later(x), { key: 'S' }))];
+  }
+
+  // The phone: deals on his turn, and for one in talks, the price and what to say
+  function phoneCard() {
+    const list = turns();
+    if (session.call && deal(session.call)) return callCard(deal(session.call));
+    if (!list.length) return [title('The phone is quiet', 'Every deal is waiting on someone else.'), said()];
+    return [title(list.length === 1 ? 'One brand is waiting on you' : `${list.length} brands are waiting on you`), said(),
+      h('div', { class: 'stu-jobs' }, list.slice(0, 6).map((x, i) => press(companyName(x.d.company_id), () => (['Negotiating', 'In conversation'].includes(x.d.stage) ? call(x.d) : openDeal(x.d)), { key: String(i + 1), small: x.note, main: !i })))];
+  }
+  function call(d) { session.call = d.id; session.words = null; render(true); mail(d); }
+  const mails = new Map();
+  async function mail(d) {
+    if (mails.has(d.id)) return;
+    try { const list = await api.activities({ deal_id: d.id }); mails.set(d.id, list.find((a) => a.kind === 'email' && a.direction === 'in') || null); if (alive && session.call === d.id) render(); } catch { mails.set(d.id, null); }
+  }
+  function callCard(d) {
+    const who = live(store.state.contacts).find((c) => c.id === d.contact_id) || live(store.state.contacts).find((c) => c.company_id === d.company_id && c.email) || {};
+    const first = who.name ? who.name.split(/\s+/)[0] : 'there'; const pack = live(store.state.rateCard).find((r) => r.package === d.package);
+    const std = pack ? pack.standard : null; const floor = floorFor(d.package, store.state.rateCard); const now = d.quoted; const m = mails.get(d.id);
+    const small = live(store.state.rateCard).filter((r) => r.standard != null && r.package !== d.package && (std == null || r.standard < std)).sort((a, b) => b.standard - a.standard)[0];
+    const what = d.package ? `the ${d.package.toLowerCase()}` : 'the work'; const money = (n) => fmtMoney(n);
+    const lines = [];
+    if (std != null) lines.push(['hold', `Hold at ${money(std)}`, `Thanks for getting back to me. My price for ${what} is ${money(std)}, and that covers everything we talked about.\n\nIf that works for you, I'll hold the date and send over the next steps.`]);
+    if (small) lines.push(['trim', 'Cut the work, not the price', `Thanks for being open about the budget. I'd rather make the work smaller than rush it, so how about ${small.package.toLowerCase()} for ${money(small.standard)} instead?\n\nIt still reaches the same viewers, and we can do the bigger one next time.`]);
+    lines.push(['ask', 'Ask what they need first', 'Thanks for getting back to me. Before we settle the price, what does this need to do for you? A date, a goal, and anything that has to be shown would help me suggest the right thing.']);
+    if (now != null) lines.push(['lock', `Lock in ${money(now)}`, `Great, so we're agreed: ${what} for ${money(now)}${d.publish_date ? `, going up on ${fmtDate(d.publish_date, { year: true })}` : ''}.\n\nCould you reply to confirm the price? I'll start as soon as I have that.`]);
+    const pick = session.words && lines.find(([id]) => id === session.words.id);
+    const body = h('textarea', { rows: 9, 'aria-label': 'Your reply', oninput: (e) => { session.words.text = e.target.value; } }, session.words ? session.words.text : '');
+    const subject = m && m.subject ? `Re: ${m.subject.replace(/^(re:\s*)+/i, '')}` : `${companyName(d.company_id)} and まだまだJared`;
+    return [title(companyName(d.company_id), dealTitle(d) === companyName(d.company_id) ? d.stage : dealTitle(d).split(' · ')[1]), said(),
+      m ? h('blockquote', { class: 'stu-say' }, m.snippet || m.subject, h('cite', {}, `${m.email_from || 'Them'}, ${fmtDate(m.occurred_at)}`)) : d.next_action ? h('p', {}, d.next_action) : null,
+      price(now, floor, std),
+      pick ? [body, acts(h('button', { type: 'button', class: 'stu-btn is-main', onclick: () => window.open(gmailComposeUrl({ to: who.email, subject, body: body.value }), '_blank', 'noopener') }, h('span', {}, 'Open in Gmail', h('small', {}, 'You press Send there'))),
+        press('Copy', async () => { try { await navigator.clipboard.writeText(body.value); toast('Copied', { kind: 'ok', ms: 1500 }); } catch { body.select(); } }), press('Another line', () => { session.words = null; render(true); }))]
+        : h('div', { class: 'stu-jobs' }, lines.map(([id, name, text], i) => press(name, () => { session.words = { id, text: `Hi ${first},\n\n${text}\n\nJared` }; render(true); }, { key: String(i + 1), main: !i }))),
+      acts(press('Update the deal', () => openDeal(d)), press('All calls', () => { session.call = null; session.words = null; render(true); }))];
+  }
+  function price(now, floor, std) {
+    if (std == null && floor == null) return null;
+    const top = Math.max(now || 0, std || 0, floor || 0) * 1.15; const spot = (n) => `${Math.round((n / top) * 100)}%`;
+    const fill = h('i', { class: now != null && floor != null && now < floor ? 'is-low' : '' }); fill.style.width = now != null ? spot(now) : '0';
+    const tickAt = (n) => { const e = h('b'); e.style.left = spot(n); return e; };
+    return h('div', { class: 'stu-price' }, h('p', {}, now != null ? [h('strong', {}, fmtMoney(now)), ' on the table'] : 'No number on the table yet'),
+      h('div', { class: 'stu-track' }, fill, floor != null ? tickAt(floor) : null, std != null ? tickAt(std) : null),
+      h('p', { class: 'crm-muted' }, [floor != null ? `Your floor ${fmtMoney(floor)}` : null, std != null ? `your price ${fmtMoney(std)}` : null].filter(Boolean).join(', ')));
+  }
+
+  function cameraCard() {
+    const v = currentVideo(); if (!v) return [title('No video planned', 'Add one with a date and it shows up here.'), acts(press('Plan a video', () => openVideo(null), { main: true }))];
+    const n = STEPS.filter(([id]) => stepDone(v, id)).length; const fill = h('i'); fill.style.width = `${(n / 4) * 100}%`;
+    const next = STEPS.find(([id]) => !stepDone(v, id)); const more = nextVideos().filter((x) => x.id !== v.id);
+    const sponsor = live(store.state.deals).find((d) => d.video_id === v.id && WON_STAGES.includes(d.stage));
+    return [title(v.title, `Planned for ${fmtDate(v.publish_date, { year: true })}${sponsor ? `, with ${companyName(sponsor.company_id)}` : ''}`), said(),
+      h('span', { class: 'stu-bar', role: 'img', 'aria-label': `${n} of 4 steps done` }, fill),
+      h('div', { class: 'stu-jobs' }, STEPS.map(([id, name, note], i) => { const ok = stepDone(v, id); return press(name, () => act(() => request('POST', 'game/step', { video_id: v.id, step: id, done: !ok }), { state: false }), { key: String(i + 1), small: ok ? 'Done. Press again to undo' : note, main: next && next[0] === id, on: ok }); }),
+        h('p', { class: 'crm-muted' }, 'The last step is publishing. That counts by itself once it’s on YouTube.')),
+      acts(press('Open the plan', () => openVideo(v)), more.map((x) => press(x.title.length > 34 ? `${x.title.slice(0, 32)}…` : x.title, () => { session.video = x.id; render(true); }, { small: fmtDate(x.publish_date) })))];
+  }
+
+  let week = null;
+  function weekCard() {
+    const from = weekStart(today()); const to = addDays(from, 6);
+    if (!week || week.from !== from) { week = { from, list: null }; fetchRange(from, to).then((data) => { week.list = itemsFor(data, from, to).filter((i) => i.status !== 'cancelled'); if (alive && session.at === 'week') render(); }).catch((err) => { week.list = []; toastError(err); }); }
+    if (!week.list) return [title('This week'), h('p', { class: 'crm-muted' }, 'Loading…')];
+    return [title('This week', 'A day with nothing on it is a day off. It never costs you anything.'), h('ul', { class: 'stu-week' }, Array.from({ length: 7 }, (_, i) => addDays(from, i)).map((d) => {
+      const mine = week.list.filter((i) => i.start.slice(0, 10) === d);
+      return h('li', { class: d === today() ? 'is-now' : '' }, h('b', {}, new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })),
+        h('span', {}, mine.length ? mine.map((i) => h('button', { type: 'button', class: i.status === 'done' ? 'is-done' : '', onclick: () => (i.source === 'rules' ? openRuleItem(i) : openCalItem(i)) }, i.title)) : h('em', {}, 'Off')));
+    }))];
+  }
+
+  function bankCard() {
+    const d = dash(); const unpaid = d.invoicedUnpaid.paymentIds.map((id) => store.byId.payments.get(id));
+    return [title('Coin cat', `${fmtMoney(game.money.received)} received this month.`), said(),
+      d.toInvoice.length ? [h('h3', {}, 'Ready to invoice'), rows(d.toInvoice.map((id) => [dealTitle(deal(id)), fmtMoney(deal(id).final ?? deal(id).quoted) || 'No price yet', () => openDeal(deal(id))]))] : null,
+      unpaid.length ? [h('h3', {}, 'On its way'), rows(unpaid.map((p) => [`${fmtMoney(p.amount)} from ${companyName((deal(p.deal_id) || {}).company_id)}`, `Invoiced ${fmtDate(p.invoiced_on)}`, () => openPayment(p)]))] : null,
+      !d.toInvoice.length && !unpaid.length ? h('p', { class: 'crm-muted' }, 'Nothing to invoice and nothing owed to you.') : null];
+  }
+  const shelfCard = () => [title('Trophies', `${game.stamps.filter((s) => s.on || s.month).length} of ${game.stamps.length} so far.`),
+    rows(game.stamps.map((s) => [s.label, s.month || s.on ? fmtDate(s.on || `${s.month}-28`, { year: true }) : 'Still to come'])),
+    h('h3', {}, 'What the room looks like next'), acts(['Now', '25%', '50%', '75%', 'Full-time'].map((n, i) => press(n, () => { look = i === game.room.stage ? null : i; render(); }, { on: (look ?? game.room.stage) === i })))];
+  const cityCard = () => [title('The city is your audience', 'More windows light up as the channel earns more. None go dark.'),
+    rows([[game.channel ? num.format(game.channel.subscribers) : 'Not yet', 'subscribers'], [num.format(game.views30), 'views in the last 30 days']]), acts(press('Website traffic', () => { location.hash = '#/traffic'; }))];
+
+  // --- The research corner ---
+  const label = (b) => { const f = b.file || {}; return f.waiting ? 'Claude is looking into it' : f.verdict ? { keep: 'Good fit', maybe: 'Maybe', pass: 'Turned down' }[f.verdict] : f.research ? 'Research is ready' : b.fit ? FIT[b.fit] : 'Not checked yet'; };
+  function researchCard() {
+    const all = brands(); const b = session.brand && all.find((x) => x.brand === session.brand);
+    if (b) return fileCard(b);
+    const box = h('div', {}); const find = h('input', { type: 'search', value: session.find, placeholder: 'Find a brand, or type a new one', 'aria-label': 'Find a brand', oninput: (e) => { session.find = e.target.value; list(); } });
+    const list = () => {
+      const q = brandKey(session.find); const hits = all.filter((x) => !q || x.brand.includes(q)); const exact = all.some((x) => x.brand === q);
+      box.replaceChildren(...[q && !exact ? press(`Start a file on ${session.find.trim()}`, () => { game.files = [{ brand: q, name: session.find.trim(), checks: {} }, ...game.files]; session.find = ''; go('research', { brand: q }); }, { main: true }) : null,
+        rows(hits.slice(0, 12).map((x) => [x.name, label(x), () => go('research', { brand: x.brand })])), hits.length > 12 ? h('p', { class: 'crm-muted' }, `${hits.length - 12} more. Type to find one.`) : null].filter(Boolean));
+    };
+    list();
+    const ready = all.filter((x) => x.rank === 0).length;
+    return [title('Research corner', ready ? `${ready} ${ready === 1 ? 'file is' : 'files are'} ready to decide.` : 'Check a brand before you give it a slot.'), said(), find, box];
+  }
+  function fileCard(b) {
+    const f = b.file || {}; if (!session.draft || session.draft.brand !== b.brand) session.draft = { brand: b.brand, checks: { ...(f.checks || {}) }, notes: f.notes || '' };
+    const auto = autoChecks(store.state, b, today()); const hint = suggestVerdict(session.draft.checks, auto); const r = f.research; const q = encodeURIComponent(b.name);
+    const answer = (c, a) => { session.draft.checks[c.id] = session.draft.checks[c.id] === a ? undefined : a; render(); };
+    const save = (verdict) => act(async () => {
+      const res = await request('POST', 'game/vet', { name: b.name, website: b.website, checks: session.draft.checks, notes: session.draft.notes, verdict });
+      const fit = { keep: 'High', maybe: 'Medium', pass: 'Low' }[verdict];
+      if (b.company_id) { if (b.fit !== fit) await api.update('companies', b.company_id, { fit }); } else if (b.proposal && verdict !== 'maybe') {
+        if (verdict === 'pass') await request('POST', `proposals/${b.proposal.id}/dismiss`, { reason: hint.verdict === 'pass' ? hint.why : 'Turned down after a check' });
+        else await request('POST', `proposals/${b.proposal.id}/pass`, { values: { ...b.proposal.proposed, contact: b.proposal.proposed.contact || undefined, company: { ...b.proposal.proposed.company, fit } } });
+      }
+      session.brand = null; session.draft = null; return res;
+    }, { mark: verdict === 'pass' ? 'no' : 'yes', said: verdict === 'pass' ? `${b.name} is turned down. That protects a slot.` : verdict === 'keep' ? `${b.name} is a good fit.` : `${b.name} stays as a maybe.` });
+    const look2 = () => act(() => request('POST', 'game/research', { name: b.name, website: b.website, ask: session.draft.ask || null, cancel: Boolean(f.waiting) }), { state: false, said: f.waiting ? '' : 'Asked. Claude reads their site and public pages on its next run and never writes to them.' });
+    return [title(b.name, [b.category, label(b)].filter(Boolean).join(', ')), said(),
+      h('div', { class: 'stu-sheet' }, b.notes ? h('p', {}, b.notes) : null, auto.length ? h('ul', { class: 'stu-auto' }, auto.map((a) => h('li', { class: `is-${a.state}` }, a.text))) : null,
+        h('p', { class: 'stu-links' }, link(b.website, 'Their site'), link(`https://www.youtube.com/results?search_query=${q}+sponsored`, 'Who they sponsor'), link(`https://www.reddit.com/search/?q=${q}`, 'What people say'), link(`https://www.google.com/search?q=${q}+creator+partnership`, 'Creator program')), stampEl()),
+      r ? h('div', { class: 'stu-found' }, h('h3', {}, `What Claude found, ${fmtDate(f.researched_at)}`), h('p', {}, r.summary), r.pays ? h('p', {}, h('b', {}, 'Pay: '), r.pays) : null,
+        r.sponsored && r.sponsored.length ? h('p', {}, h('b', {}, 'Has sponsored: '), r.sponsored.join(', ')) : null,
+        h('ul', { class: 'stu-auto' }, [...(r.good || []).map((x) => h('li', { class: 'is-good' }, x)), ...(r.flags || []).map((x) => h('li', { class: 'is-bad' }, x))]),
+        r.sources && r.sources.length ? h('p', { class: 'stu-links' }, r.sources.map((s) => link(s.url, s.title || 'Source'))) : null) : null,
+      h('div', { class: 'stu-checks' }, CHECKS.map((c) => { const sug = r && r.suggests && r.suggests[c.id]; return h('fieldset', {}, h('legend', {}, c.ask, sug && !session.draft.checks[c.id] ? h('small', {}, ` Claude thinks ${sug}`) : null),
+        [['yes', 'Yes'], ['no', 'No'], ['unsure', 'Not sure']].map(([a, name]) => h('button', { type: 'button', class: [session.draft.checks[c.id] === a && 'is-on'], 'aria-pressed': String(session.draft.checks[c.id] === a), onclick: () => answer(c, a) }, name))); })),
+      h('p', { class: ['stu-hint', hint.verdict && `is-${hint.verdict}`] }, hint.verdict ? `${{ keep: 'Looks like a good fit', maybe: 'Not right now', pass: 'I’d turn this one down' }[hint.verdict]}. ${hint.why}.` : `${hint.why}.`),
+      acts(press('Good fit', () => save('keep'), { main: hint.verdict === 'keep', key: 'A' }), press('Maybe', () => save('maybe'), { main: hint.verdict === 'maybe' }), press('Turn down', () => save('pass'), { main: hint.verdict === 'pass', key: 'P' })),
+      h('textarea', { rows: 2, placeholder: 'Notes, or what you want Claude to find out', 'aria-label': 'Notes', oninput: (e) => { session.draft.notes = e.target.value; session.draft.ask = e.target.value; } }, session.draft.notes),
+      acts(press(f.waiting ? 'Stop the research' : r ? 'Look again' : 'Ask Claude to look into it', look2), b.company_id ? press('Open the company', () => openCompany(company(b.company_id))) : null, press('All brands', () => { session.brand = null; session.draft = null; session.said = ''; render(true); }))];
+  }
+
+  // --- Drawing it all ---
+  function render(focus = false) {
+    if (!alive) return; drawHud(); drawAround();
+    if (!game) { drawRoom(); return; }
+    const typing = side.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+    if (typing && !focus) { drawRoom(); return; }
+    const top = side.scrollTop;
+    const p = PLACES[session.at]; const cards = { desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
+    const body = game.picks > 0 && !session.at && session.noGift !== game.level && ITEMS.some((i) => !game.items.includes(i.id)) ? gift() : p ? cards[session.at]() : homeCard();
+    clear(side); side.append(...[p ? h('div', { class: 'stu-back' }, press('Room', () => go(null), { key: 'Esc' }), h('a', { href: `#/${p.tab[0]}` }, p.tab[1])) : null, ...body].flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
+    if (focus) { side.scrollTop = 0; side.focus({ preventScroll: true }); } else side.scrollTop = top;
+    drawRoom();
+  }
+
+  canvas.addEventListener('click', (e) => {
+    const r = canvas.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * view + cam; const y = ((e.clientY - r.top) / r.height) * H;
+    const hit = HIT.find(([, a, b, w, hh]) => x >= a && x <= a + w && y >= b && y <= b + hh); go(hit ? hit[0] : null);
+  });
+  let g = 0;                // g then a letter is the desk's own shortcut
+  const keys = (e) => {
+    if (e.key === 'g') { g = Date.now(); return; }
+    if (Date.now() - g < 1200) { g = 0; return; }
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || panelOpen() || busyNow || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key === 'Escape' && session.at) { e.preventDefault(); if (session.at === 'research' && session.brand) { session.brand = null; session.draft = null; render(true); } else go(null); return; }
+    const k = e.key.length === 1 ? e.key.toUpperCase() : ''; const b = k && [...side.querySelectorAll('[data-key]')].find((x) => x.dataset.key === k && !x.disabled);
+    if (b) { e.preventDefault(); b.click(); }
+  };
+  const theme = () => drawRoom();
+  document.addEventListener('keydown', keys); window.addEventListener('desk-theme', theme);
+  const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(canvas);
+  stop = () => { alive = false; cancelAnimationFrame(raf); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
+  size(); render(); load(); raf = requestAnimationFrame(tick);
+  const again = () => { if (alive && !busyNow) render(); };
+  running = { root, canvas, load, again };
+  return again;
+}

@@ -78,6 +78,7 @@ import { listReview, passProposal, dismissProposal, decideIdea } from './claude.
 import { ingestStats, pullPublicStats, loadInsights, putIncome, decideRateRule } from './stats.js';
 import { handleGo, recordClick, recordView, sponsorCards, createInvoice } from './growth.js';
 import { listDrafts, requestDraft, closeDraft } from './drafts.js';
+import { getGame, setStep, pickItem, saveVet, askResearch } from './game.js';
 import { availability, inquiry } from './public.js';
 import { joinWaitlist, leaveWaitlist, listWaitlist } from './waitlist.js';
 import { loginGoogle, loginEmail, loginVerify, deleteMe, me as plusMe, logout as plusLogout, startWeek, dayArchive, bonusPuzzle, listPlus, grantPlus, updatePlus, deletePlus, trackEvent, funnelReport } from './plus.js';
@@ -209,6 +210,11 @@ async function route(request, env, url) {
   if (a === 'drafts' && !b && m === 'POST') return requestDraft(db, await readJson(request));
   if (a === 'drafts' && b && c === 'cancel' && !d && m === 'POST') return closeDraft(db, b, { status: 'cancelled' });
   if (a === 'insights' && !b && m === 'GET') return loadInsights(db);
+  if (a === 'game' && !b && m === 'GET') return getGame(db);
+  if (a === 'game' && !c && m === 'POST') {
+    const act = { step: setStep, item: pickItem, vet: saveVet, research: askResearch }[b];
+    if (act) return act(db, await readJson(request));
+  }
   if (a === 'waitlist' && !b && m === 'GET') return listWaitlist(db);
   if (a === 'plus' && !b && m === 'GET') return { ...(await listPlus(db)), stripe: await stripeStatus(env, db) };
   if (a === 'plus' && b === 'stripe-setup' && !c && m === 'POST') return stripeSetup(env, db, url.origin);
