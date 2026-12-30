@@ -46,7 +46,7 @@ export const PUBLIC_KEY = hex(await crypto.subtle.exportKey('raw', pair.publicKe
 export function world({ day = '2026-12-29', token = 'test-token', hook = HOOK } = {}) {
   const env = {
     DB: d1(), DISCORD_BOT_TOKEN: token, DISCORD_BOT_PUBLIC_KEY: PUBLIC_KEY, DISCORD_BOT_GUILD_ID: GUILD, DISCORD_BOT_OWNER_ID: OWNER, DISCORD_CROSSWORD_WEBHOOK: hook,
-    DISCORD_POST_HOUR: '9', DISCORD_POST_MINUTE: '5', SPONSOR_MANAGEMENT_PASSWORD: 'x'.repeat(20), CRM_SESSION_KEY: 'k'.repeat(40),
+    DISCORD_POST_HOUR: '9', DISCORD_POST_MINUTE: '5', DISCORD_MIN_PLAYERS: '1', SPONSOR_MANAGEMENT_PASSWORD: 'x'.repeat(20), CRM_SESSION_KEY: 'k'.repeat(40),
   };
   const calls = [];
   const answers = {};                  // 'POST /channels/…/messages' → a Response, or a function that gives one

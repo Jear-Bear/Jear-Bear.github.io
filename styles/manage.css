@@ -711,6 +711,10 @@ body.is-dragging-upload .crm-videos-planned .crm-row.is-video:not(.is-head) { ou
 .crm-bot-row .crm-note { margin: 0; }
 .crm-bot-row.is-off .crm-bot-main > * { opacity: .62; }
 .crm-bot-row.is-off .crm-bot-main > .is-error, .crm-bot-row.is-off .crm-bot-controls:focus-within { opacity: 1; }
+.crm-bot-least { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.crm-bot-least label { font-size: 14px; font-weight: 700; line-height: 2; }
+.crm-bot-least input { width: 64px; margin: 0 4px; }
+.crm-bot-least .crm-note { margin: 4px 0 0; max-width: 68ch; }
 .crm-bot-controls { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; }
 .crm-bot-controls .crm-field { flex: 0 1 200px; }
 .crm-bot-controls .crm-field:has([type="time"]) { flex-basis: 120px; }

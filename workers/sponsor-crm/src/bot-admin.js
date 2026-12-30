@@ -5,7 +5,7 @@
 //   GET    /api/bot/preview?post=…   a daily post as it would be sent now (crossword|results|wordle)
 //   PUT    /api/bot/settings         any of: live, channel, crosswordChannel, wordleChannel, role,
 //                                    resultsRole, wordleRole, resultsOn, wordleOn, crosswordOn,
-//                                    resultsAt, crosswordAt
+//                                    resultsAt, crosswordAt, minPlayers
 //   PUT    /api/bot/status           { on, lines, dates }: the online status (workers/discord-status)
 //   POST   /api/bot/messages         a scheduled message; PATCH and DELETE /api/bot/messages/ID
 //   POST   /api/bot/try              a message as it would go out right now, live data and all
@@ -20,7 +20,7 @@ import { resultsHash } from './board-results.js';
 import { addDays } from '../../../scripts/crossword/streak.js';
 import { LINES, DATES, change, cleanDates, cleanLines, linesFrom, soonest, validDate } from '../../discord-status/src/lines.js';
 import { CARDS, INSERTS, fill, unknownInserts } from './bot-data.js';
-import { TIME, botApi, botSettings, saveSettings, putBot, lastError, noteError, buildAnnouncement, boardButton, above } from './bot-daily.js';
+import { TIME, MIN_MAX, minOk, tooFew, botApi, botSettings, saveSettings, putBot, lastError, noteError, buildAnnouncement, boardButton, above } from './bot-daily.js';
 
 const TEXT_MAX = 2000;                               // Discord's limit
 const MESSAGES_MAX = 50, LINES_MAX = 400, DATES_MAX = 60;
@@ -150,7 +150,7 @@ async function overview(env) {
   const [settings, status, error, places, messages, posts] = await Promise.all([
     botSettings(env), statusOf(env), lastError(env), servers(env),
     env.DB.prepare('SELECT * FROM bot_messages ORDER BY is_on DESC, next_at IS NULL, next_at, name').all(),
-    env.DB.prepare("SELECT kind, day, posted_at FROM discord_posts WHERE kind IN ('daily', 'daily-wordle', 'bot-crossword') ORDER BY posted_at DESC LIMIT 6").all(),
+    env.DB.prepare("SELECT kind, day, posted_at, skipped FROM discord_posts WHERE kind IN ('daily', 'daily-wordle', 'bot-crossword') ORDER BY posted_at DESC LIMIT 6").all(),
   ]);
   return { connected: Boolean(env.DISCORD_BOT_TOKEN), settings, status, error, servers: places.list, problem: places.problem, inserts: labels(INSERTS), cards: labels(CARDS), messages: messages.results.map(shown), posts: posts.results };
 }
@@ -162,6 +162,7 @@ async function putSettings(env, body) {
   const set = new Set(Object.keys(body));
   for (const k of ['live', 'resultsOn', 'wordleOn', 'crosswordOn']) if (set.has(k)) s[k] = typeof body[k] === 'boolean' ? body[k] : bad('That switch is on or off');
   for (const k of ['resultsAt', 'crosswordAt']) if (set.has(k)) s[k] = TIME.test(body[k]) ? body[k] : bad('Pick a time that ends in 0 or 5');
+  if (set.has('minPlayers')) s.minPlayers = minOk(body.minPlayers) ? body.minPlayers : bad(`Pick a number from 1 to ${MIN_MAX}`);
   const ids = ['channel', 'crosswordChannel', 'wordleChannel', 'role', 'resultsRole', 'wordleRole'].filter((k) => set.has(k));
   ids.forEach((k) => { s[k] = body[k] || null; });
   if (ids.some((k) => body[k])) {
@@ -240,10 +241,11 @@ async function preview(env, post) {
   const apart = Boolean(s.wordleChannel && s.wordleChannel !== s.channel);
   const games = post === 'wordle' ? ['wordle'] : Object.keys(GAMES).filter((g) => (g === 'wordle' ? s.wordleOn && !apart : true));
   const day = addDays(chicagoDate(), -1), built = await buildPost(env, day, games);
+  const few = built && built.players < s.minPlayers ? `This one doesn’t get posted: ${tooFew(built.players, 'played', s.minPlayers)}.` : null;
   const { results } = built ? await env.DB.prepare('SELECT hash, png FROM bot_pictures WHERE day = ?').bind(day).all() : { results: [] };
   const hash = results.length && built.card ? await resultsHash(built.card) : null, png = results.find((r) => r.hash === hash)?.png;
-  if (png) return { message: { content: `Daily results for ${dayLabel(day)}`, embeds: built.extras, components: boardButton() }, image: `data:image/png;base64,${png}` };
-  return { message: built ? built.message : null, picture: Boolean(built), none: 'Nobody on the leaderboard played yesterday, so nothing would be posted.' };
+  if (png) return { message: { content: `Daily results for ${dayLabel(day)}`, embeds: built.extras, components: boardButton() }, image: `data:image/png;base64,${png}`, few };
+  return { message: built ? built.message : null, picture: Boolean(built), few, none: 'Nobody on the leaderboard played yesterday, so nothing would be posted.' };
 }
 
 // The same checks and the same filling-in as the real thing, with the data as it is now
