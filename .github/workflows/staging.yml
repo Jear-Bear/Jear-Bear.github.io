@@ -128,3 +128,19 @@ jobs:
           openssl rand -base64 48 | tr -d '\n' | npx wrangler secret put CRM_SESSION_KEY -c "$cfg"
           if [ -n "$GOOGLE_CLIENT_ID" ]; then printf '%s' "$GOOGLE_CLIENT_ID" | npx wrangler secret put GOOGLE_CLIENT_ID -c "$cfg"; fi
           curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://sponsor-crm-staging.jared-65b.workers.dev/api/health
+
+      # Temporary: can a Durable Object on this plan draw the cards? Deployed, asked and deleted again
+      - name: Check drawing on Cloudflare
+        working-directory: workers/sponsor-crm
+        run: |
+          npx wrangler deploy -c wrangler.cards.toml
+          sleep 20
+          for n in 1 2 2 3 4; do curl -sS -o "card-$n.png" -w "ten players, $n: %{http_code} %{size_download} bytes in %{time_total} s\n" "https://card-check.jared-65b.workers.dev/?n=$n"; head -c 300 "card-$n.png" | strings | head -5; done
+          mkdir -p out && mv card-*.png out/
+      - name: Remove it again
+        if: always()
+        working-directory: workers/sponsor-crm
+        run: npx wrangler delete -c wrangler.cards.toml --force || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: cards, path: workers/sponsor-crm/out }

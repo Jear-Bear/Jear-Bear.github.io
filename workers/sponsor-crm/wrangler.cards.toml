@@ -1,0 +1,15 @@
+name = "card-check"
+main = "../../.github/staging/cards/worker.js"
+compatibility_date = "2026-09-01"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+workers_dev = true
+[[rules]]
+type = "Data"
+globs = ["**/*.ttf"]
+fallthrough = true
+[[durable_objects.bindings]]
+name = "CARDS"
+class_name = "CardRoom"
+[[migrations]]
+tag = "card-room-1"
+new_sqlite_classes = ["CardRoom"]
