@@ -13,8 +13,8 @@ export const CHAIR = [8, 3.35];
 // Where he stands to open each place (at), what lights up (box: x, y, z, then width, height, depth), and where its mark hangs
 export const SPOTS = {
   mail: { at: [8, 4.55], box: [7.5, 1.75, 0.45, 2.3, 1.5, 0.5], sit: true, reach: 1.15 },
-  ask: { at: [6.15, 3.2], box: [5.35, 1.75, 0.45, 2, 1.35, 0.5] },
-  desk: { at: [9.75, 3.25], box: [9.65, 1.6, 1.2, 0.85, 1.1, 0.85] },
+  ask: { aim: [6.95, 2.5, 0.75], at: [6.15, 3.2], box: [5.35, 1.75, 0.45, 2, 1.35, 0.5] },
+  desk: { aim: [10.05, 1.66, 1.62], at: [9.75, 3.25], box: [9.65, 1.6, 1.2, 0.85, 1.1, 0.85] },
   phone: { at: [2.2, 2.05], box: [1.6, 1.32, 0.3, 1.3, 0.75, 0.9] },
   camera: { at: [3.55, 3.05], box: [3.05, 1.7, 1.55, 1.25, 0.95, 0.85], reach: 1.15 },
   research: { at: [1.55, 1.6], box: [0.05, 0.75, 0.05, 1.05, 4.5, 1.05] },
@@ -359,7 +359,7 @@ export function drawScreens(live, v, t) {
 // Up close the grain gets finer and the bumps lower, so a wall stays a wall at arm's length
 export function closeUp(on) {
   Object.values(skins()).forEach((s) => Object.values(s).forEach((t) => t.repeat.set(on ? 2.6 : 1, on ? 2.6 : 1)));
-  Object.entries(finishes || {}).forEach(([, m]) => { if (!m.normalScale) return; m.userData.bump ??= m.normalScale.x; m.normalScale.setScalar(m.userData.bump * (on ? 0.4 : 1)); });
+  Object.entries(finishes || {}).forEach(([name, m]) => { if (!m.normalScale) return; m.userData.bump ??= m.normalScale.x; m.normalScale.setScalar(m.userData.bump * (on ? (/plastic|leather/.test(name) ? 0.14 : 0.36) : 1)); });
 }
 export function buildRest() {
   const { x: X, z: Z, y: Y } = ROOM; const WALL = '#c3b799'; const TRIM = '#efe8d8'; const g = new T.Group(); const k = new Kit();
