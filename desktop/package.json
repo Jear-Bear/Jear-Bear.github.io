@@ -1,0 +1,27 @@
+{
+  "name": "jareddesu-studio",
+  "productName": "jareddesu Studio",
+  "version": "0.1.0",
+  "description": "The Sponsor desk's studio as a desktop app for Mac and Windows",
+  "author": "jareddesu",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.jareddesu.studio",
+    "artifactName": "jareddesu-studio-${os}-${arch}.${ext}",
+    "files": ["main.js", "preload.js", "offline.html", "titlebar.css", "tray.png"],
+    "protocols": [{ "name": "jareddesu Studio", "schemes": ["jareddesu-studio"] }],
+    "electronFuses": { "runAsNode": false, "enableNodeOptionsEnvironmentVariable": false, "enableNodeCliInspectArguments": false, "onlyLoadAppFromAsar": true, "enableCookieEncryption": true },
+    "mac": { "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }], "category": "public.app-category.productivity", "identity": "-", "hardenedRuntime": false, "darkModeSupport": true },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": true }
+  }
+}

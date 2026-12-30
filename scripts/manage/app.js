@@ -9,11 +9,13 @@ import { dashboardView, pipelineView, companiesView, videosView, paymentsView, r
 import { openDeal, openCompany } from './panels.js';
 import { openImport, exportAs, CSV_TABLES } from './io.js';
 import { calendarView, invalidate as invalidateCalendar } from './cal-view.js';
-import { reviewView, refreshReviewCount, whenReviewCountChanges } from './review.js';
+import { reviewView, refreshReviewCount, whenReviewCountChanges } from './review.js?v=2';
 import { insightsView, invalidateInsights } from './insights-view.js';
 import { trafficView } from './traffic-view.js?v=16';
 import { usersView } from './users-view.js?v=2';
 import { botView } from './bot-view.js?v=1';
+import { studioView, studioOff } from './studio.js?v=1';
+import { desktop } from './desktop.js?v=1';
 import { DEFAULT_AVOID, DEFAULT_TEMPLATES, templatesFrom, avoidFrom } from './pitching.js';
 import { closePanel, panelOpen, panelDirty, toast, button, busy } from './ui.js';
 
@@ -24,6 +26,7 @@ if (window.top !== window.self) {
 }
 
 const VIEWS = [
+  { id: 'studio', label: 'Studio', render: studioView },
   { id: 'dashboard', label: 'Dashboard', render: dashboardView },
   { id: 'review', label: 'Review', render: reviewView },
   { id: 'calendar', label: 'Calendar', render: calendarView },
@@ -74,7 +77,7 @@ function shell() {
   subscribe((s) => { sync.textContent = s.loading ? 'Syncing…' : s.error ? 'Offline' : ''; });
   app.replaceChildren(
     h('header', { class: 'crm-top' },
-      h('a', { class: 'crm-brand', href: '#/dashboard' }, h('span', { class: 'crm-brand-ja', lang: 'ja' }, '営業'), h('span', {}, 'Sponsor desk')),
+      h('a', { class: 'crm-brand', href: '#/' }, h('span', { class: 'crm-brand-ja', lang: 'ja' }, '営業'), h('span', {}, 'Sponsor desk')),
       h('div', { class: 'crm-top-right' }, sync, theme, signOut)),
     nav,
     h('main', { class: 'crm-main', id: 'main', tabindex: '-1' }));
@@ -84,7 +87,7 @@ function shell() {
 function route() {
   if (!store.state) return;
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
-  const id = VIEWS.some((v) => v.id === path) ? path : 'dashboard';
+  const id = VIEWS.some((v) => v.id === path) ? path : studioOff() ? 'dashboard' : 'studio';
   const view = VIEWS.find((v) => v.id === id);
   document.querySelectorAll('.crm-tabs a').forEach((a) => {
     if (a.dataset.view === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -137,7 +140,9 @@ document.addEventListener('visibilitychange', () => {
   hiddenAt = null;
 });
 window.addEventListener('focus', () => { if (Date.now() - lastSync >= AWAY_MS) freshen(); });
-setInterval(() => { if (!document.hidden && Date.now() - lastSync >= EVERY_MS) freshen(); }, 30 * 1000);
+// The desktop app also looks while it's in the background, to say when a brand is waiting
+setInterval(() => { if (Date.now() - lastSync >= (document.hidden ? 3 * EVERY_MS : EVERY_MS) && (!document.hidden || window.studioApp)) freshen(); }, 30 * 1000);
+desktop();
 
 // --- Settings --------------------------------------------------------------------------
 function settingsView(root) {
@@ -298,7 +303,7 @@ function settingsView(root) {
         outAll),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Keyboard'),
         h('dl', { class: 'crm-keys' },
-          [['n', 'New record in this section'], ['/', 'Search'], ['Esc', 'Close the panel'], ['g then d / r / k / p / c / v', 'Go to Dashboard, Review, Calendar, Pipeline, Companies, Videos']]
+          [['n', 'New record in this section'], ['/', 'Search'], ['Esc', 'Close the panel'], ['g then s / d / r / k / p / c / v', 'Go to Studio, Dashboard, Review, Calendar, Pipeline, Companies, Videos']]
             .map(([k, d]) => [h('dt', {}, h('kbd', {}, k)), h('dd', {}, d)]))),
     );
     markTheme(root);
@@ -332,7 +337,7 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'g') {
     gPressed = Date.now();
   } else if (Date.now() - gPressed < 1200) {
-    const to = { d: 'dashboard', r: 'review', k: 'calendar', p: 'pipeline', c: 'companies', v: 'videos' }[e.key];
+    const to = { s: 'studio', d: 'dashboard', r: 'review', k: 'calendar', p: 'pipeline', c: 'companies', v: 'videos' }[e.key];
     if (to) { e.preventDefault(); location.hash = `#/${to}`; }
     gPressed = 0;
   }

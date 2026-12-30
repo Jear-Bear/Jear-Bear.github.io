@@ -430,17 +430,19 @@ export async function importAll(db, body) {
 // --- Export -------------------------------------------------------------------------
 export async function exportAll(db) {
   const state = await loadState(db);
-  const [acts, series, items, income, finance] = await db.batch([
+  const [acts, series, items, income, finance, brands, points] = await db.batch([
     db.prepare('SELECT * FROM activities ORDER BY occurred_at'),
     db.prepare('SELECT * FROM cal_series ORDER BY dtstart'),
     db.prepare('SELECT * FROM cal_items ORDER BY start'),
     db.prepare('SELECT month, source, amount, notes FROM income ORDER BY month, source'),
     db.prepare("SELECT key, value FROM settings WHERE key IN ('finance', 'scenarios', 'rateRules')"),
+    db.prepare('SELECT * FROM brand_files ORDER BY brand'), db.prepare('SELECT * FROM game_events ORDER BY on_day'),
   ]);
   delete state.activitySummary;
   const extra = Object.fromEntries(finance.results.map((r) => { try { return [r.key, JSON.parse(r.value)]; } catch { return [r.key, null]; } }));
   return {
     exportedAt: nowIso(), ...state, activities: acts.results.map(fromRow), calendarSeries: series.results, calendarItems: items.results,
     income: income.results, finance: extra.finance || null, scenarios: extra.scenarios || [], rateRules: extra.rateRules || {},
+    brandFiles: brands.results, studioPoints: points.results,
   };
 }

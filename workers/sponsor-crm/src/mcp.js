@@ -14,6 +14,7 @@ import { sponsorCards } from './growth.js';
 import { summarize } from '../../../scripts/manage/traffic.js';
 import { allInsights } from '../../../scripts/manage/insights.js';
 import { listDrafts, closeDraft } from './drafts.js';
+import { researchRequests, saveResearch } from './game.js';
 import { pitchValues, renderTemplate, templatesFrom, avoidFrom, prospectingRules, pitchPerformance, MEDIA_KIT_URL } from '../../../scripts/manage/pitching.js';
 import {
   logEmail, createProposal, suggestVideoIdea, saveInsight, getCursor, setCursor, PROPOSAL_KINDS,
@@ -259,6 +260,15 @@ export function createServer(env) {
   tool('update_sync_cursor', 'Move the Gmail sync cursor after a run (an ISO date-time or a Gmail query like "after:2026/10/07").', {
     cursor: z.string().min(1).max(200),
   }, WRITE, ({ cursor }) => setCursor(db, cursor));
+
+  tool('get_research_requests', 'Brands Jared asked you to look into before he decides, with what the desk already knows and the questions to answer. Look at the brand’s own site and public pages (do they pay a flat fee, who have they sponsored, what do customers say), then call save_research once per brand. Never contact a brand and never fill in a form.', {}, READ, () => researchRequests(db));
+
+  tool('save_research', 'Save what you found about a brand to its file, for Jared to read. It never changes his checks, his verdict or the company. Say what you couldn’t find rather than guess. suggests: your answer (yes, no or unsure) per question id. Every claim needs a page in sources.', {
+    brand: z.string().min(1).max(80), summary: z.string().min(1).max(800), pays: z.string().max(300).optional(),
+    sponsored: z.array(z.string().max(160)).max(8).optional(), good: z.array(z.string().max(200)).max(6).optional(), flags: z.array(z.string().max(200)).max(6).optional(),
+    sources: z.array(z.object({ title: z.string().max(120), url: z.string().url().max(500) })).max(8),
+    suggests: z.record(z.string(), z.enum(['yes', 'no', 'unsure'])).optional(),
+  }, WRITE, (a) => saveResearch(db, a));
 
   return server;
 }

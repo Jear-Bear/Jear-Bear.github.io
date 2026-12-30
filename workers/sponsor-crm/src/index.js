@@ -74,11 +74,12 @@ import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { createMcpHandler } from 'agents/mcp/server';
 import { createServer } from './mcp.js';
 import { handleAuthorize, redirectAllowed } from './authorize.js';
-import { startLogin, loginOwner, ownerOf, passwordOpen } from './owner.js';
+import { startLogin, loginOwner, loginApp, ownerOf, passwordOpen } from './owner.js';
 import { listReview, passProposal, dismissProposal, decideIdea } from './claude.js';
 import { ingestStats, pullPublicStats, loadInsights, putIncome, decideRateRule } from './stats.js';
 import { handleGo, recordClick, recordView, sponsorCards, createInvoice } from './growth.js';
 import { listDrafts, requestDraft, closeDraft } from './drafts.js';
+import { getGame, setStep, pickItem, saveVet, askResearch } from './game.js';
 import { availability, inquiry } from './public.js';
 import { leaveWaitlist } from './waitlist.js';
 import { loginGoogle, loginEmail, loginVerify, deleteMe, me as plusMe, logout as plusLogout, listPlus, grantPlus, updatePlus, deletePlus, trackEvent, funnelReport } from './plus.js';
@@ -173,6 +174,7 @@ async function route(request, env, url) {
   if (m === 'GET' && a === 'login' && !b) return startLogin(env);
   if (m === 'POST' && a === 'login' && !b) return login(request, env);
   if (m === 'POST' && a === 'login' && b === 'google' && !c) return loginOwner(request, env, (await readJson(request)) || {});
+  if (m === 'POST' && a === 'login' && b === 'app' && !c) return loginApp(request, env, (await readJson(request)) || {});
   if (m === 'POST' && a === 'ingest' && b === 'stats' && !c) {
     const auth = request.headers.get('Authorization') || '';
     if (!(await ingestKeyMatches(env, auth.startsWith('Bearer ') ? auth.slice(7) : ''))) throw new HttpError(401, 'Bad ingest key');
@@ -210,6 +212,11 @@ async function route(request, env, url) {
   if (a === 'drafts' && !b && m === 'POST') return requestDraft(db, await readJson(request));
   if (a === 'drafts' && b && c === 'cancel' && !d && m === 'POST') return closeDraft(db, b, { status: 'cancelled' });
   if (a === 'insights' && !b && m === 'GET') return loadInsights(db);
+  if (a === 'game' && !b && m === 'GET') return getGame(db);
+  if (a === 'game' && !c && m === 'POST') {
+    const acts = { step: setStep, item: pickItem, vet: saveVet, research: askResearch };
+    if (Object.hasOwn(acts, b || '')) return acts[b](db, await readJson(request));
+  }
   if (a === 'plus' && !b && m === 'GET') return { ...(await listPlus(db)), stripe: await stripeStatus(env, db) };
   if (a === 'plus' && b === 'stripe-setup' && !c && m === 'POST') return stripeSetup(env, db, url.origin);
   if (a === 'plus' && b === 'stripe-sync' && !c && m === 'POST') return stripeResync(env, db, await readJson(request));

@@ -12,7 +12,9 @@ export class ApiError extends Error {
   constructor(status, message, details) { super(message); this.status = status; this.details = details; }
 }
 
-let memorySession = null;   // used when sessionStorage is blocked
+// The desktop app (desktop/) keeps the session between starts, encrypted by the computer
+const app = window.studioApp || null;
+let memorySession = app ? app.session() : null;   // also used when sessionStorage is blocked
 function readSession() {
   let s = memorySession;
   try { s = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null') || memorySession; } catch { /* storage blocked */ }
@@ -21,6 +23,7 @@ function readSession() {
 export const hasSession = () => Boolean(readSession());
 export function clearSession() {
   memorySession = null;
+  if (app) app.keep(null);
   try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* storage blocked */ }
 }
 
@@ -52,6 +55,7 @@ export async function request(method, path, body) {
 // Keeps a session the Worker gave (sign-in.js)
 export function saveSession(s) {
   memorySession = s;
+  if (app) app.keep(s);
   try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify(s)); return true; } catch { return false; }
 }
 

@@ -3,6 +3,12 @@
 //   GET  /api/login                                  → { google: client ID, nonce, state, password }
 //   POST /api/login/google  { credential, state }    → { token, expiresAt, email }
 //                           { …, connect }           → { grant }  for Claude's connector page (authorize.js)
+//                           { …, app }               → { pass }   for the desktop app (desktop/)
+//   POST /api/login/app     { pass, verifier }       → { token, expiresAt, email }
+//
+// Google doesn't allow its sign-in inside an app's own window, so the app opens the normal browser and
+// gets a pass back through its own link (jareddesu-studio://). The pass is good for five minutes, once,
+// and only together with the secret the app made for this sign-in: `app` is that secret's hash.
 //
 // The Google client is the one players sign in with, so a valid Google token isn't enough:
 //   - It has to come from a sign-in this page started. `state` is signed here and good for 10 minutes;
@@ -23,6 +29,7 @@ import { bump, hmacHex } from './public.js';
 
 const STATE_S = 10 * 60;
 const GRANT_S = 5 * 60;
+const APP_SESSION_S = 30 * 24 * 3600;     // the app keeps its session encrypted by the computer; "sign out on every device" ends it
 const enc = new TextEncoder();
 const now = () => Math.floor(Date.now() / 1000);
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(24)));
@@ -85,7 +92,22 @@ export async function loginOwner(request, env, body) {
     if (!/^[\w-]{43}$/.test(String(body.connect))) throw new HttpError(400, 'Start again from Claude');
     return { grant: await sign(env, 'grant', `${now() + GRANT_S}.${random()}.${body.connect}.${b64url(enc.encode(owner.sub))}`) };
   }
+  if (body.app !== undefined) {
+    if (!/^[\w-]{43}$/.test(String(body.app))) throw new HttpError(400, 'Start again from the app');
+    return { pass: await sign(env, 'pass', `${now() + GRANT_S}.${random()}.${body.app}.${b64url(enc.encode(owner.sub))}`) };
+  }
   return { ...(await issueToken(env, await getSetting(env.DB, 'session_epoch', 1), owner.sub)), email: owner.email };
+}
+
+export async function loginApp(request, env, body) {
+  await hit(request, env);
+  const [exp, id, app, sub] = String((await open(env, 'pass', body.pass)) || '').split('.');
+  const again = () => new HttpError(401, 'That sign-in didn’t reach the app in time. Try again.');
+  if (!sub || !(Number(exp) > now()) || !/^[\w-]{43}$/.test(String(body.verifier || '')) || (await hash(String(body.verifier))) !== app) throw again();
+  const owner = await ownerOf(env.DB);
+  if (!owner || b64url(enc.encode(owner.sub)) !== sub) throw again();
+  if (!(await bump(env.DB, `desk-a:${id}`, 1, GRANT_S, now()))) throw again();
+  return { ...(await issueToken(env, await getSetting(env.DB, 'session_epoch', 1), owner.sub, Date.now(), APP_SESSION_S)), email: owner.email };
 }
 
 // Claude's connector page: which request this is, for the trip to /desk/sign-in/ and back. It's a hash
