@@ -24,7 +24,7 @@ import { GAMES, setShown, catchUp, buildPost, rankGame, streakOn, chicagoDate, s
 import { monday } from './board-site.js';
 import { answerWithCard, leaderboardPicture, statsPicture } from './discord-pictures.js';
 import { addDays } from '../../../scripts/crossword/streak.js';
-import { SNOWFLAKE, LINKS, botSettings, saveSettings, lastError, botApi, buildAnnouncement, crosswordPost, playButtons, above, playButton, linkButton, checkMembers, markMember, nameIn } from './bot-daily.js';
+import { SNOWFLAKE, LINKS, botSettings, saveSettings, lastError, botApi, buildAnnouncement, crosswordPost, playButtons, above, playButton, linkButton, checkMembers, markMember, nameIn, tooFew } from './bot-daily.js';
 
 const EPHEMERAL = 64;                    // only the person who ran the command sees the reply
 const MANAGE = 0x20n | 0x8n;             // Manage Server, Administrator
@@ -160,7 +160,7 @@ function puzzleName(id) {
 // --- /bot ---------------------------------------------------------------------------------------------
 async function status(env) {
   const s = await botSettings(env);
-  const { results: posts } = await env.DB.prepare("SELECT kind, day, posted_at FROM discord_posts WHERE kind IN ('daily', 'daily-wordle', 'bot-crossword') ORDER BY posted_at DESC LIMIT 3").all();
+  const { results: posts } = await env.DB.prepare("SELECT kind, day, posted_at, skipped FROM discord_posts WHERE kind IN ('daily', 'daily-wordle', 'bot-crossword') ORDER BY posted_at DESC LIMIT 3").all();
   const n = await env.DB.prepare('SELECT COUNT(*) AS players, SUM(discord_id IS NOT NULL) AS linked, SUM(discord_member = 1) AS here FROM board_profiles WHERE opt_in = 1').first();
   const err = await lastError(env);
   const what = { daily: 'results', 'daily-wordle': 'Wordle results', 'bot-crossword': 'today’s crossword' };
@@ -169,8 +169,9 @@ async function status(env) {
       s.live ? '**Live.** The bot sends the morning posts.' : '**Test mode.** The bot posts nothing, and results still go out through the webhook.',
       `Channel: ${s.channel ? `<#${s.channel}>` : 'not set (/bot setup)'}${s.wordleChannel ? ` · Wordle results: <#${s.wordleChannel}>` : ''}`,
       `Daily ping: ${s.role ? `<@&${s.role}>` : 'nobody'}`,
+      `Results are posted when at least ${s.minPlayers} ${s.minPlayers === 1 ? 'person' : 'people'} played`,
       `On the leaderboard: ${n.players} ${n.players === 1 ? 'player' : 'players'}, ${n.linked || 0} with Discord linked, ${n.here || 0} known to be in this server`,
-      posts.length ? `Last posts: ${posts.map((p) => `${what[p.kind]} for ${shortDay(p.day)}`).join(', ')}` : 'No posts yet',
+      posts.length ? `Last posts: ${posts.map((p) => `${what[p.kind]} for ${shortDay(p.day)}${p.skipped ? ' (skipped, too few players)' : ''}`).join(', ')}` : 'No posts yet',
       ...(err ? [`Last problem: ${esc(err.text)}, ${shortDay(chicagoDate(new Date(err.at)))}`] : []),
     ].join('\n'),
   };
@@ -202,8 +203,9 @@ async function preview(env, o) {
   if (o.post === 'results') {
     const day = addDays(chicagoDate(), -1);
     const post = await buildPost(env, day, s.wordleChannel ? Object.keys(GAMES).filter((g) => g !== 'wordle') : undefined);
-    if (!post) return { content: `Nobody on the leaderboard played on ${dayLabel(day)}, so the bot would stay quiet about it. One finished puzzle is enough for a results post the next morning.` };
-    return { content: `-# Preview, only you see this. The picture is added when it’s posted.\n${post.message.content}`, embeds: post.message.embeds };
+    if (!post) return { content: `Nobody on the leaderboard played on ${dayLabel(day)}, so the bot would stay quiet about it. ${s.minPlayers === 1 ? 'One player is enough for a results post the next morning.' : `It takes ${s.minPlayers} players to get a results post the next morning.`}` };
+    const few = post.players < s.minPlayers ? ` This one won’t be posted: ${tooFew(post.players, 'played', s.minPlayers)}.` : '';
+    return { content: `-# Preview, only you see this. The picture is added when it’s posted.${few}\n${post.message.content}`, embeds: post.message.embeds };
   }
   const wrong = await botsOwn(env, s.role);
   const m = await buildAnnouncement(env, chicagoDate(), wrong ? null : s.role);

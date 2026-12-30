@@ -59,6 +59,11 @@ accepts the session: every `/api/bot` route answers 401 without one.
   its own on/off and channel. The crossword and the results have their own times (Chicago, in
   5-minute steps; the results' time counts once the bot is live), and Preview shows the real post
   without sending it.
+- **Minimum players:** results are posted only if at least this many people played (3 to start with).
+  It covers the results post, through the webhook too, and scheduled messages with results or points
+  in them; each counts the people it would show. A day that's left out is decided once, at the usual
+  time: its row in `discord_posts` says why (`skipped`, like `2/3`), the tab shows it, and its podium
+  points still count. Commands always answer.
 - **Pings:** every post, daily or scheduled, can ping one role, and starts with nobody. Discord is
   told with each post to notify that role and nothing else, so `@everyone` in a message or a
   player's name does nothing. A role that isn't set to be mentioned by anyone needs the bot to have
