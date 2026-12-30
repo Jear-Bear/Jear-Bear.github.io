@@ -169,7 +169,7 @@ body.is-game .crm-main { max-width: none; margin: 0; padding: 0; }
 .is-game .stu, .is-game .stu-row, .is-game .stu-screen { position: fixed; inset: 0; align-self: stretch; height: 100%; border: 0; background: #0d0a12; }
 .is-game .stu-screen canvas { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
 .is-game .stu-screen canvas[hidden] { display: none; }
-.is-game .stu-top { position: fixed; bottom: 20px; left: 50%; z-index: 3; width: max-content; max-width: min(560px, 52vw); font-size: 13px; transform: translateX(-50%); } .is-game .stu:is(.is-open, .is-paused, :has(.pho.is-out)) .stu-top { display: none; }
+.is-game .stu-top { position: fixed; right: 22px; bottom: 20px; z-index: 3; max-width: min(520px, 44vw); font-size: 13px; } .is-game .stu:is(.is-open, .is-paused, :has(.pho.is-out)) .stu-top { display: none; }
 .is-game .stu-hud { position: fixed; top: 18px; left: 22px; z-index: 2; display: grid; gap: 10px; justify-items: start; margin: 0; padding: 12px 14px; color: #fff4dc; background: rgb(20 15 26 / .72); border: 2px solid rgb(255 233 184 / .22); pointer-events: none; }
 .is-game .stu-hud :is(small, dt) { color: #cbbfa8; } .is-game .stu-hud .stu-purse { gap: 4px 18px; }
 .is-game .stu-quests { position: absolute; top: 138px; left: 22px; z-index: 2; display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
