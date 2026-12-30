@@ -24,7 +24,8 @@ import { openBrowse } from './browse.js?v=3';
 import { initSync, schedulePush, flush } from './sync.js?v=11';
 import { opened } from './open.js?v=1';
 import { handleReturn, refresh, onAccount, currentUser, signedIn, logout, track, info as plusInfo } from './account.js?v=12';
-import { rng } from './construct.mjs?v=1';
+import { rng } from './construct.mjs?v=2';
+import { drawing } from './pictures.js?v=1';
 import { dailyStreak, addDays } from './streak.js?v=1';
 import { mountBoardSettings, boardInvite, sendResult } from '../games/board.js?v=9';
 
@@ -65,6 +66,11 @@ const t = translator({
     clueId: ({ num, dir }) => `${num}${dir === 'across' ? 'A' : 'D'}`,
     cell: ({ num, r, c }) => `${num ? `${num}, ` : ''}row ${r}, column ${c}`,
     keyword: 'Keyword ', kwLine: 'Keyword: ',
+    twist: 'Twist',
+    'twist.pictures': 'Picture clues', 'twist.pictures.d': 'Each picture is the clue for both words that cross in its square, and the two answers are different.',
+    'twist.same': 'Same kana', 'twist.same.d': 'Every ★ hides the same kana. Work it out and the rest fill in.', 'twist.same.d2': 'Every ★ hides the same kana, and so does every ◆. Work one out and the rest fill in.',
+    'pic.words': 'Clue in words', 'pic.of': 'Picture of {what}: ',
+    'cell.★': ', star square', 'cell.◆': ', diamond square', 'cell.pic': ', picture of {what}',
     'empty.soon': 'Today’s puzzle is on its way. Check back soon.',
     'empty.fail': 'Couldn’t load this puzzle. Try again in a moment.',
     'toast.newDay': 'A new day, a new puzzle.',
@@ -122,6 +128,11 @@ const t = translator({
     clueId: ({ num, dir }) => `${dir === 'across' ? 'ヨコ' : 'タテ'}${num}`,
     cell: ({ num, r, c }) => `${num ? `${num}番、` : ''}${r}行${c}列`,
     keyword: 'キーワード', kwLine: 'キーワード：',
+    twist: 'しかけ',
+    'twist.pictures': '絵のカギ', 'twist.pictures.d': '絵は、そのマスで交わる二つの言葉のカギです。答えはヨコとタテで違います。',
+    'twist.same': 'おなじかな', 'twist.same.d': '★のマスには、どれも同じかなが入ります。一つわかれば、残りも埋まります。', 'twist.same.d2': '★どうし、◆どうしには、それぞれ同じかなが入ります。一つわかれば、残りも埋まります。',
+    'pic.words': '言葉のカギを見る', 'pic.of': '絵（{what}）：',
+    'cell.★': '、星のマス', 'cell.◆': '、ひし形のマス', 'cell.pic': '、絵：{what}',
     'empty.soon': '今日のパズルは準備中です。少し後でまた来てね。',
     'empty.fail': 'パズルを読み込めませんでした。少し待ってから試してください。',
     'toast.newDay': '日付が変わりました。新しいパズルです。',
@@ -310,6 +321,7 @@ async function openDay() {
 function showEmpty(msg) {
   stopClock();
   $('play').hidden = true;
+  if ($('twist')) $('twist').hidden = true;
   $('empty').hidden = false;
   $('empty').textContent = msg;
 }
@@ -323,7 +335,7 @@ function openPuzzle(deckPuzzle = null) {
   let p;
   if (settings.mode === 'deck') {
     p = deckPuzzle || deck.current();
-    if (!p) { renderBar(); pz = null; $('play').hidden = true; $('empty').hidden = true; $('words-sec').hidden = true; $('stats').textContent = ''; return; }
+    if (!p) { renderBar(); pz = null; renderTwist(); $('play').hidden = true; $('empty').hidden = true; $('words-sec').hidden = true; $('stats').textContent = ''; return; }
   } else {
     if (!day || !day.puzzles) { renderBar(); if (date) openDay(); else showEmpty(t('empty.soon')); return; }
     p = day.puzzles.find((x) => x.size === settings.size && x.level === settings.level && (x.mode || 'kana') === settings.mode);
@@ -345,10 +357,11 @@ function openPuzzle(deckPuzzle = null) {
     e.cells.forEach(([r, c]) => { cell(r, c)[e.dir] = e; });
   });
   if (p.keyword) p.keyword.cells.forEach(([r, c], i) => { cell(r, c).kw = LETTERS[i]; });
+  setTwist(p.twist);
   pz.tilePool = tilePool();
 
   st = store.progress[p.id] = store.progress[p.id] || { cells: {}, wrong: {}, revealed: {}, time: 0, done: false };
-  st.cells = st.cells || {}; st.wrong = st.wrong || {}; st.revealed = st.revealed || {}; st.fixed = st.fixed || {};
+  st.cells = st.cells || {}; st.wrong = st.wrong || {}; st.revealed = st.revealed || {}; st.fixed = st.fixed || {}; st.words = st.words || {};
   const first = pz.entries.find((e) => e.dir === 'across') || pz.entries[0];
   cur = { r: first.row, c: first.col, dir: first.dir };
   romajiTail = '';
@@ -358,6 +371,7 @@ function openPuzzle(deckPuzzle = null) {
   document.body.dataset.size = p.size;
   document.body.dataset.level = p.level;
   renderBar();
+  renderTwist();
   buildKeys();
   renderGrid();
   renderClues();
@@ -370,6 +384,65 @@ function openPuzzle(deckPuzzle = null) {
 }
 
 const cell = (r, c) => pz.cells[r * pz.width + c];
+
+// ---------------------------------------------------------------- twists (docs/crossword.md, "Twists")
+// pictures: x.pic on a square, e.pic on the two entries through it. same: x.mark, and x.mates, the
+// squares that hold the same kana, itself included
+function setTwist(tw) {
+  if (!tw) return;
+  if (tw.kind === 'pictures') {
+    tw.squares.forEach(({ at: [r, c] }) => { const x = cell(r, c); const e = [x.across, x.down].find((y) => y && y.pic); if (e) x.pic = e.pic.id; });
+  } else if (tw.kind === 'same') {
+    Object.entries(tw.marks).forEach(([mark, cells]) => {
+      const mates = cells.map(([r, c]) => cell(r, c));
+      mates.forEach((x) => { x.mark = mark; x.mates = mates; });
+    });
+  }
+}
+const matesOf = (x) => x.mates || [x];
+// What a picture shows, for screen readers
+let picNames = null;
+const picName = (id) => { const n = picNames && picNames[id]; return n ? n[lang() === 'ja' ? 'ja' : 'en'] : ''; };
+function renderTwist() {
+  let el = $('twist');
+  if (!el) { el = h('p', { class: 'cw-twist', id: 'twist' }); $('theme').after(el); }
+  const tw = pz && settings.mode !== 'deck' ? pz.twist : null;
+  el.hidden = !tw || !['pictures', 'same'].includes(tw.kind);
+  if (el.hidden) return;
+  const d = tw.kind === 'same' ? (Object.keys(tw.marks).length > 1 ? 'twist.same.d2' : 'twist.same.d') : 'twist.pictures.d';
+  fill(el, h('strong', {}, `${t('twist')} · ${t(`twist.${tw.kind}`)}`), ' ', h('span', {}, t(d)));
+  if (tw.kind === 'pictures' && !picNames) {
+    getJson('pictures.json').then((f) => { picNames = f.pictures; if (pz && pz.twist) { pz.cells.forEach(nameCell); renderClues(); select(cur.r, cur.c, cur.dir); } }).catch(() => { /* the nudges say enough */ });
+  }
+}
+const cellName = (x) => `${t('cell', { num: x.num, r: x.r + 1, c: x.c + 1 })}${x.mark ? t(`cell.${x.mark}`) : x.pic && picName(x.pic) ? t('cell.pic', { what: picName(x.pic) }) : ''}`;
+function nameCell(x) { if (x.el) x.el.setAttribute('aria-label', cellName(x)); }
+
+// A clue as it's shown: words, or for a picture clue the drawing with its nudge (and the words, once asked for)
+function clueNodes(e) {
+  if (!e.pic || !pz.twist) return [clueFor(e)];
+  const l = pickLang();
+  const words = st.words[e.id] || st.done;
+  return [drawing(e.pic.id, 'is-inline'), picName(e.pic.id) ? h('span', { class: 'cw-sr', lang: lang() }, t('pic.of', { what: picName(e.pic.id) })) : null,
+    e.pic[l] || e.pic.en, words ? h('span', { class: 'cw-pic-words' }, ` (${clueFor(e)})`) : null].filter(Boolean);
+}
+// The button under the clue bar that gives a picture clue in words
+function renderWordsButton(e) {
+  let b = $('clue-words');
+  if (!b) {
+    b = h('button', { type: 'button', class: 'cw-words-btn', id: 'clue-words', onclick: () => {
+      st.words[entryAt(cur.r, cur.c, cur.dir).id] = 1;
+      save();
+      renderClues();
+      select(cur.r, cur.c, cur.dir);
+      if (!coarse) $('ime').focus({ preventScroll: true });
+    } });
+    $('clue-bar').after(b);
+  }
+  b.textContent = t('pic.words');
+  b.hidden = !e.pic || !pz.twist || st.done || Boolean(st.words[e.id]);
+}
+
 // Clues: Settings pick the language (auto = the level's own: Japanese for Mixed) and the
 // style (fun hint or plain definition). Clues without versions (older days, deck puzzles) show as written.
 const levelLang = () => (pz.level === 'mixed' ? 'ja' : 'en');
@@ -525,6 +598,7 @@ function relabel() {
   deck.relabel();
   if (!pz) { if (date) renderBar(); return; }
   renderBar();
+  renderTwist();
   renderGrid();
   renderClues();
   renderWords();
@@ -588,8 +662,8 @@ function renderGrid() {
   g.replaceChildren(...pz.cells.map((x) => {
     if (x.black) return h('div', { class: 'cw-cell is-black', 'aria-hidden': 'true' });
     const el = h('div', {
-      class: `cw-cell${x.kw ? ' is-kw' : ''}`, role: 'gridcell', 'data-r': x.r, 'data-c': x.c,
-      'aria-label': t('cell', { num: x.num, r: x.r + 1, c: x.c + 1 }),
+      class: `cw-cell${x.kw ? ' is-kw' : ''}${x.mark || x.pic ? ' is-twist' : ''}`, role: 'gridcell', 'data-r': x.r, 'data-c': x.c,
+      'aria-label': cellName(x),
       onclick: () => {
         const same = cur.r === x.r && cur.c === x.c;
         select(x.r, x.c, same ? otherDir(x) : (x[cur.dir] ? cur.dir : otherDir(x)));
@@ -597,6 +671,7 @@ function renderGrid() {
       },
     },
     x.num ? h('span', { class: 'cw-num' }, x.num) : null,
+    x.pic ? drawing(x.pic, 'cw-sym') : x.mark ? h('span', { class: 'cw-sym', 'aria-hidden': 'true' }, x.mark) : null,
     h('span', { class: 'cw-letter', lang: 'ja' }),
     x.kw ? h('span', { class: 'cw-kw' }, x.kw) : null);
     x.el = el;
@@ -611,6 +686,7 @@ function paintCell(x) {
   x.el.classList.toggle('is-wrong', Boolean(st.wrong[k]));
   x.el.classList.toggle('is-revealed', Boolean(st.revealed[k]));
   x.el.classList.toggle('is-done', st.done);
+  if (x.mark || x.pic) x.el.classList.toggle('is-filled', Boolean(st.cells[k]));
 }
 
 const otherDir = (x) => (cur.dir === 'across' ? (x.down ? 'down' : 'across') : (x.across ? 'across' : 'down'));
@@ -628,12 +704,14 @@ function select(r, c, dir) {
     if (y.black) return;
     y.el.classList.toggle('is-cur', y === x);
     y.el.classList.toggle('is-word', y[dir] === e);
+    if (y.mates) y.el.classList.toggle('is-mate', y !== x && y.mates === x.mates);
     y.el.querySelector('.cw-letter').dataset.tail = '';
   });
   placeIme();
   if (kanjiMode()) buildTiles(e);
   // Clue bar and list
-  $('clue-text').replaceChildren(h('strong', {}, t('clueId', e)), ' ', h('span', { lang: clueLang(e) }, clueFor(e)), h('span', { class: 'cw-len' }, ` (${e.len})`));
+  $('clue-text').replaceChildren(h('strong', {}, t('clueId', e)), ' ', h('span', { lang: clueLang(e) }, clueNodes(e)), h('span', { class: 'cw-len' }, ` (${e.len})`));
+  renderWordsButton(e);
   document.querySelectorAll('.cw-clue-list li').forEach((li) => {
     li.classList.toggle('is-cur', li.dataset.id === e.id);
     li.classList.toggle('is-cross', Boolean(cross) && li.dataset.id === cross.id);
@@ -653,7 +731,7 @@ function renderClues() {
   for (const dir of ['across', 'down']) {
     $(`clues-${dir}`).replaceChildren(...pz.entries.filter((e) => e.dir === dir).map((e) => h('li', {
       'data-id': e.id, onclick: () => { const [r, c] = firstEmpty(e); select(r, c, dir); if (!coarse) $('ime').focus({ preventScroll: true }); },
-    }, h('span', { class: 'cw-clue-num' }, e.num), h('span', { class: 'cw-clue-body', lang: clueLang(e) }, clueFor(e), h('span', { class: 'cw-len' }, ` (${e.len})`)))));
+    }, h('span', { class: 'cw-clue-num' }, e.num), h('span', { class: 'cw-clue-body', lang: clueLang(e) }, clueNodes(e), h('span', { class: 'cw-len' }, ` (${e.len})`)))));
   }
   markFilledClues();
 }
@@ -779,19 +857,38 @@ function typeText(text, { keepTail = false } = {}) {
   showTail();
 }
 
+// Same kana: one square fills its mates, and the cursor hops over them. Someone typing the whole word
+// still types the hopped kana, so that letter is let go instead of landing in the next square.
+let hopped = null;            // { at: 'r,c' where the cursor landed, kana: [the ones passed] }
 function put(ch) {
   if (st.done) return;
+  const here = `${cur.r},${cur.c}`;
+  if (hopped && hopped.at === here && hopped.kana[0] === ch && !cell(cur.r, cur.c).mark) { hopped.kana.shift(); return; }
+  const from = cell(cur.r, cur.c), e = entryAt(cur.r, cur.c, cur.dir);
   setCell(cur.r, cur.c, ch);
+  if (st.done) return;
   advance();
+  hopped = null;
+  if (pz.twist && pz.twist.kind === 'same') {
+    const i = e.cells.findIndex(([r, c]) => r === from.r && c === from.c);
+    const j = e.cells.findIndex(([r, c]) => r === cur.r && c === cur.c);
+    const passed = e.cells.slice(i + 1, j > i ? j : undefined).map(([r, c]) => cell(r, c));
+    const kana = [];
+    for (const x of passed) { if (!x.mark || !val(x.r, x.c)) break; kana.push(val(x.r, x.c)); }
+    if (kana.length) hopped = { at: `${cur.r},${cur.c}`, kana };
+  }
 }
 
 function setCell(r, c, ch) {
-  const k = `${r},${c}`;
-  if (st.revealed[k] && st.done) return;
-  if (ch) st.cells[k] = ch; else delete st.cells[k];
-  delete st.wrong[k];
-  paintCell(cell(r, c));
-  if (settings.autocheck && ch && ch !== cell(r, c).answer) { st.wrong[k] = 1; st.fixed[k] = 1; paintCell(cell(r, c)); }
+  if (st.revealed[`${r},${c}`] && st.done) return;
+  // (on a same-kana puzzle, every square with this mark)
+  matesOf(cell(r, c)).forEach((x) => {
+    const k = `${x.r},${x.c}`;
+    if (ch) st.cells[k] = ch; else delete st.cells[k];
+    delete st.wrong[k];
+    if (settings.autocheck && ch && ch !== x.answer) { st.wrong[k] = 1; st.fixed[k] = 1; }
+    paintCell(x);
+  });
   markFilledClues();
   save();
   checkSolved();
@@ -922,8 +1019,10 @@ function buildTiles(e) {
 
 // ---------------------------------------------------------------- check / reveal
 function scope(what) {
-  if (what === 'cell') return [[cur.r, cur.c]];
-  if (what === 'word') return entryAt(cur.r, cur.c, cur.dir).cells;
+  // A marked square brings its mates along: they hold the same kana
+  const withMates = (cells) => [...new Set(cells.flatMap(([r, c]) => matesOf(cell(r, c))))].map((x) => [x.r, x.c]);
+  if (what === 'cell') return withMates([[cur.r, cur.c]]);
+  if (what === 'word') return withMates(entryAt(cur.r, cur.c, cur.dir).cells);
   return pz.cells.filter((x) => !x.black).map((x) => [x.r, x.c]);
 }
 
@@ -972,6 +1071,7 @@ function checkSolved() {
   recordStats(assisted);
   save(true);
   pz.cells.forEach((x) => { if (!x.black) paintCell(x); });
+  if (pz.twist) { renderClues(); renderWordsButton(entryAt(cur.r, cur.c, cur.dir)); }
   renderWords();
   renderStats();
   celebrate(assisted);

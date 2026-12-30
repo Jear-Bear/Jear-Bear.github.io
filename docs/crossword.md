@@ -252,6 +252,48 @@ that puzzle quietly gets a normal grid. The shape for a date is fixed
 (`shapeFor` in `cli.mjs`), so every level shares it. Draft output says which
 shape each puzzle got, and published puzzles carry a `shape` field.
 
+## Twists
+
+From Jan 8, 2027, just under two days a week the Mini or the Daily gets an NYT-style twist, at every
+level (`scripts/crossword/twists.mjs`). It's worked out from the date (`twistFor`): each week has one
+day of each kind, never two days in a row, and never on a size that has a shape that day. A note above
+the puzzle says what the twist is.
+
+- **Picture clues** (`pictures`): two drawings in a Mini, three in a Daily (two if three won't fit).
+  A drawing is the clue for both words that cross in its square, and the answers differ: a sun is あつい
+  across and あさ down. What each drawing can clue is in `data/crossword/pictures.json`, with a short
+  nudge in English and Japanese for each word; the drawings are in `scripts/crossword/pictures.js`.
+  Advanced words are too abstract to draw, so that level gets same kana on those days.
+- **Same kana** (`same`): every ★ hides one kana, and every ◆ another. All of a kana's squares are
+  marked, at least 4 in a Mini and 6 in a Daily, and never い, う or ん if the grid has something better.
+
+If a twist won't fill, the puzzle gets a normal grid. Nothing about writing clues changes: every
+entry still gets its ordinary clue and versions, and on a picture entry those are the **words** the
+player can ask for.
+
+**In the player.** A drawing or mark is large while its square is empty and moves to the corner once
+there's a kana in it.
+
+- A picture is never the only way in. The nudge is always beside it, "Clue in words" shows the
+  ordinary clue, and screen readers hear what the picture is ("picture of the sun").
+- Typing, deleting, Check, Autocheck and Reveal on a marked square do the same to all of its mates.
+  Someone typing a whole word types through a square that just filled itself, and that letter is let
+  go rather than landing in the next square.
+- Points, streaks, sharing and the Discord leaderboard work as on any other puzzle. In the Discord
+  Activity it's the same player. The daily Discord post uses the ordinary clue.
+
+**In the data.** A published puzzle has `twist: { kind: 'pictures', squares: [{ at: [row, col], pic }] }`
+or `twist: { kind: 'same', marks: { '★': [[row, col], …], '◆': […] } }`, and a pictured clue has
+`pic: { id, en, ja }`. `check` makes sure they match the answers.
+
+**Adding a picture:** draw it in `pictures.js`, then list its words in `pictures.json`. It needs two
+words at a level that share a kana. `word` is the written form in `words.json`, so 熱い and 暑い stay
+apart. A nudge never has the answer in it, and neither does the picture's own name.
+
+**Trying one:** https://staging.jareddesu.com/tools/crossword/?date=2026-09-01 (picture clues) and
+`?date=2026-09-02` (same kana). Those two dates exist only on staging
+(`.github/staging/crossword-twists/`).
+
 ## Daily theme
 
 Since Oct 6, 2026, each day has a loose theme (食べ物 Food & drink, 学校 School
@@ -423,8 +465,8 @@ Weekly Kana Crossword for jareddesu.com. This runs every Monday and keeps about 
    a. Run: node scripts/crossword/cli.mjs status 28. Every date in "missing" (today in Kiribati, UTC+14, and the 27 days after it) goes on the list.
    b. Missed days: run this, which prints any of the 7 days before status's "today" that have no puzzles: node -e 'const fs=require("fs"),t=JSON.parse(require("child_process").execSync("node scripts/crossword/cli.mjs status 1")).today;for(let i=7;i>0;i--){const d=new Date(Date.parse(t)-i*864e5).toISOString().slice(0,10);if(!fs.existsSync("data/crossword/puzzles/"+d+".json"))console.log(d)}'  Add those dates to the list.
    Sort the list oldest first and keep only the first 14 dates: that's the most for one run, and the rest wait for next Monday. If the list is empty, skip to step 7. Read "Clue style", "Japanese clue style" and "Clue versions" in docs/crossword.md once now; you don't need to read them again. Then do steps 2 to 4b for one date at a time, oldest first (each draft avoids the answers of the days before it, so the order matters).
-2. Run: node scripts/crossword/cli.mjs draft DATE. Open data/crossword/drafts/DATE.json. First read every answer: if any is crude, sexual, gross, or about death, illness or tragedy, add its kanji form to data/crossword/blocklist.json, delete the draft and draft that date again.
-3. For each of its 8 puzzles, fill in "clue" for every entry and for the keyword. Beginner, intermediate and advanced: follow "Clue style" exactly: English only, crossword-style (puns, misdirection, fill-in-the-blanks, pop culture), matched to the answer's part of speech and register, specific enough to tell apart homophones, pitched to the puzzle's level, under 100 characters. Mixed: follow "Japanese clue style": natural Japanese like a newspaper crossword, under 40 characters, ＿＿ blanks, proverbs, opposites and pop culture welcome. Use "word", "reading" and "meaning" to understand each answer; never put the answer's kana, kanji or romaji in a clue. The draft's "theme" is the day's loose theme: where it fits naturally, a clue can nod to it (especially for entries marked "theme": true and the keyword), but don't force it. A word that came up earlier in this run gets a new clue, not the same one. Read your clues back once and sharpen any that are flat or ambiguous.
+2. Run: node scripts/crossword/cli.mjs draft DATE. Open data/crossword/drafts/DATE.json. First read every answer: if any is crude, sexual, gross, or about death, illness or tragedy, add its kanji form to data/crossword/blocklist.json, delete the draft and draft that date again. If the output has a "Twist:" line, that day has a twist ("Twists" in docs/crossword.md) and the draft already has everything for it: leave every "twist" and "pic" field as it is.
+3. For each of its 8 puzzles, fill in "clue" for every entry and for the keyword. Beginner, intermediate and advanced: follow "Clue style" exactly: English only, crossword-style (puns, misdirection, fill-in-the-blanks, pop culture), matched to the answer's part of speech and register, specific enough to tell apart homophones, pitched to the puzzle's level, under 100 characters. Mixed: follow "Japanese clue style": natural Japanese like a newspaper crossword, under 40 characters, ＿＿ blanks, proverbs, opposites and pop culture welcome. Use "word", "reading" and "meaning" to understand each answer; never put the answer's kana, kanji or romaji in a clue. The draft's "theme" is the day's loose theme: where it fits naturally, a clue can nod to it (especially for entries marked "theme": true and the keyword), but don't force it. An entry with a "pic" gets an ordinary clue like the others, which works without the picture and doesn't mention it. A word that came up earlier in this run gets a new clue, not the same one. Read your clues back once and sharpen any that are flat or ambiguous.
 4. Run: node scripts/crossword/cli.mjs publish DATE. If it lists problems, fix those clues and publish again.
 4b. Clue versions (Settings → Clues on the page): run node scripts/crossword/cli.mjs clues-todo DATE, open data/crossword/drafts/DATE-clues.json and, for every entry (kana and kanji puzzles), fill in en.fun, ja.fun and ja.def, and tidy en.def to the sense that fits the answer, following "Clue versions". en.fun: a fun crossword-style English hint (for kana puzzles other than Mixed, the existing "clue" is already this; keep it unless it's flat). ja.fun: a playful natural-Japanese hint (for Mixed kana puzzles, the existing "clue" is already this). ja.def: a short plain Japanese definition. Japanese versions must not contain the answer's reading in kana, and for kanji answers must not contain any of the answer's kanji (write those words in kana instead). English versions must not contain kana, kanji or the answer's romaji. Then run node scripts/crossword/cli.mjs clues-apply DATE; fix anything it lists and run it again until it succeeds.
 5. After every 7 dates, and again after the last one, save the work:
