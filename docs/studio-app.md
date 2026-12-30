@@ -46,10 +46,36 @@ left and right arrows turn, and E (or a click) opens what's in the middle of the
 frees the mouse. The inbox sits him down in front of the screens. `buildRest` in `studio-3d-room.js` adds the two walls,
 the door, the ceiling and its fan, which the picture from outside leaves out.
 
+### Picking things up
+
+35 small things are loose (`thing()` in `studio-3d-room.js`, `studio-3d-things.js`, cannon-es). **F** or a click takes one by
+the spot he looks at, a click throws it, the wheel brings it nearer, **R** stands it up. Where things lie is kept on the
+device (`crm.3d.things`), and **Clean up the room** in the pause menu puts them back.
+
+### The Ultra picture
+
+`crm.3d.level` = `ultra` (pause menu, Settings, 3D picture). `studio-3d-ultra.js` draws the same model by following rays with
+WebGPU (`studio-3d-rays.js`): one from the eye, one shadow ray to a lamp, one that bounces on and one for a reflection, per
+pixel and picture, then added up over time and smoothed along surfaces. The lamps and how shiny each surface is are in
+`studio-3d-ultra-look.js`.
+
+- These are real rays, but a browser can't use a card's ray tracing units, so its ordinary cores do the work.
+- The readout shows the frame rate, the card's time for a picture, and how finely it draws. It starts coarse, gets finer while
+  a picture takes under 5.5 ms and coarser over 13 ms. When the coarsest is too slow too, the usual picture comes back.
+- No WebGPU, or no graphics card: the usual picture, with a line saying so.
+- Checks (`studio-3d.yml`): the shaders on Windows, a Mac and Linux, and the page itself on a Mac with its own graphics.
+  Nobody has tried it on a strong card yet.
+
 ## Getting it
 
-GitHub → Actions → **Studio app** → the newest run → Artifacts. Runs start when `desktop/` changes, and each
-build is opened once on a Mac and on Windows before it's kept.
+On the desk: **Settings → Desktop app**. The files sit in the repository's release `studio-app` (they hold no data and
+open only with his sign-in). `studio-app.yml` builds them on main when `desktop/` changes, opens each once on a Mac and on
+Windows, and only then puts them there.
+
+**Updates.** The app shows the live desk, so a change to the site needs no new app: an open desk looks for one every 20
+minutes and loads it when nothing is being typed. For a change to the app itself, raise `version` in
+`desktop/package.json`: Windows fetches it and asks to restart, a Mac says there's a new one and opens the download
+(it can't replace itself without Apple's signature).
 
 The builds aren't signed by Apple or Microsoft (that costs money each year), so the first start asks:
 
