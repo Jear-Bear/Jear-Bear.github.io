@@ -187,7 +187,7 @@ export function studioView(root, params) {
     if (!on) { keepIt(false); const near = session.at || deep.near(); deep.stop(); deep = null; canvas.hidden = false; me.x = near ? PLACES[near].x : HOME; me.y = Math.max(FRONT, floorAt(me.x)); goal = me.x; arrive(); size(); drawMode(); return; }
     opening = true; drawMode();
     try {
-      const room = await import('./studio-3d.js?v=1'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
+      const room = await import('./studio-3d.js?v=2'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
       deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), calm, pick: (id, spot) => { if (id || spot || session.at) go(id, { spot }); }, lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
       canvas.hidden = true; keepIt(true); drawRoom();
     } catch (err) {

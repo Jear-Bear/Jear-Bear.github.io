@@ -4,7 +4,7 @@
 // through the window. What glows has a soft bloom. When a device can't keep up, the extras go first.
 
 import * as T from '../../vendor/three/three.min.js?v=188';
-import { ROOM, CHAIR, SPOTS, buildRoom, person, drawScreens } from './studio-3d-room.js?v=1';
+import { ROOM, CHAIR, SPOTS, buildRoom, person, drawScreens } from './studio-3d-room.js?v=2';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
@@ -37,10 +37,11 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
   }
 
   // The finish: smooth edges and a soft glow around what's bright. level 2 is everything, 0 is the plain picture
-  let level = 2; let finish = null; let wide = 0; let high = 0;
+  const fixed = (() => { try { const x = localStorage.getItem('crm.3d.level'); return x === null ? null : Number(x); } catch { return null; } })();      // for tests: no stepping down
+  let level = fixed ?? 2; let finish = null; let wide = 0; let high = 0;
   function polish() {
     if (finish) { finish.passes.forEach((p) => p.dispose && p.dispose()); finish.dispose(); finish = null; }
-    const dpr = Math.min(window.devicePixelRatio || 1, [1, 1.25, 2][level]); gl.setPixelRatio(level < 0 ? 0.75 : dpr); gl.setSize(wide, high, false);
+    const dpr = Math.min(window.devicePixelRatio || 1, [1, 1.25, 2][Math.max(0, level)]); gl.setPixelRatio(level < 0 ? 0.75 : dpr); gl.setSize(wide, high, false);
     if (level > 0) { finish = new T.EffectComposer(gl, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: level > 1 ? 4 : 2 })); finish.setPixelRatio(gl.getPixelRatio()); finish.setSize(wide, high); finish.addPass(new T.RenderPass(scene, cam)); finish.addPass(new T.UnrealBloomPass(new T.Vector2(wide / 2, high / 2), 0.32, 0.55, 1)); finish.addPass(new T.OutputPass()); }
     dirty = true;
   }
@@ -131,10 +132,10 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
   function fly() { plane = 0; dart.visible = true; }
 
   // One frame. dx, dy: the keys. Says whether the picture is still moving
-  let slow = 0; let counted = 0;
+  let slow = 0; let counted = 0; let crawl = 0; let busyFor = false;
   function frame(now, dx = 0, dy = 0) {
-    if (!v || !wide) return; const dt = Math.min(0.06, (now - last) / 1000 || 0.016); const gapMs = now - last; last = now; const still = calm(); clock += dt;
-    const walking = dx || dy || path.length; if (dx || dy) stride(dx, dy, dt);
+    if (!v || !wide) return; const dt = Math.min(0.25, (now - last) / 1000 || 0.016); const gapMs = now - last; last = now; const still = calm(); clock += dt;
+    const walking = dx || dy || path.length; if (dx || dy) for (let left = dt; left > 0; left -= 0.05) stride(dx, dy, Math.min(left, 0.05));
     else if (path.length) { let left = GLIDE * dt; while (left > 0 && path.length) { const [x, z] = path[0]; const g = Math.hypot(x - me.x, z - me.z); if (g <= left) { me.x = x; me.z = z; me.stride += g; left -= g; path.shift(); } else { me.aim = Math.atan2(x - me.x, z - me.z); me.x += ((x - me.x) / g) * left; me.z += ((z - me.z) / g) * left; me.stride += left; left = 0; } } me.pace = 1; moved = true; dirty = true; if (!path.length) arrive(); }
     else me.pace = 0;
     const sat = ease(me.sit, sitting ? 1 : 0, still ? 1e6 : 11, dt); if (Math.abs(sat - me.sit) > 0.001) { moved = true; dirty = true; } me.sit = sat;
@@ -144,8 +145,10 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
     pose(still); alive(still, dt);
     if (moved) { gl.shadowMap.needsUpdate = true; moved = false; }
     if (finish) finish.render(); else gl.render(scene, cam); const was = dirty; dirty = false;
-    // Too slow while he walks: take the extras off, one step at a time
-    if (walking && was && gapMs < 400) { counted += 1; slow += gapMs; if (counted >= 45) { if (slow / counted > 25 && level > -1) { level -= 1; if (level < 0) gl.shadowMap.enabled = false; polish(); } counted = 0; slow = 0; } }
+    // Too slow: take the extras off, one step at a time. A device that needs a quarter of a second for a picture loses them at once
+    if (fixed !== null || level < 0) return; const less = (to) => { level = to; if (level < 0) gl.shadowMap.enabled = false; polish(); counted = 0; slow = 0; };
+    crawl = busyFor && gapMs > 250 && gapMs < 6000 ? crawl + 1 : 0; busyFor = was; if (crawl >= 4) { crawl = 0; less(level > 0 ? 0 : -1); return; }
+    if (walking && was && gapMs < 400) { counted += 1; slow += gapMs; if (counted >= 45) { if (slow / counted > 25) less(level - 1); counted = 0; slow = 0; } }
   }
   let swing = 0;
   function pose(still) {
