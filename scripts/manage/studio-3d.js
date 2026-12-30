@@ -38,11 +38,11 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
 
   // The finish: smooth edges and a soft glow around what's bright. level 2 is everything, 0 is the plain picture
   const fixed = (() => { try { const x = localStorage.getItem('crm.3d.level'); return x === null ? null : Number(x); } catch { return null; } })();      // for tests: no stepping down
-  let level = fixed ?? 2; let finish = null; let wide = 0; let high = 0;
+  let level = fixed ?? 2; let finish = null; let shine = null; let wide = 0; let high = 0;
   function polish() {
     if (finish) { finish.passes.forEach((p) => p.dispose && p.dispose()); finish.dispose(); finish = null; }
     const dpr = Math.min(window.devicePixelRatio || 1, [1, 1.25, 2][Math.max(0, level)]); gl.setPixelRatio(level < 0 ? 0.75 : dpr); gl.setSize(wide, high, false);
-    if (level > 0) { finish = new T.EffectComposer(gl, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: level > 1 ? 4 : 2 })); finish.setPixelRatio(gl.getPixelRatio()); finish.setSize(wide, high); finish.addPass(new T.RenderPass(scene, cam)); finish.addPass(new T.UnrealBloomPass(new T.Vector2(wide / 2, high / 2), 0.32, 0.55, 1)); finish.addPass(new T.OutputPass()); }
+    if (level > 0) { finish = new T.EffectComposer(gl, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: level > 1 ? 4 : 2 })); finish.setPixelRatio(gl.getPixelRatio()); finish.setSize(wide, high); finish.addPass(new T.RenderPass(scene, cam)); finish.addPass(shine = new T.UnrealBloomPass(new T.Vector2(wide / 2, high / 2), v && v.day ? 0.05 : 0.2, 0.5, 1.35)); finish.addPass(new T.OutputPass()); }
     dirty = true;
   }
   function size() { const w = host.clientWidth || 700; const h = Math.round(el.clientHeight || w * 0.52); if (w === wide && h === high) return; wide = w; high = h; cam.aspect = w / h; cam.updateProjectionMatrix(); polish(); }
@@ -56,7 +56,7 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
   function show(next) {
     v = next; const want = `${v.stage}|${v.items.join()}|${v.day}`;
     if (want !== made) { made = want; if (room) { scene.remove(room.group); toss(room.group); } room = buildRoom(v); scene.add(room.group); if (!sitting) free(); }
-    const L = room.live; light(v.day, v.rec); L.papers.forEach((p, i) => { p.visible = i < v.papers; }); L.stamp.visible = v.papers > 0; L.stamp.position.set(10.25, 1.6 + v.papers * 0.055, 1.5);
+    const L = room.live; light(v.day, v.rec); if (shine) shine.strength = v.day ? 0.05 : 0.2; L.papers.forEach((p, i) => { p.visible = i < v.papers; }); L.stamp.visible = v.papers > 0; L.stamp.position.set(10.25, 1.6 + v.papers * 0.055, 1.5);
     L.cups.forEach((c, i) => { c.visible = i < v.stamps; }); L.eyes[1].visible = Boolean(v.daruma); L.led.visible = Boolean(v.rec); L.softbox.material.color.set(v.day ? '#efe9da' : '#cfc7b2').multiplyScalar(v.rec ? 3.2 : v.day ? 0.9 : 0.55); if (L.air) { L.air[0].visible = !v.rec; L.air[1].visible = Boolean(v.rec); } if (L.cat) { L.cat[0].visible = !v.done; L.cat[1].visible = Boolean(v.done); }
     signs(v.places || []); screensAt = -1; dirty = true; moved = true;
   }
@@ -161,7 +161,7 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
     const L = room.live; const t = still ? 0 : clock; const beat = Math.floor(t * 4); if (beat !== screensAt) { screensAt = beat; drawScreens(L, v, t); }
     const ring = v.ring && !still && Math.sin(t * 5) > 0; L.horn.rotation.z = ring ? Math.sin(t * 60) * 0.05 : 0; L.horn.position.y = ring ? 1.76 : 1.72; L.rings.visible = Boolean(v.ring) && (ring || still); L.paw.rotation.z = -0.25; L.paw.rotation.x = v.coin && !still ? Math.sin(t * 5) * 0.4 : 0;
     L.fans.forEach((f, i) => f.material.color.set('#ff3040').multiplyScalar(2 + Math.sin(t * 3 + i) * 0.6)); if (L.disc) L.disc.rotation.y = -t * 3.4; if (L.tail) L.tail.rotation.y = Math.sin(t * 1.7) * 0.35; if (L.fish) { const a = t * 0.9; L.fish.position.set(10.11 + Math.cos(a) * 0.17, 1.15 + Math.sin(t * 1.3) * 0.05, 4.31 + Math.sin(a) * 0.17); L.fish.rotation.y = -a - Math.PI / 2; L.water.position.y = 1.36 + Math.sin(t * 2) * 0.004; }
-    if (L.led) L.led.visible = Boolean(v.rec) && Math.sin(t * 6) > -0.3; marks.forEach((s, id) => { s.position.y = over(id)[1] + (still ? 0 : Math.abs(Math.sin(t * 2.6)) * 0.12); }); if (corners) corners.scale.setScalar(still ? 1 : 1 + Math.sin(t * 4) * 0.02);
+    if (L.led) L.led.visible = Boolean(v.rec) && Math.sin(t * 6) > -0.3; marks.forEach((s, id) => { s.visible = id !== lit; s.position.y = over(id)[1] + (still ? 0 : Math.abs(Math.sin(t * 2.6)) * 0.12); }); if (corners) corners.scale.setScalar(still ? 1 : 1 + Math.sin(t * 4) * 0.02);
     if (plane !== null) { plane += dt / 1.7; if (plane >= 1) { plane = null; dart.visible = false; } else { const at1 = (q) => new T.Vector3(8.6 + (-1.2 - 8.6) * q, 2.8 + Math.sin(q * Math.PI) * 1.9 + q * 1.2, 1.2 + (7.2 - 1.2) * q); dart.position.copy(at1(plane)); dart.lookAt(at1(Math.min(1, plane + 0.02))); dirty = true; } }
   }
   const head = new T.Vector3(); const label = () => { head.set(sitting ? CHAIR[0] : me.x, 3.05, sitting ? CHAIR[1] : me.z).project(cam); return [clamp((head.x * 0.5 + 0.5) * 100, 9, 91), clamp((0.5 - head.y * 0.5) * 100, 9, 96)]; };
