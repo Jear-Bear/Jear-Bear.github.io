@@ -18,6 +18,8 @@ import { button, toast, toastError, panelOpen } from './ui.js';
 import { createInbox, waitingMail } from './inbox.js?v=4';
 import { createOutbox, outboxCount, outboxOpen } from './outbox.js?v=1';
 import { net, whenNet, sync, heldItems } from './offline.js';
+import { playing, setPlaying, createPhone, createPause } from './studio-play.js?v=1';
+import { mouseSpeed, setMouseSpeed, viewWidth, setViewWidth } from './studio-look.js?v=2';
 
 // x: where a press walks him to. by: where he stands to open it from the keyboard, and box: what lights up then
 const PLACES = {
@@ -58,7 +60,7 @@ function chime(kind) {
   if (!soundOn() || !window.AudioContext) return;
   try {
     audio = audio || new AudioContext(); const at = audio.currentTime;
-    ({ coin: [[988, 0], [1319, 0.07]], send: [[523, 0], [659, 0.06], [880, 0.12]], level: [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3]] }[kind] || []).forEach(([hz, wait]) => {
+    ({ coin: [[988, 0], [1319, 0.07]], send: [[523, 0], [659, 0.06], [880, 0.12]], tap: [[660, 0]], level: [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3]] }[kind] || []).forEach(([hz, wait]) => {
       const o = audio.createOscillator(); const g = audio.createGain(); o.type = 'square'; o.frequency.value = hz; o.connect(g); g.connect(audio.destination);
       g.gain.setValueAtTime(0.03, at + wait); g.gain.exponentialRampToValueAtTime(0.0001, at + wait + 0.16); o.start(at + wait); o.stop(at + wait + 0.17);
     });
@@ -146,10 +148,11 @@ export function studioView(root, params) {
   const ctx = canvas.getContext('2d'); const buffer = document.createElement('canvas'); buffer.width = W; buffer.height = H; const bx = buffer.getContext('2d');
   const hud = h('div', { class: 'stu-hud' }); const above = h('div', { class: 'stu-top' }); const side = h('div', { class: 'stu-side', tabindex: '-1' }); const around = h('nav', { class: 'stu-around', 'aria-label': 'Places in the room' });
   const tip = h('p', { class: 'stu-tip', 'aria-hidden': 'true', hidden: true }); const hint = h('p', { class: 'stu-walk', hidden: true }, h('kbd', {}, 'W'), h('kbd', {}, 'A'), h('kbd', {}, 'S'), h('kbd', {}, 'D'), ' or arrow keys to walk');
-  const flat = h('button', { type: 'button', onclick: () => setDeep(false) }, '2D'); const solid = h('button', { type: 'button', onclick: () => setDeep(true) }, '3D'); const own = h('button', { type: 'button', onclick: () => setDeep(true, { eyes: true }) }, 'First person'); const mode = h('div', { class: 'stu-mode', role: 'group', 'aria-label': 'How the room looks' }, flat, solid, own);
+  const flat = h('button', { type: 'button', onclick: () => setDeep(false) }, '2D'); const solid = h('button', { type: 'button', onclick: () => setDeep(true) }, '3D'); const own = h('button', { type: 'button', onclick: () => setDeep(true, { eyes: true }) }, 'First person'); const big = h('button', { type: 'button', class: 'stu-big', onclick: () => play(true) }, 'Play full screen'); const mode = h('div', { class: 'stu-mode', role: 'group', 'aria-label': 'How the room looks' }, flat, solid, own, big);
   const float = h('p', { class: 'stu-float', 'aria-live': 'polite' });
+  const phone = createPhone(); let held1 = false; const quests = h('ol', { class: 'stu-quests', 'aria-hidden': 'true' }); const ways1 = h('p', { class: 'stu-keysbar' }, h('button', { type: 'button', onclick: () => pull(true) }, h('kbd', {}, 'Q'), 'Phone'), h('button', { type: 'button', onclick: () => pause(true) }, h('kbd', {}, 'Esc'), 'Pause'));
   root.replaceChildren(h('div', { class: 'stu' }, h('h1', { class: 'stu-title' }, 'Studio'), above, hud,
-    h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, tip, hint, float, mode), side), around,
+    h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, tip, hint, float, quests, ways1, mode), side), phone.el, around,
     h('p', { class: 'stu-foot crm-muted' }, h('span', { class: 'stu-keys' }, 'Walk with the arrow keys or WASD, press E to open what you’re next to, and Esc to step away. '), 'The tabs above hold the same things in full. ',
       h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }), ' ', h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setSound(!soundOn()); foot(); chime('coin'); } }))));
   const foot = () => { const [a, b] = root.querySelectorAll('.stu-foot button'); a.textContent = studioOff() ? 'Open the desk here' : 'Open the desk on the dashboard instead'; b.textContent = soundOn() ? 'Turn sounds off' : 'Turn sounds on'; };
@@ -187,13 +190,44 @@ export function studioView(root, params) {
     if (!on) { keepIt(false); const near = session.at || deep.near(); deep.stop(); deep = null; canvas.hidden = false; me.x = near ? PLACES[near].x : HOME; me.y = Math.max(FRONT, floorAt(me.x)); goal = me.x; arrive(); size(); drawMode(); return; }
     opening = true; drawMode();
     try {
-      const room = await import('./studio-3d.js?v=5'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
-      deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (id || spot || session.at) go(id, { spot, stay: Boolean(stay) }); }, lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
+      const room = await import('./studio-3d.js?v=6'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
+      deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (id || spot || session.at) go(id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
       canvas.hidden = true; keepIt(true); drawRoom();
     } catch (err) {
       if (deep) { deep.stop(); deep = null; } canvas.hidden = false; if (!alive) return; console.warn(err); solid.title = `It didn’t open: ${err.message}`;
       if (!quiet) toast(net.off ? 'The 3D room needs a connection the first time you open it.' : 'This device can’t show the room in 3D, so it stays 2D.', { kind: 'error' });
     } finally { opening = false; if (alive) drawMode(); }
+  }
+  // --- Playing it full screen ---
+  // The room fills the window and everything else is tucked away: what's open lies over it, Esc pauses, Q is the phone
+  let full = false; const seg = (label, on, fn) => [label, on, fn];
+  function play(on, { save = true } = {}) {
+    full = on; if (save) setPlaying(on); document.body.classList.toggle('is-game', on); if (!on) { pause(false); pull(false); } big.hidden = on;
+    const doc = document.documentElement; if (save && !window.studioApp) { if (on && doc.requestFullscreen) doc.requestFullscreen({ navigationUI: 'hide' }).then(() => navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['Escape'])).catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+    render(); size(); if (on && game) root.querySelector('.stu').focus({ preventScroll: true });
+  }
+  const again3d = async () => { if (!deep) return; const eyes = deep.inside(); await setDeep(false); await setDeep(true, { eyes }); };
+  const menu = createPause({
+    resume: () => { pause(false); if (deep && deep.inside()) deep.hold(); }, leave: () => { const on = !full; pause(false); play(on); }, full: () => full, quit: window.studioApp && window.studioApp.quit ? () => window.studioApp.quit() : null,
+    rows: (redraw) => {
+      const then = (p) => Promise.resolve(p).then(redraw); const level = (() => { try { return localStorage.getItem('crm.3d.level'); } catch { return null; } })(); const setLevel = (x) => { try { if (x === null) localStorage.removeItem('crm.3d.level'); else localStorage.setItem('crm.3d.level', x); } catch { /* storage blocked */ } return again3d(); };
+      const pace = h('input', { type: 'range', min: '0.2', max: '3', step: '0.05', value: String(mouseSpeed()), 'aria-label': 'Mouse speed', oninput: (e) => setMouseSpeed(Number(e.target.value)) }); const shown = h('output', {}, `${Math.round(viewWidth())}°`); const width = h('input', { type: 'range', min: '60', max: '120', step: '1', value: String(viewWidth()), 'aria-label': 'Field of view', oninput: (e) => { setViewWidth(Number(e.target.value)); shown.textContent = `${Math.round(viewWidth())}°`; if (deep) deep.dirty(); } });
+      const paced = h('output', {}, `${Math.round(mouseSpeed() * 100)}%`); pace.addEventListener('input', () => { paced.textContent = `${Math.round(mouseSpeed() * 100)}%`; }); const now = window.deskTheme ? window.deskTheme.now() : 'dark';
+      return [
+        ['Room', [seg('2D', !deep, () => then(setDeep(false))), seg('3D', deep && !deep.inside(), () => then(setDeep(true))), seg('First person', deep && deep.inside(), () => then(setDeep(true, { eyes: true })))]],
+        ['Mouse speed', h('span', { class: 'pau-slide' }, pace, paced)], ['Field of view', h('span', { class: 'pau-slide' }, width, shown)], ['3D picture', [seg('Automatic', level === null, () => then(setLevel(null))), seg('Best', level === '2', () => then(setLevel('2'))), seg('Light', level === '0', () => then(setLevel('0')))]],
+        ['Sounds', [seg('On', soundOn(), () => { setSound(true); foot(); chime('coin'); redraw(); }), seg('Off', !soundOn(), () => { setSound(false); foot(); redraw(); })]],
+        ['Time of day', [seg('Night', now === 'dark', () => { if (now !== 'dark') window.deskTheme.toggle(); redraw(); }), seg('Day', now === 'light', () => { if (now !== 'light') window.deskTheme.toggle(); redraw(); })]],
+      ];
+    },
+  });
+  root.querySelector('.stu').append(menu.el); root.querySelector('.stu').tabIndex = -1;
+  function pause(on) { if (on && menu.on()) return; if (on) { letGo(); if (deep) deep.letGo(); } menu.open(on); root.querySelector('.stu').classList.toggle('is-paused', on); if (on && deep) deep.dirty(); if (!on) root.querySelector('.stu').focus({ preventScroll: true }); }
+  // The phone: the side panel moves into its screen, and what he opens there leaves him where he stands
+  function pull(on) {
+    if (on === held1 || (on && (!game || busyNow || menu.on()))) return; if (on && session.at) go(null, { stay: true }); letGo(); held1 = on; if (deep) { deep.letGo(); deep.phone(on); }
+    if (!on) { session.at = null; session.said = ''; root.querySelector('.stu-row').append(side); } else phone.screen.append(side);
+    phone.open(on); chime('tap'); render(true); if (!on) root.querySelector('.stu').focus({ preventScroll: true });
   }
   function drawMode() { flat.setAttribute('aria-pressed', String(!deep)); const mine = Boolean(deep) && deep.inside(); solid.setAttribute('aria-pressed', String(Boolean(deep) && !mine)); own.setAttribute('aria-pressed', String(mine)); own.disabled = opening; solid.textContent = opening ? 'Opening…' : '3D'; solid.disabled = opening; }
   // What he's next to while nothing is open, or null
@@ -209,6 +243,7 @@ export function studioView(root, params) {
     if (!document.contains(canvas)) { stop(); return; }
     if (document.hidden) return; let moved = false;
     if (held.size && !free()) letGo();
+    if (menu.on()) { if (deep && menu.live()) deep.frame(now); return; }
     if (deep) { const arrow = (k) => (held.has(k) ? 1 : 0); deep.frame(now, ...ways(deep.inside()), arrow('ArrowRight') - arrow('ArrowLeft')); const near = beside(); deep.point(near); tell(near, ...(near ? deep.label() : [0, 0])); return; }
     if (held.size && now - walkedAt >= 28) { stride(Math.min(0.07, (now - walkedAt) / 1000)); walkedAt = now; moved = true; }
     if (!calm() && now - last >= 70) { last = now; t += 1; moved = true; if (plane !== null && t - plane > 22) plane = null; if (goal !== null) toGoal(); }
@@ -228,7 +263,7 @@ export function studioView(root, params) {
   const held = new Map(); let walkedAt = 0;
   const WAY = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0], ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowRight: [1, 0] };
   const letter = (e) => (/^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code[3].toLowerCase() : e.key);      // a Japanese keyboard mode sends kana
-  const free = () => Boolean(game) && !session.at && !busyNow && !panelOpen();
+  const free = () => Boolean(game) && !session.at && !held1 && !menu.on() && !busyNow && !panelOpen();
   const inSight = () => { const r = (deep ? deep.el : canvas).getBoundingClientRect(); return r.bottom > 90 && r.top < window.innerHeight - 90; };
   const walked = () => { try { return localStorage.getItem('crm.walked') === '1'; } catch { return true; } };
   function letGo() { if (!held.size) return; held.clear(); if (me.pose === 'walk' && goal === null) me.pose = 'idle'; session.x = me.x; session.y = me.y; }
@@ -250,6 +285,7 @@ export function studioView(root, params) {
       try { localStorage.setItem('crm.walked', '1'); } catch { /* storage blocked */ }
       return true;
     }
+    if (k === 'q' && !e.repeat) { e.preventDefault(); pull(true); return true; }
     const near = (k === 'e' || (e.key === 'Enter' && !/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) && !e.repeat ? beside() : null;
     if (near) { e.preventDefault(); letGo(); go(near, { stay: true }); }
     return Boolean(near);
@@ -257,7 +293,7 @@ export function studioView(root, params) {
   const keyUp = (e) => { const k = e.code || letter(e); if (!held.has(k)) return; held.delete(k); if (!held.size) { me.pose = 'idle'; session.x = me.x; session.y = me.y; if (!deep) drawRoom(); } };
 
   function go(id, opts = {}) {
-    look = null; session.at = id; session.said = ''; if ('brand' in opts) session.brand = opts.brand;
+    look = null; session.at = id; session.said = ''; if ('brand' in opts) session.brand = opts.brand; if (held1) { render(true); return; }
     if (deep) { deep.go(id, Boolean(opts.stay), opts.spot || null); session.x = id ? PLACES[id].x : HOME; session.y = FRONT; } else if (opts.stay && !(id && PLACES[id].pose)) { goal = null; me.pose = 'idle'; session.x = me.x; session.y = me.y; } else walk(id ? PLACES[id].x : HOME);
     render(true);
   }
@@ -301,8 +337,9 @@ export function studioView(root, params) {
         h('div', {}, h('dt', {}, 'Agreed, not paid yet'), h('dd', {}, fmtMoney(game.money.agreed))),
         h('div', {}, h('dt', {}, 'Points this week'), h('dd', {}, num.format(game.week)))));
   }
+  const counts = () => ({ out: outboxCount(), mail: waitingMail().length, desk: waiting().length, phone: turns().length, research: brands().filter((b) => b.rank === 0).length });
   function drawAround() {
-    const count = { out: outboxCount(), mail: waitingMail().length, desk: waiting().length, phone: turns().length, research: brands().filter((b) => b.rank === 0).length };
+    const count = counts();
     around.replaceChildren(...Object.entries(PLACES).filter(([id]) => id !== 'out' || outboxOpen() || session.at === 'out').map(([id, p]) => h('button', { type: 'button', class: ['stu-chip', session.at === id && 'is-on'], 'aria-pressed': String(session.at === id), onclick: () => go(id) },
       p.name, count[id] ? h('span', { class: 'stu-count' }, count[id] > 99 ? '99+' : count[id]) : null)));
   }
@@ -441,6 +478,11 @@ export function studioView(root, params) {
   const shelfCard = () => [title('Trophies', `${game.stamps.filter((s) => s.on || s.month).length} of ${game.stamps.length} so far.`),
     rows(game.stamps.map((s) => [s.label, s.month || s.on ? fmtDate(s.on || `${s.month}-28`, { year: true }) : 'Still to come'])),
     h('h3', {}, 'What the room looks like next'), acts(['Now', '25%', '50%', '75%', 'Full-time'].map((n, i) => press(n, () => { look = i === game.room.stage ? null : i; render(); }, { on: (look ?? game.room.stage) === i })))];
+  const statsCard = () => {
+    const d = dash(); const fill = h('i'); fill.style.width = `${Math.round((game.into / game.need) * 100)}%`; const v = currentVideo();
+    return [title(`Level ${game.level}, ${game.rank}`, `${game.need - game.into} points to level ${game.level + 1}.`), h('span', { class: 'stu-bar', role: 'img', 'aria-label': `${game.into} of ${game.need} points` }, fill),
+      rows([[num.format(game.week), 'points this week'], [fmtMoney(game.money.received), 'received this month'], [fmtMoney(game.money.agreed), 'agreed, not paid yet'], [game.channel ? num.format(game.channel.subscribers) : 'Not yet', 'subscribers'], [num.format(game.views30), 'views in the last 30 days'], [num.format(turns().length), 'brands waiting on you'], v ? [`${STEPS.filter(([id]) => stepDone(v, id)).length} of 4`, `steps done on ${v.title}`] : null, d && d.toInvoice.length ? [num.format(d.toInvoice.length), 'ready to invoice'] : null].filter(Boolean)), recent()];
+  };
   const cityCard = () => [title('The sky is your audience', 'More stars come out as the channel earns more, or birds by day. None ever leave.'),
     rows([[game.channel ? num.format(game.channel.subscribers) : 'Not yet', 'subscribers'], [num.format(game.views30), 'views in the last 30 days'], [num.format(game.people), 'people with an account on your site']]), acts(press('People on your site', () => { location.hash = '#/users'; }), press('Website traffic', () => { location.hash = '#/traffic'; }))];
 
@@ -495,9 +537,10 @@ export function studioView(root, params) {
     const typing = side.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
     if (typing && !focus) { drawRoom(); return; }
     const top = side.scrollTop;
-    const p = PLACES[session.at]; const cards = { out: outbox.card, mail: mailbox.listCard, ask: mailbox.askCard, desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
-    const body = game.picks > 0 && !session.at && session.noGift !== game.level && ITEMS.some((i) => !game.items.includes(i.id)) ? gift() : p ? cards[session.at]() : homeCard();
-    clear(side); side.append(...[p ? h('div', { class: 'stu-back' }, press('Room', () => go(null), { key: 'Esc' }), h('a', { href: `#/${p.tab[0]}` }, p.tab[1])) : null, ...body].flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
+    const p = PLACES[session.at] || (held1 && session.at === 'stats' ? { tab: ['insights', 'Insights tab'] } : null); const cards = { stats: statsCard, out: outbox.card, mail: mailbox.listCard, ask: mailbox.askCard, desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
+    const gifting = !held1 && game.picks > 0 && !session.at && session.noGift !== game.level && ITEMS.some((i) => !game.items.includes(i.id)); const body = gifting ? gift() : p ? cards[session.at]() : held1 ? phone.home({ game, jobs: jobs(), press, go, count: counts() }) : homeCard();
+    root.querySelector('.stu').classList.toggle('is-open', Boolean(p || gifting) && !held1); if (full) quests.replaceChildren(...jobs().map((j) => h('li', { class: session.at === j.id ? 'is-on' : '' }, h('b', {}, j.name), h('span', {}, j.note))));
+    clear(side); side.append(...[p ? h('div', { class: 'stu-back' }, press(held1 ? 'Home' : 'Room', () => go(null), { key: 'Esc' }), h('a', { href: `#/${p.tab[0]}` }, p.tab[1])) : null, ...body].flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
     if (focus) {
       side.scrollTop = 0; side.focus({ preventScroll: true });
       const here = side.querySelector('.stu-here'); // a draft or a plan sits under the email it answers: bring it up
@@ -514,21 +557,23 @@ export function studioView(root, params) {
   });
   let g = 0;                // g then a letter is the desk's own shortcut
   const keys = (e) => {
-    if (e.key === 'g') { g = Date.now(); return; }
+    if (menu.on()) return; if (e.key === 'g') { g = Date.now(); return; }
     if (Date.now() - g < 1200) { g = 0; return; }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented && !e.repeat && !panelOpen() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { const send = side.querySelector('[data-send]'); if (send && !send.disabled) { e.preventDefault(); send.click(); } return; }
     if (!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && roomKey(e)) return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || panelOpen() || busyNow || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (e.key === 'Escape' && session.at) { e.preventDefault(); if (session.at === 'mail' && session.thread) { session.thread = null; session.said = ''; render(true); } else if (session.at === 'research' && session.brand) { session.brand = null; session.draft = null; render(true); } else go(null, { stay: true }); return; }
+    if (held1 && (e.key === 'Escape' || (letter(e) === 'q' && !session.at))) { e.preventDefault(); pull(false); return; }
+    if (e.key === 'Escape' && (full || (deep && deep.inside())) && free()) { e.preventDefault(); pause(true); return; }
     const k = e.key.length === 1 ? e.key.toUpperCase() : ''; const b = k && [...side.querySelectorAll('[data-key]')].find((x) => x.dataset.key === k && !x.disabled);
     if (b) { e.preventDefault(); b.click(); }
   };
   const theme = () => drawRoom();
   document.addEventListener('keydown', keys); document.addEventListener('keyup', keyUp); window.addEventListener('blur', letGo); window.addEventListener('desk-theme', theme);
   const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(canvas);
-  stop = () => { alive = false; cancelAnimationFrame(raf); if (deep) { deep.stop(); deep = null; } unhook(); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); window.removeEventListener('blur', letGo); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
+  stop = () => { alive = false; document.body.classList.remove('is-game'); cancelAnimationFrame(raf); if (deep) { deep.stop(); deep = null; } unhook(); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); window.removeEventListener('blur', letGo); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
   const unhook = whenNet((what) => { if (alive && what !== 'keep') render(what === 'done' && session.at === 'out'); });
-  drawMode(); size(); render(); load(); raf = requestAnimationFrame(tick);
+  if (playing()) play(true, { save: false }); drawMode(); size(); render(); load(); raf = requestAnimationFrame(tick);
   try { const was = localStorage.getItem('crm.3d'); if (was === 'on' || was === 'eyes') setDeep(true, { quiet: true, eyes: was === 'eyes' }); } catch { /* storage blocked */ }
   const again = () => { if (alive && !busyNow) render(); };
   running = { root, canvas, load, again };
