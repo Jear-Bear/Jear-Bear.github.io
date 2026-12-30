@@ -29,12 +29,12 @@
 .stu-mode button[aria-pressed="true"] { color: #1c1426; background: #ffd76a; } .stu-mode button:disabled { cursor: progress; }
 @media (hover: none) { .stu-mode button { min-height: 40px; min-width: 48px; } }
 .stu-tip { transform: translate(-50%, -100%); }
-.stu-3d.is-eyes { touch-action: none; cursor: crosshair; }
+.stu-screen .stu-3d.is-over { cursor: pointer; } .stu-3d.is-eyes { touch-action: none; cursor: crosshair; }
 .stu-dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; background: #ffe9b8; box-shadow: 0 0 0 1.5px rgb(23 18 28 / .55); border-radius: 50%; pointer-events: none; } .stu-dot[hidden] { display: none; }
 .stu-walk { left: 10px; bottom: 10px; border-color: #6a5f52; }
 .stu-tip[hidden], .stu-walk[hidden] { display: none; }
 .stu-screen kbd { display: inline-block; min-width: 18px; margin-right: 5px; padding: 0 4px; font-size: 11px; text-align: center; color: #1c1426; background: #ffd76a; border: 0; border-radius: 0; box-shadow: none; }
-.stu-walk kbd { margin-right: 2px; } .stu-look { max-width: calc(100% - 20px); padding-left: 8px; white-space: normal; }
+.stu-walk kbd { margin-right: 2px; } .stu-look { max-width: calc(100% - 20px); padding-left: 8px; white-space: normal; } .stu-look label { display: flex; align-items: center; gap: 8px; padding: 2px 0 3px; pointer-events: auto; } .stu-look input { width: 130px; accent-color: #ffd76a; }
 @media (hover: none) { .stu-tip, .stu-walk, .stu-keys { display: none; } }
 @keyframes stu-up { 0% { opacity: 0; transform: translate(-50%, 14px); } 15%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -34px); } }
 .stu-side { min-width: 0; padding: 14px 16px 18px; border-top: 2px solid var(--line); outline: none; }
