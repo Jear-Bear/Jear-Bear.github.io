@@ -46,7 +46,7 @@ const here = (scope) => (scope === 'server' ? ' AND p.discord_member = 1' : '');
 
 // Points between two days, best first, with ties sharing a rank. The same sums as the morning
 // post's and the site's leaderboards: weeks start on Monday, a season is a calendar month.
-export async function standings(env, games, from, to, scope) {
+async function standings(env, games, from, to, scope) {
   const { results } = await env.DB.prepare(`SELECT r.user_id, p.nickname, p.discord_id, p.discord_username, SUM(r.points) AS pts, COUNT(*) AS played
     FROM game_results r JOIN board_profiles p ON p.user_id = r.user_id AND p.opt_in = 1${here(scope)}
     WHERE r.day BETWEEN ? AND ? AND r.game IN (${marks(games)}) GROUP BY r.user_id`).bind(from, to, ...games).all();
@@ -223,3 +223,5 @@ export async function interactions(request, env, ctx) {
     return reply({ content: 'Something went wrong. Please try again in a minute.' }, true);
   }
 }
+
+export { standings };
