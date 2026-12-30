@@ -253,7 +253,7 @@ function settingsView(root) {
         inboxEl.replaceChildren(...[
           h('p', { class: 'crm-note' }, m.pretend ? 'Made-up emails, for trying it out.' : m.connected ? `Gmail is connected as ${m.address}. The desk reads it when you look and keeps no copy.` : 'Gmail isn’t connected. The studio’s Inbox shows how.'), m.connected && !m.pretend ? cut : null,
           h('p', { class: 'crm-note' }, c.on ? `Claude was used ${c.uses} ${c.uses === 1 ? 'time' : 'times'} this month, for $${c.used.toFixed(2)}.` : 'Claude isn’t switched on in the studio yet.'),
-          h('div', { class: 'crm-form-grid is-narrow' }, h('label', { class: 'crm-field' }, 'How Claude writes', level), h('label', { class: 'crm-field' }, 'Monthly limit ($)', limit), h('label', { class: 'crm-field is-wide' }, 'How you like your emails', voice)), h('div', { class: 'crm-row-actions' }, saveClaude)].filter(Boolean));
+          h('div', { class: 'crm-form-grid' }, h('label', { class: 'crm-field' }, 'How Claude writes', level), h('label', { class: 'crm-field' }, 'Monthly limit ($)', limit), h('label', { class: 'crm-field is-wide' }, 'How you like your emails', voice)), h('div', { class: 'crm-row-actions' }, saveClaude)].filter(Boolean));
       } catch (err) { inboxEl.replaceChildren(h('p', { class: 'crm-note is-error' }, err.message)); }
     };
     drawInbox();
