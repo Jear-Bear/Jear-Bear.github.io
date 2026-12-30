@@ -73,34 +73,14 @@ async function prepare() {
   return started;
 }
 
-// The old way in, until the first Google sign-in turns it off
-function passwordForm() {
-  const pw = h('input', { type: 'password', id: 'crm-pw', autocomplete: 'current-password', required: true });
-  const submit = h('button', { type: 'submit', class: 'crm-btn' }, 'Sign in');
-  return h('details', { class: 'crm-login-old' }, h('summary', {}, 'Use the password instead'),
-    h('form', {
-      onsubmit: async (e) => {
-        e.preventDefault();
-        if (!pw.value) return;
-        submit.disabled = true;
-        say.textContent = '';
-        try { enter(await request('POST', 'login', { password: pw.value })); pw.value = ''; } catch (err) { say.textContent = err.message; pw.select(); } finally { submit.disabled = false; }
-      },
-    }, h('label', { for: 'crm-pw' }, 'Password'), pw, submit,
-    h('p', { class: 'crm-note is-muted' }, 'The password stops working once you’ve signed in with Google.')));
-}
-
 async function begin() {
   main.replaceChildren(h('div', { class: 'crm-login' },
     h('p', { class: 'crm-login-mark', lang: 'ja' }, '営業'), h('h1', {}, 'Sponsor desk'), note, button, say, more));
   try {
-    const s = await prepare();
-    // Claude's page has its own password box, so this one only opens the desk
-    if (s.password && !connect) more.replaceChildren(passwordForm());
+    await prepare();
   } catch (err) {
     say.textContent = err.message;
-    more.replaceChildren(h('button', { type: 'button', class: 'crm-btn', onclick: () => { say.textContent = ''; begin(); } }, 'Try again'),
-      started && started.password && !connect ? passwordForm() : '');
+    more.replaceChildren(h('button', { type: 'button', class: 'crm-btn', onclick: () => { say.textContent = ''; begin(); } }, 'Try again'));
   }
 }
 

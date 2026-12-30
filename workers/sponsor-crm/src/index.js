@@ -2,7 +2,6 @@
 //
 //   GET  /api/login                 what the sign-in page needs (owner.js)
 //   POST /api/login/google          the owner's Google account -> { token, expiresAt } (owner.js)
-//   POST /api/login                 { password } -> { token, expiresAt }, until the first Google sign-in
 //   POST /api/logout-all            sign out every device
 //   GET  /api/state                 everything the app needs
 //   GET  /api/dashboard             computed metrics (same code as the app)
@@ -57,9 +56,7 @@
 //
 // Every route but /api/login[/google] and /api/health needs a Bearer session token.
 
-import {
-  configured, passwordMatches, ingestKeyMatches, issueToken, verifyToken, lockState, recordFailure, recordSuccess,
-} from './auth.js';
+import { configured, ingestKeyMatches, verifyToken } from './auth.js';
 import {
   HttpError, loadState, listActivities, createRecord, updateRecord, setArchived, putSetting,
   importAll, exportAll, getSetting, settingsFor,
@@ -74,7 +71,7 @@ import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { createMcpHandler } from 'agents/mcp/server';
 import { createServer } from './mcp.js';
 import { handleAuthorize, redirectAllowed } from './authorize.js';
-import { startLogin, loginOwner, ownerOf, passwordOpen } from './owner.js';
+import { startLogin, loginOwner, ownerOf } from './owner.js';
 import { listReview, passProposal, dismissProposal, decideIdea } from './claude.js';
 import { ingestStats, pullPublicStats, loadInsights, putIncome, decideRateRule } from './stats.js';
 import { handleGo, recordClick, recordView, sponsorCards, createInvoice } from './growth.js';
@@ -137,23 +134,6 @@ async function readJson(request) {
 
 const epochOf = (db) => getSetting(db, 'session_epoch', 1);
 
-async function login(request, env) {
-  if (!passwordOpen(env, await ownerOf(env.DB))) throw new HttpError(403, 'The password is off. Use Google to sign in.');
-  const ip = request.headers.get('CF-Connecting-IP') || 'local';
-  const nowS = Math.floor(Date.now() / 1000);
-  const lock = await lockState(env.DB, ip, nowS);
-  if (lock.locked) {
-    throw new HttpError(429, `Too many attempts. Try again in ${Math.ceil(lock.retryAfter / 60)} min.`, { retryAfter: lock.retryAfter });
-  }
-  const body = await readJson(request);
-  if (!(await passwordMatches(env, body.password))) {
-    await recordFailure(env.DB, ip, nowS);
-    throw new HttpError(401, 'Wrong password');
-  }
-  await recordSuccess(env.DB, ip);
-  return issueToken(env, await epochOf(env.DB));
-}
-
 async function requireSession(request, env) {
   const auth = request.headers.get('Authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
@@ -171,7 +151,6 @@ async function route(request, env, url) {
   if (m === 'GET' && a === 'health') return { ok: true, configured: configured(env) };
   if (!configured(env)) throw new HttpError(503, 'The CRM isn’t configured yet (missing secrets)');
   if (m === 'GET' && a === 'login' && !b) return startLogin(env);
-  if (m === 'POST' && a === 'login' && !b) return login(request, env);
   if (m === 'POST' && a === 'login' && b === 'google' && !c) return loginOwner(request, env, (await readJson(request)) || {});
   if (m === 'POST' && a === 'ingest' && b === 'stats' && !c) {
     const auth = request.headers.get('Authorization') || '';

@@ -1,6 +1,6 @@
 // owner.js — who may open the Sponsor desk: one Google account, DESK_OWNER_EMAIL (wrangler.toml).
 //
-//   GET  /api/login                                  → { google: client ID, nonce, state, password }
+//   GET  /api/login                                  → { google: client ID, nonce, state }
 //   POST /api/login/google  { credential, state }    → { token, expiresAt, email }
 //                           { …, connect }           → { grant }  for Claude's connector page (authorize.js)
 //
@@ -13,12 +13,11 @@
 //     both have to match, so an address that changes hands doesn't open the desk.
 // Players' own sessions (plus.js) are a different kind of token and never reach /api.
 //
-// The password works only until that first Google sign-in. After it, the password and every session it
-// made stop working (auth.js, verifyToken). To start over: delete the desk_owner row in D1.
+// To start over: delete the desk_owner row in D1. The next sign-in with that address saves it again.
 
 import { HttpError, getSetting } from './data.js';
 import { googleClaims } from './google.js';
-import { issueToken, passwordSet, b64url, fromB64url } from './auth.js';
+import { issueToken, b64url, fromB64url } from './auth.js';
 import { bump, hmacHex } from './public.js';
 
 const STATE_S = 10 * 60;
@@ -40,15 +39,10 @@ async function open(env, kind, signed) {
 }
 
 export const ownerOf = (db) => getSetting(db, 'desk_owner', null);
-// The password is a way in only until the owner's Google account is known
-export const passwordOpen = (env, owner) => passwordSet(env) && !owner;
 
 export async function startLogin(env) {
   const state = await sign(env, 'state', `${now() + STATE_S}.${random()}`);
-  return {
-    google: (env.DESK_OWNER_EMAIL && env.GOOGLE_CLIENT_ID) || null, nonce: await hash(state), state,
-    password: passwordOpen(env, await ownerOf(env.DB)),
-  };
+  return { google: (env.DESK_OWNER_EMAIL && env.GOOGLE_CLIENT_ID) || null, nonce: await hash(state), state };
 }
 
 async function hit(request, env) {

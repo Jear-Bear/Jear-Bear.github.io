@@ -25,7 +25,6 @@ You need to do this once. It takes about 20 minutes.
 | GitHub → Settings → Secrets and variables → Actions | `CLOUDFLARE_API_TOKEN` | The token above |
 | 〃 | `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID |
 | 〃 | `GOOGLE_CLIENT_ID` | Sign in with Google (the same one the players' accounts use) |
-| 〃 | `SPONSOR_MANAGEMENT_PASSWORD` (optional) | The old password. Only works until the first Google sign-in (see "How sign-in works") |
 | 〃 | `CRM_SESSION_KEY` | Signs login sessions |
 | 〃 | `CRM_INGEST_KEY` (optional) | Lets the stats Action send daily history (see Insights) |
 
@@ -285,8 +284,7 @@ The code is `workers/sponsor-crm/src/owner.js`.
   before, doesn't work.
 - The first time, Google's fixed ID for the account is saved, and from then on
   both the ID and the address have to match.
-- **The password** works only until that first Google sign-in. After it, the
-  password and every session it made stop working.
+- There is no password.
 - A sign-in lasts 12 hours, in the tab's `sessionStorage`, so closing the tab
   signs out. **Settings → Sign out on every device** ends all of them, and so
   does rotating `CRM_SESSION_KEY`.
@@ -298,8 +296,7 @@ The code is `workers/sponsor-crm/src/owner.js`.
 
 **If you can't get in** (a new Google account, or a new address): change
 `DESK_OWNER_EMAIL` if the address changed, then clear the saved ID from
-`workers/sponsor-crm`. The next sign-in saves the new one, and while there's none
-saved the password works again if its secret is still set.
+`workers/sponsor-crm`. The next sign-in saves the new one.
 
 ```sh
 npx wrangler d1 execute sponsor-crm --remote --command "DELETE FROM settings WHERE key = 'desk_owner'"
@@ -319,7 +316,7 @@ Needs Node 20+.
 ```sh
 cd workers/sponsor-crm
 npm install
-cp .dev.vars.example .dev.vars      # throwaway local password and key
+cp .dev.vars.example .dev.vars      # throwaway local keys, and the Google client ID
 npm run dev                          # applies migrations to a local D1, serves on :8787
 ```
 
@@ -330,7 +327,9 @@ python3 -m http.server 8765
 ```
 
 Open <http://localhost:8765/desk/>. On `localhost` the page talks
-to the local Worker automatically, and you sign in with the throwaway password. Local data lives in
+to the local Worker automatically. You sign in with Google there too, so put
+`GOOGLE_CLIENT_ID` in `.dev.vars` and have `http://localhost:8765` among that client's
+Authorized JavaScript origins. Local data lives in
 `workers/sponsor-crm/.wrangler/` (ignored by git).
 
 ## Free-plan limits (and why they're fine)
