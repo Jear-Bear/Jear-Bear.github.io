@@ -2,7 +2,7 @@
 // computer when a brand is waiting or a payment lands. In a browser it does nothing.
 
 import { store, subscribe, companyName } from './store.js';
-import { turns } from './studio.js?v=6';
+import { turns } from './studio.js?v=7';
 import { waitingMail } from './inbox.js?v=3';
 
 export function desktop() {

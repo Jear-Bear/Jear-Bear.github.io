@@ -14,8 +14,8 @@ import { insightsView, invalidateInsights } from './insights-view.js';
 import { trafficView } from './traffic-view.js?v=16';
 import { usersView } from './users-view.js?v=2';
 import { botView } from './bot-view.js?v=1';
-import { studioView, studioOff } from './studio.js?v=6';
-import { desktop } from './desktop.js?v=6';
+import { studioView, studioOff } from './studio.js?v=7';
+import { desktop } from './desktop.js?v=7';
 import { DEFAULT_AVOID, DEFAULT_TEMPLATES, templatesFrom, avoidFrom } from './pitching.js';
 import { closePanel, panelOpen, panelDirty, toast, button, busy } from './ui.js';
 
