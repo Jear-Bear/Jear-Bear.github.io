@@ -156,7 +156,7 @@ secret and the Worker's `DISCORD_BOT_TOKEN`, and take the bot out of the server.
 | `src/bot-admin.js`, `scripts/manage/bot-view.js` | the dashboard, and sending scheduled messages |
 | `src/bot-data.js` | the live data they can hold |
 | `src/board.js` | the results post, shared with the webhook: `activeRoutes` picks one or the other |
-| `migrations/0034_discord_bot.sql`, `0035_bot_messages.sql` | the bot's settings, the server flag on `board_profiles`, scheduled messages |
+| `migrations/0034_discord_bot.sql`, `0037_bot_messages.sql` | the bot's settings, the server flag on `board_profiles`, scheduled messages |
 | `scripts/discord-bot.mjs` | connects the bot during the deploy |
 | `test/` | `npm test` in `workers/sponsor-crm` (Node 22.15+, nothing to install, reaches nothing real) |
 
