@@ -330,3 +330,21 @@ export function drawScreens(live, v, t) {
   if (live.cut) { const { x, map } = live.cut; R(x, 0, 0, 44, 30, '#1c1730'); R(x, 4, 3, 36, 14, '#3a3060'); for (let i = 0; i < 9; i++) R(x, 4 + i * 4, 19 + (i % 2) * 4, 3, 3, ['#f2a968', '#8fe0d0', '#d9483b'][i % 3]); R(x, 4 + (beat % 36), 18, 1, 10, '#fff4dc'); map.needsUpdate = true; }
   if (live.play) { const { x, map } = live.play; R(x, 0, 0, 18, 16, '#0a1018'); for (let i = 0; i < 4; i++) R(x, 1 + ((i * 5 + beat) % 15), 2 + i * 3, 2, 2, ['#8fe0d0', '#f2d24a', '#ff8fc0', '#7fc3ff'][i]); map.needsUpdate = true; }
 }
+
+// The rest of the room, which only shows when he looks through his own eyes: the two walls the picture is seen
+// through, a plain closed door, the ceiling and its fan. It throws no shadow, so the light stays the same.
+// Up close the grain gets finer and the bumps lower, so a wall stays a wall at arm's length
+export function closeUp(on) {
+  Object.values(skins()).forEach((s) => Object.values(s).forEach((t) => t.repeat.set(on ? 2.6 : 1, on ? 2.6 : 1)));
+  Object.entries(finishes || {}).forEach(([, m]) => { if (!m.normalScale) return; m.userData.bump ??= m.normalScale.x; m.normalScale.setScalar(m.userData.bump * (on ? 0.4 : 1)); });
+}
+export function buildRest() {
+  const { x: X, z: Z, y: Y } = ROOM; const WALL = '#c3b799'; const TRIM = '#efe8d8'; const g = new T.Group(); const k = new Kit();
+  k.box('wall', WALL, X, 0, -0.3, 0.3, Y, Z + 0.6, { round: 0 }).box('wall', WALL, -0.3, 0, Z, X + 0.6, Y, 0.3, { round: 0 }).box('wall', '#d8cfb8', -0.3, Y, -0.3, X + 0.6, 0.2, Z + 0.6, { round: 0 });
+  k.box('matte', TRIM, X - 0.06, 0, 0, 0.06, 0.28, Z).box('matte', TRIM, 0, 0, Z - 0.06, 5.7, 0.28, 0.06).box('matte', TRIM, 8.1, 0, Z - 0.06, X - 8.1, 0.28, 0.06);
+  k.box('matte', TRIM, 5.7, 0, Z - 0.1, 0.18, 5.05, 0.1).box('matte', TRIM, 7.92, 0, Z - 0.1, 0.18, 5.05, 0.1).box('matte', TRIM, 5.7, 4.9, Z - 0.1, 2.4, 0.18, 0.1).box('matte', '#e4dcc9', 5.88, 0.02, Z - 0.05, 2.04, 4.88, 0.05, { round: 0 });
+  [[0.35, 1.7], [2.35, 2.2]].forEach(([y, h]) => [6.08, 7.0].forEach((x) => k.box('matte', '#efe8d8', x, y, Z - 0.075, 0.72, h, 0.03))); k.ball('metal', '#b9b2a4', 7.72, 2.25, Z - 0.17, 0.09).box('metal', '#b9b2a4', 7.7, 2.23, Z - 0.13, 0.04, 0.04, 0.1);
+  const [fx, fy, fz] = [5.4, Y - 0.62, 4.9]; k.tube('metal', '#d9d4c8', fx, Y - 0.4, fz, 0.05, 0.4).tube('metal', '#d9d4c8', fx, fy - 0.04, fz, 0.32, 0.26).ball('glow', '#fff0cf', fx, fy - 0.12, fz, 0.26, { sy: 0.6, glow: 1.5 });
+  for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2 + 0.4; k.box('wood', '#8a6a4c', fx + Math.cos(a) * 1.05 - 0.75, fy + 0.08, fz - Math.sin(a) * 1.05 - 0.17, 1.5, 0.035, 0.34, { ry: a }); }
+  k.done(g); g.traverse((m) => { m.castShadow = false; }); return g;
+}
