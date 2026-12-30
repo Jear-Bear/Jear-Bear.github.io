@@ -73,7 +73,7 @@ import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { createMcpHandler } from 'agents/mcp/server';
 import { createServer } from './mcp.js';
 import { handleAuthorize, redirectAllowed } from './authorize.js';
-import { startLogin, loginOwner, ownerOf, passwordOpen } from './owner.js';
+import { startLogin, loginOwner, loginApp, ownerOf, passwordOpen } from './owner.js';
 import { listReview, passProposal, dismissProposal, decideIdea } from './claude.js';
 import { ingestStats, pullPublicStats, loadInsights, putIncome, decideRateRule } from './stats.js';
 import { handleGo, recordClick, recordView, sponsorCards, createInvoice } from './growth.js';
@@ -173,6 +173,7 @@ async function route(request, env, url) {
   if (m === 'GET' && a === 'login' && !b) return startLogin(env);
   if (m === 'POST' && a === 'login' && !b) return login(request, env);
   if (m === 'POST' && a === 'login' && b === 'google' && !c) return loginOwner(request, env, (await readJson(request)) || {});
+  if (m === 'POST' && a === 'login' && b === 'app' && !c) return loginApp(request, env, (await readJson(request)) || {});
   if (m === 'POST' && a === 'ingest' && b === 'stats' && !c) {
     const auth = request.headers.get('Authorization') || '';
     if (!(await ingestKeyMatches(env, auth.startsWith('Bearer ') ? auth.slice(7) : ''))) throw new HttpError(401, 'Bad ingest key');

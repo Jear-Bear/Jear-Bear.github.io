@@ -25,11 +25,11 @@
 .stu-side { min-width: 0; padding: 14px 16px 18px; border-top: 2px solid var(--line); outline: none; }
 @media (max-width: 719px) { .stu-screen canvas { aspect-ratio: 5 / 4; } }
 @media (min-width: 960px) {
+  .crm-main:has(> .stu) { max-width: max(1080px, min(1640px, calc((100vh - 270px) * 1.92 + 440px))); }     /* as wide as keeps the whole room in view */
   .stu-row { grid-template-columns: minmax(0, 1fr) 372px; }
-  .stu-screen { align-self: stretch; display: grid; align-items: center; }
-  .stu-side { border-top: 0; border-left: 2px solid var(--line); height: clamp(430px, 62vh, 640px); overflow-y: auto; overscroll-behavior: contain; }
+  .stu-side { border-top: 0; border-left: 2px solid var(--line); height: 0; min-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 }
-@media (min-width: 1100px) { body.has-panel .stu-row { grid-template-columns: minmax(0, 1fr); } body.has-panel .stu-side { border-left: 0; border-top: 2px solid var(--line); height: auto; } }
+@media (min-width: 1100px) { body.has-panel .stu-row { grid-template-columns: minmax(0, 1fr); } body.has-panel .stu-side { border-left: 0; border-top: 2px solid var(--line); height: auto; min-height: 0; } }
 
 .stu-side h2 { font-size: 1.3rem; line-height: 1.35; overflow-wrap: anywhere; }
 .stu-side h3 { font-size: 14px; margin: 14px 0 4px; }

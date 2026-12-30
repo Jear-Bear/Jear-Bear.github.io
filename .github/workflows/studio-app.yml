@@ -1,0 +1,60 @@
+# The studio as a desktop app (desktop/, docs/studio-app.md): built on a real Mac and a real Windows
+# computer, opened there once on staging's sample desk, and kept as downloads on the run for 30 days.
+# The app shows the site's own page, so it only needs a new build when desktop/ itself changes.
+name: Studio app
+
+on:
+  push:
+    paths: ['desktop/**', '.github/workflows/studio-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Build
+        run: npm run dist
+      - name: Open the built app and look at it
+        run: |
+          mkdir -p shots
+          if [ "$RUNNER_OS" = macOS ]; then app=$(ls -d dist/mac*/*.app | grep "$( [ "$(uname -m)" = arm64 ] && echo arm64 || echo 'mac/')" | head -1); codesign --verify --deep --strict "$app"; run="$app/Contents/MacOS/jareddesu Studio"; else run="dist/win-unpacked/jareddesu Studio.exe"; fi
+          SMOKE_OUT="$PWD/shots" "$run" --smoke 2>&1 | tee smoke.log
+          grep -q 'SMOKE OK' smoke.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ runner.os }}
+          path: desktop/shots
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jareddesu-studio-${{ runner.os }}
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.exe
+          retention-days: 30

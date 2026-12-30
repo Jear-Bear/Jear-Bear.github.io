@@ -82,11 +82,11 @@ export async function ingestKeyMatches(env, input) {
 
 // --- Tokens ------------------------------------------------------------------------
 // sub: the Google account that signed in; none for the password
-export async function issueToken(env, epoch, sub = null, now = Date.now()) {
+export async function issueToken(env, epoch, sub = null, now = Date.now(), ttl = SESSION_TTL_S) {
   const iat = Math.floor(now / 1000);
-  const payload = b64url(enc.encode(JSON.stringify({ v: 1, iat, exp: iat + SESSION_TTL_S, ep: epoch, ...(sub ? { sub } : {}) })));
+  const payload = b64url(enc.encode(JSON.stringify({ v: 1, iat, exp: iat + ttl, ep: epoch, ...(sub ? { sub } : {}) })));
   const sig = await crypto.subtle.sign('HMAC', await hmacKey(env.CRM_SESSION_KEY), enc.encode(`session.${payload}`));
-  return { token: `${payload}.${b64url(sig)}`, expiresAt: (iat + SESSION_TTL_S) * 1000 };
+  return { token: `${payload}.${b64url(sig)}`, expiresAt: (iat + ttl) * 1000 };
 }
 
 // Returns the payload, or null for a bad, expired or revoked token. owner: the desk's Google account

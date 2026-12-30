@@ -15,6 +15,7 @@ import { trafficView } from './traffic-view.js?v=15';
 import { usersView } from './users-view.js?v=1';
 import { botView } from './bot-view.js?v=1';
 import { studioView, studioOff } from './studio.js?v=1';
+import { desktop } from './desktop.js?v=1';
 import { DEFAULT_AVOID, DEFAULT_TEMPLATES, templatesFrom, avoidFrom } from './pitching.js';
 import { closePanel, panelOpen, panelDirty, toast, button, busy } from './ui.js';
 
@@ -139,7 +140,9 @@ document.addEventListener('visibilitychange', () => {
   hiddenAt = null;
 });
 window.addEventListener('focus', () => { if (Date.now() - lastSync >= AWAY_MS) freshen(); });
-setInterval(() => { if (!document.hidden && Date.now() - lastSync >= EVERY_MS) freshen(); }, 30 * 1000);
+// The desktop app also looks while it's in the background, to say when a brand is waiting
+setInterval(() => { if (Date.now() - lastSync >= (document.hidden ? 3 * EVERY_MS : EVERY_MS) && (!document.hidden || window.studioApp)) freshen(); }, 30 * 1000);
+desktop();
 
 // --- Settings --------------------------------------------------------------------------
 function settingsView(root) {

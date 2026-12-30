@@ -60,7 +60,7 @@ function waiting() {
 }
 
 // Deals where the next move is his
-function turns() {
+export function turns() {
   const d = dash(); if (!d) return [];
   const out = new Map(); const add = (x, note, rank) => { if (x && !out.has(x.id)) out.set(x.id, { d: x, note, rank }); };
   live(store.state.deals).filter((x) => ['Negotiating', 'In conversation'].includes(x.stage) && (!x.next_action_date || x.next_action_date <= d.today))
@@ -348,7 +348,7 @@ export function studioView(root, params) {
     rows([[game.channel ? num.format(game.channel.subscribers) : 'Not yet', 'subscribers'], [num.format(game.views30), 'views in the last 30 days'], [num.format(game.people), 'people with an account on your site']]), acts(press('Website traffic', () => { location.hash = '#/traffic'; }))];
 
   // --- The research corner ---
-  const label = (b) => { const f = b.file || {}; return f.waiting ? 'Claude is looking into it' : f.verdict ? { keep: 'Good fit', maybe: 'Maybe', pass: 'Turned down' }[f.verdict] : f.research ? 'Research is ready' : b.fit ? FIT[b.fit] : 'Not checked yet'; };
+  const label = (b) => { const f = b.file || {}; return f.waiting ? 'Claude is looking into it' : f.verdict ? { keep: 'Good fit', maybe: 'Maybe', pass: 'Turned down' }[f.verdict] : f.research ? 'Research is ready' : b.fit ? `First guess: ${b.fit.toLowerCase()} fit` : 'Not checked yet'; };
   function researchCard() {
     const all = brands(); const b = session.brand && all.find((x) => x.brand === session.brand);
     if (b) return fileCard(b);

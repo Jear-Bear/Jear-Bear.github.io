@@ -1,0 +1,180 @@
+// The studio as a desktop app. It's a window onto the desk's own page (https://www.jareddesu.com/desk/),
+// so it always has the newest version and the same data as every other device; there's no copy of either
+// in here. What it adds: its own window and icon, a number on the icon, notes from the computer, and
+// staying signed in. docs/studio-app.md
+
+const { app, BrowserWindow, Menu, Tray, Notification, ipcMain, shell, safeStorage, session, nativeImage, nativeTheme } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const DESKS = { live: 'https://www.jareddesu.com/desk/', test: 'https://staging.jareddesu.com/desk/' };
+const SCHEME = 'jareddesu-studio';
+const mac = process.platform === 'darwin';
+const smoke = process.argv.includes('--smoke');               // the build's own check (.github/workflows/studio-app.yml)
+
+const file = () => path.join(app.getPath('userData'), 'studio.json');
+let saved = {};
+const load = () => { try { saved = JSON.parse(fs.readFileSync(file(), 'utf8')) || {}; } catch { saved = {}; } };
+const save = (changes) => {
+  Object.assign(saved, changes);
+  try { fs.writeFileSync(`${file()}.new`, JSON.stringify(saved), { mode: 0o600 }); fs.renameSync(`${file()}.new`, file()); } catch (err) { console.error('Not saved:', err.message); }
+};
+const which = () => (saved.desk === 'test' ? 'test' : 'live');
+const home = () => DESKS[which()];
+// The only pages this window ever shows
+const ours = (url) => { try { const u = new URL(url), h = new URL(home()); return u.origin === h.origin && u.pathname.startsWith(h.pathname); } catch { return false; } };
+const fromUs = (e) => Boolean(win && e.sender === win.webContents && e.senderFrame && !e.senderFrame.parent && ours(e.senderFrame.url));
+
+let win = null; let tray = null; let quitting = false; let pendingPass = null;
+
+// Everything else opens in the normal browser, and only as a web page or a mail
+function outside(url) {
+  if (smoke) return;
+  try { const u = new URL(url); if (['https:', 'mailto:'].includes(u.protocol)) shell.openExternal(u.href); } catch { /* not an address */ }
+}
+
+function show() {
+  if (!win) { create(); return; }
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+}
+
+function create() {
+  const b = saved.bounds || {};
+  win = new BrowserWindow({
+    width: b.width || 1480, height: b.height || 920, x: b.x, y: b.y, minWidth: 420, minHeight: 560, show: false,
+    title: 'jareddesu Studio', backgroundColor: nativeTheme.shouldUseDarkColors ? '#171512' : '#f4efe4',
+    titleBarStyle: mac ? 'hiddenInset' : 'hidden', trafficLightPosition: { x: 16, y: 18 },
+    ...(mac ? {} : { titleBarOverlay: overlay(nativeTheme.shouldUseDarkColors), icon: path.join(__dirname, 'tray.png') }),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, backgroundThrottling: false, spellcheck: true, additionalArguments: [`--desk=${home()}`] },
+  });
+  if (saved.full) win.maximize();
+  const wc = win.webContents;
+  wc.setWindowOpenHandler(({ url }) => { outside(url); return { action: 'deny' }; });
+  const stay = (e, url) => { if (!ours(url)) { e.preventDefault(); outside(url); } };
+  wc.on('will-navigate', (e) => stay(e, e.url));
+  wc.on('will-redirect', (e) => { if (e.isMainFrame) stay(e, e.url); });
+  wc.on('will-attach-webview', (e) => e.preventDefault());
+  wc.on('dom-ready', () => { if (ours(wc.getURL())) wc.insertCSS(fs.readFileSync(path.join(__dirname, 'titlebar.css'), 'utf8') + (mac ? '.crm-top { padding-left: 92px !important; }' : '.crm-top { padding-right: 156px !important; }')); });
+  wc.on('did-fail-load', (_e, code, _text, _url, main) => { if (main && code !== -3) win.loadFile('offline.html', { query: { to: home() } }); });
+  wc.on('render-process-gone', () => { if (!quitting) setTimeout(() => win && win.loadURL(home()), 1000); });
+  win.once('ready-to-show', () => { if (!smoke) win.show(); });
+  const keep = () => { if (win && !win.isMaximized() && !win.isMinimized()) save({ bounds: win.getBounds(), full: false }); else if (win) save({ full: win.isMaximized() }); };
+  // Closing the window leaves it running, so the notes still come. Quit is in the menu
+  win.on('close', (e) => { keep(); if (!quitting) { e.preventDefault(); win.hide(); } });
+  win.on('closed', () => { win = null; });
+  win.loadURL(home());
+}
+
+const overlay = (dark) => ({ color: dark ? '#171512' : '#f4efe4', symbolColor: dark ? '#ece5d8' : '#1f1c18', height: 50 });
+
+// --- Signing in: the browser sends jareddesu-studio://signed-in?pass=… here (scripts/manage/sign-in.js) ---
+function arrived(url) {
+  let pass = null;
+  try { const u = new URL(url); if (u.protocol === `${SCHEME}:` && u.hostname === 'signed-in') pass = u.searchParams.get('pass'); } catch { /* not ours */ }
+  if (app.isReady()) show();
+  if (!pass || !/^[\w.-]{20,1000}$/.test(pass)) return;
+  if (win && ours(win.webContents.getURL())) win.webContents.send('pass', pass); else pendingPass = pass;
+}
+
+// --- What the page can ask for (preload.js) ---
+function handlers() {
+  ipcMain.on('session', (e) => {
+    e.returnValue = null;
+    const kept = saved.session && saved.session[which()];
+    if (!fromUs(e) || !kept || !safeStorage.isEncryptionAvailable()) return;
+    try { const s = JSON.parse(safeStorage.decryptString(Buffer.from(kept, 'base64'))); e.returnValue = s && s.expiresAt > Date.now() ? s : null; } catch { save({ session: { ...saved.session, [which()]: null } }); }
+  });
+  ipcMain.on('keep', (e, s) => {
+    if (!fromUs(e)) return;
+    const good = s && typeof s.token === 'string' && s.token.length < 700 && Number.isFinite(s.expiresAt);
+    // With no way to encrypt it, it isn't kept, and the next start asks to sign in again
+    save({ session: { ...saved.session, [which()]: good && safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(JSON.stringify({ token: s.token, expiresAt: s.expiresAt })).toString('base64') : null } });
+  });
+  ipcMain.on('sign-in', (e, challenge) => { if (fromUs(e) && /^[\w-]{43}$/.test(String(challenge))) shell.openExternal(`${home()}sign-in/#app=${challenge}`); });
+  ipcMain.on('ready-for-pass', (e) => { if (fromUs(e) && pendingPass) { e.sender.send('pass', pendingPass); pendingPass = null; } });
+  ipcMain.on('badge', (e, n) => {
+    if (!fromUs(e)) return; const count = Math.max(0, Math.min(99, Math.floor(Number(n) || 0)));
+    if (mac) app.setBadgeCount(count);
+    else if (win) win.setOverlayIcon(count ? dot() : null, count ? `${count} waiting` : '');
+  });
+  ipcMain.on('notify', (e, n) => {
+    if (!fromUs(e) || !Notification.isSupported() || (win.isFocused() && win.isVisible())) return;
+    const note = new Notification({ title: String(n.title || '').slice(0, 100), body: String(n.body || '').slice(0, 200), silent: true });
+    const go = /^#\/[a-z]+(\?at=[a-z]+)?$/.test(String(n.go)) ? n.go : '#/studio';
+    note.on('click', () => { show(); win.webContents.send('go', go); });
+    note.show();
+  });
+  ipcMain.on('theme', (e, dark) => { if (fromUs(e) && !mac) win.setTitleBarOverlay(overlay(Boolean(dark))); });
+}
+function dot() {
+  const s = 16, px = Buffer.alloc(s * s * 4);
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) if ((x - 7.5) ** 2 + (y - 7.5) ** 2 < 52) px.set([0x3b, 0x48, 0xd9, 0xff], (y * s + x) * 4);      // BGRA
+  return nativeImage.createFromBitmap(px, { width: s, height: s });
+}
+
+function menu() {
+  const place = (label, at, key) => ({ label, accelerator: `CmdOrCtrl+${key}`, click: () => { show(); win.webContents.send('go', at ? `#/studio?at=${at}` : '#/studio'); } });
+  const login = { label: 'Open when the computer starts', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked }) };
+  const test = { label: 'Use the test desk (made-up data)', type: 'checkbox', checked: which() === 'test', click: (i) => { save({ desk: i.checked ? 'test' : 'live' }); quitting = true; app.relaunch(); app.quit(); } };
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(mac ? [{ role: 'appMenu', submenu: [{ role: 'about' }, { type: 'separator' }, login, test, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }, { role: 'quit' }] }]
+      : [{ label: 'Studio', submenu: [login, test, { type: 'separator' }, { role: 'quit' }] }]),
+    { role: 'editMenu' },
+    { label: 'Go', submenu: [place('Room', null, '0'), place('Paper pile', 'desk', '1'), place('Phone', 'phone', '2'), place('Camera', 'camera', '3'), place('Research corner', 'research', '4'), place('Coin cat', 'bank', '5'), place('Calendar', 'week', '6')] },
+    { role: 'viewMenu', submenu: [{ role: 'reload' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+    { role: 'windowMenu' },
+  ]));
+  if (!mac) {
+    tray = new Tray(path.join(__dirname, 'tray.png'));
+    tray.setToolTip('jareddesu Studio');
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open', click: show }, { type: 'separator' }, { role: 'quit' }]));
+    tray.on('click', show);
+  }
+}
+
+// --- Start ---
+if (!smoke && !app.requestSingleInstanceLock()) app.quit();
+else {
+  app.setAppUserModelId('com.jareddesu.studio');
+  if (app.isPackaged) app.setAsDefaultProtocolClient(SCHEME);
+  app.on('open-url', (e, url) => { e.preventDefault(); arrived(url); });                                                   // Mac
+  app.on('second-instance', (_e, argv) => { const url = argv.find((a) => a.startsWith(`${SCHEME}://`)); if (url) arrived(url); else show(); });       // Windows
+  app.on('before-quit', () => { quitting = true; });
+  app.on('window-all-closed', () => { if (!mac) app.quit(); });
+  app.on('activate', show);
+  app.whenReady().then(() => {
+    load(); handlers();
+    // Nothing on the page needs the camera, the microphone or a place. It may copy text
+    const allow = (what) => what === 'clipboard-sanitized-write';
+    session.defaultSession.setPermissionRequestHandler((_wc, what, done) => done(allow(what)));
+    session.defaultSession.setPermissionCheckHandler((_wc, what) => allow(what));
+    if (smoke) { check(); return; }
+    menu(); create();
+    const url = process.argv.find((a) => a.startsWith(`${SCHEME}://`)); if (url) arrived(url);
+  });
+}
+
+// --smoke: opens the test desk's sample (made-up data, no sign-in), checks the room is drawn, saves a picture
+async function check() {
+  saved = { desk: 'test' }; const out = process.env.SMOKE_OUT || '.'; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const fail = (why) => { console.error(`SMOKE FAILED: ${why}`); app.exit(1); };
+  const late = setTimeout(() => fail('took too long'), 60000);
+  try {
+    create();
+    const js = (code) => win.webContents.executeJavaScript(code);
+    for (const [page, ready, name] of [['sample/#/studio', "document.querySelectorAll('.stu-chip').length === 8 && document.querySelector('.stu-plate b')?.textContent", 'studio'], ['sign-in/', "document.querySelector('.crm-login button')?.textContent", 'sign-in']]) {
+      await win.loadURL(home() + page);
+      let got = null; for (let i = 0; i < 40 && !got; i++) { await wait(500); got = await js(ready); }
+      if (!got) throw new Error(`${name} didn't open`);
+      const bridge = await js("[typeof window.studioApp, typeof window.require, typeof window.process].join()");
+      if (bridge !== 'object,undefined,undefined') throw new Error(`the page sees ${bridge}`);
+      win.showInactive(); await wait(1200);
+      fs.writeFileSync(path.join(out, `${process.platform}-${name}.png`), (await win.webContents.capturePage()).toPNG());
+      console.log(`${name}: ${got}`);
+    }
+    await js("location.href = 'https://example.com/'").catch(() => {}); await wait(1500);
+    if (!ours(win.webContents.getURL())) throw new Error('the window left the desk');
+    clearTimeout(late); console.log('SMOKE OK'); app.exit(0);
+  } catch (err) { fail(err.message); }
+}
