@@ -44,7 +44,8 @@ validated on the server and shown as plain text in the app.
 2. Name: `Sponsor desk`. URL: `https://sponsor-crm.jared-65b.workers.dev/mcp`
    (also shown in the app under **Settings → Claude connector**).
 3. Tap **Add**, then **Connect**. A Sponsor desk page opens: check it says it
-   returns to claude.ai, enter your Sponsor desk password, and tap **Connect**.
+   returns to claude.ai, tap **Continue with Google**, pick your jareddesu.com
+   account, and tap **Connect**.
 4. In the connector's settings, you can set the write tools to **Always allow**
    so the scheduled tasks below can run without you. Reads are harmless; the
    writes only fill the review queue.

@@ -43,17 +43,16 @@ export async function request(method, path, body) {
   let data = null;
   try { data = await res.json(); } catch { /* empty body */ }
   if (!res.ok) {
-    if (res.status === 401 && path !== 'login') { clearSession(); onSignedOut(); }
+    if (res.status === 401 && !path.startsWith('login')) { clearSession(); onSignedOut(); }
     throw new ApiError(res.status, (data && data.error) || `Request failed (${res.status})`, data && data.details);
   }
   return data;
 }
 
-export async function login(password) {
-  const s = await request('POST', 'login', { password });
-  try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify(s)); } catch { /* storage blocked: session lasts this page only */ }
+// Keeps a session the Worker gave (sign-in.js)
+export function saveSession(s) {
   memorySession = s;
-  return s;
+  try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify(s)); return true; } catch { return false; }
 }
 
 export const api = {

@@ -1,0 +1,37 @@
+# The Sponsor desk's server for staging.jareddesu.com/desk/: the pull request's own code, with its own
+# database of made-up data (.github/staging/desk-data.mjs). None of the live desk's data, secrets, timers,
+# payments, email or Discord. Deployed by .github/workflows/staging.yml. Only the desk's pages use it; the
+# rest of staging still talks to the live Worker.
+name = "sponsor-crm-staging"
+main = "src/index.js"
+compatibility_date = "2026-09-01"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+ALLOWED_ORIGINS = "https://staging.jareddesu.com"
+ALLOW_LOCALHOST = "false"
+PUBLIC_ORIGIN = "https://sponsor-crm-staging.jared-65b.workers.dev"
+DESK_OWNER_EMAIL = "jared@jareddesu.com"
+DESK_SITE = "https://staging.jareddesu.com"
+DISCORD_LIVE_CARD = "off"
+DISCORD_CARDS = "off"
+
+[[rules]]
+type = "Data"
+globs = ["**/*.ttf"]
+fallthrough = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sponsor-crm-staging"
+database_id = "00000000-0000-0000-0000-000000000000"   # replaced at deploy time
+migrations_dir = "migrations"
+
+[observability]
+enabled = false
+
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "00000000000000000000000000000000"   # replaced at deploy time

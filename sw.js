@@ -6,7 +6,7 @@ const ASSETS = 'jd-assets-v1';
 const PACKS = 'jd-offline-v1';                 // downloads from /account/ (scripts/app/offline.js); only removed there
 const MAX_ASSETS = 700;
 const SLOW_MS = 3500;
-const SKIP = /^\/(sponsor|sponsorships|discord|activity|workers|hako-)/;   // private or embedded pages
+const SKIP = /^\/(desk\/|sponsor|sponsorships|discord|activity|workers|hako-)/;   // private or embedded pages
 const OFFLINE = /^\/($|(tools|guide|about|projects|contact|account)\/)/;           // pages that open without a connection once visited
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 

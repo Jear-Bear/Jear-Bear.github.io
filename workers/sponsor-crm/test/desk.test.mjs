@@ -35,7 +35,7 @@ function start(extra = {}) {
       method, body: body === undefined ? undefined : JSON.stringify(body),
       headers: { ...(origin ? { Origin: origin } : {}), 'CF-Connecting-IP': ip, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     }), w.env, { waitUntil() {} });
-    return { status: r.status, ...(await r.json()) };
+    return { ...(await r.json()), status: r.status };
   };
   w.start = () => w.api('GET', 'login');
   // A whole sign-in: the page's state, Google's token with its nonce, and back

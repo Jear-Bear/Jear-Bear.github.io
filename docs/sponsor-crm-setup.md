@@ -1,7 +1,7 @@
 # Sponsor CRM setup
 
 The sponsor CRM ("Sponsor desk") is a private app at
-`https://www.jareddesu.com/sponsorships/manage/`. The page itself is static
+`https://www.jareddesu.com/desk/` (the old `/sponsorships/manage/` goes there). The page itself is static
 (GitHub Pages) and shows nothing until you sign in. All data lives in a
 Cloudflare D1 database behind a Cloudflare Worker (`workers/sponsor-crm`), so it
 syncs across your devices. Everything runs on free plans: Cloudflare Workers
@@ -24,7 +24,8 @@ You need to do this once. It takes about 20 minutes.
 | Cloudflare | An API token | Lets the GitHub Action deploy |
 | GitHub → Settings → Secrets and variables → Actions | `CLOUDFLARE_API_TOKEN` | The token above |
 | 〃 | `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID |
-| 〃 | `SPONSOR_MANAGEMENT_PASSWORD` | The CRM password (the source of truth; the Action copies it to the Worker) |
+| 〃 | `GOOGLE_CLIENT_ID` | Sign in with Google (the same one the players' accounts use) |
+| 〃 | `SPONSOR_MANAGEMENT_PASSWORD` (optional) | The old password. Only works until the first Google sign-in (see "How sign-in works") |
 | 〃 | `CRM_SESSION_KEY` | Signs login sessions |
 | 〃 | `CRM_INGEST_KEY` (optional) | Lets the stats Action send daily history (see Insights) |
 
@@ -52,22 +53,25 @@ Your DNS stays at Namecheap; nothing about the website changes.
    can set this to "All zones from an account" (there are none) or remove it.
 5. **Continue to summary → Create Token**, and copy the token. You only see it once.
 
-## 3. Make the password and session key
+## 3. Make the session key, and say whose desk it is
 
-Run these on your computer (macOS/Linux terminal):
+Run this on your computer (macOS/Linux terminal):
 
 ```sh
-openssl rand -base64 24   # SPONSOR_MANAGEMENT_PASSWORD (or use a password manager: 16+ random characters)
 openssl rand -base64 48   # CRM_SESSION_KEY
 ```
 
-Save the password in your password manager. GitHub won't show it again.
+The one Google account that can open the desk is `DESK_OWNER_EMAIL` in
+`workers/sponsor-crm/wrangler.toml`. It has to be a Google Workspace address
+on its own domain. The Google client (`GOOGLE_CLIENT_ID`) needs
+`https://www.jareddesu.com` among its Authorized JavaScript origins, which the
+players' sign-in already set up.
 
 ## 4. Add the GitHub secrets
 
 Repo → **Settings → Secrets and variables → Actions → New repository secret**,
 once for each: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
-`SPONSOR_MANAGEMENT_PASSWORD`, `CRM_SESSION_KEY`.
+`CRM_SESSION_KEY`, `GOOGLE_CLIENT_ID`.
 
 ## 5. Deploy
 
@@ -76,7 +80,7 @@ Repo → **Actions → Sponsor CRM deploy → Run workflow** (on `main`). It:
 1. finds or creates the `sponsor-crm` D1 database,
 2. applies the schema migrations,
 3. deploys the Worker,
-4. copies the password and session key into the Worker as secrets.
+4. copies the session key and the other secrets into the Worker.
 
 The **Deploy** step's log shows the Worker's address, e.g.
 `https://sponsor-crm.jareddesu.workers.dev`. After this, the Action runs by
@@ -87,14 +91,14 @@ should say `{"ok":true,"configured":true}`.
 
 ## 6. Point the page at the Worker
 
-In `sponsorships/manage/index.html`, replace `YOUR-SUBDOMAIN` in **both**
-places (the `Content-Security-Policy` line and the `crm-api` line) with your
-subdomain, and commit. (Or just tell Claude the address.) The address isn't a
-secret; the password protects the data.
+In `desk/index.html` and `desk/sign-in/index.html`, put your subdomain in
+**both** places (the `Content-Security-Policy` line and the `crm-api` line),
+and commit. (Or just tell Claude the address.) The address isn't a secret; the
+sign-in protects the data.
 
 ## 7. Sign in and import your tracker
 
-1. Open `https://www.jareddesu.com/sponsorships/manage/` and sign in.
+1. Open `https://www.jareddesu.com/desk/` and sign in with Google.
 2. **Settings → Import a tracker…** and choose your `.xlsx`. The app reads the
    Pipeline, Brands, Rate card, Dashboard (monthly targets) and Lists tabs,
    shows how each column maps and a preview, and imports only when you press
@@ -243,7 +247,7 @@ is skipped. To stop it, delete the secret.
 ## Website traffic
 
 Every public page loads Cloudflare Web Analytics' cookieless beacon (no
-cookies, no banner, no individual visitors; the private `/sponsorships/manage/`
+cookies, no banner, no individual visitors; the private `/desk/`
 app is not tracked). The **Traffic** tab shows views, visits, top pages, site
 sections, referrers, countries, devices and trends vs the previous period,
 and Claude's weekly traffic report (`get_site_traffic`, task 6 in
@@ -267,26 +271,48 @@ history builds up there. Cloudflare samples busy periods, so small numbers
 can be estimates. After adding the tool, reconnect the Sponsor desk
 connector in Claude so it sees `get_site_traffic`.
 
-## Changing the password
+## How sign-in works
 
-Update the `SPONSOR_MANAGEMENT_PASSWORD` GitHub secret, then run **Sponsor CRM
-deploy** again. Existing sessions keep working until they expire (12 hours) or
-until you use **Settings → Sign out on every device**. Rotating
-`CRM_SESSION_KEY` the same way also signs out every device.
+One Google account opens the desk, with everything in it: `DESK_OWNER_EMAIL`.
+Everyone else is turned away, including players with an account on the site.
+The code is `workers/sponsor-crm/src/owner.js`.
 
-## How sign-in is protected
+- `/desk/sign-in/` shows Google's button. It's a page of its own, so Google's
+  script never runs on the page that has the data. `/desk/` itself still loads
+  scripts only from this site.
+- The Worker checks Google's answer itself: signed by Google, for this site,
+  not expired, a verified email, exactly the owner's address, in that Google
+  Workspace. It also has to answer a sign-in the page just started (a one-time
+  value inside the token), so a token from the players' sign-in, or one used
+  before, doesn't work.
+- The first time, Google's fixed ID for the account is saved, and from then on
+  both the ID and the address have to match.
+- **The password** works only until that first Google sign-in. After it, the
+  password and every session it made stop working.
+- A sign-in lasts 12 hours, in the tab's `sessionStorage`, so closing the tab
+  signs out. **Settings → Sign out on every device** ends all of them, and so
+  does rotating `CRM_SESSION_KEY`.
+- The Worker only answers browsers on `https://www.jareddesu.com`, staging, and
+  `localhost` for development. The pages refuse to run inside a frame, and never
+  render stored text as HTML.
+- The desk is `noindex` and linked from nowhere. It isn't listed in
+  `robots.txt`, which would advertise it; the sign-in is the real protection.
 
-- The password is checked by the Worker in constant time. Five wrong tries from
-  one address lock it out for 15 minutes (doubling each time, up to a day);
-  30 wrong tries from anywhere within an hour lock all sign-ins for an hour.
-- A successful sign-in returns a signed session token that expires after 12
-  hours. It's kept in the tab's `sessionStorage`, so closing the tab signs out.
-- The Worker only answers browsers on `https://www.jareddesu.com` (and
-  `localhost` for development).
-- The page loads scripts only from this site, can only talk to the Worker,
-  refuses to run inside a frame, and never renders stored text as HTML.
-- The page is `noindex` and linked from nowhere. It isn't listed in
-  `robots.txt`, which would advertise it; the password is the real protection.
+**If you can't get in** (a new Google account, or a new address): change
+`DESK_OWNER_EMAIL` if the address changed, then clear the saved ID from
+`workers/sponsor-crm`. The next sign-in saves the new one, and while there's none
+saved the password works again if its secret is still set.
+
+```sh
+npx wrangler d1 execute sponsor-crm --remote --command "DELETE FROM settings WHERE key = 'desk_owner'"
+```
+
+## Light and dark
+
+The desk follows the computer's setting. The half-filled circle at the top
+switches it, and **Settings → Appearance** goes back to matching the computer.
+The colors are at the top of `styles/manage.css`; `scripts/manage/theme.js` picks
+one before the page draws. Printed invoices are always black on white.
 
 ## Running it locally
 
@@ -305,8 +331,8 @@ In another terminal, from the repo root:
 python3 -m http.server 8765
 ```
 
-Open <http://localhost:8765/sponsorships/manage/>. On `localhost` the page talks
-to the local Worker automatically. Local data lives in
+Open <http://localhost:8765/desk/>. On `localhost` the page talks
+to the local Worker automatically, and you sign in with the throwaway password. Local data lives in
 `workers/sponsor-crm/.wrangler/` (ignored by git).
 
 ## Free-plan limits (and why they're fine)

@@ -26,7 +26,7 @@ anything else. The day's crossword is sent before any picture is drawn, so it ca
 
 ## The dashboard
 
-The **Bot** tab in Sponsor desk (`/sponsorships/manage/#/bot`), behind the same password and
+The **Bot** tab in Sponsor desk (`/desk/#/bot`), behind the same sign-in and
 12-hour session as the rest of it. The page itself is public code, but it's empty until the Worker
 accepts the session: every `/api/bot` route answers 401 without one.
 
