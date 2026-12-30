@@ -9,7 +9,7 @@ import { WON_STAGES } from './schema.js';
 import { addDays, weekStart, floorFor } from './rules.js';
 import { gmailComposeUrl } from './pitching.js';
 import { ITEMS, CHECKS, PACK, brandKey, autoChecks, suggestVerdict, tonight } from './game.js';
-import { W, H, draw as paint } from './studio-art.js?v=1';
+import { W, H, draw as paint } from './studio-art.js?v=2';
 import { refreshReviewCount, proposalCard } from './review.js?v=2';
 import { openDeal, openCompany, openVideo, openPayment } from './panels.js';
 import { fetchRange, itemsFor } from './cal-view.js';
@@ -18,19 +18,19 @@ import { invalidateInsights } from './insights-view.js';
 import { button, toast, toastError, panelOpen } from './ui.js';
 
 const PLACES = {
-  desk: { name: 'Paper pile', x: 294, pose: 'sit', flip: true, mark: [276, 100], tab: ['review', 'Review tab'] },
-  phone: { name: 'Phone', x: 160, mark: [171, 100], tab: ['pipeline', 'Pipeline tab'] },
-  camera: { name: 'Camera', x: 206, flip: true, mark: [240, 113], tab: ['videos', 'Videos tab'] },
-  research: { name: 'Research corner', x: 222, mark: [218, 18], tab: ['companies', 'Companies tab'] },
-  bank: { name: 'Coin cat', x: 350, mark: [361, 64], tab: ['payments', 'Payments tab'] },
-  week: { name: 'Calendar', x: 252, mark: [252, 14], tab: ['calendar', 'Calendar tab'] },
-  shelf: { name: 'Trophies', x: 326, tab: ['dashboard', 'Dashboard'] },
-  city: { name: 'Window', x: 64, tab: ['insights', 'Insights tab'] },
+  desk: { name: 'Paper pile', x: 320, pose: 'sit', mark: [366, 88], tab: ['review', 'Review tab'] },
+  phone: { name: 'Phone', x: 189, mark: [189, 105], tab: ['pipeline', 'Pipeline tab'] },
+  camera: { name: 'Camera', x: 203, mark: [221, 99], tab: ['videos', 'Videos tab'] },
+  research: { name: 'Research corner', x: 156, mark: [156, 41], tab: ['companies', 'Companies tab'] },
+  bank: { name: 'Coin cat', x: 326, mark: [318, 64], tab: ['payments', 'Payments tab'] },
+  week: { name: 'Calendar', x: 262, mark: [260, 66], tab: ['calendar', 'Calendar tab'] },
+  shelf: { name: 'Trophies', x: 286, tab: ['dashboard', 'Dashboard'] },
+  city: { name: 'Window', x: 48, tab: ['insights', 'Insights tab'] },
 };
 // Where a press on the picture goes, checked in this order
 const HIT = [
-  ['week', 238, 12, 28, 34], ['bank', 350, 60, 24, 26], ['shelf', 270, 14, 110, 34], ['research', 206, 10, 24, 126], ['research', 270, 64, 78, 26],
-  ['phone', 156, 98, 32, 28], ['camera', 222, 108, 32, 54], ['city', 0, 10, 116, 146], ['desk', 262, 88, 122, 80],
+  ['week', 249, 62, 23, 24], ['bank', 309, 60, 22, 27], ['shelf', 198, 16, 122, 34], ['research', 143, 34, 26, 116], ['research', 224, 56, 86, 30],
+  ['phone', 172, 100, 34, 58], ['camera', 208, 98, 28, 62], ['desk', 250, 82, 134, 80], ['city', 0, 10, 116, 146],
 ];
 const HOME = 190;
 const num = new Intl.NumberFormat('en-US');
@@ -346,7 +346,7 @@ export function studioView(root, params) {
   const shelfCard = () => [title('Trophies', `${game.stamps.filter((s) => s.on || s.month).length} of ${game.stamps.length} so far.`),
     rows(game.stamps.map((s) => [s.label, s.month || s.on ? fmtDate(s.on || `${s.month}-28`, { year: true }) : 'Still to come'])),
     h('h3', {}, 'What the room looks like next'), acts(['Now', '25%', '50%', '75%', 'Full-time'].map((n, i) => press(n, () => { look = i === game.room.stage ? null : i; render(); }, { on: (look ?? game.room.stage) === i })))];
-  const cityCard = () => [title('The city is your audience', 'More windows light up as the channel earns more. None go dark.'),
+  const cityCard = () => [title('The sky is your audience', 'More stars come out as the channel earns more, or birds by day. None ever leave.'),
     rows([[game.channel ? num.format(game.channel.subscribers) : 'Not yet', 'subscribers'], [num.format(game.views30), 'views in the last 30 days'], [num.format(game.people), 'people with an account on your site']]), acts(press('People on your site', () => { location.hash = '#/users'; }), press('Website traffic', () => { location.hash = '#/traffic'; }))];
 
   // --- The research corner ---

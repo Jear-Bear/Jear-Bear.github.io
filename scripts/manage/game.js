@@ -30,12 +30,12 @@ export function rankFor(level, isFullTime = false) {
 export const ITEMS = [
   { id: 'cat', name: 'A studio cat', why: 'Naps on the rug once tonight’s three are done' },
   { id: 'onair', name: 'An “on air” sign', why: 'Lights up while you work on a video' },
-  { id: 'hako', name: 'A little hako', why: 'Sits by your keyboard and smiles' },
-  { id: 'bonsai', name: 'A bonsai', why: 'For the spot by the purple screen' },
+  { id: 'soda', name: 'A can of soda', why: 'Next to the mic, like on camera' },
+  { id: 'bonsai', name: 'A bonsai', why: 'For the spot by the paper screen' },
   { id: 'neon', name: 'A pink neon 日本', why: 'Over the shelves' },
   { id: 'fish', name: 'A goldfish', why: 'Swims even when you’re away' },
-  { id: 'turntable', name: 'A record player', why: 'To go with the poster' },
-  { id: 'arcade', name: 'An arcade cabinet', why: 'Fits in front of the warm screen' },
+  { id: 'turntable', name: 'A record player', why: 'Spins under the phone' },
+  { id: 'arcade', name: 'An arcade cabinet', why: 'Goes where the guest bed was' },
 ];
 
 // The room grows with the average of the last three full months against the income goal
