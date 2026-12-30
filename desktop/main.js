@@ -50,18 +50,19 @@ function create() {
     ...(mac ? {} : { titleBarOverlay: overlay(nativeTheme.shouldUseDarkColors), icon: path.join(__dirname, 'tray.png') }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, backgroundThrottling: false, spellcheck: true, additionalArguments: [`--desk=${home()}`] },
   });
-  if (saved.full) win.maximize();
+  // It opens the way it was last played: the whole screen, unless he went back to the normal desk
+  if (saved.full) win.maximize(); if (!smoke && saved.play !== false) win.setFullScreen(true);
   const wc = win.webContents;
   wc.setWindowOpenHandler(({ url }) => { outside(url); return { action: 'deny' }; });
   const stay = (e, url) => { if (!ours(url)) { e.preventDefault(); outside(url); } };
   wc.on('will-navigate', (e) => stay(e, e.url));
   wc.on('will-redirect', (e) => { if (e.isMainFrame) stay(e, e.url); });
   wc.on('will-attach-webview', (e) => e.preventDefault());
-  wc.on('dom-ready', () => { if (ours(wc.getURL())) wc.insertCSS(fs.readFileSync(path.join(__dirname, 'titlebar.css'), 'utf8') + (mac ? '.crm-top { padding-left: 92px !important; }' : '.crm-top { padding-right: 156px !important; }')); });
+  wc.on('dom-ready', () => { if (ours(wc.getURL())) wc.insertCSS(fs.readFileSync(path.join(__dirname, 'titlebar.css'), 'utf8') + (mac ? '.crm-top { padding-left: 92px !important; } @media not (display-mode: fullscreen) { .is-game .stu-hud { top: 46px !important; } .is-game .stu-quests { top: 166px !important; } }' : '.crm-top { padding-right: 156px !important; }')); });
   wc.on('did-fail-load', (_e, code, _text, _url, main) => { if (main && code !== -3) win.loadFile('offline.html', { query: { to: home() } }); });
   wc.on('render-process-gone', () => { if (!quitting) setTimeout(() => win && win.loadURL(home()), 1000); });
   win.once('ready-to-show', () => { if (!smoke) win.show(); });
-  const keep = () => { if (win && !win.isMaximized() && !win.isMinimized()) save({ bounds: win.getBounds(), full: false }); else if (win) save({ full: win.isMaximized() }); };
+  const keep = () => { if (win && win.isFullScreen()) return; if (win && !win.isMaximized() && !win.isMinimized()) save({ bounds: win.getBounds(), full: false }); else if (win) save({ full: win.isMaximized() }); };
   // Closing the window leaves it running, so the notes still come. Quit is in the menu
   win.on('close', (e) => { keep(); if (!quitting) { e.preventDefault(); win.hide(); } });
   win.on('closed', () => { win = null; });
@@ -98,6 +99,8 @@ function handlers() {
   });
   ipcMain.on('sign-in', (e, challenge) => { if (fromUs(e) && /^[\w-]{43}$/.test(String(challenge))) shell.openExternal(`${home()}sign-in/#app=${challenge}`); });
   ipcMain.on('ready-for-pass', (e) => { if (fromUs(e) && pendingPass) { e.sender.send('pass', pendingPass); pendingPass = null; } });
+  ipcMain.on('play', (e, on) => { if (!fromUs(e) || smoke) return; save({ play: Boolean(on) }); if (win.isFullScreen() !== Boolean(on)) win.setFullScreen(Boolean(on)); });
+  ipcMain.on('quit', (e) => { if (fromUs(e)) { quitting = true; app.quit(); } });
   ipcMain.on('badge', (e, n) => {
     if (!fromUs(e)) return; const count = Math.max(0, Math.min(99, Math.floor(Number(n) || 0)));
     if (mac) app.setBadgeCount(count);
@@ -195,6 +198,11 @@ async function check() {
     if (!(await js("(() => { const a = window.studioApp.offlineKey(); return typeof a === 'string' && a === window.studioApp.offlineKey(); })()"))) throw new Error('no key for the offline copy');
     // Staying signed in goes through the same door
     if (!(await js("(() => { const s = { token: 'smoke', expiresAt: Date.now() + 60000 }; window.studioApp.keep(s); const got = window.studioApp.session(); window.studioApp.keep(null); return Boolean(got && got.token === 'smoke' && window.studioApp.session() === null); })()"))) throw new Error('a session isn’t kept');
+    // It opens on its title. Continue goes into the room, Q pulls the phone out and Esc puts it away and then pauses
+    await wait(6000); if (!(await js("Boolean(document.querySelector('.pau.is-title:not([hidden])'))"))) throw new Error('no title screen'); fs.writeFileSync(path.join(out, `${process.platform}-title.png`), (await win.webContents.capturePage()).toPNG()); await js(click('Continue')); await wait(4000);
+    const key = async (k, ms = 900) => { win.focus(); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: k }); await wait(60); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: k }); await wait(ms); };
+    await js(click('Later')); await key('Q', 1500); if (!(await js("Boolean(document.querySelector('.pho.is-out .pho-apps'))"))) throw new Error('no phone'); await js(click('写')); await wait(9000); fs.writeFileSync(path.join(out, `${process.platform}-phone.png`), (await win.webContents.capturePage()).toPNG()); console.log(`selfies: ${await js("document.querySelectorAll('.alb-photo canvas').length")}`);
+    await key('Escape'); await key('Escape'); await key('Escape'); if (!(await js("Boolean(document.querySelector('.pau:not([hidden])'))"))) throw new Error('Esc doesn’t pause'); await js(click('Back to the normal desk')); await wait(800); await js("[...document.querySelectorAll('.stu-mode button')][0].click()"); await wait(800);
     // Walking with the keys, then the 3D room, which has to open again from what was kept
     await js(click('Later')); const says = "document.querySelector('.stu-tip:not([hidden])')?.textContent || ''"; const was = await js(says); win.focus(); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'D' }); await wait(700); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'D' }); await wait(300); const near = await js(says); console.log(`walked from ${was} to ${near}`); if (near === was) throw new Error('the keys don’t walk');
     const solid = async () => { for (let i = 0; i < 40; i++) { const got = await js("document.querySelector('.stu-3d') ? '3D' : /3D/.test([...document.querySelectorAll('.crm-toast')].map((x) => x.textContent).join()) ? 'stays 2D here' : ''"); if (got) return got; await wait(500); } throw new Error('the 3D room didn’t answer'); };

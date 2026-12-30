@@ -211,3 +211,21 @@ export function careful(thread) {
   if (thread.reply && thread.reply.asks) out.push(`It wants answers sent to ${thread.reply.asks}, which isn’t where it came from.`);
   return out;
 }
+
+// --- Selfies: the moments worth one -----------------------------------------------------------------
+// Only moments the desk holds a day for: a payment's day, a video's day, a full week of pitches. on: that day
+export const EARNED_AT = [500, 1000, 2500, 5000, 10000, 25000, 50000, 100000];
+const years = (on, n) => { const [y, m, d] = on.split('-').map(Number); const day = m === 2 && d === 29 && new Date(Date.UTC(y + n, 2, 0)).getUTCDate() === 28 ? 28 : d; return `${y + n}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`; };
+export function milestones(state, { today, stamps = [] }) {
+  const out = []; const alive = (x) => !x.archived; const add = (key, on, label) => { if (on && on <= today) out.push({ key, on, label }); };
+  const paid = state.payments.filter((p) => alive(p) && p.paid_on && p.paid_on <= today && Number(p.amount) > 0).sort((a, b) => a.paid_on.localeCompare(b.paid_on));
+  let sum = 0; let i = 0;
+  if (paid[0]) add('pay:first', paid[0].paid_on, 'First sponsor payment in your desk');
+  paid.forEach((p) => { sum += Number(p.amount); for (; i < EARNED_AT.length && sum >= EARNED_AT[i]; i += 1) add(`earned:${EARNED_AT[i]}`, p.paid_on, `$${EARNED_AT[i].toLocaleString('en-US')} in sponsor payments`); });
+  const won = new Set(state.deals.filter((d) => alive(d) && d.video_id && WON_STAGES.includes(d.stage)).map((d) => d.video_id));
+  const video = state.videos.filter((v) => alive(v) && v.youtube_id && v.publish_date && v.publish_date <= today && won.has(v.id)).sort((a, b) => a.publish_date.localeCompare(b.publish_date))[0];
+  if (video) add('video:first', video.publish_date, 'First sponsored video in your desk');
+  stamps.filter((s) => ['pitch_week', 'streak4'].includes(s.id) && s.on).forEach((s) => add(`stamp:${s.id}`, s.on, s.label));
+  [['pay:first', 'your first sponsor payment'], ['video:first', 'your first sponsored video']].forEach(([key, what]) => { const from = out.find((x) => x.key === key); if (from) for (let n = 1; n < 40 && years(from.on, n) <= today; n += 1) add(`${key}:${n}`, years(from.on, n), `${n === 1 ? 'One year' : `${n} years`} since ${what}`); });
+  return out.sort((a, b) => a.on.localeCompare(b.on));
+}

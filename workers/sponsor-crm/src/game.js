@@ -5,10 +5,10 @@
 import { HttpError, loadState, getSetting } from './data.js';
 import { loadInsights } from './stats.js';
 import { isUuid } from '../../../scripts/manage/schema.js';
-import { todayIn, weekStart, monthOf } from '../../../scripts/manage/rules.js';
+import { todayIn, weekStart, monthOf, addDays } from '../../../scripts/manage/rules.js';
 import { fullTime, stamps } from '../../../scripts/manage/insights.js';
 import {
-  earned, levelFor, rankFor, roomStage, threeMonthAverage, brandKey, autoChecks, POINTS, ITEMS, CHECKS, ANSWERS, VERDICTS, VETS_THAT_COUNT, STAGE_AT,
+  earned, milestones, levelFor, rankFor, roomStage, threeMonthAverage, brandKey, autoChecks, POINTS, ITEMS, CHECKS, ANSWERS, VERDICTS, VETS_THAT_COUNT, STAGE_AT,
 } from '../../../scripts/manage/game.js';
 
 const START = '2026-12-01';            // work from before this fills in the history but earns nothing
@@ -59,6 +59,10 @@ export async function getGame(db) {
   const average = threeMonthAverage(ft.months); const level = levelFor(sum[0].n); const room = roomStage(average, ft.target);
   if (room.stage > (mine.best || 0) || !mine.opened) await saveSettings(db, { ...mine, opened: mine.opened || today, best: Math.max(mine.best || 0, room.stage) });
   const best = Math.max(mine.best || 0, room.stage);         // a slow month never takes the room back
+  // A selfie for every moment worth one, with the room as it is that day. Moments from before the studio get the first room
+  const marks = stamps(state, { today, targets: state.settings.targets, income: data.income, weeklyTarget: state.settings.targets.weeklyPitches ?? 5 }); const shots = Array.isArray(mine.shots) ? mine.shots : []; const taken = new Set(shots.map((x) => x.key));
+  const moments = milestones(state, { today, stamps: marks }); if (mine.shots) { if (level.level % 5 === 0) moments.push({ key: `level:${level.level}`, on: today, label: `Level ${level.level}` }); if (best > 0) moments.push({ key: `room:${best}`, on: today, label: best === 4 ? 'The full-time room' : 'A bigger room' }); }
+  const news = moments.filter((x) => !taken.has(x.key)).map((x) => ({ ...x, stage: x.on >= addDays(today, -7) ? best : 0, items: x.on >= addDays(today, -7) ? mine.items : [] })); if (news.length || !mine.shots) { const now = await settings(db); const has = new Set((now.shots || []).map((x) => x.key)); shots.push(...news); await saveSettings(db, { ...now, shots: [...(now.shots || []), ...news.filter((x) => !has.has(x.key))] }); }
   const isFullTime = ft.checks.some((c) => c.id === 'income' && c.done);
   const sumOf = (rowsIn, f) => Math.round(rowsIn.reduce((n, r) => n + (Number(f(r)) || 0), 0) * 100) / 100;
   const pays = state.payments.filter((p) => !p.archived); const covered = new Set(pays.map((p) => p.deal_id));
@@ -71,7 +75,7 @@ export async function getGame(db) {
       agreed: sumOf(pays.filter((p) => !p.paid_on), (p) => p.amount) + sumOf(state.deals.filter((d) => !d.archived && ['Won', 'Delivered'].includes(d.stage) && !covered.has(d.id)), (d) => d.final ?? d.quoted),
     },
     room: { average, goal: ft.target, ...room, stage: best, next: best < 4 && ft.target ? ft.target * (STAGE_AT[best + 1] / 100) : null, atGoal: ft.atTarget },
-    stamps: stamps(state, { today, targets: state.settings.targets, income: data.income, weeklyTarget: state.settings.targets.weeklyPitches ?? 5 }),
+    stamps: marks, shots: [...shots].sort((a, b) => (b.at || b.on).localeCompare(a.at || a.on)),
     channel: data.channel ? { subscribers: data.channel.subscribers, asOf: data.channel.asOf } : null,
     people: people[0].n,
     views30: data.daily.slice(-30).reduce((n, d) => n + (d.views || 0), 0),
@@ -89,6 +93,17 @@ export async function setStep(db, body) {
   if (done === false) { await db.prepare('DELETE FROM game_events WHERE key = ?').bind(key).run(); return { key, points: 0 }; }
   const r = await insert(db, { key, kind: step, points: POINTS[step], label: `${STEPS[step]}: ${v.title}`, on: todayIn() }).run();
   return { key, points: r.meta.changes ? POINTS[step] : 0 };
+}
+
+// One he takes himself, whenever he likes
+export async function takeSelfie(db) {
+  const mine = await settings(db); const shots = Array.isArray(mine.shots) ? mine.shots : []; const own = shots.filter((x) => x.key.startsWith('me:')); const at = nowIso();
+  if (own.length >= 200) throw new HttpError(409, 'The album holds 200 of your own selfies. Remove one first');
+  const shot = { key: `me:${at}`, at, on: todayIn(), label: 'Selfie', stage: mine.best || 0, items: mine.items }; await saveSettings(db, { ...mine, shots: [...shots, shot] }); return shot;
+}
+export async function dropSelfie(db, body) {
+  const mine = await settings(db); const key = String((body && body.key) || ''); if (!key.startsWith('me:')) throw new HttpError(400, 'Only your own selfies can go');
+  await saveSettings(db, { ...mine, shots: (mine.shots || []).filter((x) => x.key !== key) }); return { ok: true };
 }
 
 export async function pickItem(db, body) {

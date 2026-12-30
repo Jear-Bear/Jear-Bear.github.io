@@ -82,7 +82,7 @@ import { listDrafts, requestDraft, closeDraft } from './drafts.js';
 import { mailRoute, claudeRoute } from './inbox.js';
 import { checkOffline, doOffline } from './offline.js';
 import { callback as mailCallback } from './mail.js';
-import { getGame, setStep, pickItem, saveVet, askResearch } from './game.js';
+import { getGame, setStep, pickItem, saveVet, askResearch, takeSelfie, dropSelfie } from './game.js';
 import { availability, inquiry } from './public.js';
 import { leaveWaitlist } from './waitlist.js';
 import { loginGoogle, loginEmail, loginVerify, deleteMe, me as plusMe, logout as plusLogout, listPlus, grantPlus, updatePlus, deletePlus, trackEvent, funnelReport } from './plus.js';
@@ -205,7 +205,7 @@ async function route(request, env, url, ctx) {
   if (a === 'insights' && !b && m === 'GET') return loadInsights(db);
   if (a === 'game' && !b && m === 'GET') return getGame(db);
   if (a === 'game' && !c && m === 'POST') {
-    const acts = { step: setStep, item: pickItem, vet: saveVet, research: askResearch };
+    const acts = { step: setStep, item: pickItem, vet: saveVet, research: askResearch, selfie: takeSelfie, 'selfie-drop': dropSelfie };
     if (Object.hasOwn(acts, b || '')) return acts[b](db, await readJson(request));
   }
   if (a === 'plus' && !b && m === 'GET') return { ...(await listPlus(db)), stripe: await stripeStatus(env, db) };
