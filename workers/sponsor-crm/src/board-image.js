@@ -43,17 +43,17 @@ async function withLocation(fn) {
 const setup = () => ready || (ready = Promise.all([initYoga(yogaWasm).then((yoga) => initSatori(yoga)), initResvg(resvgWasm)]).catch((err) => { ready = null; throw err; }));
 
 // satori's element tree, without JSX
-const el = (type, style, ...children) => ({ type, props: { style: { display: 'flex', ...style }, children: children.flat().filter((c) => c != null && c !== false) } });
-const txt = (s, style) => ({ type: 'div', props: { style: { display: 'flex', ...style }, children: String(s) } });
+export const el = (type, style, ...children) => ({ type, props: { style: { display: 'flex', ...style }, children: children.flat().filter((c) => c != null && c !== false) } });
+export const txt = (s, style) => ({ type: 'div', props: { style: { display: 'flex', ...style }, children: String(s) } });
 
 export const circleColor = (name) => { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return CIRCLES[h % CIRCLES.length]; };
 const initial = (name) => [...String(name).trim()][0] || '?';
-const clip = (s, n) => { const a = [...String(s)]; return a.length > n ? `${a.slice(0, n - 1).join('')}…` : a.join(''); };
+export const clip = (s, n) => { const a = [...String(s)]; return a.length > n ? `${a.slice(0, n - 1).join('')}…` : a.join(''); };
 
-function face(t, avatars) {
+export function face(t, avatars, size = 44) {
   const src = t.avatarUrl && avatars.get(t.avatarUrl);
-  if (src) return { type: 'img', props: { src, width: 44, height: 44, style: { borderRadius: 22 } } };
-  return el('div', { width: 44, height: 44, borderRadius: 22, background: circleColor(t.name), alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 22, fontWeight: 700 }, txt(initial(t.name), {}));
+  if (src) return { type: 'img', props: { src, width: size, height: size, style: { borderRadius: size / 2 } } };
+  return el('div', { width: size, height: size, borderRadius: size / 2, flexShrink: 0, background: circleColor(t.name), alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: size / 2, fontWeight: 700 }, txt(initial(t.name), {}));
 }
 
 function squares(pattern) {
@@ -109,8 +109,8 @@ async function extraFont(lang, segment, cache) {
   return p;
 }
 
-async function loadAvatars(cards) {
-  const urls = [...new Set(cards.flatMap((c) => c.sections.flatMap((s) => s.tiles.map((t) => t.avatarUrl).filter(Boolean))))].slice(0, MAX_AVATARS);
+async function loadAvatars(all) {
+  const urls = [...new Set(all.filter(Boolean))].slice(0, MAX_AVATARS);
   const out = new Map();
   await Promise.all(urls.map(async (u) => {
     try {
@@ -129,19 +129,23 @@ async function loadAvatars(cards) {
 export function renderResults(cards) {
   return withLocation(() => draw(cards));
 }
-async function draw(cards) {
+function draw(cards) {
+  return paint((avatars) => el('div', { flexDirection: 'column', alignItems: 'center', width: W, padding: '0 20px 20px', background: C.bg, fontFamily: 'Noto Sans JP' },
+    cards.map((c) => card(c, avatars))), W, cards.flatMap((c) => c.sections.flatMap((s) => s.tiles.map((t) => t.avatarUrl))));
+}
+// Any other picture (board-cards.js): make(avatars) → satori's tree, drawn `width` wide
+export const render = (make, width, avatarUrls = []) => withLocation(() => paint(make, width, avatarUrls));
+async function paint(make, width, avatarUrls) {
   await setup();
-  const avatars = await loadAvatars(cards);
+  const avatars = await loadAvatars(avatarUrls);
   const fontCache = new Map();
-  const tree = el('div', { flexDirection: 'column', alignItems: 'center', width: W, padding: '0 20px 20px', background: C.bg, fontFamily: 'Noto Sans JP' },
-    cards.map((c) => card(c, avatars)));
-  const svg = await satori(tree, {
-    width: W,
+  const svg = await satori(make(avatars), {
+    width,
     fonts: [
       { name: 'Noto Sans JP', data: regular, weight: 400, style: 'normal' },
       { name: 'Noto Sans JP', data: bold, weight: 700, style: 'normal' },
     ],
     loadAdditionalAsset: (lang, segment) => extraFont(lang, segment, fontCache),
   });
-  return new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng();
+  return new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng();
 }

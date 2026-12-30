@@ -10,6 +10,7 @@
 //   POST /public/board/activity/token   { code, clientId }  an Activity's sign-in (Embedded App SDK)
 //   POST /public/board/activity/finish  { channelId, game, puzzleId, … }  a daily finished in the Activity
 //   POST /public/board/activity/channel { channelId, day, ids }      who in the channel finished
+//   POST /public/board/activity/progress, activity/hide   the live card in the channel (discord-card.js)
 //   POST /public/board/activity/forget                  deletes this Discord account's Activity results
 //
 // What's kept from Discord: the account's ID, username and avatar hash, on its leaderboard
@@ -29,6 +30,8 @@ import { hmacHex, text } from './public.js';
 import { addDays } from '../../../scripts/crossword/streak.js';
 import wordle from './board-wordle.js';
 import crossword from './board-crossword.js';
+import { takeOpen } from './discord-tools.js';
+import { saveProgress, hideProgress, drawCard } from './discord-card.js';
 
 const ACTIVITY_GAMES = { wordle, crossword };        // the games the Activity plays
 
@@ -93,7 +96,7 @@ async function link(env, userId, d) {
     ON CONFLICT(user_id) DO UPDATE SET discord_id = excluded.discord_id, discord_username = excluded.discord_username, discord_avatar = excluded.discord_avatar, discord_member = NULL, discord_member_at = NULL, updated_at = excluded.updated_at`)
     .bind(userId, at, d.id, d.username, d.avatar)];
   // Linking a different Discord account replaces the old one: its Activity results go too
-  if (before && before.discord_id && before.discord_id !== d.id) stmts.push(env.DB.prepare('DELETE FROM activity_finishes WHERE discord_id = ?').bind(before.discord_id));
+  if (before && before.discord_id && before.discord_id !== d.id) stmts.push(...forget(env, before.discord_id));
   await env.DB.batch(stmts);
 }
 
@@ -156,7 +159,7 @@ export async function unlink(request, env) {
   const off = Boolean(p && p.opt_in && !p.nickname);
   const stmts = [env.DB.prepare(`UPDATE board_profiles SET discord_id = NULL, discord_username = NULL, discord_avatar = NULL, discord_member = NULL, discord_member_at = NULL${off ? ', opt_in = 0' : ''}, updated_at = ? WHERE user_id = ?`).bind(at, u.id)];
   if (off) stmts.push(env.DB.prepare(PURGE).bind(u.id));
-  if (p && p.discord_id) stmts.push(env.DB.prepare('DELETE FROM activity_finishes WHERE discord_id = ?').bind(p.discord_id));
+  if (p && p.discord_id) stmts.push(...forget(env, p.discord_id));
   await env.DB.batch(stmts);
   return { ok: true, leaderboardOff: off };
 }
@@ -176,7 +179,8 @@ async function activityUser(request, env) {
 }
 
 // The SDK's authorize() code → { access_token (for the SDK's authenticate()), activity token,
-// discord, account (the linked site account's session, or null) }
+// discord, account (the linked site account's session, or null), open (the tool a command like
+// /wordle asked for a moment ago, or null) }
 // clientId: which app's Activity it is (its code only works with that app's secret)
 export async function activityToken(request, env) {
   await limit(request, env, 'discord-activity', 60);
@@ -193,9 +197,12 @@ export async function activityToken(request, env) {
     activity: `${data}.${await activitySign(env, data)}`,
     discord: d,
     account: u ? { token: await issue(env, u), user: publicUser(env, u) } : null,
+    open: app.activity === 'wordle' ? await takeOpen(env, d.id).catch(() => null) : null,
   };
 }
 
+// Everything the Activity keeps about a Discord account
+const forget = (env, id) => ['activity_finishes', 'activity_progress', 'activity_launches'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE discord_id = ?`).bind(id));
 const channelOf = (b) => { const c = String(b.channelId || ''); if (!SNOWFLAKE.test(c)) throw new HttpError(400, 'Not in a channel'); return c; };
 const purge = (env) => env.DB.prepare('DELETE FROM activity_finishes WHERE day < ?').bind(addDays(new Date().toISOString().slice(0, 10), -2));
 
@@ -240,12 +247,22 @@ export async function activityChannel(request, env) {
 }
 
 export async function activityForget(request, env) {
-  const discordId = await activityUser(request, env);
-  await env.DB.prepare('DELETE FROM activity_finishes WHERE discord_id = ?').bind(discordId).run();
+  await env.DB.batch(forget(env, await activityUser(request, env)));
   return { ok: true };
 }
 
-export async function route(what, request, env, origin) {
+// A guess in Kana Wordle, for the live card in the channel (discord-card.js). hide: stop showing them
+async function activityProgress(request, env, ctx, hide) {
+  const discordId = await activityUser(request, env);
+  await limit(request, env, 'discord-progress', 300);
+  const b = await readBody(request);
+  if (hide) await hideProgress(env, discordId, b.instanceId);
+  else { const bad = await saveProgress(env, discordId, b); if (bad) throw new HttpError(400, bad); }
+  ctx.waitUntil(drawCard(env, discordId, String(b.instanceId || ''), b.channelId).catch((err) => console.error('Live card', err && err.message)));
+  return { ok: true };
+}
+
+export async function route(what, request, env, origin, ctx) {
   const m = request.method;
   if (what === 'discord/config' && m === 'GET') return config(env);
   if (m !== 'POST') return null;
@@ -257,6 +274,8 @@ export async function route(what, request, env, origin) {
     'activity/finish': () => activityFinish(request, env),
     'activity/channel': () => activityChannel(request, env),
     'activity/forget': () => activityForget(request, env),
+    'activity/progress': () => activityProgress(request, env, ctx),
+    'activity/hide': () => activityProgress(request, env, ctx, true),
   };
   return routes[what] ? routes[what]() : null;
 }
