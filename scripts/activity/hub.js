@@ -6,14 +6,20 @@
 // same address as this page, so storage and Discord's proxy work the same in it, and it goes through
 // this page for Discord. If a frame can't be used, the tool goes on this page itself.
 
-import { startHub, openTool, closeTool, presenceOn, setPresence, cardShown, setCard, stamp } from './activity.js?v=11';
+import { startHub, openTool, closeTool, presenceOn, setPresence, cardShown, setCard, stamp } from './activity.js?v=12';
 import { TOOL } from './presence.js?v=3';
-import { mount, saveNow, TOOLS } from './mount.js?v=1';
+import { mount, saveNow, TOOLS } from './mount.js?v=2';
 
 const FRAME = '/.proxy/site/activity/tool/';
 const $ = (id) => document.getElementById(id);
 const NOFRAME = 'jareddesu.activity.noframe';       // this session's frames don't work: don't wait for one again
 const noFrame = (on) => { try { if (on) sessionStorage.setItem(NOFRAME, '1'); return sessionStorage.getItem(NOFRAME) === '1'; } catch { return false; } };
+// The tool that was open, so that a page Discord loads again opens it again: a phone short of memory
+// drops an Activity that's in the background. An Activity that's closed and started again is new
+const OPEN = 'jareddesu.activity.open';
+const q = new URLSearchParams(location.search), here = { instance: q.get('instance_id'), frame: q.get('frame_id') };
+const remember = (tool) => { try { localStorage.setItem(OPEN, JSON.stringify({ ...here, tool })); } catch { /* private mode */ } };
+const was = () => { try { return JSON.parse(localStorage.getItem(OPEN)) || {}; } catch { return {}; } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const late = (ms, what) => wait(ms).then(() => { throw new Error(what); });
 
@@ -56,6 +62,7 @@ export async function open(id) {
   await Promise.race([signedIn, wait(6000)]);
   try {
     try { if (noFrame()) throw new Error('frames don’t work here'); await openFrame(id); } catch (e) { stamp(`on the menu's page, because ${(e && e.message) || e}`); drop(); await openHere(id); }
+    remember(id);
     status.textContent = /^(Opening|Couldn’t open)/.test(before) ? '' : before;
   } catch (e) {
     opening = null;
@@ -77,6 +84,7 @@ if (seen) ['resize', 'scroll'].forEach((e) => seen.addEventListener(e, fit));
 let menuAt = 0;
 $('act-back').addEventListener('click', async () => {
   $('act-back').disabled = true;
+  remember('menu');
   if (onPage) { await Promise.race([Promise.resolve(saveNow()), wait(2500)]); location.reload(); return; }
   // What a page does as it's closed: the tools save
   const win = frame.contentWindow;
@@ -111,6 +119,12 @@ if (hub) {
   const due = import('../app/hub.js?v=3').catch(() => {});
   addEventListener('jd-synced', () => due.then(() => dispatchEvent(new Event('pageshow'))));
   addEventListener('act-account', (e) => { if (e.detail.linked) import('../app/sync.js?v=6').catch(() => {}); });
-  // Opened by a command like /wordle, or from a link to one tool (Discord's custom_id)
-  signedIn.then(() => { const id = hub.asked(); if (id && TOOLS[id]) open(id); });
+  // Opened by a command like /wordle, loaded again, or opened from a link to one tool (Discord's
+  // custom_id, which stays in the address when the page is loaded again)
+  const last = was();
+  signedIn.then(() => {
+    const { command, link } = hub.asked();
+    const id = command || (last.frame && last.frame === here.frame && last.instance === here.instance ? last.tool : link || (last.instance && last.instance === here.instance ? last.tool : null));
+    if (id && TOOLS[id]) open(id);
+  });
 }

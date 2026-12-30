@@ -5,7 +5,7 @@
 //
 // Built piece by piece on purpose: Discord blocks document.open(), write() and writeln() in Activities.
 
-import { startActivity } from './activity.js?v=11';
+import { startActivity } from './activity.js?v=12';
 
 // The games open their Activity page (no Crossword+, archive or ads there); the trainers, the site's
 const SITE = '/.proxy/site';

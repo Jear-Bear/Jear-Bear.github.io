@@ -347,7 +347,7 @@ export function startHub(on) {
   hub = true;
   if (!prepare()) return null;
   window.jdHost = { ...on, name: () => activity.name, finished: (r) => activity.finished(own(r)), progress: (r) => activity.progress(own(r)), share: (text, open) => activity.share(text, open), leave };
-  return { signedIn: begin(), asked: () => wanted || (sdk && sdk.customId) };
+  return { signedIn: begin(), asked: () => ({ command: wanted, link: sdk && sdk.customId }) };
 }
 function turnTo(name, win) {
   tool = name; toolWin = win; opened = Date.now(); started = null;

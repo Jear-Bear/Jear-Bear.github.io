@@ -86,7 +86,11 @@ copies: a change to a trainer's page shows up in Discord by itself. **All tools*
   and moves into the account when they link one.
 - **Links** open in the player's browser through Discord, which asks first.
 - **Hidden in there:** backup files and reset (a frame can't save files), Add to Home Screen.
-- **A link to one tool:** Discord's `custom_id` (`kana`, `wordle`…) opens it straight away.
+- **A link to one tool:** `https://discord.com/activities/<app ID>?custom_id=wordle` (or `crossword`,
+  `kanjicross`, `kana`, `kanji`, `nandoku`, `scores`) opens it straight away. Discord's own launch button
+  can only open the menu, because an app has one Entry Point.
+- **Loaded again:** if a phone drops the Activity in the background and loads it again, the tool that
+  was open opens again. Going back to the menu, or closing the Activity, starts at the menu.
 
 ### Commands
 

@@ -1,6 +1,6 @@
 // tool.js — a tool in its own frame inside the hub (activity/tool/, opened by hub.js). The connection
 // to Discord is the hub's; activity.js sees the hub around it and goes through that.
-import { mount, saveNow } from './mount.js?v=1';
+import { mount, saveNow } from './mount.js?v=2';
 
 const hub = window.parent.jdHost;
 try {
