@@ -5,8 +5,8 @@
 //
 //   /tools                               opens the menu
 //   /wordle /crossword /kanji-crossword /kana /kanji /nandoku    open that tool straight away
-//   /leaderboard [game] [period] [scope]  the results as text, and a button to the leaderboards inside
-//   /mystats                             your own day as text (only you see it), and the same button
+//   /leaderboard [game] [period] [scope]  the results as text, Show me here, and a button to the leaderboards inside
+//   /mystats                             your own day as text (only you see it)
 //                                        Both turn into a picture when DISCORD_CARDS is on (discord-pictures.js).
 //
 // Only an app's own commands can open its Activity, which is why these are here and not on the
@@ -21,7 +21,8 @@
 //
 // DISCORD_TOOLS_PUBLIC_KEY (public, wrangler.toml) checks that a request is Discord's.
 
-import { leaderboard, myStats } from './bot.js';
+import { leaderboard, myStats, boardPress } from './bot.js';
+import { markMember } from './bot-daily.js';
 import { launched } from './discord-card.js';
 import { addCard, leaderboardPicture, statsPicture } from './discord-pictures.js';
 
@@ -29,7 +30,6 @@ const EPHEMERAL = 64;                    // only the person who ran the command 
 const FRESH = 5 * 60;                    // seconds: an older signed request is a replay
 const WAITS = 3 * 60;                    // seconds a picked tool waits for its Activity
 const SNOWFLAKE = /^\d{5,25}$/;
-const BOARDS = 'https://www.jareddesu.com/tools/leaderboard/';
 // Command → a key of TOOLS in scripts/activity/hub.js (null: the menu)
 export const OPENS = { tools: null, wordle: 'wordle', crossword: 'crossword', 'kanji-crossword': 'kanjicross', kana: 'kana', kanji: 'kanji', nandoku: 'nandoku' };
 const KEYS = new Set([...Object.values(OPENS).filter(Boolean), 'scores']);
@@ -49,7 +49,16 @@ async function verified(key, request, body) {
 }
 
 const send = (data) => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
-const inside = [{ type: 1, components: [{ type: 2, style: 1, label: 'Open the leaderboards', custom_id: 'open:scores' }] }];
+const opens = (label, tool, style) => ({ type: 2, style, label, custom_id: `open:${tool}` });
+const inside = [{ type: 1, components: [opens('Open the leaderboards', 'scores', 1)] }];
+// The bot's own row, with the leaderboards inside next to Show me here once there's something on it
+const beside = (rows) => [{ type: 1, components: [...rows[0].components, opens('Open the leaderboards', 'scores', 2)] }];
+// Playing opens the Activity here, not the site. away: not Jared's server, so no Show me here either
+const mine = (r, away) => {
+  const [b] = r.components[0].components;
+  if (/\/crossword\//.test(b.url || '')) return { ...r, components: [{ type: 1, components: [opens(b.label, 'crossword', 1)] }] };
+  return away && b.custom_id ? { ...r, components: [] } : r;
+};
 const say = (data, hidden) => send({ type: 4, data: { ...data, ...(hidden ? { flags: EPHEMERAL } : {}), allowed_mentions: { parse: [] } } });
 
 // Opens the Activity, on `tool` or on the menu (which also forgets a tool picked a moment ago)
@@ -77,8 +86,15 @@ export async function toolsInteractions(request, env, ctx) {
   if (msg.type === 1) return send({ type: 1 });                                        // Discord's PING
   const user = String(((msg.member && msg.member.user) || msg.user || {}).id || '');
   const data = msg.data || {};
+  const home = String(env.DISCORD_BOT_GUILD_ID || '');
+  const atHome = Boolean(home) && String(msg.guild_id || '') === home;
   try {
     if (msg.type === 3) {                                                                // a button
+      if (/^board:(join|leave)$/.test(String(data.custom_id || ''))) {
+        if (!atHome) return say({ content: 'The leaderboard is only in Jared’s server.' }, true);
+        const r = await boardPress(env, data.custom_id, user);
+        return r.type === 7 ? send({ type: 7, data: { ...r.data, allowed_mentions: { parse: [] } } }) : say(r.data, true);
+      }
       const id = /^open:(\w+)$/.exec(String(data.custom_id || ''));
       return id && KEYS.has(id[1]) ? await launch(env, msg, user, id[1]) : say({ content: 'That button is out of date.' }, true);
     }
@@ -86,18 +102,18 @@ export async function toolsInteractions(request, env, ctx) {
     if (Object.prototype.hasOwnProperty.call(OPENS, name)) return await launch(env, msg, user, OPENS[name]);
     if (msg.type === 2 && data.type === 4) return await launch(env, msg, user, null);        // the App Launcher's own button (Entry Point)
     if (name === 'leaderboard') {
-      const home = String(env.DISCORD_BOT_GUILD_ID || '');
-      if (!home || String(msg.guild_id || '') !== home) return say({ content: `The Discord leaderboard is only shown in Jared’s server. Anyone can join the ones on the site: ${BOARDS}`, components: inside }, true);
+      if (!atHome) return say({ content: 'This leaderboard is only in Jared’s server. The ones on the site are open to everyone.', components: inside }, true);
+      if (SNOWFLAKE.test(user)) await markMember(env, user);
       const o = Object.fromEntries((data.options || []).map((x) => [x.name, x.value]));
       const ask = { game: pick(GAME, o.game, 'crossword'), period: pick(PERIOD, o.period, 'today'), scope: pick(SCOPE, o.scope, 'server') };
       const text = await leaderboard(env, ask);
       if (text.embeds) addCard(env, ctx, msg, () => leaderboardPicture(env, ask), ask.period === 'today' ? text.embeds : []);
-      return say({ ...text, components: inside });
+      return say({ ...text, components: text.embeds ? beside(text.components) : text.components });
     }
     if (name === 'mystats') {
       const text = await myStats(env, user);
       if (text.embeds) addCard(env, ctx, msg, () => statsPicture(env, user), []);
-      return say({ ...text, components: inside }, true);
+      return say(mine(text, !atHome), true);
     }
     return say({ content: 'Unknown command' }, true);
   } catch (err) {

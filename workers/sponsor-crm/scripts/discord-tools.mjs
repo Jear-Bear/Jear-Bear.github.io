@@ -26,9 +26,10 @@ export const COMMANDS = [
   open('kana', 'Open the Kana Trainer', 'ひらがなとカタカナの練習を開く'),
   open('kanji', 'Open the Kanji Trainer', '漢字の練習を開く'),
   open('nandoku', 'Open the Nandoku Trainer: the hard readings from 漢字でGO!', '難読漢字の練習を開く'),
-  // The same two as the bot's, words and choices included
-  ...BOT.filter((c) => c.name === 'leaderboard' || c.name === 'mystats').map(({ contexts, integration_types, ...c }) => c),
 ];
+// /leaderboard and /mystats work here too (src/discord-tools.js), with the bot's own words and choices, but
+// aren't registered while the bot has them: the same names twice in one list would be confusing
+export const RESULTS = BOT.filter((c) => c.name === 'leaderboard' || c.name === 'mystats').map(({ contexts, integration_types, ...c }) => c);
 // In one server, /tools is a command like the others. Everywhere, it's the app's "Entry Point",
 // the one Discord runs from the App Launcher (type 4; handler 2: Discord opens the Activity itself)
 export const forServer = () => [{ ...MENU, type: 1 }, ...COMMANDS];

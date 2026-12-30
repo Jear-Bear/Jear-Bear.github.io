@@ -4,8 +4,9 @@
 // it (bot-daily.js, docs/discord-bot.md). The results post itself never pings anyone.
 //
 //   GET  /public/board/profile                     → { opt_in, nickname, discord } for the signed-in account
-//   POST /public/board/profile { opt_in, nickname }  turning it off deletes their results
-//   POST /public/board/result  { game, puzzleId, … } a finished game (opted-in accounts only)
+//   POST /public/board/profile { opt_in, nickname }  turning it off deletes their results, or with
+//                                                    Discord linked keeps them for only them (/mystats)
+//   POST /public/board/result  { game, puzzleId, … } a finished game (accounts on a leaderboard, or with Discord linked)
 //   GET  /api/board/preview?day=YYYY-MM-DD           the post for a day, built but not sent (desk login)
 //
 // Each game joins through GAMES below: one entry per game (board-<game>.js) with its puzzle
@@ -65,11 +66,8 @@ export async function putProfile(request, env) {
   const b = await readBody(request);
   const at = new Date().toISOString();
   if (!b.opt_in) {
-    // Off: their results go, except a game they share on the site's boards; the nickname stays
-    await env.DB.batch([
-      env.DB.prepare('UPDATE board_profiles SET opt_in = 0, updated_at = ? WHERE user_id = ?').bind(at, u.id),
-      env.DB.prepare(PURGE).bind(u.id),
-    ]);
+    // Off: nobody else sees their results, and what isn't kept for them goes (PURGE); the nickname stays
+    await setShown(env, u.id, false);
     return getProfileFor(env, u.id);
   }
   // With Discord linked, the Discord name shows instead, so a nickname is optional
@@ -78,6 +76,13 @@ export async function putProfile(request, env) {
   await env.DB.prepare('INSERT INTO board_profiles (user_id, nickname, opt_in, updated_at) VALUES (?, ?, 1, ?) ON CONFLICT(user_id) DO UPDATE SET nickname = excluded.nickname, opt_in = 1, updated_at = excluded.updated_at')
     .bind(u.id, nickname, at).run();
   return getProfileFor(env, u.id);
+}
+// On or off the Discord leaderboard, for an account that has a row (the bots' Show me here and Take me off, and /link/)
+export async function setShown(env, userId, on) {
+  await env.DB.batch([
+    env.DB.prepare('UPDATE board_profiles SET opt_in = ?, updated_at = ? WHERE user_id = ?').bind(on ? 1 : 0, new Date().toISOString(), userId),
+    ...(on ? [] : [env.DB.prepare(PURGE).bind(userId)]),
+  ]);
 }
 async function getProfileFor(env, id) {
   return { ok: true, ...profileOut(await env.DB.prepare(PROFILE).bind(id).first()) };
@@ -100,19 +105,54 @@ export async function postResult(request, env) {
   const b = await readBody(request);
   const entry = Object.prototype.hasOwnProperty.call(GAMES, b.game) ? GAMES[b.game] : null;
   if (!entry) throw new HttpError(400, 'Unknown game');
-  const p = await env.DB.prepare('SELECT opt_in, site_games, profile_games FROM board_profiles WHERE user_id = ?').bind(u.id).first();
-  if (!p || !(p.opt_in || sent(p).includes(b.game))) return { ok: false, reason: 'off' };
-  const r = await entry.check(b, env);                // { puzzleId, day, seconds, guesses, hints, revealed, checked, won }
+  const p = await env.DB.prepare('SELECT opt_in, discord_id, site_games, profile_games FROM board_profiles WHERE user_id = ?').bind(u.id).first();
+  if (!p || !(p.opt_in || p.discord_id || sent(p).includes(b.game))) return { ok: false, reason: 'off' };
+  return record(env, u.id, entry, await entry.check(b, env));
+}
+
+// r: a checked result { puzzleId, day, seconds, guesses, hints, revealed, checked, won }
+async function record(env, userId, entry, r) {
   const row = { seconds: null, guesses: null, hints: null, revealed: null, checked: null, pattern: null, won: 1, ...r };
   const at = new Date().toISOString();
   const ins = await env.DB.prepare('INSERT OR IGNORE INTO game_results (game, puzzle_id, day, user_id, seconds, guesses, hints, revealed, checked, pattern, won, solved_at, points) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)')
-    .bind(entry.id, row.puzzleId, row.day, u.id, row.seconds, row.guesses, row.hints, row.revealed, row.checked, row.pattern, row.won ? 1 : 0, at).run();
+    .bind(entry.id, row.puzzleId, row.day, userId, row.seconds, row.guesses, row.hints, row.revealed, row.checked, row.pattern, row.won ? 1 : 0, at).run();
   if (!ins.meta || !ins.meta.changes) return { ok: true, duplicate: true };        // the first result counts
   // Points need this day in the streak, so they're set right after the row is in
-  const streak = row.won ? await streakOn(env, entry.id, u.id, row.day, Boolean(entry.streakWonOnly)) : 0;
+  const streak = row.won ? await streakOn(env, entry.id, userId, row.day, Boolean(entry.streakWonOnly)) : 0;
   const points = entry.points(row, streak);
-  await env.DB.prepare('UPDATE game_results SET points = ? WHERE game = ? AND puzzle_id = ? AND user_id = ?').bind(points, entry.id, row.puzzleId, u.id).run();
+  await env.DB.prepare('UPDATE game_results SET points = ? WHERE game = ? AND puzzle_id = ? AND user_id = ?').bind(points, entry.id, row.puzzleId, userId).run();
   return { ok: true, points, streak };
+}
+
+// Dailies someone finished before their Discord was linked: in Discord (activity_finishes) or on the
+// site, from the progress saved to their account. Today's and yesterday's, checked like any result,
+// so /mystats has something to say right after linking.
+export async function catchUp(env, userId) {
+  const now = new Date().toISOString().slice(0, 10);
+  const days = [addDays(now, 1), now, addDays(now, -1), addDays(now, -2)];
+  const [had, played, cw, wd] = await Promise.all([
+    env.DB.prepare('SELECT puzzle_id FROM game_results WHERE user_id = ? AND day >= ?').bind(userId, days[3]).all(),
+    env.DB.prepare('SELECT f.* FROM activity_finishes f JOIN board_profiles p ON p.discord_id = f.discord_id WHERE p.user_id = ?').bind(userId).all(),
+    env.DB.prepare('SELECT data FROM plus_saves WHERE user_id = ?').bind(userId).all(),
+    env.DB.prepare("SELECT data FROM tool_saves WHERE user_id = ? AND game = 'wordle'").bind(userId).all(),
+  ]);
+  const have = new Set(had.results.map((r) => r.puzzle_id));
+  const add = async (entry, id, get) => {
+    if (have.has(id)) return;
+    have.add(id);
+    try { await record(env, userId, entry, await get()); } catch { /* closed, or not a result that counts */ }
+  };
+  for (const f of played.results) await add(GAMES[f.game], f.puzzle_id, () => ({ puzzleId: f.puzzle_id, day: f.day, guesses: f.guesses, hints: f.hints, pattern: f.pattern, seconds: f.seconds, revealed: f.revealed, won: f.won }));
+  const saved = (r) => { try { return JSON.parse(r.results[0].data) || {}; } catch { return {}; } };
+  const size = (o) => Object.keys(o || {}).length;
+  for (const [id, x] of Object.entries(saved(cw).progress || {})) {
+    if (x && x.done && days.includes(id.slice(0, 10)) && GAMES.crossword.idPattern.test(id)) await add(GAMES.crossword, id, () => GAMES.crossword.check({ puzzleId: id, seconds: Math.round(x.time), revealed: size(x.revealed), checked: size(x.fixed) }, env));
+  }
+  for (const [key, g] of Object.entries(saved(wd).games || {})) {
+    const [kind, day, level, len] = key.split(':');
+    const id = `wordle-${day}-${level}-${len}`;
+    if (kind === 'daily' && g && g.done && Array.isArray(g.guesses) && days.includes(day)) await add(GAMES.wordle, id, () => GAMES.wordle.check({ puzzleId: id, guesses: g.guesses.length, hints: g.usedHints ?? g.hints ?? 0, won: Boolean(g.won), word: g.guesses[g.guesses.length - 1] }, env));
+  }
 }
 
 // --- the daily post -----------------------------------------------------------------------------

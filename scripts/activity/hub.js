@@ -6,9 +6,9 @@
 // same address as this page, so storage and Discord's proxy work the same in it, and it goes through
 // this page for Discord. If a frame can't be used, the tool goes on this page itself.
 
-import { startHub, openTool, closeTool, presenceOn, setPresence, cardShown, setCard, stamp } from './activity.js?v=12';
+import { startHub, openTool, closeTool, presenceOn, setPresence, cardShown, setCard, stamp } from './activity.js?v=13';
 import { TOOL } from './presence.js?v=3';
-import { mount, saveNow, TOOLS } from './mount.js?v=2';
+import { mount, saveNow, TOOLS } from './mount.js?v=3';
 
 const FRAME = '/.proxy/site/activity/tool/';
 const $ = (id) => document.getElementById(id);

@@ -9,7 +9,7 @@ import { world, player, solve, command, GUILD, PUBLIC_KEY } from './helpers.mjs'
 const { default: app } = await import('../src/index.js');
 const { OPENS, takeOpen } = await import('../src/discord-tools.js');
 const { chicagoDate } = await import('../src/board.js');
-const { forServer, everywhere, connect } = await import('../scripts/discord-tools.mjs');
+const { forServer, everywhere, connect, RESULTS } = await import('../scripts/discord-tools.mjs');
 const { COMMANDS: BOT } = await import('../scripts/discord-bot.mjs');
 
 const ME = '700000000000000001', OTHER = '700000000000000002';
@@ -65,7 +65,8 @@ test('/leaderboard is the bot’s own, as text with a button that opens the full
   assert.equal(r.type, 4);
   assert.match(r.data.embeds[0].description, /Aiko: 15/);
   assert.deepEqual(r.data.allowed_mentions, { parse: [] });
-  const button = r.data.components[0].components[0];
+  const [join, button] = r.data.components[0].components;
+  assert.equal(join.custom_id, 'board:join');
   assert.deepEqual(await press(w, button.custom_id), { status: 200, type: 12 });
   assert.equal(await takeOpen(w.env, ME), 'scores');
   assert.equal((await press(w, 'open:nothing')).type, 4);
@@ -102,10 +103,10 @@ test('only Discord can call it, and not with the bot’s key', async () => {
 
 test('the commands: one per tool, valid for Discord, nothing for admins, and only one server by default', async () => {
   const names = forServer().map((c) => c.name);
-  assert.deepEqual(names, [...Object.keys(OPENS), 'leaderboard', 'mystats']);
+  assert.deepEqual(names, Object.keys(OPENS));                                // the results are the bot's while it has them
   forServer().forEach((c) => { assert.match(c.name, /^[-\w]{1,32}$/); assert.ok(c.description.length <= 100); assert.ok(!c.contexts); });
   assert.deepEqual(everywhere().filter((c) => c.type === 4).map((c) => [c.name, c.handler]), [['tools', 2]]);
-  assert.deepEqual(forServer().find((c) => c.name === 'leaderboard').options, BOT.find((c) => c.name === 'leaderboard').options);
+  assert.deepEqual(RESULTS.find((c) => c.name === 'leaderboard').options, BOT.find((c) => c.name === 'leaderboard').options);
   const hub = fs.readFileSync(new URL('../../../scripts/activity/mount.js', import.meta.url), 'utf8');
   Object.values(OPENS).filter(Boolean).forEach((t) => assert.match(hub, new RegExp(`^  ${t}: `, 'm')));
 

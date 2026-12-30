@@ -25,10 +25,12 @@ three. An Activity works once its app's secret is set (discord.js `apps`).
 | `workers/sponsor-crm/src/discord.js` | OAuth2 code exchange, link / unlink / sign-in, the Activity's endpoints |
 | `workers/sponsor-crm/migrations/0026_discord_link.sql` | `board_profiles.discord_*`, `discord_states`, `activity_finishes` |
 | `scripts/games/discord.js` | the site's side: start, finish, unlink, avatars |
-| `scripts/games/board.js` | Settings → **Discord account** (Link / Unlink) |
+| `link/index.html`, `scripts/link/link.js` | `/link/`: the one page that links, for an account someone has or a new one |
+| `scripts/app/signin-form.js` | the sign-in form on `/account/` and `/link/` |
+| `scripts/games/board.js` | Settings → **Discord account** (goes to `/link/`; Unlink) |
 | `scripts/games/signin.js` | **Continue with Discord** in the sign-in popup |
 | `discord/index.html` | where Discord sends people back (the OAuth2 redirect) |
-| `scripts/app/account-page.js` | `/account/` → **Discord** (Link / Unlink). Activities send people here with `?link=discord` |
+| `scripts/app/account-page.js` | `/account/` → **Discord** (goes to `/link/`; Unlink). `?link=discord`, the old address, goes to `/link/` too |
 | `activity/hub/`, `scripts/activity/hub.js` | the hub: the menu, and opening a tool's own page inside it |
 | `activity/wordle/`, `activity/crossword/`, `activity/kanji/`, `scripts/activity/wordle.js`, `crossword.js`, `kanji.js` | the games' pages, on their own or in the hub |
 | `scripts/activity/activity.js` | what they share: Discord sign-in, the channel list, linking, links out |
@@ -44,13 +46,35 @@ three. An Activity works once its app's secret is set (discord.js `apps`).
   `authenticate()` needs it.
 - **One Discord per account, and no merging.** A Discord account linked to someone else is
   refused ("Unlink it there first"). Signing in with a Discord that isn't linked yet is also
-  refused: the person signs in with Google or email, then links Discord in Settings. No
+  refused: the person signs in with Google or email, then links Discord on `/link/`. No
   account is ever created from Discord, so Crossword+ (and Stripe) stay tied to the
   email account, unchanged.
-- **Linking** (Settings, signed in): `POST /public/board/discord/start {mode:'link'}` returns
-  Discord's authorize URL. Discord sends the person to `/discord/?code&state`, and
-  `discord/finish` checks the state (one use, 10 minutes, stored hashed). It also checks that
-  the same account is still signed in, then saves the link.
+- **Linking** is on `/link/`, which the Activities, both bots' replies (`linkButton`), the games'
+  Settings and the account page all point to. Its steps are: sign in (Google, or an email with a
+  code and a link; a new email makes an account), Discord's own page, then both accounts with a
+  **Link them** button. `POST /public/board/discord/start {mode:'connect'}` (signed in) returns
+  Discord's authorize URL. Discord sends the person to `/discord/?code&state`, and `discord/finish`
+  checks the state (one use, 10 minutes, stored hashed) and returns who they are and a signed
+  ticket. Nothing is saved until `discord/confirm {ticket}`.
+- **Why nobody ends up linked to a stranger.** A link hands that Discord account the site
+  account's progress in the Activity, so both sides have to be proven in the same browser. The
+  address of `/link/` is the same for everyone and carries no code, so passing it on is harmless.
+  Only the site account that started can finish or confirm (403 for anyone else), so sending
+  someone the Discord page halfway through doesn't work either. `test/link.test.mjs` has each case.
+- **Linking is the only setup.** A linked account's dailies are always recorded (`postResult`), so
+  `/mystats` works right away, and `catchUp` (board.js) adds today's and yesterday's that were
+  finished before linking, from the synced progress and the Activity. Nobody else sees them: every
+  leaderboard and post reads `opt_in = 1` only. **Show me here** on `/leaderboard` (and Take me off)
+  sets that in one press; someone not linked goes to `/link/?then=board`, where the last step has it
+  ticked. Turning it off keeps the results for `/mystats`; unlinking deletes them (`PURGE`).
+- **The Activity notices** (`activity/account`): after Link my account it asks when the person comes
+  back, and every ten seconds for ten minutes, instead of signing in to Discord again.
+- **Linked already:** the same pair says so. Another Discord on this account is replaced, after the
+  question says which. A Discord that's on another site account is refused, showing that account's
+  email partly hidden, with a button to sign in to it.
+- **Coming back in another browser** (a phone can open Discord's app and return somewhere else):
+  `finish` answers 401 without using the code up, and `/link/` asks them to sign in there too and
+  carries on.
 - **Sign-in** (sign-in popup): the same flow with `mode:'signin'`, which returns a normal site
   session for the linked account.
 - **Unlink** clears the ID, username and avatar at once, and deletes that Discord account's
@@ -110,8 +134,10 @@ Activity. They work anywhere commands do: text channels, voice channels' chats a
   person (`activity_opens`, a few minutes at most), and their Activity gets it as it signs in.
 - **Names:** players agreed to be shown in Jared's Discord. In any other server `/leaderboard`
   shows no names and points to the site's own leaderboards.
-- **Two apps, one server:** the bot (まだまだたん) has `/crossword`, `/leaderboard` and `/mystats` too. Take
-  them off the bot when these go live there, so each shows once. The bot keeps `/bot` and the posts.
+- **Two apps, one server:** the bot (まだまだたん) has `/leaderboard` and `/mystats`, so this app's own are
+  built but not registered (`RESULTS` in `scripts/discord-tools.mjs`). To move them here, add `RESULTS`
+  to `COMMANDS` and take them out of the bot's list. `/crossword` is in both: the bot posts the day's
+  theme, this one opens the puzzle.
 
 To turn them on, once this is deployed:
 

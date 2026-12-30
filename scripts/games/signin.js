@@ -7,12 +7,12 @@
 
 import { info, googleButton, sendEmailLink } from '../crossword/account.js?v=12';
 import { translator } from './i18n.js?v=1';
-import { discordConfig, startDiscord } from './discord.js?v=5';
+import { discordConfig, startDiscord } from './discord.js?v=6';
 
-// Signing in with Discord: only an account that has Discord linked already (Settings)
+// Signing in with Discord: only an account that has Discord linked already (/link/)
 const dt = translator({
-  en: { discord: 'Continue with Discord', discordNote: 'Works once Discord is linked to your account in Settings.' },
-  ja: { discord: 'Discordで続ける', discordNote: '設定でDiscordを連携したアカウントで使えます。' },
+  en: { discord: 'Continue with Discord', discordNote: 'Works once Discord is linked to your account.' },
+  ja: { discord: 'Discordで続ける', discordNote: 'Discordを連携したアカウントで使えます。' },
 });
 
 const CLS = {

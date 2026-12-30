@@ -18,13 +18,13 @@ import { gridKana, cycleDakuten, romaji } from './kana.js?v=1';
 import { translator, lang, setLang, dateLocale } from '../games/i18n.js?v=1';
 import { plusEligible, plusNudge, mountPlusSection, plusCta } from './plus.js?v=28';
 import { mountAds } from './ads.js?v=10';
-import { mountDeck } from './deck.js?v=29';
+import { mountDeck } from './deck.js?v=30';
 import { openBrowse } from './browse.js?v=2';
 import { initSync, schedulePush, flush } from './sync.js?v=10';
 import { handleReturn, refresh, isMember, onAccount, archiveDay, currentUser, signedIn, logout, track, info as plusInfo } from './account.js?v=12';
 import { rng } from './construct.mjs?v=1';
 import { dailyStreak, addDays } from './streak.js?v=1';
-import { mountBoardSettings, boardInvite, sendResult } from '../games/board.js?v=8';
+import { mountBoardSettings, boardInvite, sendResult } from '../games/board.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 // Set by the Discord Activity's page before it loads this one (scripts/activity/crossword.js):
@@ -1115,7 +1115,7 @@ function celebrate(assisted) {
     !pz.deck && /^\d{4}-\d{2}-\d{2}-/.test(pz.id) ? (() => { const ds = dailyStreak(store.progress); return ds.current ? h('p', { class: 'cw-done-streak' }, ds.current === 1 ? t('doneStreak1') : t('doneStreak', { n: ds.current })) : null; })() : null);
   // One quiet line offering an account or Crossword+; see plus.js for when it shows
   fill($('done-plus'), !ACTIVITY && plusEligible() ? plusNudge() : null,
-    !pz.deck && /^\d{4}-\d{2}-\d{2}-/.test(pz.id) ? boardInvite({ open: openBoardSettings, cls: { line: 'cw-done-nudge', link: 'btn-link cw-nudge-go' } }) : null);
+    !pz.deck && /^\d{4}-\d{2}-\d{2}-/.test(pz.id) ? boardInvite({ cls: { line: 'cw-done-nudge', link: 'btn-link cw-nudge-go' } }) : null);
   clearInterval(nextTimer);
   nextTimer = setInterval(() => { const el = $('cw-next'); if (!el || $('done').hidden) { clearInterval(nextTimer); return; } el.textContent = t('nextIn', { time: untilMidnight() }); }, 1000);
   $('done').hidden = false;
@@ -1125,13 +1125,6 @@ function celebrate(assisted) {
 // The result as a small grid of squares, like Wordle's: how it went, never the answers.
 // 🟩 right first time, 🟧 right after Check marked it wrong, 🟨 revealed, ⬛ black square
 // (⬜ for the empty squares of kanji and deck puzzles, which have no black squares).
-// From the solved screen's invite: Settings, at the leaderboard section
-function openBoardSettings() {
-  $('done').hidden = true;
-  $('btn-settings').click();
-  setTimeout(() => $('board-set').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
-}
-
 function shareText() {
   const free = pz.mode === 'kanji' || pz.deck;
   const rows = [];

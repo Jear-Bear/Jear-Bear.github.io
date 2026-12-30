@@ -31,5 +31,12 @@ request puts it on the live site as usual; staging then shows the next pull requ
    Credentials → the OAuth client → Authorized JavaScript origins → add
    `https://staging.jareddesu.com`. (Email-link sign-in works without this.)
 
+**Linking Discord is pretend on staging.** The live Worker answers staging, so a change to linking or
+to the bots can't really run there before it's merged. Start at `https://staging.jareddesu.com/try/`,
+a pretend Discord: pick who you are, run `/mystats` or `/leaderboard`, and follow the buttons through
+`/link/` and back. It counts the presses. The bots' words are real (`.github/staging/replies.mjs` runs
+the Worker's code on made-up players); the accounts, Google and Discord's page aren't
+(`link-api.js`, put over `scripts/link/api.js`). Nothing is sent or saved.
+
 Only `https://staging.jareddesu.com` can sign in and pay; the `pages.dev` address
 shows everything else.

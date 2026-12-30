@@ -29,7 +29,7 @@ const STORE = 'jareddesu.crossword.account';       // account.js's session (same
 const LEVEL = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced', mixed: 'Mixed' };
 const SIZE = { mini: 'mini', daily: 'daily' };
 const SITE = 'https://www.jareddesu.com';
-const LINK = `${SITE}/account/?link=discord`;     // where a jareddesu.com account gets linked
+const LINK = `${SITE}/link/?from=discord`;            // where a jareddesu.com account gets linked
 const SHOW = 'jareddesu.activity.presence';        // 'off': keep the profile text to the app's name
 const KEPT = 'jareddesu.activity.session';         // this frame's sign-in, for when the page is loaded again
 const FRAME = new URLSearchParams(location.search).get('frame_id');
@@ -86,7 +86,9 @@ async function loadFinishes() {
   if (!activityToken || !sdk.channelId) return;
   try {
     const r = await call('activity/channel', { channelId: sdk.channelId, day: localDate(), ids: people.map((p) => p.id) });
+    const mine = () => finishes.filter((f) => me && f.id === me.id).length, had = mine();
     finishes = r.finishes || [];
+    if (!linked && had !== mine()) drawLinkNote();         // with nothing of theirs, there's nothing to remove
   } catch { /* keep the last list */ }
   drawChannel();
 }
@@ -150,6 +152,14 @@ export function setPresence(on) {
 // takes commands from the frame. So the first sign-in is kept for as long as the frame lives.
 const kept = () => { try { const k = JSON.parse(sessionStorage.getItem(KEPT)); return k && k.frame === FRAME && DISCORD.test(k.from) ? k : null; } catch { return null; } };
 const keep = (k) => { try { sessionStorage.setItem(KEPT, JSON.stringify(k)); } catch { /* private mode */ } };
+// A linked account plays as itself (this frame keeps its own storage, apart from the site)
+function keepAccount(a) {
+  try {
+    if (a) localStorage.setItem(STORE, JSON.stringify({ token: a.token, uid: a.user && a.user.email ? a.user.email.toLowerCase() : undefined }));
+    else localStorage.removeItem(STORE);
+  } catch { /* private mode */ }
+  if (a) { const k = kept(); if (k) keep({ ...k, r: { ...k.r, account: a } }); }
+}
 let again = null;              // the kept sign-in, once it's in use
 async function signIn(clientId) {
   const ask = (scope) => sdk.commands.authorize({ client_id: clientId, response_type: 'code', state: '', prompt: 'none', scope });
@@ -172,11 +182,7 @@ async function signIn(clientId) {
   activityToken = r.activity;
   me = { id: r.discord.id, username: r.discord.username, avatar: r.discord.avatar };
   activity.name = nameOf(me);
-  try {
-    // A linked account plays as itself (this frame keeps its own storage, apart from the site)
-    if (r.account) localStorage.setItem(STORE, JSON.stringify({ token: r.account.token, uid: r.account.user && r.account.user.email ? r.account.user.email.toLowerCase() : undefined }));
-    else localStorage.removeItem(STORE);
-  } catch { /* private mode */ }
+  keepAccount(r.account);
   return r;
 }
 
@@ -188,28 +194,46 @@ function fillNote(note, tried) {
   // The hub's menu has a checkbox for this; a game on its own gets a button
   const hide = h('button', { type: 'button', class: 'btn-link', onclick: () => { setPresence(!showing()); drawLinkNote(tried); } }, showing() ? 'Hide the level from my Discord profile' : 'Show the level on my Discord profile');
   const more = hub || !canShow ? [] : [' · ', hide];
-  if (linked) { note.replaceChildren(h('span', {}, 'Your jareddesu.com account is linked: progress here and on the site is the same.'), ...more); return; }
+  if (linked) { note.replaceChildren(h('span', {}, 'Linked: your progress is the same here and on the site.'), ...more); return; }
+  // One line and one button: link, then (while they're away doing it) check. It also checks by itself
+  const go = h('button', { type: 'button', class: 'btn-link', onclick: () => { leave(LINK); away = Date.now(); drawLinkNote(); } }, 'Link my account');
   const again = h('button', { type: 'button', class: 'btn-link', onclick: async () => {
     again.disabled = true;
-    try { await account('Not linked yet. Check again'); } catch { drawLinkNote('Linked? Close this Activity and open it again'); }
+    try { if (!await lookForLink()) drawLinkNote('Not linked yet. Check again'); } catch { drawLinkNote('Linked? Close this Activity and open it again'); }
   } }, tried || 'I’ve linked it');
-  note.replaceChildren(
-    h('span', {}, 'Playing without a jareddesu.com account: your progress stays in this app. Link one to keep it everywhere and join the leaderboard. '),
-    h('button', { type: 'button', class: 'btn-link', onclick: () => leave(LINK) }, 'Link my account'), ' · ', again, ' · ',
-    h('button', { type: 'button', class: 'btn-link', onclick: async () => { try { await call('activity/forget'); finishes = finishes.filter((f) => f.id !== me.id); drawChannel(); } catch { /* try again */ } } }, 'Remove my results from this channel'), ...more);
+  const mine = finishes.some((f) => me && f.id === me.id) ? [' · ', h('button', { type: 'button', class: 'btn-link', onclick: async () => { try { await call('activity/forget'); finishes = finishes.filter((f) => f.id !== me.id); drawChannel(); drawLinkNote(); } catch { /* try again */ } } }, 'Remove my results from this channel')] : [];
+  note.replaceChildren(h('span', {}, away ? 'Finish in your browser, then come back here. ' : 'Link your account to keep your progress everywhere. '), away ? again : go, ...mine, ...more);
 }
+// After Link my account: is it linked by now? Asked when they come back, and now and then for a few minutes
+let away = 0, looking = null;
+function lookForLink() {
+  if (!looking) looking = (async () => {
+    let r;
+    try { r = await call('activity/account'); } catch (e) { if (e.status !== 404) throw e; await account(); return linked; }     // a Worker from before this
+    if (!r.account) return false;
+    keepAccount(r.account);
+    away = 0;
+    await use(r.account);
+    return true;
+  })().finally(() => { looking = null; });
+  return looking;
+}
+const glance = () => { if (away && !linked && activityToken && document.visibilityState === 'visible') { if (Date.now() - away > 10 * 60000) away = 0; else lookForLink().catch(() => {}); } };
+addEventListener('focus', glance);
+document.addEventListener('visibilitychange', glance);
+setInterval(glance, 10000);
 
 // Signs in, and hands a linked account to the tools: account.js for the games, and the site's
 // own sync (scripts/app/sync.js, through shell.js) for the trainers
 let clientId = null;
-async function account(tried) {
-  const r = await within(120000, signIn(clientId), 'Discord sign-in');
-  linked = Boolean(r.account);
+const account = async () => use((await within(120000, signIn(clientId), 'Discord sign-in')).account);
+async function use(found) {
+  linked = Boolean(found);
   const { refresh } = await import('../crossword/account.js?v=12');
   await refresh();
   if (linked) dispatchEvent(new CustomEvent('jd-signed-in'));
   if (toolWin) toolWin.dispatchEvent(new toolWin.CustomEvent('act-signed-in', { detail: { linked } }));
-  drawLinkNote(tried);
+  drawLinkNote();
   dispatchEvent(new CustomEvent('act-account', { detail: { name: nameOf(me), linked } }));
 }
 

@@ -89,8 +89,8 @@ There's no copy to sync: the bot reads what the site reads.
   crossword for the day, nothing is announced.
 - **Scores:** `game_results`, the rows the crossword and Wordle pages already send when someone
   finishes. Weeks start on Monday and a season is a calendar month, as on the site.
-- **Accounts:** the Discord link people already make in Settings (`board_profiles.discord_id`).
-  Only players who turned on **Discord leaderboard** appear, by Discord name or nickname. Nobody
+- **Accounts:** the Discord link people make on `/link/` (`board_profiles.discord_id`); replies to someone who hasn't get a **Link my account** button.
+  Only players who pressed **Show me here** (or turned on **Discord leaderboard** in a game's Settings) appear, by Discord name or nickname. `/mystats` needs only the link. Nobody
   signs up for the bot.
 - **"This server"** means linked players whose Discord is in the server. The bot looks each one up
   about once a day (up to 25 a day) and when they run a command. It keeps a yes or no on their

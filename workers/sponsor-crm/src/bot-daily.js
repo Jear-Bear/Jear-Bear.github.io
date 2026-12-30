@@ -18,7 +18,7 @@ import { chicagoDate, dayLabel, esc } from './board.js';
 const API = 'https://discord.com/api/v10';
 const SITE = 'https://www.jareddesu.com';
 export const SNOWFLAKE = /^\d{5,25}$/;
-export const LINKS = { crossword: `${SITE}/tools/crossword/`, wordle: `${SITE}/tools/wordle/`, leaderboard: `${SITE}/tools/leaderboard/` };
+export const LINKS = { crossword: `${SITE}/tools/crossword/`, wordle: `${SITE}/tools/wordle/`, leaderboard: `${SITE}/tools/leaderboard/`, link: `${SITE}/link/?from=discord` };
 const ANNOUNCE = 'bot-crossword';       // the announcement's kind in discord_posts
 
 // --- settings -------------------------------------------------------------------------------------
@@ -79,6 +79,10 @@ export async function botRoutes(env, games) {
 
 // --- today's crossword ----------------------------------------------------------------------------
 const button = (label, url) => ({ type: 2, style: 5, label, url });
+// To the page that links a Discord account (link/index.html). The address is the same for everyone
+// (board: they also want to be on the leaderboard)
+export const linkButton = (board) => [{ type: 1, components: [button('Link my account', `${LINKS.link}${board ? '&then=board' : ''}`)] }];
+export const playButton = [{ type: 1, components: [button('Play today’s crossword', LINKS.crossword)] }];
 export const playButtons = () => [{ type: 1, components: [button('Play the crossword', LINKS.crossword), button('Kana Wordle', LINKS.wordle), button('Leaderboards', LINKS.leaderboard)] }];
 
 // The day's theme and one easy clue, straight from the puzzle the site serves; null when the

@@ -11,8 +11,8 @@ import { gridKana, cycleDakuten, romaji } from '../crossword/kana.js?v=1';
 import { translator, setLang } from '../games/i18n.js?v=1';
 import { decodeAnswers, dayNumber, dailyAnswer, listFile, poolFor, validSet } from './daily.js?v=3';
 import { handleReturn, refresh, currentUser, signedIn, onAccount, logout, isMember, info as accountInfo } from '../crossword/account.js?v=12';
-import { openSignIn, closeSignIn } from '../games/signin.js?v=6';
-import { mountBoardSettings, boardInvite, sendResult } from '../games/board.js?v=8';
+import { openSignIn, closeSignIn } from '../games/signin.js?v=7';
+import { mountBoardSettings, boardInvite, sendResult } from '../games/board.js?v=9';
 import { initSync, schedulePush, flush } from './sync.js?v=5';
 
 const $ = (id) => document.getElementById(id);
@@ -530,7 +530,7 @@ function showResult({ statsOnly = false } = {}) {
         fromV2 ? h('p', { class: 'wd-answer-jlpt' }, info.j ? t('jlpt', { j: info.j }) : t('jlptNone')) : null),
       game.mode === 'daily' ? statsBlock() : null,
       game.mode === 'daily' ? h('p', { class: 'wd-next', id: 'next-in' }) : null,
-      game.mode === 'daily' ? boardInvite({ open: openBoardSettings, cls: { line: 'wd-invite', link: 'btn-link' } }) : null);
+      game.mode === 'daily' ? boardInvite({ cls: { line: 'wd-invite', link: 'btn-link' } }) : null);
     actions.append(h('button', { type: 'button', class: 'btn btn-primary', onclick: share }, t(ACTIVITY && ACTIVITY.share ? 'share' : 'copy')));
     if (game.mode === 'practice') actions.append(h('button', { type: 'button', class: 'btn-link', onclick: () => start({ fresh: true }) }, t('nextWord')));
     else actions.append(h('button', { type: 'button', class: 'btn-link', onclick: () => { settings.mode = 'practice'; save(); start(); } }, t('keepPlaying')));
@@ -568,13 +568,6 @@ function reportBoard() {
   if (game.board || !signedIn()) return;
   sendResult(result).then((r) => { if (r && r.ok) { done.board = 1; save(); } });
 }
-// From the result's invite: Settings, at the leaderboard section
-function openBoardSettings() {
-  closeOverlays();
-  $('settings').hidden = false;
-  setTimeout(() => $('board-set').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
-}
-
 function share() {
   const head = game.mode === 'daily' ? t('shareDaily', { day: game.day, level: LEVEL_NAME(game.level), len: game.len }) : t('sharePractice', { level: LEVEL_NAME(game.level), len: game.len });
   const grid = game.guesses.map((g) => score(g, game.answer).map((m) => EMOJI[m]).join('')).join('\n');
