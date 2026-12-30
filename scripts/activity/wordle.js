@@ -2,4 +2,4 @@
 // activity.js; docs/discord-activity.md.
 import { startActivity } from './activity.js?v=13';
 
-startActivity({ game: 'wordle', load: () => import('../wordle/app.js?v=20') });
+startActivity({ game: 'wordle', load: () => import('../wordle/app.js?v=21') });

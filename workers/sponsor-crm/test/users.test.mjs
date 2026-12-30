@@ -1,5 +1,5 @@
 // The desk's Users tab: every account (GET /api/plus) and the numbers made from them
-// (scripts/manage/users.js). An account is a site user; Crossword+ is what some of them have.
+// (scripts/manage/users.js). An account is a site user; some of them support the site.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,20 +26,21 @@ test('an account says when it was last active, from sign-ins, saves and daily pu
   assert.equal(by[e].last_login, null);
 });
 
-const user = (x) => ({ email: 'a@example.com', name: null, created_at: ago(100), last_login: ago(50), active_at: ago(50), member: false, paid: false, granted: false, revoked: false, status: null, ...x });
+const user = (x) => ({ email: 'a@example.com', name: null, created_at: ago(100), last_login: ago(50), active_at: ago(50), supporter: false, granted: false, revoked: false, sub: null, once: { n: 0, total: 0 }, ...x });
+const sub = (x) => ({ live: true, status: 'active', old: false, plan: 'month', amount: 500, ends: false, ...x });
 
-test('each account is counted once, under how it has Crossword+', () => {
+test('each account is counted once, under how it supports the site', () => {
   const cases = [
-    [{ member: true, paid: true, status: 'active', granted: true }, 'paying'], [{ member: true, paid: true, status: 'past_due' }, 'paying'],
-    [{ member: true, paid: true, status: 'trialing' }, 'week'], [{ member: true, in_week: true }, 'week'], [{ member: true, granted: true, in_week: true }, 'free'],
-    [{ paid: true, status: 'canceled' }, 'none'], [{ granted: true, revoked: true }, 'none'], [{}, 'none'], [{ last_login: null, member: true, granted: true }, 'invited'],
+    [{ supporter: true, sub: sub(), granted: true, once: { n: 1, total: 300 } }, 'month'], [{ supporter: true, sub: sub({ status: 'past_due', ends: true }) }, 'month'],
+    [{ supporter: true, sub: sub({ old: true }) }, 'old'], [{ supporter: true, granted: true }, 'given'], [{ supporter: true, once: { n: 2, total: 1300 } }, 'once'],
+    [{ supporter: true, sub: sub({ live: false, status: 'canceled' }) }, 'once'], [{ sub: sub({ live: false, old: true, status: 'canceled' }) }, 'none'],
+    [{ granted: true, revoked: true }, 'none'], [{}, 'none'], [{ last_login: null, supporter: true, granted: true }, 'invited'],
   ];
   for (const [x, want] of cases) assert.equal(planOf(user(x)), want, JSON.stringify(x));
   const sum = summarizeUsers(cases.map(([x]) => user(x)));
-  assert.equal(sum.total, 8);
-  assert.equal(sum.invited, 1);
-  assert.equal(sum.member, 5);
-  assert.equal(sum.plans.paying + sum.plans.week + sum.plans.free + sum.plans.none, sum.total);
+  assert.deepEqual([sum.total, sum.invited, sum.supporters], [9, 1, 5]);
+  assert.deepEqual([sum.monthly, sum.once, sum.onceN], [500, 1600, 3], 'one that’s ending no longer counts as monthly money');
+  assert.equal(sum.plans.month + sum.plans.once + sum.plans.given + sum.plans.old + sum.plans.none, sum.total);
 });
 
 test('weeks start on Monday in Jared’s time, and active means the last 30 days', () => {
@@ -58,14 +59,14 @@ test('weeks start on Monday in Jared’s time, and active means the last 30 days
 });
 
 test('search looks at emails and names, and finds invited people too', () => {
-  const all = [user({ email: 'mika@example.com', name: 'Mika' }), user({ email: 'ken@example.com', member: true, granted: true }), user({ email: 'new@example.com', last_login: null, member: true, granted: true, grant_note: 'tester' })];
+  const all = [user({ email: 'mika@example.com', name: 'Mika' }), user({ email: 'ken@example.com', supporter: true, granted: true }), user({ email: 'new@example.com', last_login: null, supporter: true, granted: true, grant_note: 'tester' })];
   const emails = (o) => filterUsers(all, o).map((u) => u.email.split('@')[0]);
   assert.deepEqual(emails({}), ['mika', 'ken']);
   assert.deepEqual(emails({ q: 'MIKA' }), ['mika']);
   assert.deepEqual(emails({ q: 'tester' }), ['new']);
-  assert.deepEqual(emails({ plan: 'free' }), ['ken']);
+  assert.deepEqual(emails({ plan: 'given' }), ['ken']);
   assert.deepEqual(emails({ plan: 'invited' }), ['new']);
-  assert.deepEqual(emails({ plan: 'free', q: 'mika' }), []);
+  assert.deepEqual(emails({ plan: 'given', q: 'mika' }), []);
 });
 
 test('the waitlist is closed, and the link in its email still answers', async () => {

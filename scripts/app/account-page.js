@@ -1,5 +1,5 @@
 // account-page.js — /account/: signing in and what's synced, themes, offline downloads.
-import { boardCall, handleReturn, refresh, currentUser, signedIn, onAccount, logout, deleteAccount } from '../crossword/account.js?v=12';
+import { boardCall, handleReturn, refresh, currentUser, signedIn, onAccount, logout, deleteAccount, portal } from '../crossword/account.js?v=12';
 import { APPS, meta, problem, syncAll, ready, ago } from './sync.js?v=6';
 import { lookPanel, canLook } from './look.js?v=2';
 import { sharing } from './board.js?v=4';
@@ -38,6 +38,18 @@ function discordLine() {
   return h('li', {}, h('b', {}, 'Discord'), h('span', {}, discord.user ? [`${discord.user.username || 'Linked'} `, unlink] : link));
 }
 
+// Whether they support the site, and Stripe's page for receipts and stopping
+const usd = (c) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+const when = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+function supportLine(u) {
+  if (!u || u.supporter == null) return null;                // the server before supporting existed
+  const say = u.old ? `Old Crossword+ subscription, ${u.ends ? 'ends' : 'renews'} ${when(u.renews)}. Everything in it is free now.`
+    : u.paying ? `${u.amount ? `${usd(u.amount)} a month` : 'Every month'}, ${u.ends ? 'ends' : 'next payment'} ${when(u.renews)}. Thank you!`
+      : u.supporter ? 'You’re a supporter, so ads are off. Thank you!' : 'Optional. Everything here is free.';
+  const manage = h('button', { type: 'button', class: 'btn-link', onclick: async () => { manage.disabled = true; try { await portal(); } catch (e) { flash = e.message; drawAccount(); } } }, 'Receipts and monthly support');
+  return h('li', {}, h('b', {}, 'Supporting the site', h('small', {}, say)), h('span', {}, u.billing ? manage : h('a', { class: 'inline-link', href: '../support/' }, u.supporter ? 'Support page' : 'Chip in')));
+}
+
 const drawSignIn = () => { const said = flash; flash = ''; return signInForm(box, { page: 'account', said, tell: (t) => { flash = t; } }); };
 
 function drawAccount() {
@@ -45,16 +57,14 @@ function drawAccount() {
   const why = bad.length ? (problem[bad[0]] === 'offline' ? 'Couldn’t reach the account. It tries again as soon as you’re back online.' : problem[bad[0]] === 'soon' ? 'Sync isn’t available right now. Your progress is safe in this browser.' : problem[bad[0]]) : '';
   const msg = h('p', { class: 'ac-msg', role: 'status' }, flash || why);
   const again = h('button', { type: 'button', class: 'btn', onclick: async () => { again.disabled = true; again.textContent = 'Syncing…'; await syncAll(); drawAccount(); } }, 'Sync now');
-  const plan = u && u.member ? (u.freeWeek ? 'Crossword+ free week' : 'Crossword+ member') : null;
   box.replaceChildren(
     h('p', { class: 'ac-who' }, (u && u.email) || m.owner || 'Signed in'),
-    plan ? h('p', {}, plan) : '',
     h('ul', { class: 'ac-list' },
       APPS.map((a) => h('li', {}, h('b', {}, NAMES[a]), h('span', {}, problem[a] ? 'Not synced' : m.at[a] ? `Synced ${ago(m.at[a])}` : 'Not synced yet'))),
       h('li', {}, h('b', {}, 'Crossword and Wordle'), h('span', {}, 'Sync when you open them')),
       h('li', {}, h('b', {}, 'Leaderboards'), h('span', {}, h('a', { class: 'inline-link', href: '../tools/leaderboard/' }, sharing().length ? 'You’re on them' : 'Join'))),
       h('li', {}, h('b', {}, 'Your profile'), h('span', {}, h('a', { class: 'inline-link', href: '../tools/profile/' }, 'Open'))),
-      discordLine()),
+      discordLine(), supportLine(u)),
     msg,
     h('div', { class: 'ac-do' }, again,
       h('button', { type: 'button', class: 'btn-link', onclick: async () => { if (confirm('Sign out on all your devices? Trainer and guide progress stays in this browser. Crossword and Wordle progress is cleared here, and comes back when you sign in.')) { msg.textContent = 'Saving your latest progress, then signing out…'; flash = 'You’re signed out.'; await logout(); } } }, 'Sign out everywhere'),

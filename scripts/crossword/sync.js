@@ -2,7 +2,7 @@
 // progress and solves, stats, and the deck puzzles they've made. It's saved on the
 // sponsor Worker under their account (POST /public/plus/save) a few seconds after
 // a change, and merged in when they sign in or come back to the tab.
-// Signed out, everything stays in this browser only, as before.
+// Signed out, everything stays in this browser only.
 //
 // What's in this browser belongs to one account at a time: the deck is kept under the
 // account (account.js deckKey), and the progress is cleared when that account signs out
@@ -41,7 +41,19 @@ const mergeMap = (a = {}, b = {}, pick) => {
   return out;
 };
 
-function readDeck() { const k = deckKey(); try { return k ? JSON.parse(localStorage.getItem(k) || '{}') : {}; } catch { return {}; } }
+// The deck: under the account, or under a key of its own while nobody is signed in
+const LOCAL_DECK = 'jareddesu.crossword.deck.local';
+const readAt = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
+const readDeck = () => readAt(deckKey() || LOCAL_DECK);
+export const deckStore = { read: readDeck, write: (v) => localStorage.setItem(deckKey() || LOCAL_DECK, JSON.stringify(v)) };
+// What was made here before signing in goes to the account that signs in, the same as the progress does
+function adopt(id) {
+  const was = readAt(LOCAL_DECK);
+  if (!was.words && !was.made) return;
+  const now = readAt(deckKeyFor(id)), have = new Set((now.made || []).map((p) => p.id));
+  const made = [...(now.made || []), ...(was.made || []).filter((p) => p && !have.has(p.id))].sort((a, b) => String(a.made).localeCompare(String(b.made))).slice(-KEEP_MADE);
+  try { localStorage.setItem(deckKeyFor(id), JSON.stringify({ ...(now.words ? {} : was), ...now, made })); localStorage.removeItem(LOCAL_DECK); } catch { /* full: it stays where it is */ }
+}
 const owner = () => { try { return localStorage.getItem(OWNER); } catch { return null; } };
 function setOwner(v) { try { if (v) localStorage.setItem(OWNER, v); else localStorage.removeItem(OWNER); } catch { /* private mode */ } }
 // This browser's progress and deck belong to someone else (or to nobody, once they sign
@@ -66,6 +78,7 @@ export function initSync(h) {
     if (u && id) {
       if (owner() && owner() !== id) forget();
       setOwner(id);
+      adopt(id);
       if (pulledFor !== id) pull();
     }
     if (!signedIn()) {

@@ -759,9 +759,10 @@ body.is-dragging-upload .crm-videos-planned .crm-row.is-video:not(.is-head) { ou
 .crm-row.is-user .crm-row-main strong { font-size: 14px; overflow-wrap: anywhere; }
 .crm-plan { white-space: nowrap; }
 .crm-plan::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: var(--rule-strong); vertical-align: 0.05em; }
-.crm-plan[data-plan="paying"]::before { background: var(--ok); }
-.crm-plan[data-plan="week"]::before { background: var(--amber); }
-.crm-plan[data-plan="free"]::before { background: var(--blue); }
+.crm-plan[data-plan="month"]::before { background: var(--ok); }
+.crm-plan[data-plan="old"]::before { background: var(--amber); }
+.crm-plan[data-plan="once"]::before { background: color-mix(in srgb, var(--ok) 45%, var(--paper)); }
+.crm-plan[data-plan="given"]::before { background: var(--blue); }
 .crm-plan[data-plan="off"]::before { background: var(--bad); }
 .crm-plan[data-plan="none"] { color: var(--muted); }
 .crm-picks { margin: 0 0 12px; }

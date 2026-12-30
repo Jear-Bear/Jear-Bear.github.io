@@ -25,9 +25,12 @@
 .pf-banner { position: relative; aspect-ratio: 3 / 1; overflow: hidden; background-color: var(--page-color); }
 .pf-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pf-body { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "av who kj" "bio bio kj" "now now now" "do do do"; gap: 0 22px; padding: 0 clamp(18px, 4vw, 34px) clamp(20px, 4vw, 32px); }
-.pf-avatar { grid-area: av; position: relative; display: grid; place-items: center; width: 128px; height: 128px; margin-top: -52px; overflow: hidden; border: 4px solid var(--paper-light); border-radius: 6px; background: var(--page-color); }
+.pf-avatar { grid-area: av; position: relative; display: grid; place-items: center; width: 128px; height: 128px; margin-top: -52px; border: 4px solid var(--paper-light); border-radius: 6px; background: var(--page-color); }
 .pf-avatar > span:first-child { font: 600 62px/1 var(--font-mincho); color: #fff; }
-.pf-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pf-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
+/* A frame: the drawing is 160 across with the picture in the middle 128 */
+.pf-frame { position: absolute; inset: calc(-4px - 13.33%); pointer-events: none; }
+.pf-frame svg { display: block; width: 100%; height: 100%; }
 .pf-who { grid-area: who; padding-top: 16px; min-width: 0; }
 .pf-card h1 { font: 600 clamp(1.7rem, 6vw, 2.6rem)/1.25 var(--font-mincho); color: var(--ink); overflow-wrap: anywhere; }
 .pf-line { margin-top: 4px; font-size: 15px; line-height: 1.6; color: var(--ink-soft); }
@@ -154,6 +157,13 @@ p.pf-panel { margin-top: 30px; }
 .pf-pats button:active .pf-pat { transform: scale(.95); }
 .pf-pats button[aria-pressed="true"] { color: var(--ink); }
 .pf-pats button[aria-pressed="true"] .pf-pat { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pf-pats.is-frames { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.pf-pat.is-frame { position: relative; height: auto; aspect-ratio: 1; box-shadow: none; background: var(--page-color); background-clip: content-box; padding: 12%; }
+.is-frames .pf-pat.is-none { height: auto; aspect-ratio: 1; }
+.pf-pat .pf-frame { inset: 2.5%; }
+.pf-pic > .pf-extra { margin-top: 18px; color: var(--ink-soft); }
+.pf-pic > h3 + .pf-extra { margin-top: 2px; }
+.pf-extra b { font-weight: 500; color: var(--ink); }
 .pf-colors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pf-color { display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--ink); cursor: pointer; }
 .pf-color small { display: block; font-size: 13px; color: var(--muted); }

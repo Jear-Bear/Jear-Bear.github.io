@@ -210,9 +210,7 @@ is skipped. To stop it, delete the secret.
   card counts one **view** when it's at least half on screen for one second, once
   per card per page load (`IntersectionObserver` in partner.js, then a beacon to
   `POST /public/view`). Hidden slots never count (the solved-screen line only once
-  that screen is open), and neither do Crossword+ members: the page skips them, and
-  if the visitor is signed in the beacon carries their session token so the Worker
-  can leave a member out (the token is only checked, never stored). Like clicks: a
+  that screen is open). Everyone counts, supporters too: only ads go away for them. Like clicks: a
   number per tracked link, place and day (`partner_views`, migration 0024); no
   cookies, IPs or user agents are kept, bots are skipped, there's an hourly limit
   per (hashed) IP, and only stored links and the seven card places above count.

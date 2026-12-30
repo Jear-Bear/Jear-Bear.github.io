@@ -1,4 +1,4 @@
-// waitlist.js — the old Crossword+ waitlist. Crossword+ is open, so nobody can join, and the emails
+// waitlist.js — the old Crossword+ waitlist. Nobody can join, and the emails
 // were deleted once everyone had the one email they asked for. The link at the bottom of that email
 // still has to answer kindly, so it stays (table crossword_waitlist, empty).
 //
@@ -13,5 +13,5 @@ export async function leaveWaitlist(env, url) {
   const t = (url.searchParams.get('t') || '').replace(/[^0-9a-f]/g, '').slice(0, 32);
   if (t.length === 32) await env.DB.prepare('DELETE FROM crossword_waitlist WHERE token = ?').bind(t).run();
   // Same answer whether or not the link matched, so it can't be used to probe
-  return page('You’re off the list', 'Your email isn’t on the Crossword+ list any more, and nothing else will be sent. The daily crosswords are still free, so come back anytime.');
+  return page('You’re off the list', 'Your email isn’t on that list any more, and nothing else will be sent. All the crosswords are free now, so come back anytime.');
 }

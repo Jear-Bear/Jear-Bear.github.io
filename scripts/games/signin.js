@@ -1,5 +1,5 @@
 // signin.js — signing in, in a popup over the page: Google's button and/or a link sent by
-// email. Shared by the crossword (deck.js puts Crossword+'s plan steps above the form) and
+// email. Shared by the crossword (the page can put its own words above the form) and
 // Kana Wordle; both use account.js, so one session signs you in on both pages.
 //
 // The page passes its strings (t) and, if it isn't the crossword, its class names; the

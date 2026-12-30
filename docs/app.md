@@ -37,7 +37,7 @@ itself is written in `index.html`: a new chapter needs a spine there too.
 
 # Accounts, themes and offline (`/account/`)
 
-One free account for the whole site: the crossword's (`docs/crossword-plus.md`). `/account/` is
+One free account for the whole site: the crossword's (`docs/supporting.md`). `/account/` is
 where people sign in, see what's synced, pick a theme, download for offline and find help.
 
 **Sync** (`scripts/app/sync.js`, `merge.js`): the three trainers, the guide and the theme are saved to
@@ -61,7 +61,7 @@ device. A new thing to sync needs its name in `TOOLS` in the Worker's `plussync.
 
 - The email from `/account/` has a **six-digit code** as well as a link, because links open in Safari
   and never in an app on the iPhone Home Screen. Five tries an hour per address.
-- An account made on `/account/` doesn't start the Crossword+ free week. They can start it later.
+- `/account/` also shows whether someone supports the site, with Stripe's page for receipts and stopping.
 - Signing out leaves trainer progress in the browser. A second person signing in on the same browser
   starts clean, and the first person's copy is set aside until they come back.
 

@@ -5,7 +5,8 @@ import { pictureUrl, ownPicture } from '../crossword/account.js?v=12';
 import { rankOf } from '../study-progress.js?v=4';
 import { TOOLS, nf } from './board-tools.js?v=2';
 import { dress } from './look.js?v=2';
-import { pattern } from './patterns.js?v=1';
+import { pattern } from './patterns.js?v=2';
+import { frame } from './frames.js?v=1';
 
 export function h(tag, attrs, ...kids) {
   const n = document.createElement(tag);
@@ -62,7 +63,7 @@ export function banner(p, own) {
   return h('div', { class: 'pf-banner', 'data-pattern': p.banner ? p.banner.slice(2) : 'seigaiha' });
 }
 export function avatar(p, own) {
-  return h('div', { class: 'pf-avatar' }, h('span', { lang: 'ja', 'aria-hidden': 'true' }, [...(p.name || '？')][0].toUpperCase()), p.avatar ? picture(p.avatar, { own }) : null);
+  return h('div', { class: 'pf-avatar' }, h('span', { lang: 'ja', 'aria-hidden': 'true' }, [...(p.name || '？')][0].toUpperCase()), p.avatar ? picture(p.avatar, { own }) : null, p.frame ? frame(p.frame) : null);
 }
 // Behind the whole page
 export function backdrop(p, own) {
@@ -107,6 +108,7 @@ function seals(g) {
 }
 export function sealsOf(p, own) {
   const { got, next } = seals(p.games);
+  if (p.seal) got.push({ mark: '援', name: 'Supporter' });      // theirs to show or not
   if (!got.length && !(own && next)) return null;
   return h('div', { role: 'region', class: 'pf-panel pf-sealbox', 'aria-label': 'Seals' },
     got.length ? h('ul', { class: 'pf-seals' }, got.map((s, i) => h('li', { style: `--i:${i}` }, h('span', { lang: 'ja', 'aria-hidden': 'true' }, s.mark), s.name))) : null,

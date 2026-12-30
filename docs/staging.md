@@ -7,10 +7,9 @@ request puts it on the live site as usual; staging then shows the next pull requ
 
 - It's the whole site, with a small orange **STAGING** tag in the corner, hidden
   from search engines.
-- It talks to the real sponsor Worker: signing in, Crossword+ and payments all work.
-  While Stripe is in **test mode**, pay with `4242 4242 4242 4242`. Once Stripe is
-  live, payments on staging are real too (refund yourself in Stripe).
-- Accounts, progress sync and the free deck puzzle are shared with the live site
+- It talks to the real sponsor Worker, so signing in works. Paying is pretend: `/support/` runs on
+  a made-up account and a made-up payment form there (`.github/staging/support-api.js`).
+- Accounts and progress sync are shared with the live site
   (same Worker, same database).
 - Each run is listed under GitHub → Actions → **Staging**, with the link.
 
@@ -50,5 +49,5 @@ a pretend Discord: pick who you are, run `/mystats` or `/leaderboard`, and follo
 the Worker's code on made-up players); the accounts, Google and Discord's page aren't
 (`link-api.js`, put over `scripts/link/api.js`). Nothing is sent or saved.
 
-Only `https://staging.jareddesu.com` can sign in and pay; the `pages.dev` address
+Only `https://staging.jareddesu.com` can sign in; the `pages.dev` address
 shows everything else.
