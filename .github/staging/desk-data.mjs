@@ -1,6 +1,6 @@
 // Made-up data for the Sponsor desk on staging: invented companies, deals and numbers, put in through the
 // Worker's own routes so it's all valid. Nothing here is Jared's.
-//   node .github/staging/desk-data.mjs json > sample.json    every page's data, for /desk/sample/
+//   node .github/staging/desk-data.mjs json > sample-data.js  every page's data, for /desk/sample/
 //   node .github/staging/desk-data.mjs sql  > seed.sql       the same, for the staging Worker's own database
 import { world, GUILD, CHANNEL, WORDLE_CHANNEL, ROLE } from '../../workers/sponsor-crm/test/helpers.mjs';
 

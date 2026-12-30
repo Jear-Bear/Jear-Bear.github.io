@@ -78,9 +78,9 @@ jobs:
           # no sign-in (docs/staging.md)
           sed -i 's|sponsor-crm\.jared-65b|sponsor-crm-staging.jared-65b|g' _site/desk/index.html _site/desk/sign-in/index.html
           mkdir -p _site/desk/sample
-          sed -e 's|\.\./|../../|g' -e 's|<script type="module"|<script src="sample.js"></script><script type="module"|' _site/desk/index.html > _site/desk/sample/index.html
+          sed -e 's|\.\./|../../|g' -e 's|<script type="module"|<script src="sample-data.js"></script><script src="sample.js"></script><script type="module"|' _site/desk/index.html > _site/desk/sample/index.html
           cp .github/staging/desk-sample.js _site/desk/sample/sample.js
-          node .github/staging/desk-data.mjs json > _site/desk/sample/sample.json
+          { printf 'window.deskSample = '; node .github/staging/desk-data.mjs json; } > _site/desk/sample/sample-data.js
           # A small tag in the corner of every page. In an Activity it also says what happened to the last
           # profile update (activity.js, stamp)
           tag='<div data-staging style="position:fixed;left:8px;bottom:8px;z-index:9999;padding:3px 8px;border-radius:4px;background:#c2410c;color:#fff;font:600 11px/1.4 system-ui,sans-serif;letter-spacing:.06em;pointer-events:none">STAGING</div>'
