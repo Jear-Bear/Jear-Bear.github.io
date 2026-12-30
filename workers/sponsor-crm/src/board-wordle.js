@@ -5,7 +5,7 @@
 //             advanced × 4 or 5 kana)
 //   word      the last guess; for a win it must be that day's answer, picked with the page's
 //             own code (scripts/wordle/daily.js) from the published word list. A loss used all 8.
-//   pattern   each guess's colors for the post's picture, e.g. ['apaa', 'cccc'] ('c' right spot,
+//   pattern   each guess's colors for the results card, e.g. ['apaa', 'cccc'] ('c' right spot,
 //             'p' elsewhere, 'n' one dakuten off, 'a' not in it). Colors only, never the kana.
 //             Optional, so a page from before it was added still counts.
 // Points: a win 10, plus 8 minus the guesses, +5 with no hints, streak +1 a day up to +5
@@ -88,19 +88,6 @@ export default {
       fields.push({ name: label, value: lines.join('\n'), inline: true });
     });
     return fields.length ? [{ title: 'Kana Wordle', color: 0x5d8a3a, fields, footer: { text: '💡 used a hint' } }] : [];
-  },
-
-  // The picture: one card, a row of tiles per daily, each with the player's colored squares
-  cards({ day, byPuzzle, displayName, avatarUrl, dayShort }) {
-    const sections = [];
-    eachDaily(day, byPuzzle, (label, list) => sections.push({
-      label,
-      tiles: list.map((r) => ({
-        kind: 'wordle', name: displayName(r), avatarUrl: avatarUrl(r), crown: r.rank === 0 && Boolean(r.won),
-        score: r.won ? `${r.guesses}/${TRIES}` : `X/${TRIES}`, pattern: r.pattern ? String(r.pattern).split('|') : [],
-      })),
-    }));
-    return sections.length ? [{ title: `Kana Wordle, ${dayShort}`, sections }] : [];
   },
 };
 

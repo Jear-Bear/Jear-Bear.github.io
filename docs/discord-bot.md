@@ -8,7 +8,7 @@ starts in **test mode**, where it posts nothing.
 
 | | |
 |---|---|
-| **Each morning, 9:05 Chicago** | Yesterday's results, then "Today's crossword is up!" with the day's theme, one easy clue and Play buttons. It can ping one role |
+| **Each morning, 9:05 Chicago** | Yesterday's results as a drawn card, then "Today's crossword is up!" with a banner (the date, the theme and the empty grid), one clue from that grid and Play buttons. It can ping one role |
 | `/crossword` | The same card for today, any time |
 | `/leaderboard` | Crossword, Kana Wordle or both · today, this week or this month · this server or everyone |
 | `/mystats` | Your own results today, streaks, points and place. Only you see it |
@@ -19,10 +19,33 @@ starts in **test mode**, where it posts nothing.
 
 In the site's existing Cloudflare Worker (`workers/sponsor-crm`), so nothing new to host and
 **$0**. Discord sends each command to the Worker (`POST /discord/interactions`) and the reply goes
-back in the response, so no program has to stay connected. The one limit is the results
-**picture**: the free plan gives a scheduled run 10 ms of CPU and drawing takes more, so some days
-may stay text-only, as they can today. Workers Paid ($5 a month) fixes that and isn't needed for
-anything else. The day's crossword is sent before any picture is drawn, so it can't be held up.
+back in the response, so no program has to stay connected. The pictures are drawn
+outside it, in GitHub Actions, which is free for a public repository.
+
+## Pictures
+
+Drawing one takes far more than the 10 ms of CPU the free Workers plan gives a run, so
+`.github/workflows/discord-pictures.yml` draws them ahead of time (`workers/sponsor-crm/scripts/pictures/`,
+satori and resvg, in the site's own fonts):
+
+- **Crossword:** when puzzles are pushed, a banner for each coming day goes to
+  `images/discord/crossword/{date}.png`. It shows the Beginner daily's grid, never a letter in it,
+  and the post's clue is the first one across in that same grid. About 60 KB a day.
+- **Results:** twice a night, yesterday's card is drawn from the live results and kept in the
+  Worker's database (`bot_pictures`, the last 3 days). It shows who was fastest on the minis and on
+  the full crosswords (each person's best, clean solves first) and the best Kana Wordle games.
+  The repository and its logs are public, so names never go there.
+- **Only people on the Discord leaderboard are on it.** A card is saved with a fingerprint of its
+  data, and used only if that still matches when it's time to post. If someone left the leaderboard
+  after it was drawn, or a result came in late, it isn't used.
+- **No picture?** The crossword goes out as the embed it used to be, and the results as text lists.
+  If a card turns up within the hour, it takes the lists' place.
+- **By hand:** in Actions, "Discord pictures", Run workflow. On your computer, in
+  `workers/sponsor-crm`: `npm ci`, then `node scripts/pictures/run.mjs crossword`. To see sample
+  results cards: `PICTURES_OUT=/some/folder npm test`.
+
+The crossword post uses Discord's newer layout ("Components V2"), where text, picture and buttons
+can go in any order. Discord draws every link button gray, so the main one has a row to itself.
 
 ## The dashboard
 
