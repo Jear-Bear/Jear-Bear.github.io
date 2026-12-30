@@ -1,0 +1,33 @@
+# The studio's 3D room (scripts/manage/studio-3d*.js), opened with made-up data on a computer at GitHub: it walks
+# around, opens a few places and keeps pictures of what it saw on the run for 7 days.
+name: Studio 3D
+
+on:
+  push:
+    paths: ['.github/studio-3d/**', '.github/workflows/studio-3d.yml', 'scripts/manage/studio*.js', 'vendor/three/**']
+    branches-ignore: ['claude/staging-both']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-3d-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/look" --no-audit --no-fund electron@45.8.3
+      - run: xvfb-run -a -s '-screen 0 1600x1000x24' "$RUNNER_TEMP/look/node_modules/.bin/electron" --no-sandbox .github/studio-3d/look.js "$RUNNER_TEMP/pictures"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 7
