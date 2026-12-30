@@ -81,12 +81,10 @@ function arrived(url) {
 
 // --- What the page can ask for (preload.js) ---
 function handlers() {
-  ipcMain.on('session', (e) => {
-    e.returnValue = null;
-    const kept = saved.session && saved.session[which()];
-    if (!fromUs(e) || !kept || !safeStorage.isEncryptionAvailable()) return;
-    try { const s = JSON.parse(safeStorage.decryptString(Buffer.from(kept, 'base64'))); e.returnValue = s && s.expiresAt > Date.now() ? s : null; } catch { save({ session: { ...saved.session, [which()]: null } }); }
-  });
+  // An answer the page waits for. It can be given only once, and it always has to be given
+  const answer = (name, fn) => ipcMain.on(name, (e) => { let v = null; try { if (fromUs(e) && safeStorage.isEncryptionAvailable()) v = fn(); } catch (err) { console.error(`${name}:`, err.message); } e.returnValue = v; });
+  const open = (kept) => { try { return safeStorage.decryptString(Buffer.from(kept, 'base64')); } catch { return null; } };      // another computer's, or a new key
+  answer('session', () => { const kept = saved.session && saved.session[which()]; const s = kept ? JSON.parse(open(kept) || 'null') : null; return s && s.expiresAt > Date.now() ? s : null; });
   ipcMain.on('keep', (e, s) => {
     if (!fromUs(e)) return;
     const good = s && typeof s.token === 'string' && s.token.length < 700 && Number.isFinite(s.expiresAt);
@@ -94,13 +92,9 @@ function handlers() {
     save({ session: { ...saved.session, [which()]: good && safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(JSON.stringify({ token: s.token, expiresAt: s.expiresAt })).toString('base64') : null } });
   });
   // What the page keeps for playing offline is encrypted with this key, and the key by the computer
-  ipcMain.on('offline-key', (e) => {
-    e.returnValue = null;
-    if (!fromUs(e) || !safeStorage.isEncryptionAvailable()) return;
-    const kept = saved.offline && saved.offline[which()];
-    if (kept) { try { e.returnValue = safeStorage.decryptString(Buffer.from(kept, 'base64')); return; } catch { /* another computer's: start over */ } }
-    const key = crypto.randomBytes(32).toString('base64');
-    save({ offline: { ...saved.offline, [which()]: safeStorage.encryptString(key).toString('base64') } }); e.returnValue = key;
+  answer('offline-key', () => {
+    const kept = saved.offline && saved.offline[which()]; const had = kept && open(kept); if (had) return had;
+    const key = crypto.randomBytes(32).toString('base64'); save({ offline: { ...saved.offline, [which()]: safeStorage.encryptString(key).toString('base64') } }); return key;
   });
   ipcMain.on('sign-in', (e, challenge) => { if (fromUs(e) && /^[\w-]{43}$/.test(String(challenge))) shell.openExternal(`${home()}sign-in/#app=${challenge}`); });
   ipcMain.on('ready-for-pass', (e) => { if (fromUs(e) && pendingPass) { e.sender.send('pass', pendingPass); pendingPass = null; } });
@@ -172,7 +166,7 @@ async function check() {
   const fail = (why) => { console.error(`SMOKE FAILED: ${why}`); app.exit(1); };
   const late = setTimeout(() => fail('took too long'), 120000);
   try {
-    create();
+    process.on('uncaughtException', (err) => fail(err.stack)); create();
     const js = (code) => win.webContents.executeJavaScript(code);
     for (const [page, ready, name] of [['sample/#/studio', "document.querySelectorAll('.stu-chip').length >= 10 && document.querySelector('.stu-plate b')?.textContent", 'studio'], ['sign-in/', "document.querySelector('.crm-login button')?.textContent", 'sign-in']]) {
       await win.loadURL(home() + page);
@@ -198,7 +192,9 @@ async function check() {
     const until = async (code, what) => { for (let i = 0; i < 40; i++) { const got = await js(code).catch(() => null); if (got) return got; await wait(500); } throw new Error(what); };
     const click = (text) => `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.startsWith(${JSON.stringify(text)})); if (b) b.click(); return Boolean(b); })()`;
     win.setSize(1480, 920); await win.loadURL(`${home()}sample/#/studio`); await until("document.querySelector('.stu-plate b')", 'the studio didn’t open again'); await wait(8000);
-    if (!(await js("typeof window.studioApp.offlineKey() === 'string'"))) throw new Error('no key for the offline copy');
+    if (!(await js("(() => { const a = window.studioApp.offlineKey(); return typeof a === 'string' && a === window.studioApp.offlineKey(); })()"))) throw new Error('no key for the offline copy');
+    // Staying signed in goes through the same door
+    if (!(await js("(() => { const s = { token: 'smoke', expiresAt: Date.now() + 60000 }; window.studioApp.keep(s); const got = window.studioApp.session(); window.studioApp.keep(null); return Boolean(got && got.token === 'smoke' && window.studioApp.session() === null); })()"))) throw new Error('a session isn’t kept');
     await js(click('Pretend the connection')); await wait(500); session.defaultSession.enableNetworkEmulation({ offline: true });
     await js(click('Camera')); await until(click('Film'), 'no Film step'); await until("/1 saved/.test(document.querySelector('.crm-sync').textContent)", 'the press wasn’t saved');
     win.reload(); await wait(2500); console.log(`offline: ${await until("/1 saved/.test(document.querySelector('.crm-sync')?.textContent) && document.querySelector('.stu-line p')?.textContent", 'it didn’t open offline')}`);

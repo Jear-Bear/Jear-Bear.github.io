@@ -386,8 +386,9 @@ window.addEventListener('beforeunload', (e) => {
 // The page itself, kept for when there's no connection (desk/sw.js). It never holds data, only code
 if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register(new URL('../../desk/sw.js', import.meta.url)).then(() => navigator.serviceWorker.ready).then((reg) => {
-    const used = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => !u.startsWith(API_BASE));
-    reg.active.postMessage({ keep: [location.href.split('#')[0], ...new Set(used)] });
+    // Twice, since the letters he sees load last
+    const tell = () => { const used = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => !u.startsWith(API_BASE)); reg.active.postMessage({ keep: [location.href.split('#')[0], ...new Set(used)] }); };
+    tell(); setTimeout(tell, 6000);
   }).catch(() => {});
 }
 
