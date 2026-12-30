@@ -156,8 +156,8 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
 
   // Through his own eyes: the mouse looks once he has pressed the room (Esc gives it back), a drag looks everywhere
   // else, and the keys walk where he looks. What's open turns his head to it until he looks away himself
-  let inside = false; let rest = null; let relit = true; let auto = null; let been = false; let gadget = false; let tilt = 0; const eye = { az: 0, el: 0.05, x: 0, y: 2.35, z: 0, fov: 60 };
-  const dot = document.createElement('i'); dot.className = 'stu-dot'; dot.hidden = true; const say = document.createElement('p'); say.className = 'stu-walk stu-look'; say.hidden = true; say.textContent = 'Click the room to look with the mouse. WASD walks, E opens, Esc gives the mouse back.'; host.append(dot, say);
+  let inside = false; let rest = null; let relit = true; let auto = null; let been = false; let gadget = false; let tilt = 0; let aside = 0; let asideTo = 0; const eye = { az: 0, el: 0.05, x: 0, y: 2.35, z: 0, fov: 60 };
+  const dot = document.createElement('i'); dot.className = 'stu-dot'; dot.hidden = true; const say = document.createElement('p'); say.className = 'stu-walk stu-look'; say.hidden = true; say.textContent = 'Click the room to look with the mouse. WASD walks, E opens, Esc pauses.'; host.append(dot, say);
   const pull = document.createElement('input'); Object.assign(pull, { type: 'range', min: '0.2', max: '3', step: '0.05', value: String(mouseSpeed()) }); pull.addEventListener('input', () => setMouseSpeed(Number(pull.value))); pull.addEventListener('change', () => pull.blur()); const named = document.createElement('label'); named.append('Mouse speed', pull); say.append(named); const hand = steady();
   const locked = () => document.pointerLockElement === el; let mineToEnd = false; let had = false; const release = () => { if (locked()) { mineToEnd = true; document.exitPointerLock(); } };
   // Without the system's own acceleration where the browser can, so the same push always turns him as far
@@ -175,7 +175,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   function see(dt) {
     const p = open && SPOTS[open]; const seat = sitting; const s = set && !calm() ? (open || me.sit > 0.02 ? 7 : 30) : 1e6; const still = calm(); set = true; const old = [eye.x, eye.y, eye.z, eye.az, eye.el, eye.fov];
     const by = locked() ? hand.take(dt) : null; if (by) turn(by[0], by[1]);
-    const wide1 = (across, most) => Math.min(most, (Math.atan(across / cam.aspect) * 360) / Math.PI); const fov = seat ? wide1(0.98, 76) : p && !path.length ? wide1(0.85, 56) : wide1(Math.tan((viewWidth() * Math.PI) / 360), (70 * viewWidth()) / 96);
+    const wide1 = (across, most) => Math.min(most, (Math.atan(across / (cam.aspect * (1 - asideTo / wide))) * 360) / Math.PI); const fov = seat ? wide1(0.98, 76) : p && !path.length ? wide1(0.85, 56) : wide1(Math.tan((viewWidth() * Math.PI) / 360), (70 * viewWidth()) / 96);
     eye.x = ease(eye.x, seat ? CHAIR[0] - 0.42 : me.x, s, dt); eye.z = ease(eye.z, seat ? 3.42 : me.z, s, dt); eye.y = ease(eye.y, seat ? 2.55 : 2.35, s, dt); eye.fov = ease(eye.fov, fov, still ? 1e6 : 6, dt);
     if (path.length) eye.az = turnTo(eye.az, (me.aim ?? me.rot) + Math.PI, still ? 1e6 : 5, dt), eye.el = ease(eye.el, 0.05, 5, dt);
     else if (auto && SPOTS[auto]) { const [x, y, z, w, h, d] = seat ? [6.4, 1.7, 0.45, 2.5, 1.4, 0.5] : SPOTS[auto].aim ? [...SPOTS[auto].aim, 0, 0, 0] : SPOTS[auto].box; const dx = x + w / 2 - eye.x; const dz = z + d / 2 - eye.z; eye.az = turnTo(eye.az, Math.atan2(dx, dz) + Math.PI, still ? 1e6 : 6, dt); eye.el = ease(eye.el, Math.atan2(eye.y - y - h / 2, Math.hypot(dx, dz)), still ? 1e6 : 6, dt); }
@@ -217,6 +217,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     else me.pace = 0;
     const sat = ease(me.sit, sitting ? 1 : 0, still ? 1e6 : 11, dt); if (Math.abs(sat - me.sit) > 0.001) { moved = true; dirty = true; } me.sit = sat;
     if (me.aim !== undefined) { const r = turnTo(me.rot, me.aim, still ? 1e6 : 13, dt); if (Math.abs(r - me.rot) > 0.002) { moved = true; dirty = true; } me.rot = r; }
+    const a1 = still ? asideTo : ease(aside, asideTo, 9, dt); if (a1 !== aside) dirty = true; aside = Math.abs(a1 - asideTo) < 0.5 ? asideTo : a1; if (aside) cam.setViewOffset(wide, high, aside / 2, 0, wide, high); else if (cam.view) cam.clearViewOffset();
     if (inside ? see(dt) : look(dt)) dirty = true;
     const want1 = hover || lit; const to = want1 && !path.length ? 1 : 0; if (want1 && want1 !== shining) { shining = want1; power = still ? 1 : 0.25; dirty = true; } const p1 = still ? to : ease(power, to, 14, dt); if (Math.abs(p1 - power) > 0.004) dirty = true; power = p1;
     const lively = !still && now - drew > 40; if (!dirty && !lively) return; drew = now;
@@ -245,7 +246,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   const head = new T.Vector3(); const label = () => { if (inside) return [50, 64]; head.set(sitting ? CHAIR[0] : me.x, 3.05, sitting ? CHAIR[1] : me.z).project(cam); return [clamp((head.x * 0.5 + 0.5) * 100, 9, 91), clamp((0.5 - head.y * 0.5) * 100, 9, 96)]; };
   const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(host); size(); if (start) eyes(true);
   return {
-    el, show, frame, go, beside, point, label, fly, busy: () => path.length > 0, near: () => closest(() => true), eyes, letGo: release, phone: (on) => { gadget = on; moved = true; dirty = true; told(); },
+    el, show, frame, go, beside, point, label, fly, busy: () => path.length > 0, near: () => closest(() => true), eyes, letGo: release, aside: (px) => { asideTo = px; dirty = true; }, phone: (on) => { gadget = on; moved = true; dirty = true; told(); },
     // Take the mouse again after the menu: a browser wants a moment after Esc
     hold() { if (!inside || open) return; grab(); setTimeout(() => { if (inside && !locked() && !open && !gadget) grab(); }, 1400); }, inside: () => inside, level: () => level, dirty: () => { dirty = true; },
     stop() { release(); document.removeEventListener('pointerlockchange', caught); outline.stop(); dot.remove(); say.remove(); if (ro) ro.disconnect(); el.removeEventListener('webglcontextlost', gone); scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); if (finish) finish.dispose(); gl.dispose(); gl.forceContextLoss(); el.remove(); },

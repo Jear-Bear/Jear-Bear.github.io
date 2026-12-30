@@ -539,7 +539,7 @@ export function studioView(root, params) {
     const top = side.scrollTop;
     const p = PLACES[session.at] || (held1 && session.at === 'stats' ? { tab: ['insights', 'Insights tab'] } : null); const cards = { stats: statsCard, out: outbox.card, mail: mailbox.listCard, ask: mailbox.askCard, desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
     const gifting = !held1 && game.picks > 0 && !session.at && session.noGift !== game.level && ITEMS.some((i) => !game.items.includes(i.id)); const body = gifting ? gift() : p ? cards[session.at]() : held1 ? phone.home({ game, jobs: jobs(), press, go, count: counts() }) : homeCard();
-    root.querySelector('.stu').classList.toggle('is-open', Boolean(p || gifting) && !held1); if (full) quests.replaceChildren(...jobs().map((j) => h('li', { class: session.at === j.id ? 'is-on' : '' }, h('b', {}, j.name), h('span', {}, j.note))));
+    root.querySelector('.stu').classList.toggle('is-open', Boolean(p || gifting) && !held1); if (deep) deep.aside(full && Boolean(p || gifting) && !held1 && window.innerWidth > 719 ? 452 : 0); if (full) quests.replaceChildren(...jobs().map((j) => h('li', { class: session.at === j.id ? 'is-on' : '' }, h('b', {}, j.name), h('span', {}, j.note))));
     clear(side); side.append(...[p ? h('div', { class: 'stu-back' }, press(held1 ? 'Home' : 'Room', () => go(null), { key: 'Esc' }), h('a', { href: `#/${p.tab[0]}` }, p.tab[1])) : null, ...body].flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
     if (focus) {
       side.scrollTop = 0; side.focus({ preventScroll: true });

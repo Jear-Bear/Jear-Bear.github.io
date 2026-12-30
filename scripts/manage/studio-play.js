@@ -50,7 +50,7 @@ export function createPause({ resume, rows, leave, full, quit }) {
     const at = box.contains(document.activeElement) ? [...box.querySelectorAll('button, input')].indexOf(document.activeElement) : -1;
     clear(box); if (page === 'menu') box.append(h('p', { class: 'pau-sign', lang: 'ja', 'aria-hidden': 'true' }, '一時停止'), h('h2', {}, 'Paused'), item('Resume', resume), item('Settings', () => { page = 'settings'; draw(); }), item(full() ? 'Back to the normal desk' : 'Play full screen', leave), ...(quit ? [item('Quit', quit)] : []));
     else box.append(h('h2', {}, 'Settings'), ...rows(() => draw(false)).map(([name, what]) => h('div', { class: 'pau-row' }, h('span', {}, name), Array.isArray(what) ? h('div', { class: 'pau-pick', role: 'group', 'aria-label': name }, what.map(([label, on, fn]) => h('button', { type: 'button', 'aria-pressed': String(Boolean(on)), onclick: fn }, label))) : what)), item('Back', () => { page = 'menu'; draw(); }));
-    const all = [...box.querySelectorAll('button, input')]; const to = focus ? all[0] : all[at]; if (to) to.focus();
+    const all = [...box.querySelectorAll('button, input')]; const to = focus ? box.querySelector('.pau-pick [aria-pressed="true"]') || all[0] : all[at]; if (to) to.focus();
   }
   el.addEventListener('keydown', (e) => {
     const all = [...box.querySelectorAll('.pau-item, .pau-pick, input')]; const step = { ArrowDown: 1, s: 1, ArrowUp: -1, w: -1 }[e.key];
