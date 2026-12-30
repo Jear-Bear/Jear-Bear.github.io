@@ -172,6 +172,23 @@ test('/bot setup, preview and live: nothing is posted along the way', async () =
   assert.equal(w.posts().length, 0);
 });
 
+test('a bot’s own role can’t be the one to ping, and the preview says who would be', async () => {
+  const w = world(), role = (managed) => new Response(JSON.stringify([{ id: ROLE, name: 'まだまだたん', managed }]));
+  const bot = (name, o, more) => command(app, w.env, 'bot', sub(name, opt(o)), { ...ADMIN, ...more }).then((r) => r.data.content);
+  assert.match(await bot('setup', { channel: CHANNEL, role: ROLE }, { data: { name: 'bot', options: sub('setup', opt({ channel: CHANNEL, role: ROLE })), resolved: { roles: { [ROLE]: { id: ROLE, managed: true } } } } }), /belongs to a bot/);
+  assert.equal(w.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM discord_bot').get().n, 0, 'nothing saved');
+  if (!/no crossword/.test(await bot('preview', { post: 'crossword' }))) {
+    assert.match(await bot('preview', { post: 'crossword' }), /No role is set/);
+    await bot('setup', { channel: CHANNEL, role: ROLE });                     // saved before this was checked
+    w.answers[`GET /guilds/${GUILD}/roles`] = role(true);
+    const told = await bot('preview', { post: 'crossword' });
+    assert.match(told, /belongs to a bot/); assert.ok(!told.includes(ROLE));
+    w.answers[`GET /guilds/${GUILD}/roles`] = role(false);
+    assert.ok((await bot('preview', { post: 'crossword' })).includes(`<@&${ROLE}>`));
+  }
+  assert.match(await bot('preview', { post: 'results' }), /stay quiet/);
+});
+
 test('/bot setup refuses a channel the bot can’t see', async () => {
   const w = world(); w.answers[`GET /channels/${CHANNEL}`] = new Response('{}', { status: 403 });
   assert.match((await command(app, w.env, 'bot', sub('setup', opt({ channel: CHANNEL })), ADMIN)).data.content, /can’t see/);
