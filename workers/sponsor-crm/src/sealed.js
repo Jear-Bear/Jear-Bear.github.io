@@ -11,9 +11,9 @@
 //   GET /api/crossword-bonus         signed in: the bonus puzzles, each one opened to check that it reads
 
 import { HttpError } from './data.js';
+import { READY } from '../../../scripts/crossword/ahead.mjs';
 
-// How many days ahead puzzles can be read: the page's offline download takes the next 8 days
-export const READY = 8;
+export { READY };
 // Today where the day starts first (UTC+14)
 const earliest = () => new Date(Date.now() + 14 * 3600000).toISOString().slice(0, 10);
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);

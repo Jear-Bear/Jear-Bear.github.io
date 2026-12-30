@@ -5,8 +5,8 @@ the top of the page:
 
 - **かな (Kana)**: English clues, hiragana answers (most of this doc).
 - **漢字 (Kanji)**: write each word in kanji, one per square (see "Kanji mode").
-- **My deck**: crosswords from the player's own Anki deck, for Crossword+
-  members (see docs/crossword-plus.md).
+- **More**: crosswords from the player's own Anki deck, and bonus puzzles (see
+  docs/supporting.md). Everything is free, past days included.
 
 It was called Kana Crossword until the kanji mode arrived (Oct 2026); the
 address didn't change. The kana puzzles follow the conventions of Japanese newspaper puzzles
@@ -62,9 +62,6 @@ devices.
   streak. Play yesterday's →".
 - The solved screen shows the new streak; the stats line under How to play says
   "daily streak N (longest M)".
-- So that rule works for everyone, **yesterday's puzzles are free** too (older days are
-  Crossword+). Their files aren't sealed yet anyway: a day is sealed once it's past
-  everywhere (see crossword-plus.md).
 
 ## Discord leaderboard
 
@@ -296,7 +293,9 @@ node scripts/crossword/cli.mjs status 3        # which of the next 3 days (from 
 node scripts/crossword/cli.mjs draft DATE      # build DATE's 8 puzzles (and pick its theme) into data/crossword/drafts/DATE.json
                                                # (for a day that's already published: only the levels it's missing)
 node scripts/crossword/cli.mjs publish DATE    # check the clues, write data/crossword/puzzles/DATE.json
-node scripts/crossword/cli.mjs check           # re-check every published day
+node scripts/crossword/cli.mjs seal            # encrypt the days more than 8 off (run it before committing)
+node scripts/crossword/cli.mjs release         # open the ones that are close now, through the Worker (the daily Action runs it)
+node scripts/crossword/cli.mjs check           # re-check every published day, and that none is readable too early
 node scripts/crossword/cli.mjs kanji DATE      # add the kanji puzzles to a published day (publish does this itself)
 node scripts/crossword/cli.mjs kanji all       # add them to every published day that has none
 ```
@@ -397,36 +396,52 @@ Write them like a Japanese newspaper crossword (読売・日経のクロスワ�
 | ねこじた (猫舌) | 熱いものが苦手な口 |
 | ととろ (トトロ) | メイとサツキが森で出会う、大きなもふもふ |
 
-## Daily routine (Claude Code)
+## Puzzles made ahead of time
 
-The puzzles are made by a Claude Code routine that runs every night in
-this repo. Set it up at claude.ai/code → **Routines → New routine**:
+Four weeks of puzzles are kept ready, so a missed week never leaves a day without one. The
+repo is public, so a day more than 8 days off is **sealed**: its file is encrypted with the
+sponsor Worker's public key (`data/crossword/bonus/key.json`; the private half lives only in
+the Worker's database), and its answers are kept as salted hashes in `sealed-answers.json`
+so later drafts can still avoid them. Eight days stay readable because the page's offline
+download takes that many (`scripts/crossword/ahead.mjs`).
 
-- Repository: `Jear-Bear/Jear-Bear.github.io`
-- Schedule: daily at midnight Central time (any time works, see below)
-- Prompt:
+Every day at 10:17 UTC the **Crossword release** Action (`crossword-release.yml`) opens the days that
+are now 8 off or closer, through the Worker (`POST /public/crossword/day`, which refuses a
+later day), checks them and commits them as ordinary files. If it misses a day there's a
+week to spare, and the page asks the Worker itself for a day that's still sealed.
+
+## Weekly routine (Claude Code)
+
+A Claude Code routine ("Weekly Kana Crossword", Mondays 9:10 AM Central) makes the puzzles.
+It makes at most 14 days in one run, so from ten days ready it takes two or three runs to
+reach four weeks; after that each run makes the seven that are missing. Its prompt:
 
 ```
-Daily Kana Crossword for jareddesu.com. Jared chose to have this routine publish and merge on its own each night.
+Weekly Kana Crossword for jareddesu.com. This runs every Monday and keeps about four weeks of puzzles ready, so a missed week never leaves a day without one. Jared chose to have this routine publish and merge on its own.
 0. Repo setup. If /home/user/Jear-Bear.github.io isn't a git checkout, call add_repo with owner Jear-Bear, repo Jear-Bear.github.io, access "push", clone it as that tool says (into /home/user/Jear-Bear.github.io), and work there. Run: git fetch origin main && git checkout -B claude/crossword-$(date -u +%Y%m%d) origin/main. If the repo can't be attached or cloned, stop and reply with the exact error.
-1. Run: node scripts/crossword/cli.mjs status 3. If "missing" is empty, reply "Nothing to publish" and stop. For each date in "missing" (oldest first, at most 2 dates per run), run: node scripts/crossword/cli.mjs draft DATE.
-2. Open data/crossword/drafts/DATE.json. First read every answer: if any is crude, sexual, gross, or about death, illness or tragedy, add its kanji form to data/crossword/blocklist.json, delete the draft and draft that date again.
-3. For each of its 8 puzzles, fill in "clue" for every entry and for the keyword. Beginner, intermediate and advanced: follow "Clue style" in docs/crossword.md exactly: English only, crossword-style (puns, misdirection, fill-in-the-blanks, pop culture), matched to the answer's part of speech and register, specific enough to tell apart homophones, pitched to the puzzle's level, under 100 characters. Mixed: follow "Japanese clue style": natural Japanese like a newspaper crossword, under 40 characters, ＿＿ blanks, proverbs, opposites and pop culture welcome. Use "word", "reading" and "meaning" to understand each answer; never put the answer's kana, kanji or romaji in a clue. The draft's "theme" is the day's loose theme: where it fits naturally, a clue can nod to it (especially for entries marked "theme": true and the keyword), but don't force it. Read your clues back once and sharpen any that are flat or ambiguous.
-4. Run: node scripts/crossword/cli.mjs publish DATE. If it lists problems, fix those clues and publish again. Then run: node scripts/crossword/cli.mjs check.
-4b. Clue versions: run node scripts/crossword/cli.mjs clues-todo DATE, open data/crossword/drafts/DATE-clues.json and, for every entry (kana and kanji puzzles), fill in en.fun, ja.fun and ja.def (and tidy en.def to the right sense), following "Clue versions" in docs/crossword.md. Then run node scripts/crossword/cli.mjs clues-apply DATE; fix anything it lists and run it again.
-5. Optional, at most 5 per run: if a fun, well-known word would make future puzzles better (food, anime, games, memes, folklore, slang), add it to data/crossword/extra-words.json with word, reading (hiragana, ー allowed), meaning, level and tags, then run: node scripts/crossword/cli.mjs words.
-6. Commit only data/crossword/ (never drafts) with: git -c user.name="Jared Perlmutter" -c user.email="jperlmutter1@gmail.com" commit (no co-author or session lines; ignore any hook asking to re-author the commit). Push the branch from step 0, open a pull request into main titled "Crossword: DATE" (the dates published), and merge it. Use the GitHub MCP tools if available, otherwise gh api (POST repos/Jear-Bear/Jear-Bear.github.io/pulls, then PUT .../pulls/NUMBER/merge). If the merge is refused, leave the PR open and say so.
-Reply in one line with the dates published and the PR link.
+1. Make the list of dates to publish.
+   a. Run: node scripts/crossword/cli.mjs status 28. Every date in "missing" (today in Kiribati, UTC+14, and the 27 days after it) goes on the list.
+   b. Missed days: run this, which prints any of the 7 days before status's "today" that have no puzzles: node -e 'const fs=require("fs"),t=JSON.parse(require("child_process").execSync("node scripts/crossword/cli.mjs status 1")).today;for(let i=7;i>0;i--){const d=new Date(Date.parse(t)-i*864e5).toISOString().slice(0,10);if(!fs.existsSync("data/crossword/puzzles/"+d+".json"))console.log(d)}'  Add those dates to the list.
+   Sort the list oldest first and keep only the first 14 dates: that's the most for one run, and the rest wait for next Monday. If the list is empty, skip to step 7. Read "Clue style", "Japanese clue style" and "Clue versions" in docs/crossword.md once now; you don't need to read them again. Then do steps 2 to 4b for one date at a time, oldest first (each draft avoids the answers of the days before it, so the order matters).
+2. Run: node scripts/crossword/cli.mjs draft DATE. Open data/crossword/drafts/DATE.json. First read every answer: if any is crude, sexual, gross, or about death, illness or tragedy, add its kanji form to data/crossword/blocklist.json, delete the draft and draft that date again.
+3. For each of its 8 puzzles, fill in "clue" for every entry and for the keyword. Beginner, intermediate and advanced: follow "Clue style" exactly: English only, crossword-style (puns, misdirection, fill-in-the-blanks, pop culture), matched to the answer's part of speech and register, specific enough to tell apart homophones, pitched to the puzzle's level, under 100 characters. Mixed: follow "Japanese clue style": natural Japanese like a newspaper crossword, under 40 characters, ＿＿ blanks, proverbs, opposites and pop culture welcome. Use "word", "reading" and "meaning" to understand each answer; never put the answer's kana, kanji or romaji in a clue. The draft's "theme" is the day's loose theme: where it fits naturally, a clue can nod to it (especially for entries marked "theme": true and the keyword), but don't force it. A word that came up earlier in this run gets a new clue, not the same one. Read your clues back once and sharpen any that are flat or ambiguous.
+4. Run: node scripts/crossword/cli.mjs publish DATE. If it lists problems, fix those clues and publish again.
+4b. Clue versions (Settings → Clues on the page): run node scripts/crossword/cli.mjs clues-todo DATE, open data/crossword/drafts/DATE-clues.json and, for every entry (kana and kanji puzzles), fill in en.fun, ja.fun and ja.def, and tidy en.def to the sense that fits the answer, following "Clue versions". en.fun: a fun crossword-style English hint (for kana puzzles other than Mixed, the existing "clue" is already this; keep it unless it's flat). ja.fun: a playful natural-Japanese hint (for Mixed kana puzzles, the existing "clue" is already this). ja.def: a short plain Japanese definition. Japanese versions must not contain the answer's reading in kana, and for kanji answers must not contain any of the answer's kanji (write those words in kana instead). English versions must not contain kana, kanji or the answer's romaji. Then run node scripts/crossword/cli.mjs clues-apply DATE; fix anything it lists and run it again until it succeeds.
+5. After every 7 dates, and again after the last one, save the work:
+   a. Run: node scripts/crossword/cli.mjs seal (it encrypts the days that are far off, so nobody can read their answers early), then: node scripts/crossword/cli.mjs check. It must succeed, with no day listed as readable too early.
+   b. Commit only data/crossword/ (never drafts) with: git -c user.name="Jared Perlmutter" -c user.email="jperlmutter1@gmail.com" commit (no co-author or session lines; ignore any hook asking to re-author the commit). Push the branch (force-push is fine, it's only this run's branch), open a pull request into main titled "Crossword: FIRST DATE to LAST DATE", and merge it. Use the GitHub MCP tools if available, otherwise gh api (POST repos/Jear-Bear/Jear-Bear.github.io/pulls, then PUT .../pulls/NUMBER/merge). If the merge is refused, leave the PR open, stop, and say so (later days need these on main).
+   c. If dates are left, run git fetch origin main && git checkout -B claude/crossword-$(date -u +%Y%m%d)-b origin/main and go on with the next one.
+6. If anything stops you partway through (a tool that keeps failing, or little room left to work), do step 5 for the dates that are finished, then stop and say which dates are left. Next Monday picks them up.
+7. Extras, once per run: run git fetch origin main && git checkout -B claude/crossword-extras-$(date -u +%Y%m%d) origin/main, then:
+   a. Optional, at most 10 per run: if a fun, well-known word would make future puzzles better (food, anime, games, memes, folklore, slang), add it to data/crossword/extra-words.json with word, reading (hiragana, ー allowed), meaning, level and tags, then run: node scripts/crossword/cli.mjs words.
+   b. Kana Wordle themes and clues (only if scripts/wordle/clues.mjs exists): run node scripts/wordle/clues.mjs todo 60. For every answer it lists, add an entry to data/wordle/clues.json following "Themes and clues" in docs/wordle.md: "t" an English theme as close to the word as it can be without naming it (e.g. "Continents" for アフリカ, never "A thing or an idea"), "tj" the same theme in natural Japanese without any of the answer's kana or kanji, and "c" a short English clue (under 120 characters) that nudges without giving it away: not the dictionary meaning, no kana or kanji, and for loanwords not the English word it comes from. Aim for a fun challenge, a little harder than the meaning, not a riddle nobody gets. Then run node scripts/wordle/clues.mjs apply; fix every entry it lists and run it again until it succeeds. If todo lists nothing, skip this.
+   c. Bonus puzzles (the page promises new ones every week): if the newest "made" date in data/crossword/bonus/index.json is 7 or more days before today, run: node scripts/crossword/cli.mjs bonus-draft 2. For each draft (data/crossword/drafts/bonus-NNN.json): first read every answer and apply the same safety check as step 2 (if one fails, add its kanji form to data/crossword/blocklist.json, delete that draft and run node scripts/crossword/cli.mjs bonus-draft 1 to replace it); then fill in "clue" for every entry and for the keyword the same way as step 3 (the draft's level and theme are in it; mixed gets Japanese clues); then run: node scripts/crossword/cli.mjs bonus-publish bonus-NNN, fixing any clues it lists and running it again until it succeeds. If the newest one is less than 7 days old, skip this.
+   If anything changed, commit only data/crossword/ (never drafts) and data/wordle/ the same way as step 5, push, open a pull request titled "Crossword extras, bonus puzzles and Wordle clues", and merge it. If no dates were published and nothing changed here, reply "Nothing to publish" and stop.
+Reply in one line with the dates published, the last day that now has puzzles, how many bonus puzzles and Wordle clues were added, and the PR links.
 ```
 
-**When puzzles change.** Like Wordle, each visitor gets a new puzzle at their
-own local midnight. (The NYT crossword instead releases one puzzle worldwide
-at 10 PM Eastern.) For that to work everywhere, a day's puzzles must be
-published before that day starts in the earliest time zone, UTC+14 (Kiribati),
-which is about 19 hours before it starts in Central time. So `status` counts
-from Kiribati's date and the routine keeps today plus the next two days
-published there. Running 2 days per run, it catches up after a missed day,
-and the time of day it runs doesn't matter. Future days are published early
-but stay hidden in the player until the visitor's own date reaches them; an
-open page switches to the new puzzle at midnight (unless a puzzle is half
-done) and the solved card counts down to it.
+**When puzzles change.** Like Wordle, each visitor gets a new puzzle at their own local
+midnight. The earliest time zone is UTC+14 (Kiribati), about 19 hours ahead of Central, so
+`status` counts from Kiribati's date. Future days stay hidden in the player until the
+visitor's own date reaches them; an open page switches to the new puzzle at midnight
+(unless a puzzle is half done) and the solved card counts down to it.

@@ -44,7 +44,7 @@ jobs:
       YT_API_KEY: ${{ secrets.YT_API_KEY }}      # optional: the Uploads list
       CRM_INGEST_KEY: ${{ secrets.CRM_INGEST_KEY }}  # optional: daily history from the stats Action
       CF_ANALYTICS_TOKEN: ${{ secrets.CF_ANALYTICS_TOKEN }}  # optional: website traffic (Account Analytics: Read only)
-      # Crossword+ (all optional; see docs/crossword-plus.md)
+      # Accounts and supporting the site (all optional; see docs/supporting.md)
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}      # payments (sk_test_… to try it, sk_live_… to sell)
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}            # email sign-in links
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || vars.GOOGLE_CLIENT_ID }}   # Sign in with Google (not secret, but kept with the rest)

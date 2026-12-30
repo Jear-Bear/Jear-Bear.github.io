@@ -70,7 +70,7 @@
 
 
 /* The result-screen line as a small card in the sponsor's colour, so it stands
-   out from the puzzle and from Crossword+ (purple) */
+   out from the puzzle */
 .pt-line {
   --pt-color: #d9822b;
   --pt-tint: #fbefe2;

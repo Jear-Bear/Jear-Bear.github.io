@@ -5,7 +5,7 @@
   <script>/* theme: set before paint. Light/dark follows the system unless chosen; jareddesu.look holds a colour theme's variables (scripts/app/look.js) */(function(){var d=document.documentElement,k='jareddesu.theme',K='jareddesu.look',m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)'),on=[];function p(){try{return localStorage.getItem(k)||'auto'}catch(e){return'auto'}}function l(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}}function key(){var s=location.pathname.split('/').filter(Boolean);return!s[0]?'home':s[0]==='tools'&&s[1]?s[1]:s[0]}function a(){var t=p(),L=l(),o=L&&L.fix||(t==='light'||t==='dark'?t:(m&&m.matches?'dark':'light')),v,n;d.dataset.theme=o;d.dataset.themePref=t;while(n=on.pop())d.style.removeProperty(n);if(L){v=Object.assign({},L[o],L.accent&&L.accent[o],L.pages&&L.pages[key()]&&L.pages[key()][o]);for(n in v)if(/^--[a-z-]+$/.test(n)){d.style.setProperty(n,v[n]);on.push(n)}}d.dataset.look=L?L.id:'sumi'}a();if(m&&m.addEventListener)m.addEventListener('change',a);addEventListener('storage',function(e){if(e.key===k||e.key===K)a()});window.jdTheme={get:p,set:function(t){try{t==='auto'?localStorage.removeItem(k):localStorage.setItem(k,t)}catch(e){}a()},look:l,setLook:function(L){try{L?localStorage.setItem(K,JSON.stringify(L)):localStorage.removeItem(K)}catch(e){}a()}}})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Refunds · jareddesu.com</title>
-  <meta name="description" content="The Crossword+ refund and cancellation policy." />
+  <meta name="description" content="How refunds and cancelling work when you support jareddesu.com." />
 
   <link rel="icon" href="../images/logo.png">
 
@@ -81,36 +81,33 @@
       <header class="page-head">
         <div class="page-head-copy">
           <h1 class="page-title">Refunds<em>.</em></h1>
-          <p class="page-intro">How refunds and cancelling work for Crossword+. If something’s wrong, just email me; I’d rather sort it out than keep money you’re unhappy about.</p>
+          <p class="page-intro">How refunds and cancelling work if you’ve supported the site. If something’s wrong, just email me; I’d rather sort it out than keep money you’re unhappy about.</p>
         </div>
         <p class="page-v"><span class="page-v-ja" lang="ja">返金</span><span class="page-v-en">Refunds</span></p>
       </header>
-      <p class="legal-meta">Last updated November 4, 2026</p>
+      <p class="legal-meta">Last updated December 30, 2026</p>
       <div class="legal-tldr">
         <p>The short version</p>
         <ul>
-          <li>Try it first: new accounts get a free week with no card, so there’s nothing to cancel and nothing to refund.</li>
-          <li>Changed your mind after paying? Full refund within 7 days of your first payment, no questions asked.</li>
-          <li>Forgot to cancel? Full refund of a renewal if you ask within 7 days of it.</li>
-          <li>Cancel anytime; you keep Crossword+ until the end of the period you paid for.</li>
+          <li>Changed your mind? Full refund within 7 days of paying, no questions asked.</li>
+          <li>Forgot to stop monthly support? Full refund of a payment if you ask within 7 days of it.</li>
+          <li>Stop monthly support anytime, and nothing more is charged.</li>
         </ul>
       </div>
 
       <h2>Cancelling</h2>
-      <p>Cancel anytime from <em>Manage subscription</em> on the crossword page (under the Crossword+ tab), or email <a class="inline-link" href="mailto:support@jareddesu.com">support@jareddesu.com</a>. Cancelling stops future charges. You keep Crossword+ until the end of the month or year you’ve already paid for.</p>
+      <p>A one-time payment never renews, so there’s nothing to cancel. Stop monthly support anytime on your <a class="inline-link" href="../account/">account page</a> (Receipts and monthly support), or email <a class="inline-link" href="mailto:support@jareddesu.com">support@jareddesu.com</a>. Your profile extras stay until the end of the month you’ve already paid for.</p>
 
       <h2>Refunds</h2>
       <ul>
-        <li><strong>Free week:</strong> it needs no card, so nothing is ever charged for it. When it ends, Crossword+ just stops unless you choose a plan.</li>
-        <li><strong>First payment:</strong> if Crossword+ isn’t for you, ask within <strong>7 days</strong> of your first payment (monthly or yearly) for a full refund.</li>
-        <li><strong>Renewals:</strong> if a renewal went through that you meant to cancel, ask within <strong>7 days</strong> of it for a full refund of that renewal.</li>
-        <li><strong>Yearly plan after 7 days:</strong> email me; I’ll refund the unused full months.</li>
-        <li><strong>Something broken:</strong> if Crossword+ didn’t work for you and I couldn’t fix it, you’ll get a refund for the time it didn’t work.</li>
-        <li>Otherwise, payments for a period that has already started aren’t refunded, but you keep access until it ends.</li>
+        <li><strong>One-time support:</strong> ask within <strong>7 days</strong> for a full refund.</li>
+        <li><strong>Monthly support:</strong> ask within <strong>7 days</strong> of any payment for a full refund of it.</li>
+        <li><strong>After 7 days:</strong> payments aren’t refunded, unless something went wrong, like being charged twice. Then email me and I’ll fix it.</li>
+        <li><strong>Crossword+</strong> (no longer sold, because everything in it is free now): if you had a yearly plan, email me and I’ll refund the full months left on it. Within 7 days of any payment, it’s a full refund.</li>
       </ul>
 
       <h2>How to ask</h2>
-      <p>Email <a class="inline-link" href="mailto:support@jareddesu.com">support@jareddesu.com</a> from the address on your account. Refunds go back to the original payment method through Stripe, usually within 5–10 days depending on your bank. A refunded membership ends when the refund is made.</p>
+      <p>Email <a class="inline-link" href="mailto:support@jareddesu.com">support@jareddesu.com</a> from the address on your account. Refunds go back to the original payment method through Stripe, usually within 5–10 days depending on your bank. After a full refund, ads show for you again unless you’ve supported the site another time.</p>
 
       <h2>Your legal rights</h2>
       <p>This policy is on top of any rights you have under consumer law where you live, and doesn’t take any of them away.</p>

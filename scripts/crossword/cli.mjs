@@ -11,7 +11,9 @@
 //   node scripts/crossword/cli.mjs check            re-check every published puzzle
 //   node scripts/crossword/cli.mjs kanji [DATE|all] add the kanji puzzles to a published day (publish does this
 //                                                   too); "all" fills in every published day that has none
-//   node scripts/crossword/cli.mjs seal-archive     seal (encrypt) days that are in the past everywhere (publish does this too)
+//   node scripts/crossword/cli.mjs seal             seal (encrypt) every day more than 8 days off, once its clues are done
+//   node scripts/crossword/cli.mjs release          unseal the days that are close now, through the sponsor Worker (runs daily
+//                                                   in GitHub: .github/workflows/crossword-release.yml)
 //
 // Drafts hold the answers in plain text, so data/crossword/drafts/ is git-ignored.
 // Published files keep the answers lightly encoded (no spoilers in view-source).
@@ -23,6 +25,7 @@ import { gridKana, romaji, toHira } from './kana.js';
 import { build, rng, themeMatcher, SIZES, SHAPES, LEVELS, WORD_LEVELS, JAPANESE_CLUES } from './construct.mjs';
 import { buildFree } from './freeform.mjs';
 import { createHash } from 'node:crypto';
+import { READY } from './ahead.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DIR = path.join(ROOT, 'data/crossword');
@@ -242,16 +245,14 @@ async function publish(date) {
   fs.rmSync(src);
   console.log(`Published ${date} (${puzzles.length} puzzles)`);
   addKanji(date);
-  await sealArchive();
 }
 
-// --- the archive (Crossword+) ----------------------------------------------------------------
-// Today's puzzles are free; past ones are for Crossword+ members. A day is
-// sealed (encrypted for the sponsor Worker, like the bonus puzzles) once it's
-// in the past in every time zone, so its file can't be read from the repo.
-// The Worker opens it for members (POST /public/plus/day). To keep avoiding
-// repeats, the answers of sealed days are kept as salted hashes in
-// sealed-answers.json (no clues, no grids).
+// --- puzzles made ahead of time ----------------------------------------------------------------
+// Puzzles are written weeks ahead, and the repo is public. So a day further off than READY is
+// sealed (encrypted for the sponsor Worker), and nobody can read its answers early. The Worker
+// opens it for anyone once it's close (GET /public/crossword/day), and "release" saves that here
+// as an ordinary file. To keep avoiding repeats meanwhile, a sealed day's answers are kept as
+// hashes in sealed-answers.json (no clues, no grids).
 const SEALED_ANSWERS = path.join(DIR, 'sealed-answers.json');
 const isSealed = (f) => Boolean(f && f.ct && f.ek);
 const answerHash = (a) => createHash('sha256').update(`jareddesu-crossword:${a}`).digest('hex').slice(0, 20);
@@ -266,15 +267,17 @@ function sealedAnswers(date, group) {
   return rec[group].map((h) => answerLookup.get(h)).filter(Boolean);
 }
 
-async function sealArchive() {
-  const cutoff = addDays(todayEarliest(), -2);             // the oldest "today" anywhere (UTC-12)
-  const rec = readJson(SEALED_ANSWERS, { about: 'Answers of sealed (Crossword+) days, hashed, so new puzzles can avoid repeats. No clues or grids.', days: {} });
+async function sealAhead() {
+  const from = addDays(todayEarliest(), READY);
+  const rec = readJson(SEALED_ANSWERS, { days: {} });
   let n = 0;
   for (const date of readJson(INDEX, { dates: [] }).dates) {
-    if (date >= cutoff) continue;
+    if (date <= from) continue;
     const file = path.join(PUZZLES, `${date}.json`);
     const f = readJson(file, null);
     if (!f || isSealed(f)) continue;
+    const todo = f.puzzles.reduce((t, p) => t + p.clues.filter((c) => !c.alt).length, 0);
+    if (todo) die(`${date} has ${todo} clues without their versions. Finish it (clues-todo, clues-apply) before sealing: a sealed day can't be changed.`);
     const groups = {};
     f.puzzles.forEach((z) => {
       const g = `${z.mode === 'kanji' ? 'kanji:' : ''}${z.level}`;
@@ -284,7 +287,46 @@ async function sealArchive() {
     writeJson(file, { date, sealed: true, ...(await seal(f)) }, false);
     n++;
   }
-  if (n) { writeJson(SEALED_ANSWERS, rec, false); console.log(`Sealed ${n} past day${n === 1 ? '' : 's'} for Crossword+`); }
+  rec.about = SEALED_ABOUT;
+  if (n) writeJson(SEALED_ANSWERS, rec, false);
+  console.log(n ? `Sealed ${n} day${n === 1 ? '' : 's'} until ${n === 1 ? 'it’s' : 'they’re'} ${READY} days off` : 'Nothing to seal');
+}
+const SEALED_ABOUT = 'Answers of days that are still sealed, hashed, so new puzzles can avoid repeats. No clues or grids.';
+
+async function release() {
+  const get = async (q) => {
+    const res = await fetch(`${WORKER}/public/crossword/${q}`, { headers: { Origin: 'https://www.jareddesu.com' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  };
+  const to = addDays(todayEarliest(), READY), rec = readJson(SEALED_ANSWERS, { days: {} });
+  let n = 0, bad = 0;
+  for (const date of readJson(INDEX, { dates: [] }).dates) {
+    if (date > to) continue;
+    const file = path.join(PUZZLES, `${date}.json`);
+    if (!isSealed(readJson(file, null))) continue;
+    try {
+      const f = await get(`day?date=${date}`);
+      if (f.date !== date || !Array.isArray(f.puzzles) || !f.puzzles.length || dayProblems(f).length) throw new Error('it isn’t a day’s puzzles');
+      writeJson(file, f, false);
+      delete rec.days[date];
+      n++;
+    } catch (e) { console.error(`${date}: couldn’t open it (${e.message})`); bad++; }
+  }
+  for (const { id } of readJson(BONUS_INDEX, { bonus: [] }).bonus) {
+    const file = path.join(BONUS, `${id}.json`);
+    if (!isSealed(readJson(file, null))) continue;
+    try {
+      const p = await get(`bonus?id=${id}`);
+      if (p.id !== id || puzzleProblem(p)) throw new Error('it isn’t that puzzle');
+      writeJson(file, p, false);
+      n++;
+    } catch (e) { console.error(`${id}: couldn’t open it (${e.message})`); bad++; }
+  }
+  rec.about = SEALED_ABOUT;
+  if (n) writeJson(SEALED_ANSWERS, rec, false);
+  console.log(`Unsealed ${n}`);
+  if (bad) process.exitCode = 1;
 }
 
 // --- kanji puzzles --------------------------------------------------------------------------
@@ -372,23 +414,33 @@ function kanji(arg) {
 }
 
 // --- check / status ---------------------------------------------------------------------------
+function puzzleProblem(p) {
+  const k = decode(p.key);
+  const ok = k.rows.length === p.height && k.rows.every((r, i) => [...r].length === p.width && [...r].every((ch, j) => (ch === '#') === (p.grid[i][j] === '#')));
+  const answersFit = k.entries.every((e) => {
+    const c = p.clues.find((x) => x.num === e.num && x.dir === e.dir);
+    return c && [...e.answer].every((ch, i) => k.rows[c.dir === 'across' ? c.row : c.row + i][c.dir === 'across' ? c.col + i : c.col] === ch);
+  });
+  const kw = !p.keyword || p.keyword.cells.map(([r, c]) => [...k.rows[r]][c]).join('') === k.keyword.answer;
+  return `${ok ? '' : 'grid mismatch '}${answersFit ? '' : 'answers don’t fit '}${kw ? '' : 'keyword mismatch'}`.trim();
+}
+const dayProblems = (f) => f.puzzles.map((p) => { const why = puzzleProblem(p); return why && `${p.id}: ${why}`; }).filter(Boolean);
+
 function checkAll() {
   const index = readJson(INDEX, { dates: [] });
+  const far = addDays(todayEarliest(), READY);
   let bad = 0;
+  const say = (m) => { console.error(m); bad++; };
   for (const date of index.dates) {
     const f = readJson(path.join(PUZZLES, `${date}.json`), null);
-    if (!f) { console.error(`${date}: listed in index.json but missing`); bad++; continue; }
-    if (isSealed(f)) { if (!f.kid) { console.error(`${date}: sealed without a key ID`); bad++; } continue; }   // the Worker checks these when it opens them
-    for (const p of f.puzzles) {
-      const k = decode(p.key);
-      const ok = k.rows.length === p.height && k.rows.every((r, i) => [...r].length === p.width && [...r].every((ch, j) => (ch === '#') === (p.grid[i][j] === '#')));
-      const answersFit = k.entries.every((e) => {
-        const c = p.clues.find((x) => x.num === e.num && x.dir === e.dir);
-        return c && [...e.answer].every((ch, i) => k.rows[c.dir === 'across' ? c.row : c.row + i][c.dir === 'across' ? c.col + i : c.col] === ch);
-      });
-      const kw = !p.keyword || p.keyword.cells.map(([r, c]) => [...k.rows[r]][c]).join('') === k.keyword.answer;
-      if (!ok || !answersFit || !kw) { console.error(`${p.id}: ${!ok ? 'grid mismatch ' : ''}${!answersFit ? 'answers don’t fit ' : ''}${!kw ? 'keyword mismatch' : ''}`); bad++; }
-    }
+    if (!f) { say(`${date}: listed in index.json but missing`); continue; }
+    if (isSealed(f)) { if (!f.kid) say(`${date}: sealed without a key ID`); continue; }   // "release" checks these when it opens them
+    dayProblems(f).forEach(say);
+    if (date > far) console.log(`${date}: readable, and it's more than ${READY} days off. Run "seal" before committing.`);
+  }
+  for (const { id } of readJson(BONUS_INDEX, { bonus: [] }).bonus) {
+    const p = readJson(path.join(BONUS, `${id}.json`), null);
+    if (!p) say(`${id}: listed but missing`); else if (!isSealed(p) && puzzleProblem(p)) say(`${id}: ${puzzleProblem(p)}`);
   }
   if (bad) process.exit(1);
   console.log(`All ${index.dates.length} days check out`);
@@ -401,17 +453,15 @@ function status(days = 3) {
   for (let i = 0; i < days; i++) {
     const d = addDays(today, i);
     const f = readJson(path.join(PUZZLES, `${d}.json`), null);
-    // Not published, or published without every level (draft then builds just those)
-    if (!f || LEVELS.some((l) => !f.puzzles.some((p) => p.level === l && !p.mode))) missing.push(d);
+    // Not published, or published without every level (draft then builds just those). A sealed day was complete
+    if (!f || (!isSealed(f) && LEVELS.some((l) => !f.puzzles.some((p) => p.level === l && !p.mode)))) missing.push(d);
   }
   console.log(JSON.stringify({ today, missing, drafts: fs.existsSync(DRAFTS) ? fs.readdirSync(DRAFTS) : [] }));
 }
 
-// --- Crossword+ bonus puzzles --------------------------------------------------------------
-// Extra 9x9 puzzles for Crossword+ subscribers, made a couple a week ahead of
-// launch. They're committed to the public repo *sealed*: encrypted with the
-// sponsor Worker's public key (data/crossword/bonus/key.json), so only the
-// Worker can open them. index.json lists what's there (no answers or clues).
+// --- bonus puzzles -------------------------------------------------------------------------
+// Extra 9x9 puzzles, a couple a week, on the page's More tab. index.json lists them. The older ones
+// were sealed when they were sold with Crossword+; "release" opens those.
 const BONUS = path.join(DIR, 'bonus');
 const BONUS_INDEX = path.join(BONUS, 'index.json');
 const KEY_FILE = path.join(BONUS, 'key.json');
@@ -422,7 +472,7 @@ async function bonusKey() {
   const res = await fetch(`${WORKER}/public/crossword-key`, { headers: { Origin: 'https://www.jareddesu.com' } });
   if (!res.ok) die(`Couldn’t get the key: HTTP ${res.status}`);
   const k = await res.json();
-  writeJson(KEY_FILE, { about: 'Public half of the Crossword+ sealing key. The private half lives only in the sponsor Worker (D1). Fetched with: node scripts/crossword/cli.mjs bonus-key', ...k });
+  writeJson(KEY_FILE, { about: 'Public half of the sealing key for puzzles made ahead of time. The private half lives only in the sponsor Worker (D1). Fetched with: node scripts/crossword/cli.mjs bonus-key', ...k });
   console.log(`Saved key ${k.kid} to ${path.relative(ROOT, KEY_FILE)}`);
 }
 
@@ -466,7 +516,7 @@ function bonusDraft(count = 1) {
   }
 }
 
-async function bonusPublish(id) {
+function bonusPublish(id) {
   if (!/^bonus-\d{3,}$/.test(id || '')) die('Usage: bonus-publish bonus-001');
   const src = path.join(DRAFTS, `${id}.json`);
   const d = readJson(src, null);
@@ -475,14 +525,14 @@ async function bonusPublish(id) {
   if (problems.length) die(`Fix these first:\n- ${problems.join('\n- ')}`);
   const p = d.puzzles[0];
   const puzzle = { ...toPublished(p, id), ...(d.theme ? { theme: d.theme } : {}) };
-  writeJson(path.join(BONUS, `${id}.json`), await seal(puzzle), false);
+  writeJson(path.join(BONUS, `${id}.json`), puzzle, false);
   const index = readJson(BONUS_INDEX, { bonus: [] });
-  index.about = 'Crossword+ bonus puzzles. Each file is sealed (encrypted) for the sponsor Worker; this list has no clues or answers.';
+  index.about = 'The bonus puzzles, oldest first.';
   index.bonus = [...index.bonus.filter((b) => b.id !== id), { id, level: p.level, size: p.size, ...(p.shape ? { shape: p.shape } : {}), ...(d.theme ? { theme: d.theme.en } : {}), made: new Date().toISOString().slice(0, 10) }]
     .sort((a, b) => a.id.localeCompare(b.id));
   writeJson(BONUS_INDEX, index);
   fs.rmSync(src);
-  console.log(`Sealed ${id} (${p.level}). Backlog: ${index.bonus.length} bonus puzzles`);
+  console.log(`Published ${id} (${p.level}). ${index.bonus.length} bonus puzzles so far`);
 }
 
 // --- clue versions (fun / definition × English / Japanese) ----------------------------------
@@ -570,13 +620,14 @@ const [cmd, arg] = process.argv.slice(2);
 if (cmd === 'words') await words();
 else if (cmd === 'draft') draft(arg);
 else if (cmd === 'publish') await publish(arg);
-else if (cmd === 'seal-archive') await sealArchive();
+else if (cmd === 'seal') await sealAhead();
+else if (cmd === 'release') await release();
 else if (cmd === 'check') checkAll();
 else if (cmd === 'kanji') kanji(arg);
 else if (cmd === 'status') status(Number(arg) || 3);
 else if (cmd === 'bonus-key') await bonusKey();
 else if (cmd === 'bonus-draft') bonusDraft(Number(arg) || 1);
-else if (cmd === 'bonus-publish') await bonusPublish(arg);
+else if (cmd === 'bonus-publish') bonusPublish(arg);
 else if (cmd === 'clues-todo') cluesTodo(arg);
 else if (cmd === 'clues-apply') cluesApply(arg);
-else die('Commands: words | status [days] | draft DATE | publish DATE | check | kanji DATE|all | seal-archive | bonus-key | bonus-draft [n] | bonus-publish ID | clues-todo DATE | clues-apply DATE');
+else die('Commands: words | status [days] | draft DATE | publish DATE | check | kanji DATE|all | seal | release | bonus-key | bonus-draft [n] | bonus-publish ID | clues-todo DATE | clues-apply DATE');

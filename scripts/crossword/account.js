@@ -1,6 +1,7 @@
-// account.js — Crossword+ accounts on the crossword page.
+// account.js — the site's accounts, and paying to support it. (Loaded as ?v=12 all over the site:
+// keep every export, since a cached page may still use it.)
 //
-// Sign in (optional for everyone, needed for Crossword+) with Google or with a
+// Sign in (optional for everyone, needed for supporting the site) with Google or with a
 // link sent to your email; both land on the same account if the email is the
 // same. Paying goes through Stripe Checkout, tied to the account's email.
 // The session token from the sponsor Worker (workers/sponsor-crm/src/plus.js)
@@ -123,7 +124,7 @@ async function openEmbedded({ clientSecret, publishableKey }, onClose) {
   sheet.className = 'cw-pay-sheet';
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-modal', 'true');
-  sheet.setAttribute('aria-label', 'Crossword+');
+  sheet.setAttribute('aria-label', 'Support the site');
   sheet.append(close, mount);
   const overlay = document.createElement('div');
   overlay.className = 'cw-overlay cw-pay';
@@ -173,7 +174,7 @@ export const toolVersions = async () => {
   return r.versions;
 };
 
-// The Crossword+ funnel in the Sponsor desk: a count of visit / solve / offer / plan, at most once
+// The Supporting funnel in the Sponsor desk: a count of visit / solve / offer / plan, at most once
 // per step per browser per day. Just the step's name is sent: nothing about the person.
 const SENT = 'jareddesu.crossword.funnel';
 export function track(e) {
