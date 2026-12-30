@@ -35,3 +35,38 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
           retention-days: 7
+
+  # The Ultra picture, inside the page
+  ultra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/look" --no-audit --no-fund electron@45.8.3
+      - env: { ULTRA: '1', IN_LOG: '1', CALM: '1' }
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' "$RUNNER_TEMP/look/node_modules/.bin/electron" --no-sandbox .github/studio-3d/look.js "$RUNNER_TEMP/ultra"
+
+  # Its shaders on Windows and a Mac, which each turn them into something else, without a page around them
+  ultra-rays:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix .github/studio-3d --no-save --no-audit --no-fund webgpu@0.6.2 @napi-rs/canvas
+      - run: node .github/studio-3d/rays.mjs
+        env: { IN_LOG: '1' }
+      - run: node .github/studio-3d/rays.mjs
+        env: { PARTS: '1' }
+      - if: runner.os == 'macOS'
+        run: npm install --prefix "$RUNNER_TEMP/look" --no-audit --no-fund electron@45.8.3 && "$RUNNER_TEMP/look/node_modules/.bin/electron" .github/studio-3d/look.js "$RUNNER_TEMP/ultra"
+        env: { ULTRA: card, IN_LOG: '1' }
