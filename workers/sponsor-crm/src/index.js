@@ -35,11 +35,12 @@
 //   GET  /public/availability       open sponsor slots by month (public, counts only)
 //   POST /public/inquiry            the sponsor-page form → Review (public, rate-limited)
 //   POST /public/click              a click on a sponsor card on the site (counts only)
-//   POST /public/view               a sponsor card seen on the site (counts only; not members)
+//   POST /public/view               a sponsor card seen on the site (counts only)
 //   GET  /api/sponsor-cards?months=12  sponsor card views, clicks and click-through rate by month
-//   /public/plus/…                  Crossword+ accounts (sign in with Google or an email link), the free week, past days, bonus puzzles (plus.js)
-//   /public/plus/checkout|sync|portal, POST /public/stripe/webhook    payments (stripe.js)
-//   /public/plus/deck-use|load|save  the free deck puzzle per account, progress synced between devices (plussync.js)
+//   /public/plus/…                  accounts: sign in with Google or an email link (plus.js)
+//   /public/plus/checkout|sync|portal, POST /public/stripe/webhook    supporting the site, once or monthly (stripe.js)
+//   /public/plus/load|save          crossword progress synced between devices (plussync.js)
+//   GET  /public/crossword/day|bonus  a day's puzzles or a bonus one, opened if it's sealed (sealed.js)
 //   /public/board/profile|result      the Discord leaderboard: opt-in and results (board.js)
 //   /public/board/top|site|stats   the site's leaderboards (board-site.js)
 //   /public/board/person|me|pic|report|find|follow|follows|follower   profiles and following (profile-site.js)
@@ -80,10 +81,10 @@ import { handleGo, recordClick, recordView, sponsorCards, createInvoice } from '
 import { listDrafts, requestDraft, closeDraft } from './drafts.js';
 import { availability, inquiry } from './public.js';
 import { leaveWaitlist } from './waitlist.js';
-import { loginGoogle, loginEmail, loginVerify, deleteMe, me as plusMe, logout as plusLogout, startWeek, dayArchive, bonusPuzzle, listPlus, grantPlus, updatePlus, deletePlus, trackEvent, funnelReport } from './plus.js';
-import { deckUse, loadSave, putSave, loadTool, putTool, toolVersions } from './plussync.js';
-import { plusInfo, plusCheckout, plusSync, plusPortal, stripeWebhook, stripeSetup, stripeStatus, stripeResync } from './stripe.js';
-import { publicKey, bonusBacklog, openSealed } from './sealed.js';
+import { loginGoogle, loginEmail, loginVerify, deleteMe, me as plusMe, logout as plusLogout, listPlus, grantPlus, updatePlus, deletePlus, trackEvent, funnelReport } from './plus.js';
+import { loadSave, putSave, loadTool, putTool, toolVersions } from './plussync.js';
+import { plusInfo, plusCheckout, plusSync, plusPortal, stripeWebhook, stripeSetup, stripeStatus, stripeResync, retireOld } from './stripe.js';
+import { publicKey, bonusBacklog, openDay, openBonus } from './sealed.js';
 import { pullTraffic, loadTraffic, trafficConfigured } from './traffic.js';
 import { getProfile, putProfile, postResult, previewPost, dailyPost } from './board.js';
 import { getSite, putSite, putStats, top } from './board-site.js';
@@ -212,6 +213,7 @@ async function route(request, env, url) {
   if (a === 'plus' && !b && m === 'GET') return { ...(await listPlus(db)), stripe: await stripeStatus(env, db) };
   if (a === 'plus' && b === 'stripe-setup' && !c && m === 'POST') return stripeSetup(env, db, url.origin);
   if (a === 'plus' && b === 'stripe-sync' && !c && m === 'POST') return stripeResync(env, db, await readJson(request));
+  if (a === 'plus' && b === 'retire' && !c && m === 'POST') return retireOld(env, db, await readJson(request));
   if (a === 'plus' && b === 'funnel' && !c && m === 'GET') return funnelReport(db, url.searchParams.get('days'));
   if (a === 'plus' && !b && m === 'POST') return grantPlus(env, db, await readJson(request));
   if (a === 'plus' && b && !c && m === 'PATCH') return updatePlus(db, b, await readJson(request));
@@ -341,6 +343,22 @@ const app = {
       if (!configured(env)) return json({ error: 'Not configured' }, 503, origin);
       return json(await publicKey(env.DB), 200, origin);
     }
+    // The day's puzzles (or a bonus one) opened, for anyone: they're the same for everybody, so browsers keep them
+    if (url.pathname.startsWith('/public/crossword/') && request.method === 'GET') {
+      if (!origin && !sameSite) return json({ error: 'Origin not allowed' }, 403);
+      if (!configured(env)) return json({ error: 'Not configured' }, 503, origin);
+      const what = url.pathname.slice('/public/crossword/'.length);
+      try {
+        const body = what === 'day' ? await openDay(env, url.searchParams.get('date')) : what === 'bonus' ? await openBonus(env, url.searchParams.get('id')) : null;
+        if (!body) return json({ error: 'Not found' }, 404, origin);
+        const res = json(null, 200, origin, { 'Cache-Control': 'public, max-age=3600' });
+        return new Response(body, { status: 200, headers: res.headers });
+      } catch (err) {
+        if (err instanceof HttpError) return json({ error: err.message }, err.status, origin);
+        console.error(err);
+        return json({ error: 'Couldn’t open that puzzle' }, 500, origin);
+      }
+    }
     if (url.pathname === '/public/crossword-leave' && request.method === 'GET') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });
       return leaveWaitlist(env, url);
@@ -360,13 +378,10 @@ const app = {
           me: () => plusMe(request, env),
           logout: () => plusLogout(request, env),
           delete: () => deleteMe(request, env),
-          week: () => startWeek(request, env),
-          day: () => dayArchive(request, env, openSealed, env.CROSSWORD_SITE || 'https://www.jareddesu.com'),
-          bonus: () => bonusPuzzle(request, env, openSealed, env.CROSSWORD_SITE || 'https://www.jareddesu.com'),
           checkout: () => plusCheckout(request, env, origin),
           sync: () => plusSync(request, env),
           portal: () => plusPortal(request, env, origin),
-          'deck-use': () => deckUse(request, env),
+          'deck-use': () => ({ ok: true, unlimited: true }),      // pages from before still ask; there's no limit now
           load: () => loadSave(request, env),
           save: () => putSave(request, env),
           event: () => trackEvent(request, env),

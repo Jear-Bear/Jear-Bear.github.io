@@ -1,4 +1,4 @@
-// plus.js — Crossword+ accounts, membership and the My deck daily limit.
+// plus.js — accounts on the site: signing in, and what an account has.
 //
 // An account is an email. People sign in either way (both optional, same account):
 //   - Sign in with Google: the page gets an ID token from Google and sends it
@@ -8,30 +8,23 @@
 // Signing in returns a session token the page keeps (the site and this Worker
 // are on different domains, so it's sent as a header, not a cookie).
 //
-// Membership is on the account: a Stripe subscription tied to the email
-// (stripe.js), free access given in the Sponsor desk, or the free week. Members
-// get past days (sealed in the repo, opened here), bonus puzzles, and unlimited
-// deck puzzles (everyone gets 1 a day; plussync.js counts it).
+// Everything on the site is free, with or without an account. Supporting it is optional
+// (stripe.js): someone who has supported once sees no ads, for good, and while they support
+// monthly they also get the extra profile looks (profile-site.js). The names here still say
+// "plus" from when some of it was paid; renaming the routes and tables would only break
+// pages people have open.
 //
-// The free week: Crossword+ for FREE_WEEK_DAYS (default 7, 0 turns it off) with no
-// card, once per account. A new account gets it on its first sign-in; an older one
-// starts it from the page (POST /public/plus/week). When it ends, nothing is charged
-// and there's nothing to cancel. While it's on, Stripe's card trial is off (stripe.js).
-//
-//   GET  /public/plus/info                           what's set up (sale open, Google, email links, prices)
+//   GET  /public/plus/info                           what's set up (support open, Google, email links, smallest amount)
 //   POST /public/plus/login/google  { credential }   → { token, user }
 //   POST /public/plus/login/email   { email }        → { ok } (sends the link)
 //   POST /public/plus/login/verify  { token }        → { token, user }  (from the link)
 //                                   { email, code }  the same with the six-digit code from the email: links
 //                                                    open in Safari, never in an app on the Home Screen
 //   POST /public/plus/delete        { confirm: true }  delete this account and everything saved for it
-//   POST /public/plus/me            {}               → { user } (membership)
+//   POST /public/plus/me            {}               → { user }
 //   POST /public/plus/logout        {}               signs this account out everywhere
-//   POST /public/plus/week          {}               → { user } starts the free week (once per account)
-//   POST /public/plus/day           { date }         → a past day's puzzles, opened (members)
-//   POST /public/plus/bonus         { id }           → a sealed bonus puzzle, opened (members)
 //   GET  /api/plus                                   every account, for the Sponsor desk's Users tab (signed in)
-//   POST /api/plus                  { email, note }  free access for an email
+//   POST /api/plus                  { email, note }  make an email a supporter, free
 //   PATCH /api/plus/:id             { revoked } | { granted } | { boardHidden }  (off the site's leaderboards, profile too)
 //                                  | { profile: 'ok' | 'clear' }  (a reported profile, looked at)
 //   DELETE /api/plus/:id                             delete an account and everything saved for it
@@ -51,12 +44,10 @@ const EMAIL = /^[^\s@<>"]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const ACTIVE = new Set(['active', 'trialing', 'past_due']);    // past_due: Stripe is still retrying the card
 const SITE = 'https://www.jareddesu.com';
 
-export const freeWeekDays = (env) => { const n = Number((env && env.FREE_WEEK_DAYS) ?? 7); return Number.isFinite(n) && n > 0 ? Math.min(30, Math.round(n)) : 0; };
-export const inFreeWeek = (u) => Boolean(u && u.free_week_until) && Date.parse(u.free_week_until) > Date.now();
-// Can start the free week: never had one, and never a member any other way
-export const freeWeekOk = (env, u) => freeWeekDays(env) > 0 && Boolean(u) && !u.free_week_until && !u.stripe_subscription && !u.granted && !u.revoked;
-const weekEnd = (days) => new Date(Date.now() + days * 86400000).toISOString();
-export const isMember = (u) => Boolean(u) && !u.revoked && (Boolean(u.granted) || ACTIVE.has(u.status) || inFreeWeek(u));
+// Supporting every month right now: a live subscription (an old Crossword+ one counts), or given in the desk
+export const isMonthly = (u) => Boolean(u) && !u.revoked && (Boolean(u.granted) || ACTIVE.has(u.status));
+// Has supported at least once, or is doing it now: sees no ads
+export const isSupporter = (u) => isMonthly(u) || (Boolean(u) && !u.revoked && Boolean(u.supporter_since));
 // Links back to the page (email sign-in, Stripe): local testing and the staging site get their own
 export const STAGING = 'https://staging.jareddesu.com';
 export const siteFor = (origin) => (origin && (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || origin === STAGING) ? origin : SITE);
@@ -110,11 +101,11 @@ export async function needUser(request, env) {
   return u;
 }
 
-// --- the funnel (Sponsor desk → Crossword+ funnel) -------------------------------------------
+// --- the funnel (Sponsor desk → Users) ---------------------------------------------------------
 // One counter per step per day; never fails what it's counting.
-// week: a free week started; plan: a plan button pressed (signed in or not), so the desk
-// can show how many give up between picking a plan and the payment form (signing in).
-export const FUNNEL = ['visit', 'solve', 'offer', 'account', 'week', 'plan', 'checkout', 'trial', 'paid'];
+// offer: saw the ask to support; plan: pressed Continue with an amount (signed in or not), so the
+// desk can show how many give up between that and the payment form (signing in).
+export const FUNNEL = ['visit', 'solve', 'account', 'offer', 'plan', 'checkout', 'paid'];
 const PAGE_EVENTS = new Set(['visit', 'solve', 'offer', 'plan']);
 export async function funnel(db, event) {
   try {
@@ -140,17 +131,15 @@ export async function funnelReport(db, days) {
   return { days: n, since, steps: FUNNEL.map((e) => ({ event: e, n: totals[e] })), daily: results };
 }
 
-// The account for an email (made on first sign-in). weekDays: a new account's free week
-// (from signing in; not for accounts made in the Sponsor desk)
-async function userFor(db, email, extra = {}, weekDays = 0) {
+// The account for an email (made on first sign-in)
+async function userFor(db, email, extra = {}) {
   email = email.toLowerCase();
   let u = await db.prepare('SELECT * FROM plus_users WHERE email = ?').bind(email).first();
   if (!u) {
-    u = { id: crypto.randomUUID(), email, name: extra.name || null, google_sub: extra.google_sub || null, session_ver: 1, free_week_until: weekDays ? weekEnd(weekDays) : null };
-    await db.prepare('INSERT INTO plus_users (id, email, name, google_sub, created_at, free_week_until) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(u.id, email, u.name, u.google_sub, new Date().toISOString(), u.free_week_until).run();
+    u = { id: crypto.randomUUID(), email, name: extra.name || null, google_sub: extra.google_sub || null, session_ver: 1 };
+    await db.prepare('INSERT INTO plus_users (id, email, name, google_sub, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(u.id, email, u.name, u.google_sub, new Date().toISOString()).run();
     await funnel(db, 'account');
-    if (u.free_week_until) await funnel(db, 'week');
     return u;
   }
   if ((extra.google_sub && !u.google_sub) || (extra.name && !u.name)) {
@@ -160,17 +149,16 @@ async function userFor(db, email, extra = {}, weekDays = 0) {
   return u;
 }
 
+// member is what pages from before call a supporter; they're only cached for a few minutes
 export function publicUser(env, u) {
-  const week = inFreeWeek(u);
+  const supporter = isSupporter(u), live = ACTIVE.has(u.status);
   return {
     email: u.email, name: u.name || null, google: Boolean(u.google_sub),
-    member: isMember(u), granted: Boolean(u.granted) && !u.revoked, paid: Boolean(u.stripe_subscription),
-    status: u.status || null, plan: u.plan || null, renews: u.period_end || null,
-    trialOk: !freeWeekDays(env) && !u.stripe_subscription,   // Stripe's card trial is still open to them (off while the free week is on)
-    // The free week: when it ends (while it's on), when it ended, or whether it can be started
-    freeWeek: week ? u.free_week_until : null,
-    freeWeekEnded: u.free_week_until && !week ? u.free_week_until : null,
-    freeWeekOk: freeWeekOk(env, u),
+    supporter, member: supporter, since: u.supporter_since || null, monthly: isMonthly(u), granted: Boolean(u.granted) && !u.revoked,
+    // Their monthly support, while there is one: cents, the next payment (or the last day), and whether it's stopping
+    paying: live && !u.revoked, amount: live ? u.sub_amount || null : null, renews: live ? u.period_end || null : null, ends: live && Boolean(u.sub_ends), status: u.status || null,
+    old: live && u.sub_kind !== 'support',           // a Crossword+ subscription from when it was sold
+    billing: Boolean(u.stripe_customer),             // Stripe has receipts to show them
   };
 }
 
@@ -182,7 +170,7 @@ export async function loginGoogle(request, env) {
   const claims = await googleClaims(env, body.credential);
   // The same Google account keeps its account even if its email changes
   let u = await env.DB.prepare('SELECT * FROM plus_users WHERE google_sub = ?').bind(String(claims.sub)).first();
-  if (!u) u = await userFor(env.DB, claims.email, { google_sub: String(claims.sub), name: claims.given_name || null }, weekFor(env, body));
+  if (!u) u = await userFor(env.DB, claims.email, { google_sub: String(claims.sub), name: claims.given_name || null });
   return { token: await issue(env, u), user: publicUser(env, u) };
 }
 
@@ -212,74 +200,32 @@ const mailError = (env) => (lastMailError === 'full'
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// The one welcome email: for a new paying member (stripe.js), or for free
-// access given in the Sponsor desk. Claimed in the database first, so two
-// webhooks arriving together can't both send it.
-export async function sendWelcome(env, db, userId, kind = 'paid') {
+// The one thank-you email: the first time someone supports, or when the desk makes them a
+// supporter. Claimed in the database first, so two webhooks arriving together can't both send it.
+export async function sendThanks(env, db, userId, kind = 'once') {
   if (!env.RESEND_API_KEY) return false;
-  const u = await db.prepare('UPDATE plus_users SET welcomed_at = ? WHERE id = ? AND welcomed_at IS NULL RETURNING email, name').bind(new Date().toISOString(), userId).first();
+  const u = await db.prepare('UPDATE plus_users SET thanked_at = ? WHERE id = ? AND thanked_at IS NULL RETURNING email, name').bind(new Date().toISOString(), userId).first();
   if (!u) return false;
-  const site = `${SITE}/tools/crossword/`;
+  const site = `${SITE}/account/`;
   const first = String(u.name || '').trim().split(/\s+/)[0];
   const hi = first ? `Hi ${first},` : 'Hi there,';
   const support = supportEmail(env);
-  const gift = kind === 'granted';
-  const trial = kind === 'trial';
-  // Short and personal, in Jared's words. Login links are the only other mail they'll get (and Stripe's receipts).
-  const paras = [
-    gift
-      ? 'You’ve been given Crossword+! Sign in on the crossword page with this email (Google or an email link) and every past puzzle, unlimited My deck crosswords and the weekly bonus puzzles are all yours.'
-      : trial
-        ? 'Your free Crossword+ trial has started! Every past puzzle, unlimited deck crosswords and the weekly bonus puzzles are all unlocked now.'
-        : 'Thank you so much for joining Crossword+! Every past puzzle, unlimited deck crosswords and the weekly bonus puzzles are all unlocked now.',
-    trial
-      ? `I’ll send you one reminder a few days before the trial ends, so there are no surprises. If you need help with anything, feel free to reach out to ${support}.`
-      : `This is the only email you’ll get from me, but if you need help with anything, feel free to reach out to ${support}.`,
-  ];
-  const text = `${hi}\n\n${paras[0]}\n${site}\n\n${paras[1]}\n\nBest,\nJared`;
+  const what = {
+    once: 'Thank you so much for supporting the site! Ads are off for you from now on, on every device where you’re signed in.',
+    month: 'Thank you so much for supporting the site every month! Ads are off for you, and the extra looks for your profile are open. You can stop anytime from your account page.',
+    granted: 'I’ve made you a supporter of the site! Sign in with this email and ads are off for you, and the extra looks for your profile are open.',
+  }[kind];
+  const last = `This is the only email you’ll get from me about it, apart from Stripe’s receipts. If you need help with anything, feel free to reach out to ${support}.`;
+  const text = `${hi}\n\n${what}\n${site}\n\n${last}\n\nBest,\nJared`;
   const html = `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.6;color:#1f1c18;max-width:520px">
 <p>${esc(hi)}</p>
-<p>${esc(paras[0])} <a href="${site}">Open the crossword</a></p>
-<p>${esc(paras[1]).replace(esc(support), `<a href="mailto:${support}">${esc(support)}</a>`)}</p>
+<p>${esc(what)} <a href="${site}">Open your account</a></p>
+<p>${esc(last).replace(esc(support), `<a href="mailto:${support}">${esc(support)}</a>`)}</p>
 <p>Best,<br>Jared</p></div>`;
-  const ok = await sendEmail(env, { to: u.email, subject: gift ? 'You’ve got Crossword+' : trial ? 'Your Crossword+ free trial has started' : 'Thank you for joining Crossword+', text, html });
-  if (!ok) await db.prepare('UPDATE plus_users SET welcomed_at = NULL WHERE id = ?').bind(userId).run();   // try again on the next event
+  const ok = await sendEmail(env, { to: u.email, subject: kind === 'granted' ? 'You’re a supporter of jareddesu.com' : 'Thank you for supporting jareddesu.com', text, html });
+  if (!ok) await db.prepare('UPDATE plus_users SET thanked_at = NULL WHERE id = ?').bind(userId).run();   // try again on the next event
   return ok;
 }
-
-// A free trial ends in 3 days (Stripe's trial_will_end): what happens next and how to cancel.
-// Once per account. The card networks expect a reminder like this before a trial turns into a charge.
-export async function sendTrialReminder(env, db, customer, { ends, plan, price }) {
-  if (!env.RESEND_API_KEY || !customer) return false;
-  const u = await db.prepare('UPDATE plus_users SET trial_reminded_at = ? WHERE stripe_customer = ? AND trial_reminded_at IS NULL RETURNING id, email, name').bind(new Date().toISOString(), customer).first();
-  if (!u) return false;
-  const site = `${SITE}/tools/crossword/`;
-  const first = String(u.name || '').trim().split(/\s+/)[0];
-  const hi = first ? `Hi ${first},` : 'Hi there,';
-  const support = supportEmail(env);
-  const day = ends ? new Date(ends).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : 'in a few days';
-  const paras = [
-    `Just a heads-up: your free Crossword+ trial ends on ${day}. After that, your ${plan === 'year' ? 'yearly' : 'monthly'} plan starts at ${price} a ${plan === 'year' ? 'year' : 'month'} and renews until you cancel.`,
-    'Enjoying it? There’s nothing you need to do.',
-    `Not for you? Cancel before ${day} from “Manage subscription” on the crossword page (the Crossword+ tab) and you won’t be charged.`,
-    `Questions? Just reply or write to ${support}.`,
-  ];
-  const text = `${hi}\n\n${paras[0]}\n\n${paras[1]}\n\n${paras[2]}\n${site}\n\n${paras[3]}\n\nBest,\nJared`;
-  const html = `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.6;color:#1f1c18;max-width:520px">
-<p>${esc(hi)}</p>
-<p>${esc(paras[0])}</p>
-<p>${esc(paras[1])}</p>
-<p>${esc(paras[2])} <a href="${site}">Open the crossword</a></p>
-<p>${esc(paras[3]).replace(esc(support), `<a href="mailto:${support}">${esc(support)}</a>`)}</p>
-<p>Best,<br>Jared</p></div>`;
-  const ok = await sendEmail(env, { to: u.email, subject: `Your Crossword+ free trial ends ${day}`, text, html });
-  if (!ok) await db.prepare('UPDATE plus_users SET trial_reminded_at = NULL WHERE id = ?').bind(u.id).run();   // Stripe retries the webhook
-  return ok;
-}
-
-// A new account made on /account/ (to sync the trainers) doesn't start the Crossword+ free
-// week: it can be started on the crossword page whenever they want it
-const weekFor = (env, body) => (body.page === 'account' ? 0 : freeWeekDays(env));
 
 // --- email links ------------------------------------------------------------------------------------
 export async function loginEmail(request, env, origin) {
@@ -296,16 +242,17 @@ export async function loginEmail(request, env, origin) {
   // Back to the page they signed in from (one account and session for the whole site)
   const wordle = body.page === 'wordle';
   // /link/ (linking Discord) signs in on the account page, which goes straight on to it
+  if (body.page === 'support') return accountEmail(env, email, `${siteFor(origin)}/support/?login=${token}`, now);
   if (body.page === 'account' || body.page === 'link') return accountEmail(env, email, `${siteFor(origin)}/account/?login=${token}${body.page === 'link' ? '&next=link' : ''}`, now);
   const link = `${siteFor(origin)}/tools/${wordle ? 'wordle' : 'crossword'}/?login=${token}`;
   const ja = body.lang === 'ja';
   const sent = await sendEmail(env, {
     to: email,
-    subject: wordle ? (ja ? 'かなWordleのログインリンク' : 'Your Kana Wordle sign-in link') : ja ? 'クロスワード＋のログインリンク' : 'Your Crossword+ sign-in link',
+    subject: ja ? 'jareddesu.comのログインリンク' : 'Your jareddesu.com sign-in link',
     text: ja
       ? `下のリンクを開くとログインできます（${LOGIN_MINUTES}分間有効）。\n\n${link}\n\n心当たりがなければ、このメールは無視してください。`
       : `Open this link to sign in (it works for ${LOGIN_MINUTES} minutes):\n\n${link}\n\nIf you didn’t ask for this, you can ignore this email.`,
-    html: `<p>${ja ? `下のボタンでログインできます（${LOGIN_MINUTES}分間有効）。` : `Sign in${wordle ? '' : ' to Crossword+'} with this button (it works for ${LOGIN_MINUTES} minutes):`}</p>
+    html: `<p>${ja ? `下のボタンでログインできます（${LOGIN_MINUTES}分間有効）。` : `Sign in with this button (it works for ${LOGIN_MINUTES} minutes):`}</p>
 <p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#1f1c18;color:#fff;text-decoration:none;border-radius:4px">${ja ? 'ログイン' : 'Sign in'}</a></p>
 <p style="color:#6b6358;font-size:13px">${ja ? '心当たりがなければ、このメールは無視してください。' : 'If you didn’t ask for this, you can ignore this email.'}</p>`,
   });
@@ -313,7 +260,7 @@ export async function loginEmail(request, env, origin) {
   return { ok: true };
 }
 
-// The account page's email has a code as well as the link. Only a hash of the code is kept,
+// The account and support pages' email has a code as well as the link. Only a hash of the code is kept,
 // with the email in it, so a code only works for the address it was sent to.
 const codeHash = (env, email, code) => hmacHex(env, `plus-code:${email}:${code}`);
 const newCode = () => { const n = new Uint32Array(1); do crypto.getRandomValues(n); while (n[0] >= 4294000000); return String(n[0] % 1000000).padStart(6, '0'); };
@@ -345,7 +292,7 @@ async function verifyCode(env, body) {
   const row = await env.DB.prepare('DELETE FROM plus_logins WHERE token_hash = ? RETURNING email, expires_at').bind(await codeHash(env, email, code)).first();
   if (!row || row.expires_at < now) throw new HttpError(400, 'That code isn’t right, or it has expired.');
   await env.DB.prepare('DELETE FROM plus_logins WHERE email = ?').bind(email).run();      // its link, and any older ones
-  const u = await userFor(env.DB, email, {}, weekFor(env, body));
+  const u = await userFor(env.DB, email);
   return { token: await issue(env, u), user: publicUser(env, u) };
 }
 
@@ -358,7 +305,7 @@ export async function loginVerify(request, env) {
   const now = Math.floor(Date.now() / 1000);
   const row = await env.DB.prepare('DELETE FROM plus_logins WHERE token_hash = ? RETURNING email, expires_at').bind(await sha256(token)).first();
   if (!row || row.expires_at < now) throw new HttpError(400, 'That sign-in link has expired or was already used. Ask for a new one.');
-  const u = await userFor(env.DB, row.email, {}, weekFor(env, body));
+  const u = await userFor(env.DB, row.email);
   return { token: await issue(env, u), user: publicUser(env, u) };
 }
 
@@ -366,18 +313,6 @@ export async function loginVerify(request, env) {
 export async function me(request, env) {
   const u = await needUser(request, env);
   return { user: publicUser(env, u) };
-}
-
-// Start the free week (an account made before it existed, or one that skipped it).
-// Once per account; asking again just returns the account as it is.
-export async function startWeek(request, env) {
-  const u = await needUser(request, env);
-  if (!freeWeekOk(env, u)) return { ok: false, user: publicUser(env, u) };
-  const r = await env.DB.prepare('UPDATE plus_users SET free_week_until = ? WHERE id = ? AND free_week_until IS NULL AND stripe_subscription IS NULL AND granted = 0 AND revoked = 0 RETURNING *')
-    .bind(weekEnd(freeWeekDays(env)), u.id).first();
-  if (!r) return { ok: false, user: publicUser(env, u) };       // two taps at once: the first one started it
-  await funnel(env.DB, 'week');
-  return { ok: true, user: publicUser(env, r) };
 }
 
 export async function logout(request, env) {
@@ -392,33 +327,8 @@ export async function deleteMe(request, env) {
   const u = await needUser(request, env);
   const body = await readBody(request);
   if (body.confirm !== true) throw new HttpError(400, 'Please confirm');
-  if (u.stripe_subscription && ACTIVE.has(u.status)) throw new HttpError(409, 'You have a Crossword+ subscription. Cancel it first (Manage subscription on the crossword page), then delete the account.');
+  if (u.stripe_subscription && ACTIVE.has(u.status)) throw new HttpError(409, 'You support the site every month. Stop that first (Manage, on this page), then delete the account.');
   return deletePlus(env.DB, u.id);
-}
-
-// A past day (data/crossword/puzzles/DATE.json, sealed once it's in the past everywhere), opened for a member
-export async function dayArchive(request, env, openSealed, site) {
-  const u = await needUser(request, env);
-  if (!isMember(u)) return { ok: false, error: 'member' };
-  const body = await readBody(request);
-  const date = text(body.date, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpError(400, 'Bad date');
-  const res = await fetch(`${site}/data/crossword/puzzles/${date}.json`, { cf: { cacheTtl: 300 } });
-  if (!res.ok) throw new HttpError(404, 'No puzzles for that day');
-  const f = await res.json();
-  return { ok: true, day: f.ct ? await openSealed(env.DB, f) : f };
-}
-
-// A sealed bonus puzzle (data/crossword/bonus/ID.json), opened for a member
-export async function bonusPuzzle(request, env, openSealed, site) {
-  const u = await needUser(request, env);
-  if (!isMember(u)) return { ok: false, error: 'member' };
-  const body = await readBody(request);
-  const id = text(body.id, 20);
-  if (!/^bonus-\d{3,}$/.test(id)) throw new HttpError(400, 'Bad puzzle ID');
-  const res = await fetch(`${site}/data/crossword/bonus/${id}.json`, { cf: { cacheTtl: 300 } });
-  if (!res.ok) throw new HttpError(404, 'No such puzzle');
-  return { ok: true, puzzle: await openSealed(env.DB, await res.json()) };
 }
 
 // --- Sponsor desk -------------------------------------------------------------------------------
@@ -433,30 +343,31 @@ export async function listPlus(db) {
       UNION ALL SELECT user_id, solved_at FROM game_results WHERE game IN ('crossword', 'wordle') AND day >= ?
     ) GROUP BY user_id`).bind(since).all();
   const saved = new Map(seen.results.map((r) => [r.user_id, r.at]));
-  const { results } = await db.prepare('SELECT u.*, p.site_name, p.site_games, p.site_hidden, p.site_id, p.profile_on, p.profile_games, p.pics_held, p.discord_id, p.opt_in, (SELECT COUNT(*) FROM profile_reports x WHERE x.user_id = u.id) AS reports, (SELECT group_concat(DISTINCT reason) FROM profile_reports x WHERE x.user_id = u.id) AS reasons FROM plus_users u LEFT JOIN board_profiles p ON p.user_id = u.id ORDER BY u.created_at DESC').all();
+  const { results } = await db.prepare('SELECT u.*, p.site_name, p.site_games, p.site_hidden, p.site_id, p.profile_on, p.profile_games, p.pics_held, p.discord_id, p.opt_in, (SELECT COUNT(*) FROM profile_reports x WHERE x.user_id = u.id) AS reports, (SELECT group_concat(DISTINCT reason) FROM profile_reports x WHERE x.user_id = u.id) AS reasons, (SELECT COUNT(*) FROM support_payments s WHERE s.user_id = u.id AND s.refunded = 0) AS once_n, (SELECT SUM(amount) FROM support_payments s WHERE s.user_id = u.id AND s.refunded = 0) AS once_total FROM plus_users u LEFT JOIN board_profiles p ON p.user_id = u.id ORDER BY u.created_at DESC').all();
   return {
     users: results.map((r) => ({
       id: r.id, email: r.email, name: r.name, google: Boolean(r.google_sub), created_at: r.created_at, last_login: r.last_login,
       active_at: [r.last_login, saved.get(r.id)].filter(Boolean).sort().pop() || null,
       discord: Boolean(r.discord_id), discord_board: Boolean(r.opt_in),
-      granted: Boolean(r.granted), grant_note: r.grant_note, revoked: Boolean(r.revoked), paid: Boolean(r.stripe_subscription),
-      status: r.status, plan: r.plan, period_end: r.period_end, member: isMember(r),
+      granted: Boolean(r.granted), grant_note: r.grant_note, revoked: Boolean(r.revoked),
+      supporter: isSupporter(r), since: r.supporter_since || null,
+      // Monthly: old is a Crossword+ subscription from when that was sold (month or year)
+      sub: r.stripe_subscription ? { live: ACTIVE.has(r.status), status: r.status, old: r.sub_kind !== 'support', plan: r.plan, amount: r.sub_amount, period_end: r.period_end, ends: Boolean(r.sub_ends) } : null,
+      once: { n: r.once_n, total: r.once_total || 0 },
       checkout: Boolean(r.stripe_customer),     // has a Stripe customer: opened the payment form at least once
-      free_week_until: r.free_week_until || null, in_week: inFreeWeek(r),
       board_name: r.site_games ? r.site_name : null, board_hidden: Boolean(r.site_hidden),
       profile: r.profile_games != null ? { id: r.site_id, name: r.site_name, on: Boolean(r.profile_on), held: Boolean(r.pics_held), reports: r.reports, reasons: r.reasons } : null,
     })),
   };
 }
 
-// Free access for an email (testers, friends): works as soon as they sign in with it
+// Make an email a supporter, free (testers, friends): works as soon as they sign in with it
 export async function grantPlus(env, db, body) {
   const email = text(body && body.email, 254).toLowerCase();
   if (!EMAIL.test(email)) throw new HttpError(400, 'That email doesn’t look right');
   const u = await userFor(db, email);
   await db.prepare('UPDATE plus_users SET granted = 1, revoked = 0, grant_note = ? WHERE id = ?').bind(text(body.note, 120) || null, u.id).run();
-  // A paying member already got their welcome; anyone else gets the "you've got Crossword+" one
-  const emailed = await sendWelcome(env, db, u.id, 'granted');
+  const emailed = await sendThanks(env, db, u.id, 'granted');      // only if they haven't had a thank-you yet
   return { ok: true, id: u.id, emailed };
 }
 
@@ -475,7 +386,7 @@ export async function updatePlus(db, id, body) {
   return { ok: true };
 }
 
-// Deleting an account: it, its saved progress (every game), its free-puzzle count, its leaderboard
+// Deleting an account: it, its saved progress (every game), its leaderboard
 // profile and results, and any open sign-in links. Not while it has a live Stripe
 // subscription (cancel that in Stripe first, or it would keep charging an account that's gone).
 export async function deletePlus(db, id) {
@@ -487,6 +398,7 @@ export async function deletePlus(db, id) {
     db.prepare('DELETE FROM plus_saves WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM tool_saves WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM plus_deck_uses WHERE user_id = ?').bind(id),
+    db.prepare('DELETE FROM support_payments WHERE user_id = ?').bind(id),      // Stripe keeps the real record
     db.prepare('DELETE FROM game_results WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM board_stats WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM profile_media_parts WHERE id IN (SELECT id FROM profile_media WHERE user_id = ?)').bind(id),

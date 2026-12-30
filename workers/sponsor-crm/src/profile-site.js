@@ -14,10 +14,10 @@
 // Separate from the leaderboards (board-site.js): either works without the other, and they
 // share one name. Never sends out an email or account ID. Off keeps everything; only the owner
 // can see it. Pictures are shown at once, so there's a Report button: three people reporting a
-// profile takes its pictures down until I've looked (Sponsor desk → Crossword+ members).
+// profile takes its pictures down until I've looked (Sponsor desk → Users).
 
 import { HttpError } from './data.js';
-import { needUser, sessionUser, limit, sendEmail, supportEmail } from './plus.js';
+import { needUser, sessionUser, limit, sendEmail, supportEmail, isSupporter, isMonthly } from './plus.js';
 import { text } from './public.js';
 import { BOARDS, split, cleanName, nameTaken, newId, numbersFor, forget, siteProfile, tidy } from './board-site.js';
 
@@ -25,13 +25,18 @@ const PID = /^[0-9a-f]{12}$/;
 const MID = /^[0-9a-f]{32}$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 const PATTERNS = ['seigaiha', 'asanoha', 'shippo', 'ichimatsu', 'yagasuri', 'kikko'];
+// For people supporting the site every month (scripts/app/patterns.js, profile-card.js). They stay saved
+// when that stops and show again if it comes back; until then the profile shows its plain self
+const EXTRA_PATTERNS = ['uroko', 'tatewaku', 'same', 'karakusa', 'hanabishi', 'sakura'];
+const FRAMES = ['kinpaku', 'mizuhiki', 'take', 'nami', 'hana'];
+const extra = (v) => typeof v === 'string' && v.startsWith('p:') && EXTRA_PATTERNS.includes(v.slice(2));
 const LOOKS = ['sumi', 'ai', 'sakura', 'matcha', 'yuyake', 'fuji', 'yuki', 'own'];
 const KINDS = { avatar: 2000000, banner: 2000000, backdrop: 600000 };      // biggest file, in bytes
 const PART = 1400000;                  // base64 characters a row
 const ROOM = 250000000;                // all pictures together: they share the database with everything else
 const REASONS = ['picture', 'words', 'pretending', 'other'];
 const HOLD_AT = 3;
-const COLS = 'user_id, site_name, site_games, site_since, site_id, site_hidden, profile_on, profile_games, bio, now_text, kanji, jlpt, look, avatar, banner, backdrop, pics_held, findable';
+const COLS = 'user_id, site_name, site_games, site_since, site_id, site_hidden, profile_on, profile_games, bio, now_text, kanji, jlpt, look, avatar, banner, backdrop, frame, seal, pics_held, findable';
 
 async function readBody(request) { try { return JSON.parse((await request.text()).slice(0, 8000)) || {}; } catch { return {}; } }
 const row = (env, id) => env.DB.prepare(`SELECT ${COLS} FROM board_profiles WHERE user_id = ?`).bind(id).first();
@@ -66,11 +71,14 @@ function lookOf(v) {
 // --- one profile -------------------------------------------------------------------------------------
 async function view(env, p, mine) {
   const show = split(p.profile_games);
-  const pic = (v) => (v && (v.startsWith('p:') || mine || !p.pics_held) ? v : null);
+  const u = await env.DB.prepare('SELECT granted, revoked, status, supporter_since FROM plus_users WHERE id = ?').bind(p.user_id).first();
+  const looks = isMonthly(u);
+  const pic = (v) => (v && (extra(v) ? looks : v.startsWith('p:') || mine || !p.pics_held) ? v : null);
   return {
     id: p.site_id, name: p.site_name, since: String(p.site_since || '').slice(0, 7) || null, shared: show, games: await numbersFor(env.DB, p.user_id, show),
     bio: p.bio || '', now: p.now_text || '', kanji: p.kanji || '', jlpt: p.jlpt || '', look: json(p.look),
-    avatar: pic(p.avatar), banner: pic(p.banner), backdrop: pic(p.backdrop),
+    avatar: pic(p.avatar), banner: pic(p.banner), backdrop: pic(p.backdrop), frame: (looks && p.frame) || '',
+    seal: Boolean(p.seal) && isSupporter(u), ...(mine ? { looks, supporter: isSupporter(u) } : {}),
   };
 }
 
@@ -110,13 +118,16 @@ export async function putMe(request, env) {
   if (making || Array.isArray(b.show)) set.profile_games = Object.keys(BOARDS).filter((g) => Array.isArray(b.show) && b.show.includes(g)).join(',');
   if (making || typeof b.on === 'boolean') set.profile_on = b.on === false ? 0 : 1;
   if (making || typeof b.findable === 'boolean') set.findable = b.findable === false ? 0 : 1;      // the page says so when making one
+  const looks = isMonthly(u);
+  if ('seal' in b) set.seal = b.seal === true && isSupporter(u) ? 1 : 0;      // their choice: nobody sees that they paid unless they say so
+  if ('frame' in b) set.frame = looks && FRAMES.includes(b.frame) ? b.frame : null;
   for (const kind of Object.keys(KINDS)) {
     if (!(kind in b)) continue;
     const v = String(b[kind] || '');
     if (MID.test(v)) {
       if (!(await env.DB.prepare('SELECT 1 AS x FROM profile_media WHERE id = ? AND user_id = ? AND kind = ?').bind(v, u.id, kind).first())) throw new HttpError(400, 'That picture didn’t upload. Please pick it again.');
       set[kind] = v;
-    } else set[kind] = kind !== 'avatar' && v.startsWith('p:') && PATTERNS.includes(v.slice(2)) ? v : null;
+    } else set[kind] = kind !== 'avatar' && v.startsWith('p:') && (PATTERNS.includes(v.slice(2)) || (looks && extra(v))) ? v : null;
   }
   if (!p) await env.DB.prepare("INSERT INTO board_profiles (user_id, nickname, opt_in, updated_at) VALUES (?, '', 0, ?)").bind(u.id, at).run();
   if (making) { set.site_id = (p && p.site_id) || newId(6); set.site_since = (p && p.site_since) || at; }
@@ -129,7 +140,7 @@ export async function putMe(request, env) {
   return { ok: true, ...(await getMe(request, env)), share: (await siteProfile(env.DB, u.id)) };
 }
 
-const EMPTY = 'profile_games = NULL, profile_on = 0, findable = 0, bio = NULL, now_text = NULL, kanji = NULL, jlpt = NULL, look = NULL, avatar = NULL, banner = NULL, backdrop = NULL';
+const EMPTY = 'profile_games = NULL, profile_on = 0, findable = 0, bio = NULL, now_text = NULL, kanji = NULL, jlpt = NULL, look = NULL, avatar = NULL, banner = NULL, backdrop = NULL, frame = NULL, seal = 0';
 // Off the boards too: nothing left to show a name on, so the name and who they follow go as well
 async function removeProfile(db, id, onBoards) {
   await db.prepare(`UPDATE board_profiles SET ${EMPTY}${onBoards ? '' : ', site_name = NULL, site_id = NULL, site_since = NULL'} WHERE user_id = ?`).bind(id).run();
@@ -229,7 +240,7 @@ export async function report(request, env) {
   const today = await env.DB.prepare('SELECT COUNT(DISTINCT user_id) AS n FROM profile_reports WHERE at >= ?').bind(new Date(Date.now() - 86400000).toISOString()).first();
   if ((n === 1 || hold) && today.n <= 10) {
     await sendEmail(env, { to: supportEmail(env), subject: `Profile reported: ${p.site_name}`,
-      text: `${p.site_name} was reported (${reason}).${hold ? ` That’s ${n} people, so the pictures are hidden until you’ve looked.` : ''}\n\nhttps://www.jareddesu.com/tools/profile/?id=${p.site_id}\n\nSponsor desk → Traffic → Crossword+ members: OK it, clear its pictures and words, or hide it.` }).catch(() => {});
+      text: `${p.site_name} was reported (${reason}).${hold ? ` That’s ${n} people, so the pictures are hidden until you’ve looked.` : ''}\n\nhttps://www.jareddesu.com/tools/profile/?id=${p.site_id}\n\nSponsor desk → Users: OK it, clear its pictures and words, or hide it.` }).catch(() => {});
   }
   return { ok: true };
 }

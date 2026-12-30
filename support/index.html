@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <script>/* theme: set before paint. Light/dark follows the system unless chosen; jareddesu.look holds a colour theme's variables (scripts/app/look.js) */(function(){var d=document.documentElement,k='jareddesu.theme',K='jareddesu.look',m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)'),on=[];function p(){try{return localStorage.getItem(k)||'auto'}catch(e){return'auto'}}function l(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}}function key(){var s=location.pathname.split('/').filter(Boolean);return!s[0]?'home':s[0]==='tools'&&s[1]?s[1]:s[0]}function a(){var t=p(),L=l(),o=L&&L.fix||(t==='light'||t==='dark'?t:(m&&m.matches?'dark':'light')),v,n;d.dataset.theme=o;d.dataset.themePref=t;while(n=on.pop())d.style.removeProperty(n);if(L){v=Object.assign({},L[o],L.accent&&L.accent[o],L.pages&&L.pages[key()]&&L.pages[key()][o]);for(n in v)if(/^--[a-z-]+$/.test(n)){d.style.setProperty(n,v[n]);on.push(n)}}d.dataset.look=L?L.id:'sumi'}a();if(m&&m.addEventListener)m.addEventListener('change',a);addEventListener('storage',function(e){if(e.key===k||e.key===K)a()});window.jdTheme={get:p,set:function(t){try{t==='auto'?localStorage.removeItem(k):localStorage.setItem(k,t)}catch(e){}a()},look:l,setLook:function(L){try{L?localStorage.setItem(K,JSON.stringify(L)):localStorage.removeItem(K)}catch(e){}a()}}})();</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Support the site · jareddesu.com</title>
+  <meta name="description" content="Everything on jareddesu.com is free. If it has helped your Japanese, you can chip in once or every month to help keep the site running. Completely optional.">
+  <link rel="canonical" href="https://www.jareddesu.com/support/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://www.jareddesu.com/support/">
+  <meta property="og:site_name" content="jareddesu.com">
+  <meta property="og:title" content="Support the site">
+  <meta property="og:description" content="Everything on jareddesu.com is free. If it has helped your Japanese, you can chip in once or every month to help keep the site running. Completely optional.">
+  <meta property="og:image" content="https://www.jareddesu.com/images/app/icon-512.png">
+  <meta name="twitter:card" content="summary">
+
+  <link rel="icon" href="../images/logo.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../styles/base.css?v=9">
+  <link rel="stylesheet" href="../styles/account.css?v=1">
+  <link rel="stylesheet" href="../styles/support.css?v=1">
+  <!-- Cloudflare Web Analytics (cookieless) -->
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
+  <!-- App on phones: styles/app.css, scripts/app/shell.js, sw.js -->
+  <link rel="manifest" href="../app.webmanifest">
+  <link rel="apple-touch-icon" href="../images/app/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="まだまだ">
+  <meta name="theme-color" content="#f4efe4">
+  <link rel="stylesheet" href="../styles/app.css?v=6">
+  <script>(function(){var d=document.documentElement;d.classList.add('js');addEventListener('pagereveal',function(e){var n=window.navigation&&navigation.activation,f=n&&n.from&&n.from.url;if(!e.viewTransition||!f||!e.viewTransition.types)return;var a=new URL(f).pathname,b=location.pathname;if(a===b||a==='/'||b==='/')return;if(b.indexOf(a)===0)e.viewTransition.types.add('push');else if(a.indexOf(b)===0)e.viewTransition.types.add('pop')})})();</script>
+</head>
+<body data-page="support" data-app="page">
+
+  <!-- Drifting background blob — the page's motion accent -->
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="app-bar">
+    <a href="../" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+    <p class="app-title">Support the site</p>
+    <button type="button" class="app-more" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>
+  </div>
+
+  <header class="masthead">
+    <a href="../" class="mark" aria-label="まだまだJared, home">
+      <span class="mark-ja" lang="ja">まだまだ</span>
+      <span class="mark-en">Jared</span>
+    </a>
+    <nav class="masthead-nav" aria-label="Site">
+      <ul>
+        <li><a href="../about/">About</a></li>
+        <li><a href="../projects/">Projects</a></li>
+        <li><a href="../tools/">Tools</a></li>
+        <li><a href="../guide/">Guide</a></li>
+        <li><a href="../sponsorships/">Sponsorships</a></li>
+        <li><a href="../contact/">Contact</a></li>
+      </ul>
+    </nav>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button>
+  </header>
+
+  <div class="menu-sheet" id="site-menu" hidden>
+    <div class="menu-sheet-head">
+      <a href="../" class="mark" aria-label="まだまだJared, home">
+        <span class="mark-ja" lang="ja">まだまだ</span>
+        <span class="mark-en">Jared</span>
+      </a>
+      <button class="menu-toggle menu-close" type="button">Close</button>
+    </div>
+    <nav aria-label="Site">
+      <ul>
+        <li><a href="../about/">About <span lang="ja">自己紹介</span></a></li>
+        <li><a href="../projects/">Projects <span lang="ja">制作</span></a></li>
+        <li><a href="../tools/">Tools <span lang="ja">ツール</span></a></li>
+        <li><a href="../guide/">Guide <span lang="ja">ガイド</span></a></li>
+        <li><a href="../sponsorships/">Sponsorships <span lang="ja">スポンサー</span></a></li>
+        <li><a href="../contact/">Contact <span lang="ja">お問い合わせ</span></a></li>
+      </ul>
+    </nav>
+  </div>
+
+  <main id="main">
+    <div class="container">
+      <header class="page-head">
+        <div class="page-head-copy">
+          <h1 class="page-title">Keep it <em>free</em>.</h1>
+          <p class="page-intro">Everything on this site is free, and it stays that way. If it has helped your Japanese and you’d like to help keep it running, you can chip in. It’s completely optional.</p>
+        </div>
+        <p class="page-v"><span class="page-v-ja" lang="ja">応援</span><span class="page-v-en">Support</span></p>
+      </header>
+
+      <section class="ac" id="give" aria-labelledby="gi-title">
+        <div class="ac-side">
+          <p class="sec-mark"><span class="sec-num" lang="ja">一</span><span class="sec-label">Support / <span lang="ja">応援</span></span></p>
+          <h2 id="gi-title">Chip in</h2>
+          <p>Pay what you want, from $3. Once is plenty.</p>
+        </div>
+        <div class="ac-main" id="sp"><p>Loading…</p></div>
+      </section>
+
+      <section class="ac" id="thanks" aria-labelledby="th-title">
+        <div class="ac-side">
+          <p class="sec-mark"><span class="sec-num" lang="ja">二</span><span class="sec-label">Thank you / <span lang="ja">お礼</span></span></p>
+          <h2 id="th-title">A small thank-you</h2>
+          <p>Only looks and quiet. Every tool, puzzle and lesson is the same for everyone.</p>
+        </div>
+        <div class="ac-main sp-perks">
+          <div>
+            <h3>Any amount, once</h3>
+            <ul>
+              <li><b>No ads, for good.</b> <span id="sp-ads"></span></li>
+              <li><b>A supporter seal</b> for your profile, if you want to show it.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>While you support monthly</h3>
+            <ul>
+              <li><b>Picture frames</b> for your profile.</li>
+              <li><b>Extra patterns</b> for your banner and background.</li>
+            </ul>
+          </div>
+          <div class="sp-show" id="sp-show" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="ac" id="questions" aria-labelledby="qu-title">
+        <div class="ac-side">
+          <p class="sec-mark"><span class="sec-num" lang="ja">三</span><span class="sec-label">Questions / <span lang="ja">質問</span></span></p>
+          <h2 id="qu-title">Good to know</h2>
+        </div>
+        <div class="ac-main ac-faq">
+          <details><summary>Do I miss anything if I don’t?</summary><p>No. The trainers, the guide, every daily puzzle and past puzzle, the bonus puzzles and puzzles from your own Anki deck are free for everyone.</p></details>
+          <details><summary>Why do I need to sign in?</summary><p>So the site knows it’s you on your phone and your computer. It’s the same free account that saves your progress, and there’s no password.</p></details>
+          <details><summary>How do I stop supporting monthly?</summary><p>On your <a class="inline-link" href="../account/">account page</a>, choose Receipts and monthly support, then cancel. Nothing more is charged, and the frames and patterns stay until the end of the month you paid for. Ads stay off.</p></details>
+          <details><summary>Can I get a refund?</summary><p>Yes, within 7 days of paying. Write to <a class="inline-link" href="mailto:support@jareddesu.com">support@jareddesu.com</a>. The <a class="inline-link" href="../refunds/">refund policy</a> has the rest.</p></details>
+          <details><summary>I had Crossword+. What happens now?</summary><p>Everything in it is free for everyone now. If you still have a subscription, your <a class="inline-link" href="../account/">account page</a> shows it and lets you cancel it.</p></details>
+          <details><summary>Is there another way to help?</summary><p>Telling a friend who’s learning Japanese helps a lot. You can also <a class="inline-link" href="https://www.youtube.com/@jareddesu/join" target="_blank" rel="noopener">join the channel on YouTube</a>.</p></details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="colophon">
+    <nav class="colophon-links" aria-label="Footer">
+      <ul>
+        <li><a href="../about/">About</a></li>
+        <li><a href="../projects/">Projects</a></li>
+        <li><a href="../tools/">Tools</a></li>
+        <li><a href="../guide/">Guide</a></li>
+        <li><a href="../sponsorships/">Sponsorships</a></li>
+        <li><a href="../contact/">Contact</a></li>
+      </ul>
+      <ul>
+        <li><a href="https://youtube.com/@jareddesu" target="_blank" rel="noopener">YouTube ↗</a></li>
+        <li><a href="https://discord.gg/SqeuUd39sJ" target="_blank" rel="noopener">Discord ↗</a></li>
+        <li><a href="https://hakoshop.com" target="_blank" rel="noopener">hako ↗</a></li>
+      </ul>
+      <ul class="colophon-legal">
+        <li><a href="../terms/">Terms</a></li>
+        <li><a href="../privacy/">Privacy</a></li>
+        <li><a href="../refunds/">Refunds</a></li>
+      </ul>
+    </nav>
+    <div class="colophon-box">
+      <p class="colophon-title" lang="ja">奥付</p>
+      <dl>
+        <div><dt>Site / <span lang="ja">サイト</span></dt><dd>jareddesu.com</dd></div>
+        <div><dt>Author / <span lang="ja">著者</span></dt><dd>Jared P. (<span lang="ja">まだまだ</span>Jared)</dd></div>
+        <div><dt>Published / <span lang="ja">発行</span></dt><dd>© 2026</dd></div>
+      </dl>
+    </div>
+  </footer>
+
+  <nav class="app-tabs site-tabs" aria-label="Main">
+    <a href="../"><span lang="ja" aria-hidden="true">家</span>Home</a>
+    <a class="tab-main" href="../tools/"><span lang="ja" aria-hidden="true">具</span>Tools</a>
+    <a href="../guide/"><span lang="ja" aria-hidden="true">本</span>Guide</a>
+  </nav>
+
+  <script src="../scripts/site.js?v=8"></script>
+  <script src="../scripts/app/shell.js?v=10" defer></script>
+  <script type="module" src="../scripts/support.js?v=1"></script>
+</body>
+</html>

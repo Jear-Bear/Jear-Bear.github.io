@@ -1,10 +1,11 @@
 // profile-edit.js — customizing your profile, with the real thing as a live preview on top.
 // Nothing is public until Save: pictures go up then too.
-import { sendPicture } from '../crossword/account.js?v=12';
+import { sendPicture, info } from '../crossword/account.js?v=12';
 import { LOOKS, accentOf, surprise, isDark } from './look.js?v=2';
-import { PATTERNS } from './patterns.js?v=1';
+import { PATTERNS, EXTRAS } from './patterns.js?v=2';
+import { FRAMES, frame } from './frames.js?v=1';
 import { TOOLS } from './board-tools.js?v=2';
-import { h, card, wear, backdrop, paint, picture } from './profile-card.js?v=2';
+import { h, card, wear, backdrop, paint, picture } from './profile-card.js?v=3';
 
 const GIF_MAX = 2000000;
 const KANJI = ['夢', '道', '月', '猫', '海', '光', '桜', '静'];
@@ -80,10 +81,12 @@ async function upload(kind, v) {
 }
 
 // --- the editor -----------------------------------------------------------------------------------------
-const FIELDS = ['name', 'bio', 'now', 'kanji', 'jlpt', 'look', 'show', 'avatar', 'banner', 'backdrop'];
+const FIELDS = ['name', 'bio', 'now', 'kanji', 'jlpt', 'look', 'show', 'avatar', 'banner', 'backdrop', 'frame', 'seal'];
 export function editor(box, m, { save, done }) {
-  const start = { name: m.name, bio: m.bio, now: m.now, kanji: m.kanji, jlpt: m.jlpt, look: m.look, show: m.shared, avatar: m.avatar, banner: m.banner, backdrop: m.backdrop };
+  const start = { name: m.name, bio: m.bio, now: m.now, kanji: m.kanji, jlpt: m.jlpt, look: m.look, show: m.shared, avatar: m.avatar, banner: m.banner, backdrop: m.backdrop, frame: m.frame || '', seal: Boolean(m.seal) };
   let d = { ...start };
+  let trying = null;                       // a frame or pattern for monthly supporters, tried on by someone who isn’t one
+  let selling = false;                     // is there anywhere to support yet?
   const same = (k) => (d[k] && d[k].blob ? false : JSON.stringify(d[k]) === JSON.stringify(start[k]));
   const dirty = () => FIELDS.some((k) => !same(k));
   const live = h('div', { class: 'pf-live' }), panel = h('div', { class: 'pf-panel pf-form', role: 'tabpanel', id: 'pf-form' }), msg = h('p', { class: 'pf-msg', role: 'status' });
@@ -95,22 +98,26 @@ export function editor(box, m, { save, done }) {
 
   let drawn = {};
   function preview() {
-    const $ = (s) => live.querySelector(s), first = [...(d.name || '？')][0], is = { banner: d.banner, avatar: d.avatar || first, kanji: d.kanji };
+    const w = { ...d, ...trying };
+    const $ = (s) => live.querySelector(s), first = [...(w.name || '？')][0], is = { banner: w.banner, avatar: `${(w.avatar && w.avatar.url) || w.avatar || first} ${w.frame}`, kanji: w.kanji };
     const keep = {};
     Object.keys(is).forEach((k) => { if (is[k] === drawn[k] && $(`.pf-${k}`)) keep[k] = $(`.pf-${k}`); });
     drawn = is;
-    live.replaceChildren(card({ ...m, ...d }, { own: true, keep }));
+    live.replaceChildren(card({ ...m, ...w }, { own: true, keep }));
     // The picture and the banner can be tapped to change them
     [['.pf-avatar', 'avatar', 'Change your picture'], ['.pf-banner', 'banner', 'Change your banner']].forEach(([s, kind, label]) => $(s).querySelector('.pf-tap') || $(s).append(h('button', { type: 'button', class: 'pf-tap', 'aria-label': label, onclick: () => pick(kind) },
       h('span', { 'aria-hidden': 'true' }, 'Change'))));
     saveBtn.disabled = !dirty();
   }
   const set = (change, { colors = false } = {}) => {
+    const was = trying; trying = null;
     d = { ...d, ...change }; tell('');
     if (colors) wear(d.look);
-    if ('backdrop' in change) backdrop(d, true);
+    if ('backdrop' in change || (was && 'backdrop' in was)) backdrop(d, true);
     preview();
   };
+  // Nothing here is saved: it's only to see it
+  const tryOn = (change) => { trying = change; if ('backdrop' in change) backdrop({ ...d, ...change }, true); preview(); };
   function pick(kind) {
     const f = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', hidden: true });
     f.addEventListener('change', async () => {
@@ -164,18 +171,28 @@ export function editor(box, m, { save, done }) {
     },
     Pictures() {
       const row = (kind, title, note, pats) => {
-        const v = d[kind], cur = typeof v === 'string' ? v : '';
+        const v = d[kind], cur = trying && kind in trying ? trying[kind] : typeof v === 'string' ? v : '';
         const set2 = (x) => { set({ [kind]: x }); fill(); };
-        const own = v && !cur.startsWith('p:');
+        const own = v && !(typeof v === 'string' && v.startsWith('p:'));
+        const tile = ([id, name, ja], tap) => h('button', { type: 'button', title: ja, 'aria-pressed': String(cur === `p:${id}` || (kind === 'banner' && !v && !cur && id === 'seigaiha')), onclick: () => tap(`p:${id}`) }, h('span', { class: 'pf-pat', 'data-pattern': id, ...(kind === 'backdrop' ? { 'data-soft': '' } : {}) }), name);
         return h('div', { class: 'pf-pic' }, h('h3', {}, title), h('p', {}, note),
           h('div', { class: 'pf-pic-do' }, own ? h('span', { class: `pf-thumb is-${kind}` }, picture(v, { own: true })) : null,
             h('button', { type: 'button', class: 'btn', onclick: () => pick(kind) }, own ? 'Change picture' : 'Choose a picture'),
             own ? h('button', { type: 'button', class: 'btn-link', onclick: () => set2('') }, 'Remove') : null),
           pats ? h('div', { class: 'pf-pats', role: 'group', 'aria-label': `${title} patterns` },
-            kind === 'backdrop' ? h('button', { type: 'button', 'aria-pressed': String(!v), onclick: () => set2('') }, h('span', { class: 'pf-pat is-none' }), 'Plain') : null,
-            PATTERNS.map(([id, name, ja]) => h('button', { type: 'button', title: ja, 'aria-pressed': String(cur === `p:${id}` || (kind === 'banner' && !v && id === 'seigaiha')), onclick: () => set2(`p:${id}`) }, h('span', { class: 'pf-pat', 'data-pattern': id, ...(kind === 'backdrop' ? { 'data-soft': '' } : {}) }), name))) : null);
+            kind === 'backdrop' ? h('button', { type: 'button', 'aria-pressed': String(!v && !cur), onclick: () => set2('') }, h('span', { class: 'pf-pat is-none' }), 'Plain') : null,
+            PATTERNS.map((x) => tile(x, set2))) : null,
+          pats && (m.looks || selling) ? [thanks('Extra patterns'), h('div', { class: 'pf-pats', role: 'group', 'aria-label': `${title}: extra patterns` }, EXTRAS.map((x) => tile(x, m.looks ? set2 : (v2) => { tryOn({ [kind]: v2 }); fill(); })))] : null);
       };
+      // Drawn extras are a thank-you for supporting every month; everyone can see how they'd look
+      const thanks = (what) => h('p', { class: 'pf-extra' }, h('b', {}, what), m.looks ? ' Thank you for supporting the site.' : [' A thank-you for ', h('a', { class: 'inline-link', href: '../../support/' }, 'supporting the site monthly'), '. Tap one to try it on; it won’t be saved.']);
+      const worn = trying && 'frame' in trying ? trying.frame : d.frame;
+      const wearFrame = (id) => { if (m.looks || !id) set({ frame: id }); else tryOn({ frame: id }); fill(); };
       return [row('avatar', 'Profile picture', 'A photo or a GIF up to 2 MB. Without one, it’s the first letter of your name.'),
+        m.looks || selling ? h('div', { class: 'pf-pic' }, h('h3', {}, 'Frame'), thanks('Around your picture.'),
+          h('div', { class: 'pf-pats is-frames', role: 'group', 'aria-label': 'Frames' },
+            h('button', { type: 'button', 'aria-pressed': String(!worn), onclick: () => wearFrame('') }, h('span', { class: 'pf-pat is-none' }), 'None'),
+            FRAMES.map(([id, name, ja]) => h('button', { type: 'button', title: ja, 'aria-pressed': String(worn === id), onclick: () => wearFrame(id) }, h('span', { class: 'pf-pat is-frame' }, frame(id)), name)))) : null,
         row('banner', 'Banner', 'Across the top. A photo, a GIF up to 2 MB, or a pattern in your colors.', true),
         row('backdrop', 'Background', 'Behind the whole page. A photo or a pattern.', true)];
     },
@@ -201,7 +218,8 @@ export function editor(box, m, { save, done }) {
     },
     Numbers() {
       return [h('p', { class: 'pf-small' }, 'What people can see about your studying. Anything you haven’t used stays off the page.'),
-        h('div', { class: 'pf-ticks' }, TOOLS.map(([id, name, , , , what]) => h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: d.show.includes(id), onchange: (e) => set({ show: TOOLS.map((t) => t[0]).filter((x) => (x === id ? e.target.checked : d.show.includes(x))) }) }), h('span', {}, h('b', {}, name), h('small', {}, what)))))];
+        h('div', { class: 'pf-ticks' }, TOOLS.map(([id, name, , , , what]) => h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: d.show.includes(id), onchange: (e) => set({ show: TOOLS.map((t) => t[0]).filter((x) => (x === id ? e.target.checked : d.show.includes(x))) }) }), h('span', {}, h('b', {}, name), h('small', {}, what)))),
+          m.supporter ? h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: d.seal, onchange: (e) => set({ seal: e.target.checked }) }), h('span', {}, h('b', {}, 'Supporter seal'), h('small', {}, 'A small 援 seal with the others. Nobody can see that you’ve supported the site unless you turn this on.'))) : null)];
     },
   };
   let tab = 'About';
@@ -216,4 +234,5 @@ export function editor(box, m, { save, done }) {
   }
   box.replaceChildren(h('div', { class: 'pf-edit' }, live, h('div', { class: 'pf-side' }, tabs, panel), h('div', { class: 'pf-save' }, msg, h('div', {}, saveBtn, cancel))));
   preview(); fill();
+  info().then((i) => { selling = Boolean(i.open); if (selling && tab === 'Pictures') fill(); });
 }

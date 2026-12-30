@@ -1,0 +1,61 @@
+/* /support/ (scripts/support.js), on top of account.css */
+:root { --page-color: #95483f; }
+
+.sp-form { display: grid; gap: 18px; max-width: 30rem; }
+.sp-kind { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--rule-strong); }
+.sp-kind button { min-height: 52px; border: 0; background: none; color: var(--ink-soft); font: 500 16px var(--font-gothic); cursor: pointer; }
+.sp-kind button + button { border-left: 1px solid var(--rule-strong); }
+.sp-kind button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.sp-amounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.sp-amounts button { min-height: 60px; border: 1px solid var(--rule-strong); background: var(--paper-light); color: var(--ink); font: 600 1.35rem/1 var(--font-mincho); cursor: pointer; transition: transform .14s; }
+.sp-amounts button:hover { border-color: var(--ink); }
+.sp-amounts button:active { transform: scale(.97); }
+.sp-amounts button[aria-pressed="true"], .sp-other.is-on { border-color: var(--page-ink); box-shadow: inset 0 0 0 1px var(--page-ink); color: var(--page-ink); }
+.sp-other { grid-column: 1 / -1; display: flex; align-items: center; min-height: 54px; padding: 0 16px; border: 1px solid var(--rule-strong); background: var(--paper-light); color: var(--ink); }
+.sp-other span { font: 600 1.2rem/1 var(--font-mincho); }
+.sp-other input { flex: 1; min-width: 0; height: 52px; padding: 0 0 0 8px; border: 0; background: none; color: var(--ink); font: 500 17px var(--font-gothic); }
+.sp-other input:focus { outline: none; }
+.sp-other:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.sp-other input::placeholder { color: var(--muted); }
+.sp-go { min-height: 56px; justify-content: center; font-size: 17px; }
+.sp-go:disabled { opacity: .55; }
+.sp-msg:empty { min-height: 0; margin: 0; }
+.sp-back { margin-top: 18px; }
+.sp-test { width: fit-content; margin-bottom: 18px; padding: 6px 12px; border: 1px dashed var(--page-ink); font-size: 14px; color: var(--page-ink); }
+.sp-soon { font-size: 17px; }
+
+.sp-status { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: start; margin-bottom: 28px; padding: 20px; border: 1px solid var(--rule-strong); background: var(--paper-light); }
+.sp-status .btn-link { margin-top: 10px; }
+.sp-status-t { font: 600 1.2rem/1.5 var(--font-mincho); color: var(--ink); }
+.sp-seal { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--page-ink); box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px var(--page-ink); color: var(--page-ink); font: 700 24px/1 var(--font-mincho); rotate: -6deg; }
+
+.sp-thanks-ja { font: 600 clamp(2.4rem, 7vw, 3.6rem)/1.3 var(--font-mincho); color: var(--page-ink); }
+.sp-thanks-t { margin: 6px 0 10px; font: 600 1.25rem/1.6 var(--font-mincho); color: var(--ink); }
+
+.sp-perks { display: grid; grid-template-columns: 1fr 1fr; gap: 28px clamp(24px, 4vw, 48px); }
+.sp-perks h3 { padding-bottom: 10px; border-bottom: 2px solid var(--page-color); font: 600 1.15rem/1.5 var(--font-mincho); color: var(--ink); }
+.sp-perks ul { list-style: none; margin: 0; padding: 0; }
+.sp-perks li { padding: 12px 0; border-bottom: 1px solid var(--rule); font-size: 15px; line-height: 1.7; }
+.sp-perks b { font-weight: 500; color: var(--ink); }
+.sp-show { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(14px, 3vw, 30px); padding: 10px; }
+.sp-frame { position: relative; aspect-ratio: 1; }
+.sp-frame .pf-frame { position: absolute; inset: -12.5%; }
+.sp-frame svg { display: block; width: 100%; height: 100%; }
+
+/* Stripe's form, over the page (crossword/account.js) */
+.cw-pay { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 16px; background: var(--scrim, color-mix(in srgb, #1f1c18 35%, transparent)); overscroll-behavior: contain; touch-action: pan-y; }
+.cw-pay-sheet { position: relative; width: 100%; max-width: 560px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); padding: 44px 8px 8px; overflow-y: auto; overscroll-behavior: contain; background: #fff; }
+.cw-pay-close { position: absolute; top: 4px; right: 6px; width: 40px; height: 40px; border: 0; background: none; color: #333; font-size: 26px; line-height: 1; cursor: pointer; }
+
+@media (max-width: 899px) { .sp-form { max-width: none; } }
+@media (max-width: 560px) {
+  .sp-perks { grid-template-columns: 1fr; }
+  .sp-show { grid-template-columns: repeat(3, 1fr); gap: 26px; }
+  .sp-show > :nth-child(n + 4) { display: none; }
+  .cw-pay { padding: 10px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sp-thanks > * { animation: sp-in .5s cubic-bezier(.2, .8, .3, 1) both; }
+  .sp-thanks > :nth-child(2) { animation-delay: .12s; } .sp-thanks > :nth-child(3) { animation-delay: .2s; } .sp-thanks > :nth-child(4) { animation-delay: .28s; }
+}
+@keyframes sp-in { from { opacity: 0; translate: 0 12px; } }

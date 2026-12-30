@@ -1,5 +1,4 @@
-// plussync.js — things tied to a signed-in crossword account (any account, member or not):
-//   POST /public/plus/deck-use  { peek }       the free My deck puzzle: one per account, ever
+// plussync.js — progress saved to a signed-in account (any account):
 //   POST /public/plus/load                     this account's saved progress
 //   POST /public/plus/save      { data }       replace it (the page merges before saving)
 //   POST /public/tool/load      { game }       another tool's saved progress: Kana Wordle, the trainers,
@@ -8,10 +7,8 @@
 //                                              updated_at it was merged with (null: nothing yet). If another
 //                                              device saved since, 409, and the page merges again
 //   POST /public/tool/versions                 when each tool was last saved, so a page only loads what changed
-// The page builds deck puzzles itself, so this is a fair-use check (no more resetting the
-// count in a private window), not a lock: it's tied to the email instead of the browser.
 
-import { needUser, isMember } from './plus.js';
+import { needUser } from './plus.js';
 import { HttpError } from './data.js';
 import { siteProfile } from './board-site.js';
 
@@ -21,20 +18,6 @@ async function body(request, max) {
   const t = await request.text();
   if (t.length > max) throw new HttpError(413, 'That’s too much to save. Try deleting some deck puzzles.');
   try { return JSON.parse(t) || {}; } catch { return {}; }
-}
-
-// One free deck puzzle per account, ever (plus_users.deck_free_at, migration 0021). The
-// first deck puzzle an account makes is its free one, whether it's a member then or not
-// (on the free week, say), so after that deck puzzles are for members. peek: just ask.
-export async function deckUse(request, env) {
-  const u = await needUser(request, env);
-  const b = await body(request, 2000);
-  const member = isMember(u);
-  if (b.peek) return member ? { ok: true, unlimited: true } : { ok: true, left: u.deck_free_at ? 0 : 1 };
-  // Claimed in one step, so two tabs at once can't both have it
-  const r = await env.DB.prepare('UPDATE plus_users SET deck_free_at = ? WHERE id = ? AND deck_free_at IS NULL RETURNING id').bind(new Date().toISOString(), u.id).first();
-  if (member) return { ok: true, unlimited: true };
-  return r ? { ok: true, left: 0 } : { ok: false, used: true, left: 0 };
 }
 
 export async function loadSave(request, env) {

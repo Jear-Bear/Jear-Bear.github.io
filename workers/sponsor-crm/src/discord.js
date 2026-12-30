@@ -28,7 +28,7 @@
 // Linking lets that Discord account open the site account's progress in the Activity, so nobody
 // may end up linked to someone else's. A link to /link/ carries nothing about a person. Who the
 // Discord account is comes from Discord, in the browser that's signed in to the site account, and
-// only that site account can finish what it started. Then the page shows both before it's saved. Crossword+ stays with the site account, as before.
+// only that site account can finish what it started. Then the page shows both before it's saved.
 //
 // Discord's Developer Terms (5(a), 5(b), 9(b)): this data is used only for showing the
 // player's name and avatar on the leaderboard and in the Activity, never sold or shared,

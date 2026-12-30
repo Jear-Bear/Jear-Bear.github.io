@@ -1,12 +1,22 @@
-// sealed.js — Crossword+ content that's public in the repo but only readable
-// here. The nightly crossword task encrypts bonus puzzles with this Worker's
-// public key (RSA-OAEP-256 wrapping an AES-256-GCM key) and commits them to
-// data/crossword/bonus/. The private key lives only in D1, so nobody else
-// can read them; at launch this Worker opens them for subscribers.
+// sealed.js — puzzles that are public in the repo but not readable there yet. The crossword
+// task publishes weeks ahead, so days further off than READY are encrypted with this Worker's
+// public key (RSA-OAEP-256 wrapping an AES-256-GCM key). The private key lives only in D1.
+// Once a day is close enough, this opens it for anyone; a daily job (crossword-release.yml)
+// saves the opened file in the repo, so the page normally never has to ask here. Past days and
+// bonus puzzles from when they were sold are sealed the same way until that job has opened them.
 //
-//   GET /public/crossword-key   the public key (made on first use)
-//   GET /api/crossword-bonus    signed in: the bonus backlog, each puzzle
-//                               opened as a check that it decrypts
+//   GET /public/crossword-key        the public key (made on first use)
+//   GET /public/crossword/day?date=  a day's puzzles, opened, unless it's too far ahead
+//   GET /public/crossword/bonus?id=  a bonus puzzle, opened
+//   GET /api/crossword-bonus         signed in: the bonus puzzles, each one opened to check that it reads
+
+import { HttpError } from './data.js';
+
+// How many days ahead puzzles can be read: the page's offline download takes the next 8 days
+export const READY = 8;
+// Today where the day starts first (UTC+14)
+const earliest = () => new Date(Date.now() + 14 * 3600000).toISOString().slice(0, 10);
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
 const DEFAULT_SITE = 'https://www.jareddesu.com';
 const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -32,17 +42,35 @@ export async function publicKey(db) {
   return { kid: row.kid, alg: 'RSA-OAEP-256+A256GCM', jwk: { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RSA-OAEP-256' } };
 }
 
-export async function openSealed(db, box) {
+export const openSealed = async (db, box) => JSON.parse(await openText(db, box));
+async function openText(db, box) {
   const row = await keyRow(db);
   if (!row || box.kid !== row.kid) throw new Error('Sealed with a different key');
   const priv = await crypto.subtle.importKey('jwk', JSON.parse(row.private_jwk), { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
   const raw = await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, priv, b64d(box.ek));
   const aes = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt']);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(box.iv) }, aes, b64d(box.ct));
-  return JSON.parse(new TextDecoder().decode(plain));
+  return new TextDecoder().decode(plain);
 }
 
-// The backlog as published on the site, each one opened to prove it's readable
+// The file as text: it goes straight out again, so there's no need to read it into objects
+async function fromSite(env, path, missing) {
+  const res = await fetch(`${env.CROSSWORD_SITE || DEFAULT_SITE}/data/crossword/${path}`, { cf: { cacheTtl: 300 } });
+  if (!res.ok) throw new HttpError(404, missing);
+  const body = await res.text(), sealed = body.slice(0, 200).includes('"kid"') || body.slice(0, 200).includes('"sealed"') ? JSON.parse(body) : null;
+  return sealed && sealed.ct ? openText(env.DB, sealed) : body;
+}
+export async function openDay(env, date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw new HttpError(400, 'Bad date');
+  if (date > addDays(earliest(), READY)) throw new HttpError(404, 'Not out yet');
+  return fromSite(env, `puzzles/${date}.json`, 'No puzzles for that day');
+}
+export async function openBonus(env, id) {
+  if (!/^bonus-\d{3,}$/.test(id || '')) throw new HttpError(400, 'Bad puzzle ID');
+  return fromSite(env, `bonus/${id}.json`, 'No such puzzle');
+}
+
+// The bonus puzzles as published on the site, each one opened to prove it's readable
 export async function bonusBacklog(db, site = DEFAULT_SITE) {
   const SITE = site;
   const res = await fetch(`${SITE}/data/crossword/bonus/index.json`, { cf: { cacheTtl: 300 } });
@@ -54,7 +82,7 @@ export async function bonusBacklog(db, site = DEFAULT_SITE) {
     let ok = false;
     try {
       const box = await (await fetch(`${SITE}/data/crossword/bonus/${it.id}.json`, { cf: { cacheTtl: 300 } })).json();
-      const p = await openSealed(db, box);
+      const p = box.ct ? await openSealed(db, box) : box;
       ok = Boolean(p && p.grid && p.clues);
     } catch { ok = false; }
     items.push({ ...it, readable: ok });
