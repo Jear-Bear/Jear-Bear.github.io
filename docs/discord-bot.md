@@ -74,9 +74,10 @@ shows it to people who share a server with the bot, so it can't be seen in a DM 
   month) covers it with room to spare.
 - **If the connection drops** it picks up the same session, waiting longer after each failure. It
   starts at most 60 new sessions a day, because Discord resets a bot's token at 1000.
-- **Off switch and lines:** the dashboard, which writes the row `status` in `discord_bot`
-  (`{"on": true, "lines": ["…"], "dates": [{"when": "10-31", "text": "…"}], "start": "2027-01-05", "seen": {"…": "2027-01-04"}}`). It takes up to 5 minutes. The row `status-now` is what it's
-  doing. Removing it for good: `wrangler delete` in `workers/discord-status`.
+- **Off switch and lines:** the dashboard, which writes the row `status` in `discord_bot`:
+  `on`, his own `lines` and `dates` if he changed them, and `start` and `seen` (when each line was
+  last shown). It takes up to 5 minutes. The row `status-now` is what it's doing. Removing it for
+  good: `wrangler delete` in `workers/discord-status`.
 - **Deploying:** `.github/workflows/discord-status-deploy.yml`, on a change to that folder.
   It uses the same `DISCORD_BOT_TOKEN` secret. The bot is online within 5 minutes.
 
