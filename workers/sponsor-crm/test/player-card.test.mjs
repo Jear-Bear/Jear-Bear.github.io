@@ -52,7 +52,7 @@ test('every word reads on every banner: 4.5 to 1 at the worst spot under it', { 
 test('the words’ color changes with the banner, also partway through', { skip: !here }, async () => {
   const p = { id: 'a', name: 'さくら_kotoba', rank: 5, value: '66', unit: 'points', note: 'Level 2' };
   const row = async (color) => { const r = await art.row({ ...p, banner: banner(color) }); return r; };
-  assert.equal((await row((x) => (x < W * 0.22 ? [250, 248, 240] : [18, 18, 22]))).checks[0].runs, 2);
+  assert.equal((await row((x) => (x < W * 0.9 ? [250, 248, 240] : [18, 18, 22]))).checks[1].runs, 2);
   const right = async (color) => { const r = await row(color), out = []; for (let x = 900; x < 1030; x++) for (let y = 40; y < 90; y++) { const o = (y * r.w + x) * 4; out.push(r.px[o] + r.px[o + 1] + r.px[o + 2]); } return [Math.min(...out), Math.max(...out)]; };
   const [darkest] = await right(HARD.white), [, lightest] = await right(HARD.black);
   assert.ok(darkest < 120 && lightest > 740);

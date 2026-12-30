@@ -24,7 +24,7 @@ import { GAMES, setShown, catchUp, buildPost, rankGame, streakOn, chicagoDate, s
 import { monday } from './board-site.js';
 import { answerWithCard, leaderboardPicture, statsPicture } from './discord-pictures.js';
 import { addDays } from '../../../scripts/crossword/streak.js';
-import { SNOWFLAKE, LINKS, botSettings, saveSettings, lastError, botApi, buildAnnouncement, crosswordEmbed, playButtons, playButton, linkButton, checkMembers, markMember, nameIn } from './bot-daily.js';
+import { SNOWFLAKE, LINKS, botSettings, saveSettings, lastError, botApi, buildAnnouncement, crosswordPost, playButtons, above, playButton, linkButton, checkMembers, markMember, nameIn } from './bot-daily.js';
 
 const EPHEMERAL = 64;                    // only the person who ran the command sees the reply
 const MANAGE = 0x20n | 0x8n;             // Manage Server, Administrator
@@ -63,9 +63,7 @@ const caught = (env, userId) => Promise.race([catchUp(env, userId).catch((err) =
 
 // --- commands ----------------------------------------------------------------------------------------
 async function crossword(env) {
-  const embed = await crosswordEmbed(env, chicagoDate());
-  if (!embed) return { content: 'Today’s crossword isn’t up yet.', components: playButtons() };
-  return { embeds: [embed], components: playButtons() };
+  return (await crosswordPost(env, chicagoDate())) || { content: 'Today’s crossword isn’t up yet.', components: playButtons() };
 }
 
 const gamesOf = (game) => (game === 'all' ? Object.keys(GAMES) : [game]);
@@ -178,9 +176,20 @@ async function status(env) {
   };
 }
 
-async function setup(env, o, guildId) {
+// The roles Discord makes for bots and integrations can't be given to people, so pinging one reaches nobody
+const forBots = 'That role belongs to a bot, so pinging it would reach nobody. Pick a role people can have, or leave it out for no ping. Nothing was changed.';
+async function botsOwn(env, role) {
+  if (!role || !SNOWFLAKE.test(String(env.DISCORD_BOT_GUILD_ID || ''))) return false;
+  const res = await botApi(env, 'GET', `/guilds/${env.DISCORD_BOT_GUILD_ID}/roles`).catch(() => null);
+  if (!res || !res.ok) { res?.body?.cancel().catch(() => {}); return false; }
+  const list = await res.json().catch(() => []);
+  return Array.isArray(list) && list.some((r) => r.id === role && r.managed);
+}
+
+async function setup(env, o, guildId, roles = {}) {
   if (!SNOWFLAKE.test(String(o.channel || ''))) return { content: 'Pick a channel.' };
   if (o.role === guildId) return { content: 'That’s @everyone. Pick a role people choose for themselves, or leave it out for no ping.' };
+  if (o.role && roles[o.role]?.managed) return { content: forBots };
   const res = await botApi(env, 'GET', `/channels/${o.channel}`);
   if (!res.ok) return { content: `I can’t see <#${o.channel}> (Discord said ${res.status}). Give the bot View Channel, Send Messages, Embed Links and Attach Files there, then run this again. Nothing was changed.` };
   const s = { ...(await botSettings(env)), channel: o.channel, crosswordChannel: null, wordleChannel: o.wordle_channel || null, role: o.role || null };
@@ -193,12 +202,14 @@ async function preview(env, o) {
   if (o.post === 'results') {
     const day = addDays(chicagoDate(), -1);
     const post = await buildPost(env, day, s.wordleChannel ? Object.keys(GAMES).filter((g) => g !== 'wordle') : undefined);
-    if (!post) return { content: `Nobody on the leaderboard played on ${dayLabel(day)}, so there’d be no results post.` };
+    if (!post) return { content: `Nobody on the leaderboard played on ${dayLabel(day)}, so the bot would stay quiet about it. One finished puzzle is enough for a results post the next morning.` };
     return { content: `-# Preview, only you see this. The picture is added when it’s posted.\n${post.message.content}`, embeds: post.message.embeds };
   }
-  const m = await buildAnnouncement(env, chicagoDate(), s.role);
+  const wrong = await botsOwn(env, s.role);
+  const m = await buildAnnouncement(env, chicagoDate(), wrong ? null : s.role);
   if (!m) return { content: 'The site has no crossword for today, so nothing would be posted.' };
-  return { content: `-# Preview, only you see this, and nobody is pinged.\n${m.content}`, embeds: m.embeds, components: m.components };
+  const ping = wrong ? 'The role set belongs to a bot, so pick another with /bot setup.' : s.role ? 'Nobody is pinged by it.' : 'No role is set, so the post pings nobody.';
+  return above(`-# Preview, only you see this. ${ping}`, m);
 }
 
 async function live(env, o) {
@@ -227,7 +238,7 @@ async function verified(env, request, body) {
 }
 
 const send = (data) => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
-const reply = (data, hidden) => send({ type: 4, data: { ...data, ...(hidden ? { flags: EPHEMERAL } : {}), allowed_mentions: { parse: [] } } });
+const reply = (data, hidden) => send({ type: 4, data: { ...data, ...(hidden ? { flags: (data.flags || 0) | EPHEMERAL } : {}), allowed_mentions: { parse: [] } } });
 const later = (hidden) => send({ type: 5, data: hidden ? { flags: EPHEMERAL } : {} });                 // the card is on its way
 const options = (list) => Object.fromEntries((list || []).map((o) => [o.name, o.value]));
 
@@ -260,7 +271,7 @@ export async function interactions(request, env, ctx) {
       const sub = (msg.data.options || [])[0] || {};
       const o = options(sub.options);
       if (dm && (sub.name === 'setup' || sub.name === 'live')) return reply({ content: 'Run that one in the server, once the bot is there. In DMs, /bot status and /bot preview work.' });
-      const run = { status: () => status(env), setup: () => setup(env, o, guildId), preview: () => preview(env, o), live: () => live(env, o) }[sub.name];
+      const run = { status: () => status(env), setup: () => setup(env, o, guildId, msg.data.resolved?.roles), preview: () => preview(env, o), live: () => live(env, o) }[sub.name];
       if (sub.name === 'setup') ctx.waitUntil(checkMembers(env).catch((err) => console.error('Discord bot members', err && err.message)));
       return reply(run ? await run() : { content: 'Unknown command' }, !dm);
     }

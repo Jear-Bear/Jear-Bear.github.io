@@ -695,6 +695,7 @@ body.is-dragging-upload .crm-videos-planned .crm-row.is-video:not(.is-head) { ou
 .crm-switch input:checked + span::after { transform: translateX(16px); }
 .crm-switch input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .crm-bot-post { padding: 12px 14px; border: 1px solid var(--rule-strong); background: var(--paper-light); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.crm-bot-picture { display: block; width: 100%; max-width: 520px; height: auto; margin: 10px 0; border-radius: 8px; }
 .crm-bot-embed { margin-top: 10px; padding: 8px 12px; border-left: 4px solid var(--page-color); background: var(--paper); }
 .crm-bot-embed p + p { margin-top: 6px; }
 .crm-bot-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }

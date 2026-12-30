@@ -87,20 +87,6 @@ export default {
     };
     return [section(false, 'Crossword · kana', 0x4c6cb3), section(true, 'Crossword · kanji', 0x42602d)].filter(Boolean);
   },
-
-  // The picture: a card each for kana and kanji, a row of tiles per puzzle
-  cards({ day, byPuzzle, fmtSeconds, displayName, avatarUrl, dayShort }) {
-    const crown = fastest(byPuzzle);
-    const card = (kanji, title) => {
-      const sections = [];
-      eachPuzzle(day, kanji, byPuzzle, (label, list) => sections.push({
-        label,
-        tiles: list.map((r) => ({ kind: 'crossword', name: displayName(r), avatarUrl: avatarUrl(r), time: fmtSeconds(r.seconds), clean: !r.revealed, crown: r === crown })),
-      }));
-      return sections.length ? { title: `${title}, ${dayShort}`, sections } : null;
-    };
-    return [card(false, 'Kana Crossword'), card(true, 'Kanji Crossword')].filter(Boolean);
-  },
 };
 
 // Each puzzle of a mode that had finishers, in level and size order

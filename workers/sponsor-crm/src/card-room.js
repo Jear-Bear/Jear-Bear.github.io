@@ -7,6 +7,10 @@
 // A drawn card is kept under everything that's on it (names, numbers, which pictures), so the same
 // card is never drawn twice, and a new result, a new banner or someone leaving makes a new one.
 //
+// The free plan's daily allowance is shared with the bot's online status (workers/discord-status),
+// which leaves about 1,900 GB-s. A card takes about one at most, so after 600 in a day (UTC) the
+// replies are text until the next, and the bot never goes offline because of cards.
+//
 //   POST { card, reply: { app, token }, components } → { ok }     only index.js's Worker can reach it
 
 import { Resvg, initWasm } from '@resvg/resvg-wasm';
@@ -21,6 +25,7 @@ import { editReply } from './discord-pictures.js';
 const VERSION = 1;                 // raise when the drawing changes, so kept cards are drawn again
 const KEEP = 14 * 86400000;
 const BIGGEST = 1900000;           // a row holds 2 MB; a bigger card is just drawn again
+const A_DAY = 600;
 const known = new Set();           // characters the bundled fonts have
 
 let ready = null;
@@ -58,10 +63,15 @@ export class CardRoom {
     this.env = env;
     this.sql = state.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS cards (key TEXT PRIMARY KEY, png BLOB NOT NULL, at INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, n INTEGER NOT NULL)');
   }
 
   async fetch(request) {
     const { card, reply, components } = await request.json();
+    const day = new Date().toISOString().slice(0, 10);
+    this.sql.exec('INSERT INTO days (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1', day);
+    if ([...this.sql.exec('SELECT n FROM days WHERE day = ?', day)][0].n > A_DAY) return Response.json({ ok: false });
+    this.sql.exec('DELETE FROM days WHERE day < ?', day);
     const png = await this.card(card);
     const ok = await editReply(reply, { content: card.text || '', embeds: [], components, attachments: [{ id: 0, filename: 'card.png', description: card.alt }] }, png);
     return Response.json({ ok });

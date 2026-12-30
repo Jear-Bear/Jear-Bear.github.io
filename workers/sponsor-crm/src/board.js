@@ -22,10 +22,10 @@ import { text } from './public.js';
 import { dailyStreak, addDays } from '../../../scripts/crossword/streak.js';
 import crossword from './board-crossword.js';
 import wordle from './board-wordle.js';
-import { renderResults } from './board-image.js';
+import { resultsCard, resultsAlt, savedPicture } from './board-results.js';
 import { discordOf } from './discord.js';
 import { PURGE } from './board-site.js';
-import { botRoutes, botHeaders, botSettings, announceToday, noteError } from './bot-daily.js';
+import { botRoutes, botHeaders, botSettings, announceToday, noteError, boardButton } from './bot-daily.js';
 
 // The order is the order of their sections in the daily post
 export const GAMES = { crossword, wordle };
@@ -241,14 +241,14 @@ function fit(embeds) {
 }
 
 // The message for `day` (a Chicago date) covering `games` (default: all of them), or null when
-// nobody played them. bonuses: the podium points to add once it's sent; cards: what the
-// picture shows (board-image.js).
+// nobody played them. bonuses: the podium points to add once it's sent; card: what the picture
+// shows (board-results.js); extras: the embeds that stay beside the picture (weekly and monthly points).
 export async function buildPost(env, day, games = Object.keys(GAMES)) {
   const { results } = await env.DB.prepare(`SELECT r.*, p.* FROM game_results r JOIN board_profiles p ON p.user_id = r.user_id AND p.opt_in = 1 WHERE r.day = ? AND r.game IN (${games.map(() => '?').join(',')})`).bind(day, ...games).all();
   if (!results.length) return null;
   const embeds = [];
-  const cards = [];
   const streaks = [];
+  let longest = 0;
   let bonuses = [];
   const helpers = { day, esc, medal, fmtSeconds, displayName, avatarUrl, name: (r) => esc(displayName(r)), dayShort: shortDay(day) };
   for (const entry of Object.values(GAMES).filter((g) => games.includes(g.id))) {
@@ -259,11 +259,12 @@ export async function buildPost(env, day, games = Object.keys(GAMES)) {
     const streak = await groupStreak(env, entry.id, day);
     streaks.push(streak > 1 ? `**Your group is on a ${streak} day ${entry.streakName} streak! 🔥**` : `**Day 1 of a new ${entry.streakName} group streak! 🔥**`);
     embeds.push(...entry.embeds({ ...helpers, byPuzzle: ranked.byPuzzle }));
-    if (entry.cards) cards.push(...entry.cards({ ...helpers, byPuzzle: ranked.byPuzzle }).map((c) => ({ ...c, streak })));
+    longest = Math.max(longest, streak);
   }
   const players = new Set(results.map((r) => r.user_id)).size;
   const solves = results.filter((r) => r.won).length;
   const posting = addDays(day, 1);
+  const own = embeds.length;
   // Mondays: last week's points (Mon–Sun, the day being posted is that Sunday)
   if (new Date(`${posting}T12:00:00Z`).getUTCDay() === 1) {
     const top = (await totals(env, addDays(day, -6), day, bonuses, games)).slice(0, 10);
@@ -281,56 +282,55 @@ export async function buildPost(env, day, games = Object.keys(GAMES)) {
       allowed_mentions: { parse: [] },
     },
     bonuses,
-    cards,
+    card: cardOf({ ...helpers, label: dayLabel(day), rows: results, streak: longest }),
+    extras: embeds.slice(own),
   };
 }
 
-// The picture for a built post (PNG bytes), or null if it can't be made (the post goes out as text)
-const MAX_PNG = 1024 * 1024;
-export async function postImage(post) {
-  if (!post || !post.cards.length) return null;
+// The picture is an extra: if anything about it goes wrong, the post is the text it always was
+function cardOf(x) {
+  try { return resultsCard(x); } catch (err) { console.error('Results card', err && err.message); return null; }
+}
+
+// A built post with its picture in place of the lists, as Discord takes it (the file comes with it),
+// or null when there's no picture of exactly these results
+async function withPicture(env, day, games, post, more = {}) {
+  if (!post || !post.card) return null;
   try {
-    const t0 = Date.now();
-    const png = await renderResults(post.cards);
-    console.log('Board image', png.length, 'bytes in', Date.now() - t0, 'ms');
-    return png.length <= MAX_PNG ? png : null;
-  } catch (err) {
-    console.error('Board image failed', err && err.message, err && err.stack && err.stack.split('\n').slice(0, 4).join(' | '));
-    return null;
-  }
+    const png = await savedPicture(env, day, games, post.card);
+    return png && pictureForm(png, post, more);
+  } catch (err) { console.error('Results picture', err && err.message); return null; }
+}
+function pictureForm(png, post, more) {
+  const form = new FormData();
+  form.append('payload_json', JSON.stringify({ embeds: post.extras, attachments: [{ id: 0, filename: 'results.png', description: resultsAlt(post.card) }], allowed_mentions: { parse: [] }, ...more }));
+  form.append('files[0]', new Blob([png], { type: 'image/png' }), 'results.png');
+  return form;
 }
 
 // GET /api/board/preview?day=…[&game=crossword|wordle][&format=png]: the message as it would be
-// sent, or its picture (nothing is sent or saved). game: just that game's post; leave it out
+// sent, or the picture drawn for it (nothing is sent or saved). game: just that game's post; leave it out
 // for the post as it goes out with the current webhooks (the first one when there are two).
 export async function previewPost(env, dayParam, format, game) {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(dayParam || '') ? dayParam : addDays(chicagoDate(), -1);
   const games = Object.prototype.hasOwnProperty.call(GAMES, game) ? [game] : ((await activeRoutes(env))[0] || { games: Object.keys(GAMES) }).games;
   const post = await buildPost(env, day, games);
   if (format === 'png') {
-    const png = await postImage(post);
-    if (!png) return new Response(JSON.stringify({ error: post ? 'Couldn’t draw the picture' : 'Nobody played that day' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+    const png = post && post.card && await savedPicture(env, day, games, post.card);
+    if (!png) return new Response(JSON.stringify({ error: post ? 'No picture of these results yet' : 'Nobody played that day' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
     return new Response(png, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' } });
   }
   const all = await activeRoutes(env);
   const route = all.find((r) => r.games.includes(games[0])) || all[0] || { kind: 'daily' };
   const sent = await env.DB.prepare('SELECT posted_at FROM discord_posts WHERE day = ? AND kind = ?').bind(day, route.kind).first();
-  return { day, games, posted_at: sent ? sent.posted_at : null, message: post ? post.message : null, bonuses: post ? post.bonuses.length : 0, picture: post && post.cards.length ? `add &format=png to see it` : null };
+  return { day, games, posted_at: sent ? sent.posted_at : null, message: post ? post.message : null, bonuses: post ? post.bonuses.length : 0, picture: post ? 'add &format=png to see it, once it’s drawn' : null };
 }
 
-// The picture goes on by editing the post (Discord lets a webhook edit its own messages), so
-// the text is out before the picture is drawn: if drawing fails, or the run is stopped for
-// using too much CPU, the post is already there and the next cron run tries the picture again.
+// When the picture wasn't ready, the lists went out as text. If it's there by the next run, it takes
+// their place (Discord lets a webhook edit its own messages)
 async function attachPicture(env, route, day, messageId, post) {
-  const png = await postImage(post);
-  if (!png) return false;
-  const form = new FormData();
-  form.append('payload_json', JSON.stringify({
-    embeds: [...post.message.embeds, { color: 0x121213, image: { url: 'attachment://results.png' } }],
-    attachments: [{ id: 0, filename: 'results.png' }],
-    allowed_mentions: { parse: [] },
-  }));
-  form.append('files[0]', new Blob([png], { type: 'image/png' }), 'results.png');
+  const form = await withPicture(env, day, route.games, post, route.bot ? { components: boardButton() } : {});
+  if (!form) return false;
   const res = await fetch(route.bot ? `${route.hook}/${messageId}` : `${route.hook}/messages/${messageId}`, { method: 'PATCH', headers: route.bot ? botHeaders(env) : {}, body: form });
   if (!res.ok) { console.error('Adding the picture failed', res.status, (await res.text().catch(() => '')).slice(0, 300)); return false; }
   await env.DB.prepare('UPDATE discord_posts SET picture_at = ? WHERE day = ? AND kind = ?').bind(new Date().toISOString(), day, route.kind).run();
@@ -356,10 +356,9 @@ const activeRoutes = async (env) => (await botRoutes(env, Object.keys(GAMES))) |
 // The cron, every 5 minutes; most runs find nothing to do.
 // Posts yesterday's results when it's time in Chicago (DISCORD_POST_HOUR:MINUTE, default 9:05, or
 // the time set in the dashboard while the bot is live) and once more an hour later, if they
-// haven't been posted yet, one post per channel (routes), then adds the
-// pictures. Every post's text goes out before any picture is drawn. The later run retries a
-// failed post, or a picture that didn't make it. While the bot is live, the day's crossword
-// goes out in between, at its own time (bot-daily.js), so a picture can't hold that up either.
+// haven't been posted yet, one post per channel (routes), each with the card drawn for it overnight,
+// or as text when there's none. The later run retries a failed post, or adds a picture that came
+// late. While the bot is live, the day's crossword goes out too, at its own time (bot-daily.js).
 export async function dailyPost(env, when = Date.now()) {
   const p = chicagoParts(new Date(when));
   const now = Number(p.hour) * 60 + Number(p.minute);
@@ -383,8 +382,15 @@ export async function dailyPost(env, when = Date.now()) {
     }
     const post = await buildPost(env, day, route.games);
     if (!post) { out.push({ kind: route.kind, skipped: 'nobody played' }); continue; }
-    const message = route.bot && route.role ? { ...post.message, content: `<@&${route.role}> ${post.message.content}`, allowed_mentions: { parse: [], roles: [route.role] } } : post.message;
-    const res = await fetch(route.bot ? route.hook : `${route.hook}?wait=true`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(route.bot ? botHeaders(env) : {}) }, body: JSON.stringify(message) });
+    const ping = route.bot && route.role ? { text: `<@&${route.role}> `, allowed_mentions: { parse: [], roles: [route.role] } } : { text: '', allowed_mentions: { parse: [] } };
+    let pictured = await withPicture(env, day, route.games, post, { content: `${ping.text}Daily results for ${dayLabel(day)}`, allowed_mentions: ping.allowed_mentions, ...(route.bot ? { components: boardButton() } : {}) });
+    const text = JSON.stringify({ ...post.message, content: ping.text + post.message.content, allowed_mentions: ping.allowed_mentions });
+    const send = (body) => fetch(route.bot ? route.hook : `${route.hook}?wait=true`, { method: 'POST', headers: { ...(body === text ? { 'Content-Type': 'application/json' } : {}), ...(route.bot ? botHeaders(env) : {}) }, body });
+    let res = await send(pictured || text);
+    if (pictured && [400, 413, 415].includes(res.status)) {       // Discord refused the picture, so nothing went out: the text instead
+      console.error('Discord refused the picture', route.kind, res.status, (await res.text().catch(() => '')).slice(0, 300));
+      pictured = null; res = await send(text);
+    }
     if (!res.ok) {
       console.error('Discord post failed', route.kind, res.status, (await res.text().catch(() => '')).slice(0, 300));
       if (route.bot) await noteError(env, 'Couldn’t post the results', res.status);
@@ -394,10 +400,10 @@ export async function dailyPost(env, when = Date.now()) {
     const sent = await res.json().catch(() => ({}));
     const messageId = /^\d{5,25}$/.test(String(sent.id || '')) ? String(sent.id) : null;
     await env.DB.batch([
-      env.DB.prepare('INSERT OR IGNORE INTO discord_posts (day, kind, posted_at, message_id) VALUES (?, ?, ?, ?)').bind(day, route.kind, new Date().toISOString(), messageId),
+      env.DB.prepare('INSERT OR IGNORE INTO discord_posts (day, kind, posted_at, message_id, picture_at) VALUES (?, ?, ?, ?, ?)').bind(day, route.kind, new Date().toISOString(), messageId, pictured ? new Date().toISOString() : null),
       ...post.bonuses.map((x) => env.DB.prepare('UPDATE game_results SET points = points + ? WHERE game = ? AND puzzle_id = ? AND user_id = ?').bind(x.bonus, x.game, x.puzzle_id, x.user_id)),
     ]);
-    if (messageId) pictures.push({ route, messageId, post });
+    if (messageId && !pictured) pictures.push({ route, messageId, post });
     out.push({ kind: route.kind, ok: true });
   }
   const announced = !crossword ? { skipped: 'not time' } : await announceToday(env, when).catch((err) => { console.error('Crossword announcement', err && err.message); return { error: 'failed' }; });

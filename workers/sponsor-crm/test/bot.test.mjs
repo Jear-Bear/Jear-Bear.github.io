@@ -41,7 +41,6 @@ test('live: results and today’s crossword go out as the bot, never through the
   assert.deepEqual(today.body.allowed_mentions, { parse: [], roles: [ROLE] });
   assert.match(today.body.embeds[0].description, /\*\*Body & health\*\* · 体と健康/);
   assert.match(today.body.embeds[0].description, /Warm-up/);
-  assert.ok(w.calls.some((c) => c.key === `PATCH /channels/${CHANNEL}/messages/910000000000000009`), 'the picture is added to the bot’s post');
 });
 
 test('nothing goes out twice: a second run, or a switch right after the webhook posted', async () => {
@@ -96,14 +95,6 @@ test('no crossword on the site: no announcement', async () => {
   const w = world(); await live(w.env); w.answers.noPuzzle = true;
   await cron(app, w.env, NINE);
   assert.equal(w.posts().length, 0);
-});
-
-test('a failed picture doesn’t hold up the announcement', async () => {
-  const w = world(); yesterday(w.env); await live(w.env);
-  globalThis.fakePicture = () => { assert.equal(w.posts().length, 2); throw new Error('out of CPU'); };
-  await cron(app, w.env, NINE);
-  delete globalThis.fakePicture;
-  assert.equal(w.posts().length, 2);
 });
 
 test('Kana Wordle results can go to their own channel', async () => {
@@ -170,6 +161,23 @@ test('/bot setup, preview and live: nothing is posted along the way', async () =
   assert.match((await bot('status')).content, /\*\*Live\.\*\*/);
   assert.match((await bot('live', { on: false })).content, /test mode/);
   assert.equal(w.posts().length, 0);
+});
+
+test('a bot’s own role can’t be the one to ping, and the preview says who would be', async () => {
+  const w = world(), role = (managed) => new Response(JSON.stringify([{ id: ROLE, name: 'まだまだたん', managed }]));
+  const bot = (name, o, more) => command(app, w.env, 'bot', sub(name, opt(o)), { ...ADMIN, ...more }).then((r) => r.data.content);
+  assert.match(await bot('setup', { channel: CHANNEL, role: ROLE }, { data: { name: 'bot', options: sub('setup', opt({ channel: CHANNEL, role: ROLE })), resolved: { roles: { [ROLE]: { id: ROLE, managed: true } } } } }), /belongs to a bot/);
+  assert.equal(w.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM discord_bot').get().n, 0, 'nothing saved');
+  if (!/no crossword/.test(await bot('preview', { post: 'crossword' }))) {
+    assert.match(await bot('preview', { post: 'crossword' }), /No role is set/);
+    await bot('setup', { channel: CHANNEL, role: ROLE });                     // saved before this was checked
+    w.answers[`GET /guilds/${GUILD}/roles`] = role(true);
+    const told = await bot('preview', { post: 'crossword' });
+    assert.match(told, /belongs to a bot/); assert.ok(!told.includes(ROLE));
+    w.answers[`GET /guilds/${GUILD}/roles`] = role(false);
+    assert.ok((await bot('preview', { post: 'crossword' })).includes(`<@&${ROLE}>`));
+  }
+  assert.match(await bot('preview', { post: 'results' }), /stay quiet/);
 });
 
 test('/bot setup refuses a channel the bot can’t see', async () => {

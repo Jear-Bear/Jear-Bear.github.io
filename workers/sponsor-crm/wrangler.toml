@@ -31,7 +31,7 @@ DISCORD_CARDS = "on"
 DISCORD_KANA_CROSSWORD_CLIENT_ID = "1572762074424148198"
 DISCORD_KANJI_CROSSWORD_CLIENT_ID = "1572762280435650791"
 
-# The fonts for the daily post's picture (board-image.js) come in as ArrayBuffers
+# The fonts for the picture cards (card-room.js) come in as ArrayBuffers
 [[rules]]
 type = "Data"
 globs = ["**/*.ttf"]
