@@ -80,7 +80,7 @@ import { handleGo, recordClick, recordView, sponsorCards, createInvoice } from '
 import { listDrafts, requestDraft, closeDraft } from './drafts.js';
 import { getGame, setStep, pickItem, saveVet, askResearch } from './game.js';
 import { availability, inquiry } from './public.js';
-import { joinWaitlist, leaveWaitlist, listWaitlist } from './waitlist.js';
+import { leaveWaitlist } from './waitlist.js';
 import { loginGoogle, loginEmail, loginVerify, deleteMe, me as plusMe, logout as plusLogout, startWeek, dayArchive, bonusPuzzle, listPlus, grantPlus, updatePlus, deletePlus, trackEvent, funnelReport } from './plus.js';
 import { deckUse, loadSave, putSave, loadTool, putTool, toolVersions } from './plussync.js';
 import { plusInfo, plusCheckout, plusSync, plusPortal, stripeWebhook, stripeSetup, stripeStatus, stripeResync } from './stripe.js';
@@ -212,10 +212,9 @@ async function route(request, env, url) {
   if (a === 'insights' && !b && m === 'GET') return loadInsights(db);
   if (a === 'game' && !b && m === 'GET') return getGame(db);
   if (a === 'game' && !c && m === 'POST') {
-    const act = { step: setStep, item: pickItem, vet: saveVet, research: askResearch }[b];
-    if (act) return act(db, await readJson(request));
+    const acts = { step: setStep, item: pickItem, vet: saveVet, research: askResearch };
+    if (Object.hasOwn(acts, b || '')) return acts[b](db, await readJson(request));
   }
-  if (a === 'waitlist' && !b && m === 'GET') return listWaitlist(db);
   if (a === 'plus' && !b && m === 'GET') return { ...(await listPlus(db)), stripe: await stripeStatus(env, db) };
   if (a === 'plus' && b === 'stripe-setup' && !c && m === 'POST') return stripeSetup(env, db, url.origin);
   if (a === 'plus' && b === 'stripe-sync' && !c && m === 'POST') return stripeResync(env, db, await readJson(request));
@@ -437,15 +436,6 @@ const app = {
       if (!origin) return json({ error: 'Origin not allowed' }, 403);
       if (!configured(env)) return json({ error: 'Not configured' }, 503, origin);
       return json(await recordView(request, env, ctx), 200, origin);
-    }
-    if (url.pathname === '/public/crossword-interest' && request.method === 'POST') {
-      if (!origin) return json({ error: 'Origin not allowed' }, 403);
-      if (!configured(env)) return json({ error: 'Not configured' }, 503, origin);
-      try { return json(await joinWaitlist(request, env), 200, origin); } catch (err) {
-        if (err instanceof HttpError) return json({ error: err.message }, err.status, origin);
-        console.error('Waitlist failed', err && err.message);
-        return json({ error: 'Something went wrong' }, 500, origin);
-      }
     }
     if (url.pathname === '/public/inquiry' && request.method === 'POST') {
       if (!origin) return json({ error: 'Origin not allowed' }, 403);

@@ -7,7 +7,6 @@
 //                              company + inbound deal proposal (the form
 //                              still emails you through Web3Forms too)
 //
-// (The Crossword+ waitlist has its own public endpoints in waitlist.js.)
 //
 // Inquiries are rate-limited per IP (hashed) and in total, size-limited and
 // validated; nothing from the form is ever rendered as HTML.

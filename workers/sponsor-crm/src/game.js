@@ -32,8 +32,9 @@ export async function getGame(db) {
     db.prepare("SELECT (SELECT COUNT(*) FROM proposals WHERE status = 'pending') + (SELECT COUNT(*) FROM video_ideas WHERE status = 'new') + (SELECT COUNT(*) FROM cal_items WHERE suggested = 1) AS n"),
     db.prepare('SELECT key FROM game_events'),
     db.prepare('SELECT * FROM brand_files ORDER BY updated_at DESC LIMIT 1000'),
+    db.prepare('SELECT COUNT(*) AS n FROM plus_users WHERE last_login IS NOT NULL'),
   ])]);
-  const [uploads, decided, waiting, known, files] = rows.map((r) => r.results);
+  const [uploads, decided, waiting, known, files, people] = rows.map((r) => r.results);
   const today = todayIn(state.settings.tz);
   const seen = new Set(known.map((r) => r.key));
 
@@ -71,6 +72,7 @@ export async function getGame(db) {
     room: { average, goal: ft.target, ...room, stage: best, next: best < 4 && ft.target ? ft.target * (STAGE_AT[best + 1] / 100) : null, atGoal: ft.atTarget },
     stamps: stamps(state, { today, targets: state.settings.targets, income: data.income, weeklyTarget: state.settings.targets.weeklyPitches ?? 5 }),
     channel: data.channel ? { subscribers: data.channel.subscribers, asOf: data.channel.asOf } : null,
+    people: people[0].n,
     views30: data.daily.slice(-30).reduce((n, d) => n + (d.views || 0), 0),
     files: files.map(fileRow),
   };

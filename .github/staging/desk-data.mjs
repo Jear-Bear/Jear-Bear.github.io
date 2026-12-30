@@ -128,6 +128,23 @@ for (let i = 1; i <= span(90, 30); i++) {
 }
 for (let i = 0; i < span(60, 15); i++) for (const via of ['tools', 'crossword', 'wordle', 'guide']) db.raw.prepare('INSERT INTO partner_views (slug, via, day, views) VALUES (?, ?, ?, ?)').run('sample-kumo', via, day(-i), Math.round(10 + rnd() * 30));
 
+// --- people with accounts, for the Users tab: made-up names at example.com ---------------------------------
+const FIRST = ['Mika', 'Ken', 'Sofia', 'Daniel', 'Aoi', 'Lucas', 'Emma', 'Ravi', 'Yuna', 'Oskar', 'Priya', 'Tom', 'Nina', 'Leo', 'Hana', 'Marta'];
+const when = (n) => new Date(today.getTime() - n * 86400000).toISOString();
+const person = db.raw.prepare('INSERT INTO plus_users (id, email, name, google_sub, created_at, last_login, granted, grant_note, revoked, stripe_customer, stripe_subscription, stripe_mode, status, plan, period_end, free_week_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+const board = db.raw.prepare("INSERT INTO board_profiles (user_id, nickname, opt_in, updated_at, discord_id, discord_username, site_name, site_games, site_id, profile_on, profile_games) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+const tool = db.raw.prepare("INSERT INTO tool_saves (user_id, game, data, updated_at) VALUES (?, ?, '{}', ?)");
+for (let i = 0; i < span(140, 24); i++) {
+  const id = `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, first = FIRST[i % FIRST.length], google = rnd() < 0.7;
+  const joined = i < 3 ? i * 0.4 : Math.pow(rnd(), 1.6) * 110, invited = i % 47 === 10, login = joined * rnd() * 0.8;
+  const paying = i % 9 === 4, free = !paying && (invited || i % 23 === 7), off = i === 20;
+  person.run(id, i === 30 ? 'a.very.long.address.for.somebody.with.many.names@mail.sample-university.example.com' : `${first.toLowerCase()}${i + 1}@example.com`, google ? first : null, google ? `sample-${i}` : null, when(joined), invited ? null : when(login),
+    free ? 1 : 0, free ? 'Tester' : null, off ? 1 : 0, paying ? `sample-c${i}` : null, paying ? `sample-s${i}` : null, 'test', paying ? (i === 22 ? 'canceled' : 'active') : null, paying ? (i % 2 ? 'year' : 'month') : null, paying ? when(-20) : null, invited || paying ? null : when(joined - 7));
+  if (!invited && rnd() < 0.6) tool.run(id, 'kana', when(login * rnd()));
+  if (!invited && i % 3 === 0) board.run(id, i % 6 ? '' : first, i % 6 ? 0 : 1, when(login), i % 6 ? null : `90000000000000${1000 + i}`, i % 6 ? null : first.toLowerCase(), i % 4 ? null : `${first} ${i + 1}`, i % 4 ? null : 'crossword', i % 4 ? null : `sample${i}`, i % 4 ? 0 : 1, i % 4 ? null : 'crossword');
+}
+db.raw.prepare('INSERT INTO profile_reports (user_id, reporter, reason, at) VALUES (?, ?, ?, ?)').run('00000000-0000-4000-8000-000000000013', '00000000-0000-4000-8000-000000000002', 'picture', when(1));
+
 if (SQL) {
   // Everything but the sign-in's own rows, which belong to whoever signs in on staging
   const q = (v) => (v == null ? 'NULL' : typeof v === 'number' || typeof v === 'bigint' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
@@ -138,7 +155,7 @@ if (SQL) {
   process.stdout.write(`${out.join('\n')}\n`);
 } else {
   const out = {};
-  for (const p of ['game', 'state', 'review', 'insights', 'drafts', 'uploads', 'waitlist', 'plus', 'crossword-bonus', 'sponsor-cards?months=12', 'bot', 'bot/preview?post=crossword']) out[p] = await call('GET', p).catch((e) => ({ error: e.message }));
+  for (const p of ['game', 'state', 'review', 'insights', 'drafts', 'uploads', 'plus', 'crossword-bonus', 'sponsor-cards?months=12', 'bot', 'bot/preview?post=crossword']) out[p] = await call('GET', p).catch((e) => ({ error: e.message }));
   for (const d of [7, 28, 90, 365]) { out[`traffic?days=${d}`] = await call('GET', `traffic?days=${d}`); out[`plus/funnel?days=${d}`] = await call('GET', `plus/funnel?days=${d}`); }
   out.calendar = await call('GET', `calendar?from=${day(-60)}&to=${day(60)}`);
   out.activities = [];

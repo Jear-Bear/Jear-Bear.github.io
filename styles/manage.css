@@ -690,9 +690,9 @@ body.is-dragging-upload .crm-videos-planned .crm-row.is-video:not(.is-head) { ou
 .crm-traffic-grid > .crm-section { margin: 22px 0 0; }
 .crm-traffic-bar ~ .crm-insight { margin: 14px 0 20px; }
 
-/* Crossword+ waitlist (Traffic tab) */
-.crm-waitlist { list-style: none; margin: 8px 0; padding: 0; max-height: 240px; overflow-y: auto; font-size: 13px; }
-.crm-waitlist li { padding: 4px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+/* Reported profiles (Users tab) */
+.crm-reports { list-style: none; margin: 8px 0; padding: 0; font-size: 13px; }
+.crm-reports li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
 
 /* Traffic → Sponsor card: views, clicks and click-through per place, by month */
 .crm-cards td:nth-child(n+3), .crm-cards th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
@@ -747,4 +747,40 @@ body.is-dragging-upload .crm-videos-planned .crm-row.is-video:not(.is-head) { ou
   .crm-bot-top .crm-btn { justify-self: start; margin-top: 6px; }
   .crm-bot-row { grid-template-columns: auto minmax(0, 1fr); }
   .crm-bot-row > .crm-btn { grid-column: 2; justify-self: start; margin-top: 6px; }
+}
+
+/* --- Users ------------------------------------------------------------------------- */
+.crm-row.is-user { grid-template-columns: minmax(0, 1.9fr) 7rem 6.5rem 6rem 6.5rem minmax(0, 1fr); font-size: 13px; }
+.crm-row.is-user.is-head { font-size: 11px; }
+.crm-row.is-user .crm-row-main strong { font-size: 14px; overflow-wrap: anywhere; }
+.crm-plan { white-space: nowrap; }
+.crm-plan::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: var(--rule-strong); vertical-align: 0.05em; }
+.crm-plan[data-plan="paying"]::before { background: var(--ok); }
+.crm-plan[data-plan="week"]::before { background: var(--amber); }
+.crm-plan[data-plan="free"]::before { background: var(--blue); }
+.crm-plan[data-plan="off"]::before { background: var(--bad); }
+.crm-plan[data-plan="none"] { color: var(--muted); }
+.crm-picks { margin: 0 0 12px; }
+.crm-btn.is-chip.is-on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.crm-pick-n { font-variant-numeric: tabular-nums; opacity: 0.7; }
+.crm-bar-views.is-now { fill-opacity: 0.4; }
+.crm-part { margin: 26px 0; }
+.crm-part-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+.crm-part .crm-seg { margin-bottom: 12px; }
+.crm-traffic-bar .crm-row-actions { margin-top: 0; }
+.crm-give input { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 15px; padding: 7px 10px; min-height: 38px; border: 1px solid var(--rule-strong); background: var(--paper-light); color: var(--ink); }
+.crm-user-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; font-size: 14px; margin-bottom: 18px; }
+.crm-user-facts dt { color: var(--muted); }
+.crm-user-facts dd { overflow-wrap: anywhere; }
+.crm-panel .crm-chip-row + .crm-method { margin-top: 12px; }
+/* Beside an open panel there's room for the person, what they have and when they were last in */
+@media (min-width: 1100px) {
+  body.has-panel .crm-row.is-user { grid-template-columns: minmax(0, 1fr) 7rem 6rem; }
+  body.has-panel .crm-row.is-user > :nth-child(3), body.has-panel .crm-row.is-user > :nth-child(n + 5) { display: none; }
+}
+@media (max-width: 760px) {
+  .crm-row.is-user { grid-template-columns: minmax(0, 1fr) auto; }
+  .crm-row.is-user > :nth-child(3) { display: none; }
+  .crm-row.is-user > :nth-child(4), .crm-row.is-user > :nth-child(5) { grid-column: auto; font-size: 12px; color: var(--muted); }
+  .crm-row.is-user > [data-label]::before { content: attr(data-label); }
 }
