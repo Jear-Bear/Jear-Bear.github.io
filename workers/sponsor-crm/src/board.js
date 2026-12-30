@@ -167,10 +167,10 @@ export const esc = (s) => String(s).replace(/[\\*_~`|>#[\]()<@:]/g, (c) => `\\${
 export const fmtSeconds = (s) => { s = Math.max(0, Math.round(s || 0)); const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
 export const medal = (i) => MEDALS[i] || `${i + 1}.`;
 
-// Who a player is in the post and the picture: their Discord username and avatar when their
+// Who a player is in the post and the picture: the name they go by in the server and their avatar when their
 // account has Discord linked (the discord_* columns on board_profiles, discord.js), else their
 // nickname and an initial circle
-export const displayName = (r) => String((r.discord_id && r.discord_username) || r.nickname || '?');
+export const displayName = (r) => String((r.discord_id && (r.discord_name || r.discord_username)) || r.nickname || '?');
 export function avatarUrl(r) {
   if (!r.discord_id || !r.discord_avatar || !/^\d{5,25}$/.test(r.discord_id) || !/^(a_)?[0-9a-f]{20,40}$/.test(r.discord_avatar)) return null;
   return `https://cdn.discordapp.com/avatars/${r.discord_id}/${r.discord_avatar}.png?size=64`;

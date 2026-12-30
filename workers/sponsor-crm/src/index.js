@@ -513,6 +513,8 @@ async function daily(env) {
   }
 }
 
+export { CardRoom } from './card-room.js';      // draws the Discord cards
+
 export default {
   fetch(request, env, ctx) {
     // Without the OAuth store (e.g. before KV is set up) serve the app alone

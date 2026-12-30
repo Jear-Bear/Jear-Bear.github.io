@@ -1,13 +1,13 @@
-# Fonts for the daily post's picture
+# Fonts for the picture cards
 
-`noto-sans-jp-400.ttf` and `noto-sans-jp-700.ttf` are Noto Sans JP (Google, Adobe), subset to
-the characters in `subset-chars.txt` (Latin, kana, CJK punctuation, full-width ASCII and a few
-symbols). Licensed under the SIL Open Font License 1.1, in `OFL.txt`. `board-image.js` fetches
-any other character a name needs (kanji) from Google Fonts at render time.
+Used by `src/card-room.js`. Both are under the SIL Open Font License 1.1 (`OFL.txt`) and cut down
+to the characters the cards need:
 
-To rebuild the subset (e.g. after adding characters to `subset-chars.txt`), ask the Google
-Fonts CSS API for each weight with `&text=` set to the URL-encoded contents of
-`subset-chars.txt`, for example
-`https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@700&text=…`, with a non-browser
-client so it answers with TrueType, then download the `truetype` URL in the response to
-`noto-sans-jp-700.ttf` (400 the same way).
+- `zen-kaku-gothic-new-700.ttf`: Zen Kaku Gothic New Bold, Copyright 2022 The Zen Project Authors
+  (https://github.com/googlefonts/zen-kakugothic). Latin, kana and punctuation. Any other character
+  in a name (kanji) is fetched from Google Fonts when a card is drawn.
+- `shippori-mincho-700.ttf`: Shippori Mincho Bold, Copyright 2021 The Shippori Mincho Project
+  Authors (https://github.com/fontdasu/ShipporiMincho). Digits and the titles' kanji
+  (今日昨週月の順位結果全体), so a new title needs its characters added.
+
+To cut one again: `pyftsubset Font-Bold.ttf --text="…" --output-file=…` (from `fonttools`).

@@ -5,7 +5,8 @@
 //   /crossword                          today's theme, a warm-up clue and links to play
 //   /leaderboard [game] [period] [scope]  the results the site already has (game_results)
 //   /mystats                            your own day, streak and points; only you see it. All it takes is a linked Discord
-//   [Show me here] [Take me off]        buttons on both: on or off the leaderboard in one press
+//   [My stats] [Show me here] [Take me off]   buttons on both: on or off the leaderboard in one press
+//   Both answer with a picture (discord-pictures.js), or as text when it can't be drawn
 //   /bot status|setup|preview|live      Manage Server only; only you see the replies
 //
 // Discord sends each command here and the reply goes back in the response, so nothing has to stay
@@ -21,8 +22,9 @@
 
 import { GAMES, setShown, catchUp, buildPost, rankGame, streakOn, chicagoDate, shortDay, dayLabel, esc, medal, fmtSeconds, displayName, avatarUrl } from './board.js';
 import { monday } from './board-site.js';
+import { answerWithCard, leaderboardPicture, statsPicture } from './discord-pictures.js';
 import { addDays } from '../../../scripts/crossword/streak.js';
-import { SNOWFLAKE, LINKS, botSettings, saveSettings, lastError, botApi, buildAnnouncement, crosswordPost, playButtons, above, playButton, linkButton, checkMembers, markMember } from './bot-daily.js';
+import { SNOWFLAKE, LINKS, botSettings, saveSettings, lastError, botApi, buildAnnouncement, crosswordPost, playButtons, above, playButton, linkButton, checkMembers, markMember, nameIn } from './bot-daily.js';
 
 const EPHEMERAL = 64;                    // only the person who ran the command sees the reply
 const MANAGE = 0x20n | 0x8n;             // Manage Server, Administrator
@@ -34,21 +36,27 @@ const SCOPE = { server: 'this server', everyone: 'everyone' };
 const pick = (map, v, fallback) => (Object.prototype.hasOwnProperty.call(map, v) ? v : fallback);
 
 // --- the leaderboard's buttons, on both bots' replies (discord-tools.js too) ----------------------------
-const row = (label, custom_id, style) => [{ type: 1, components: [{ type: 2, style, label, custom_id }] }];
+const button = (label, custom_id, style) => ({ type: 2, style, label, custom_id });
+const row = (...one) => [{ type: 1, components: [button(...one)] }];
+const MINE = button('My stats', 'board:mine', 2), HERE = button('Show me here', 'board:join', 1);
+// Under a leaderboard: only they see it and they're on it, or anyone might press
+const under = (on) => [{ type: 1, components: on ? [MINE] : [MINE, HERE] }];
 const JOIN = row('Show me here', 'board:join', 1), JOIN_MINE = row('Show me on the leaderboard', 'board:join', 1), LEAVE = row('Take me off the leaderboard', 'board:leave', 2);
-const SEEN = '\n-# **Show me here** adds your Discord name and daily results, for everyone in this server to see.';
+const SEEN = '\n-# **Show me here** adds your name, picture and daily results, for everyone in this server to see.';
+// Whether someone is on the leaderboard already
+const onBoard = async (env, user) => Boolean(await env.DB.prepare('SELECT 1 AS x FROM board_profiles WHERE discord_id = ? AND opt_in = 1').bind(user).first());
 // → { type, data }: 4 is a new reply only they see, 7 changes the one the button is on (only ever theirs)
-export async function boardPress(env, id, user) {
-  const p = await env.DB.prepare('SELECT user_id, opt_in, discord_username FROM board_profiles WHERE discord_id = ?').bind(user).first();
+export async function boardPress(env, id, user, member) {
+  const p = await env.DB.prepare('SELECT user_id, opt_in, nickname, discord_id, discord_username, discord_name FROM board_profiles WHERE discord_id = ?').bind(user).first();
   if (!p) return { type: 4, data: { content: 'Link your jareddesu.com account, and you’ll be on the leaderboard too.', components: linkButton(true) } };
   if (id === 'board:leave') {
     await setShown(env, p.user_id, false);
-    return { type: 7, data: { content: 'You’re off the leaderboard. Only you can see your results now, with /mystats.', embeds: [], components: JOIN } };
+    return { type: 7, data: { content: 'You’re off the leaderboard. Only you can see your results now, with /mystats.', embeds: [], attachments: [], components: JOIN } };
   }
   if (!p.opt_in) await setShown(env, p.user_id, true);
-  await markMember(env, user);
+  await markMember(env, user, member);
   await caught(env, p.user_id);
-  return { type: 4, data: { content: `You’re on the leaderboard as **${esc(p.discord_username || 'your Discord name')}**. Everyone in this server can see your daily crossword and Wordle results.`, components: LEAVE } };
+  return { type: 4, data: { content: `You’re on the leaderboard as **${esc(nameIn(member) || displayName(p))}**. Everyone in this server can see your daily crossword and Wordle results.`, components: LEAVE } };
 }
 // Discord waits 3 seconds for an answer, so what was played before linking gets half of that
 const caught = (env, userId) => Promise.race([catchUp(env, userId).catch((err) => console.error('Discord catch-up', err && err.message)), new Promise((r) => setTimeout(r, 1500))]);
@@ -65,7 +73,7 @@ const here = (scope) => (scope === 'server' ? ' AND p.discord_member = 1' : '');
 // Points between two days, best first, with ties sharing a rank. The same sums as the morning
 // post's and the site's leaderboards: weeks start on Monday, a season is a calendar month.
 async function standings(env, games, from, to, scope) {
-  const { results } = await env.DB.prepare(`SELECT r.user_id, p.nickname, p.discord_id, p.discord_username, SUM(r.points) AS pts, COUNT(*) AS played
+  const { results } = await env.DB.prepare(`SELECT r.user_id, p.nickname, p.discord_id, p.discord_username, p.discord_name, SUM(r.points) AS pts, COUNT(*) AS played
     FROM game_results r JOIN board_profiles p ON p.user_id = r.user_id AND p.opt_in = 1${here(scope)}
     WHERE r.day BETWEEN ? AND ? AND r.game IN (${marks(games)}) GROUP BY r.user_id`).bind(from, to, ...games).all();
   const rows = results.map((r) => ({ id: r.user_id, name: displayName(r), pts: r.pts || 0, played: r.played })).sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name));
@@ -74,27 +82,29 @@ async function standings(env, games, from, to, scope) {
 }
 const since = (period, today) => (period === 'week' ? monday(today) : `${today.slice(0, 8)}01`);
 
-export async function leaderboard(env, { game, period, scope }, today = chicagoDate()) {
+// on: only the person asking sees it, and they're on the leaderboard, so nothing asks them to join
+export async function leaderboard(env, { game, period, scope, on = false }, today = chicagoDate()) {
+  const ask = on ? '' : SEEN, buttons = under(on);
   const games = gamesOf(game);
   const head = `**${GAME[game]} · ${PERIOD[period]} · ${SCOPE[scope]}**`;
   if (period === 'today') {
     const { results } = await env.DB.prepare(`SELECT r.*, p.* FROM game_results r JOIN board_profiles p ON p.user_id = r.user_id AND p.opt_in = 1${here(scope)} WHERE r.day = ? AND r.game IN (${marks(games)})`).bind(today, ...games).all();
-    if (!results.length) return { content: `${head}\nNobody here has finished today’s yet.${SEEN}`, components: JOIN };
+    if (!results.length) return { content: `${head}\nNobody here has finished today’s yet.${ask}`, components: buttons };
     const embeds = games.flatMap((g) => {
       const entry = GAMES[g];
       const { byPuzzle } = rankGame(entry, results.filter((r) => r.game === g));
       return byPuzzle.size ? entry.embeds({ day: today, byPuzzle, esc, medal, fmtSeconds, displayName, avatarUrl, name: (r) => esc(displayName(r)), dayShort: shortDay(today) }) : [];
     });
     const n = new Set(results.map((r) => r.user_id)).size;
-    return { content: `${head}\n${n} ${n === 1 ? 'player' : 'players'} so far, ${dayLabel(today)}${SEEN}`, embeds: embeds.slice(0, 10), components: JOIN };
+    return { content: `${head}\n${n} ${n === 1 ? 'player' : 'players'} so far, ${dayLabel(today)}${ask}`, embeds: embeds.slice(0, 10), components: buttons };
   }
   const from = since(period, today);
   const rows = await standings(env, games, from, today, scope);
-  if (!rows.length) return { content: `${head}\nNobody here has played ${PERIOD[period].toLowerCase()} yet.${SEEN}`, components: JOIN };
+  if (!rows.length) return { content: `${head}\nNobody here has played ${PERIOD[period].toLowerCase()} yet.${ask}`, components: buttons };
   const top = rows.slice(0, 15);
   return {
-    content: `${head}${SEEN}`,
-    components: JOIN,
+    content: `${head}${ask}`,
+    components: buttons,
     embeds: [{
       title: `Points · ${shortDay(from)} to ${shortDay(today)}`,
       color: 0xc9a227,
@@ -229,6 +239,7 @@ async function verified(env, request, body) {
 
 const send = (data) => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
 const reply = (data, hidden) => send({ type: 4, data: { ...data, ...(hidden ? { flags: (data.flags || 0) | EPHEMERAL } : {}), allowed_mentions: { parse: [] } } });
+const later = (hidden) => send({ type: 5, data: hidden ? { flags: EPHEMERAL } : {} });                 // the card is on its way
 const options = (list) => Object.fromEntries((list || []).map((o) => [o.name, o.value]));
 
 export async function interactions(request, env, ctx) {
@@ -242,12 +253,14 @@ export async function interactions(request, env, ctx) {
   const pressed = msg.type === 3 && msg.data ? String(msg.data.custom_id || '') : '';
   const guildId = String(msg.guild_id || '');
   const user = String(((msg.member && msg.member.user) || msg.user || {}).id || '');
+  const stats = async (hidden) => { const text = await myStats(env, user); return answerWithCard(env, ctx, msg, () => statsPicture(env, user), text) ? later(hidden) : reply(text, hidden); };
   const dm = !guildId && msg.context === BOT_DM && SNOWFLAKE.test(user) && user === String(env.DISCORD_BOT_OWNER_ID || '');
   if (!dm && (!guildId || guildId !== String(env.DISCORD_BOT_GUILD_ID || ''))) return reply({ content: 'This bot only works in Jared’s server.' }, true);
   try {
     if (pressed) {
+      if (pressed === 'board:mine') return await stats(true);
       if (!/^board:(join|leave)$/.test(pressed)) return reply({ content: 'That button is out of date.' }, true);
-      const r = await boardPress(env, pressed, user);
+      const r = await boardPress(env, pressed, user, msg.member);
       return r.type === 7 ? send({ type: 7, data: { ...r.data, allowed_mentions: { parse: [] } } }) : reply(r.data, true);
     }
     if (name === 'bot') {
@@ -262,12 +275,16 @@ export async function interactions(request, env, ctx) {
       if (sub.name === 'setup') ctx.waitUntil(checkMembers(env).catch((err) => console.error('Discord bot members', err && err.message)));
       return reply(run ? await run() : { content: 'Unknown command' }, !dm);
     }
-    if (!dm && SNOWFLAKE.test(user)) await markMember(env, user);
+    if (!dm && SNOWFLAKE.test(user)) await markMember(env, user, msg.member);
     const quiet = !dm && !(await botSettings(env)).live;                                     // test mode: only they see it
     const o = options(msg.data && msg.data.options);
     if (name === 'crossword') return reply(await crossword(env), quiet);
-    if (name === 'leaderboard') return reply(await leaderboard(env, { game: pick(GAME, o.game, 'crossword'), period: pick(PERIOD, o.period, 'today'), scope: pick(SCOPE, o.scope, dm ? 'everyone' : 'server') }), quiet);
-    if (name === 'mystats') return reply(await myStats(env, user), !dm);
+    if (name === 'leaderboard') {
+      const ask = { game: pick(GAME, o.game, 'crossword'), period: pick(PERIOD, o.period, 'today'), scope: pick(SCOPE, o.scope, dm ? 'everyone' : 'server'), on: (quiet || dm) && await onBoard(env, user) };
+      const text = await leaderboard(env, ask);
+      return answerWithCard(env, ctx, msg, () => leaderboardPicture(env, ask), text) ? later(quiet) : reply(text, quiet);
+    }
+    if (name === 'mystats') return await stats(!dm);
     return reply({ content: 'Unknown command' }, true);
   } catch (err) {
     console.error('Discord command', name, err && err.message);
