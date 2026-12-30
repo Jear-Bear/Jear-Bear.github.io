@@ -16,7 +16,7 @@ const server = http.createServer((q, s) => {
 app.commandLine.appendSwitch('ignore-gpu-blocklist'); if (process.env.CALM) app.commandLine.appendSwitch('force-prefers-reduced-motion');      // no idle movement: far fewer pictures to draw without a graphics card
 const t0 = Date.now(); app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('use-angle', 'swiftshader');
 // Ultra (scripts/manage/studio-3d-ultra.js) needs WebGPU: here a program stands in for the graphics card, so it's slow but the same picture
-if (process.env.ULTRA) { app.commandLine.appendSwitch('enable-unsafe-webgpu'); app.commandLine.appendSwitch('enable-features', 'Vulkan,WebGPU'); app.commandLine.appendSwitch('use-webgpu-adapter', process.env.ULTRA === '1' ? 'swiftshader' : process.env.ULTRA); }
+if (process.env.ULTRA) { app.commandLine.appendSwitch('enable-unsafe-webgpu'); app.commandLine.appendSwitch('use-webgpu-adapter', process.env.ULTRA === '1' ? 'swiftshader' : process.env.ULTRA); }
 app.whenReady().then(async () => {
   try {
     await new Promise((r) => server.listen(8123, '127.0.0.1', r)); const win = new BrowserWindow({ width: 1200, height: 760, show: true, useContentSize: true });

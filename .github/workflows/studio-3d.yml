@@ -56,4 +56,4 @@ jobs:
       - if: runner.os == 'Windows'
         shell: bash
         env: { ULTRA: '${{ matrix.ultra }}', IN_LOG: '1', CALM: '1' }
-        run: ../look/node_modules/electron/dist/electron.exe .github/studio-3d/look.js "$RUNNER_TEMP/ultra"
+        run: ../look/node_modules/.bin/electron .github/studio-3d/look.js "$RUNNER_TEMP/ultra"
