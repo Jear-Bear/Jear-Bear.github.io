@@ -2,108 +2,90 @@
 // then the tool that's picked, in the same frame.
 //
 // Discord connects to one page per Activity, once, so a tool can't be a link to its page, and this
-// page is never reloaded. A tool gets a frame of its own in here: its page is fetched, and its
-// <main>, dialogs and tabs are written into the frame with its own styles and scripts (tool.js).
-// The site's header, footer, web fonts and analytics are left behind. The page on the site is the
-// only copy: a change there shows up here by itself. The frame has this page's address, so
-// storage and Discord's proxy work the same in it.
+// page isn't reloaded. A tool gets a frame of its own in here (activity/tool/, tool.js), which has the
+// same address as this page, so storage and Discord's proxy work the same in it, and it goes through
+// this page for Discord. If a frame can't be used, the tool goes on this page itself.
 
-import { startHub, openTool, closeTool, presenceOn, setPresence, cardShown, setCard } from './activity.js?v=10';
+import { startHub, openTool, closeTool, presenceOn, setPresence, cardShown, setCard, stamp } from './activity.js?v=11';
 import { TOOL } from './presence.js?v=3';
+import { mount, saveNow, TOOLS } from './mount.js?v=1';
 
-// The games open their Activity page (no Crossword+, archive or ads there); the trainers, the site's
-const SITE = '/.proxy/site';
-export const TOOLS = {
-  wordle: `${SITE}/activity/wordle/`,
-  crossword: `${SITE}/activity/crossword/`,
-  kanjicross: `${SITE}/activity/kanji/`,
-  kana: `${SITE}/tools/kana/`,
-  kanji: `${SITE}/tools/kanji/`,
-  nandoku: `${SITE}/tools/nandoku/`,
-  scores: `${SITE}/tools/leaderboard/`,
-};
-const LEAVE = 'script, noscript, [data-staging], .skip-link, .app-bar, .masthead, .menu-sheet, .site-tabs, .colophon, .act-outside';
+const FRAME = '/.proxy/site/activity/tool/';
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const late = (ms, what) => wait(ms).then(() => { throw new Error(what); });
 
-// The tool's page as it goes in the frame
-async function pageOf(id) {
-  const res = await fetch(TOOLS[id]);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const page = new DOMParser().parseFromString(await res.text(), 'text/html');
-  const given = page.querySelector('base');
-  const base = new URL(given ? given.getAttribute('href') : TOOLS[id], location.origin).href;
-  const at = (el, name) => new URL(el.getAttribute(name), base).href;
-  const ours = (url) => url.startsWith(`${location.origin}/`);          // nothing from other sites
-  const styles = [...[...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => l.href), ...[...page.querySelectorAll('link[rel="stylesheet"]')].map((l) => at(l, 'href'))].filter(ours);
-  const scripts = [...page.querySelectorAll('script[src]')].map((s) => ({ src: at(s, 'src'), module: s.type === 'module' })).filter((s) => ours(s.src));
-  const app = scripts.find((s) => s.module), shell = scripts.find((s) => /\/scripts\/app\/shell\.js/.test(s.src));
-  page.querySelectorAll(LEAVE).forEach((n) => n.remove());
-  const add = (tag, attrs) => { const n = page.createElement(tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); page.head.append(n); };
-  page.head.replaceChildren();
-  add('meta', { charset: 'UTF-8' });
-  add('meta', { name: 'viewport', content: 'width=device-width, initial-scale=1.0, viewport-fit=cover' });
-  add('base', { href: base });
-  [...new Set(styles)].forEach((href) => add('link', { rel: 'stylesheet', href }));
-  // A game's script is its Activity's own (wordle.js…), which calls startActivity() itself. A trainer
-  // gets that from tool.js, and shell.js: the Study / Progress / Settings tabs, and sync
-  add('script', { type: 'module', src: new URL(`${SITE}/scripts/activity/tool.js?v=2`, location.origin).href });
-  const root = page.documentElement;
-  Object.assign(root.dataset, { theme: 'dark', surface: 'activity', tab: 'study', inhub: '', app: app.src });
-  if (!TOOLS[id].includes('/activity/')) root.dataset.shell = shell ? shell.src : '';
-  root.classList.add('js');
-  // The room Discord keeps at the edges of a phone, except the top, where this page's bar is
-  const edge = getComputedStyle(document.documentElement);
-  ['right', 'bottom', 'left'].forEach((side) => { const v = edge.getPropertyValue(`--discord-safe-area-inset-${side}`); if (v) root.style.setProperty(`--discord-safe-area-inset-${side}`, v); });
-  root.style.setProperty('--discord-safe-area-inset-top', '0px');
-  return `<!DOCTYPE html>${root.outerHTML}`;
+let opening = null, frame = null, asks = null, onPage = false;
+const drop = () => { if (frame) frame.remove(); frame = null; asks = null; };
+
+function shown(id) {
+  menuAt = window.scrollY;
+  $('main').hidden = true;
+  $('act-title').textContent = TOOL[id].name;
+  $('act-top').hidden = false;
 }
-
-let frame = null, settle = null;       // the open tool's frame; its answer while it's opening
-const drop = () => { if (frame) frame.remove(); frame = null; settle = null; };
-export async function open(id) {
-  if (frame || !TOOLS[id]) return;
-  const status = $('act-status'), before = status.textContent;
-  status.textContent = `Opening ${TOOL[id].name}…`;
+async function openFrame(id) {
   frame = document.createElement('iframe');
   frame.id = 'act-tool'; frame.className = 'act-tool is-opening'; frame.title = TOOL[id].name;
+  const said = {}, came = new Promise((r) => { said.hello = r; }), loaded = new Promise((yes, no) => { said.opened = yes; said.failed = no; });
+  loaded.catch(() => {});
+  asks = said;
+  frame.src = new URL(FRAME, location.origin).href;
+  document.body.append(frame);
+  await Promise.race([came, late(8000, 'the frame didn’t load')]);
+  await Promise.race([loaded, late(25000, 'it took too long')]);
+  shown(id);
+  document.body.classList.add('has-tool');
+  fit();
+  frame.classList.remove('is-opening');
+  openTool(id, frame.contentWindow);
+  frame.contentWindow.focus();          // a keyboard types into the tool straight away
+}
+async function openHere(id) {
+  await mount(id, () => { onPage = true; shown(id); $('main').remove(); window.scrollTo(0, 0); openTool(id, null); });
+}
+
+export async function open(id) {
+  if (opening || !TOOLS[id]) return;
+  opening = id;
+  const status = $('act-status'), before = status.textContent;
+  status.textContent = `Opening ${TOOL[id].name}…`;
+  // Signed in first if it's quick, so the tool opens with the player's own progress
+  await Promise.race([signedIn, wait(6000)]);
   try {
-    // Signed in first if it's quick, so the tool opens with the player's own progress
-    const [html] = await Promise.all([pageOf(id), Promise.race([signedIn, wait(6000)])]);
-    document.body.append(frame);
-    const loaded = new Promise((yes, no) => { settle = { yes, no }; });
-    const doc = frame.contentDocument;
-    doc.open(); doc.write(html); doc.close();
-    await Promise.race([loaded, wait(25000).then(() => { throw new Error('it took too long'); })]);
-    menuAt = window.scrollY;
-    $('main').hidden = true;
-    $('act-title').textContent = TOOL[id].name;
-    $('act-top').hidden = false;
-    document.body.classList.add('has-tool');
-    frame.classList.remove('is-opening');
-    status.textContent = before.startsWith('Opening') || before.startsWith('Couldn’t open') ? '' : before;
-    openTool(id, frame.contentWindow);
-    frame.contentWindow.focus();        // a keyboard types into the tool straight away
+    try { await openFrame(id); } catch (e) { stamp(`on the menu's page, because ${(e && e.message) || e}`); drop(); await openHere(id); }
+    status.textContent = /^(Opening|Couldn’t open)/.test(before) ? '' : before;
   } catch (e) {
-    drop();
-    status.textContent = `Couldn’t open it (${e.message || e}). Try again.`;
+    opening = null;
+    if (onPage) $('act-title').textContent = `Couldn’t open it (${e.message || e}). Go back and try again.`;
+    else status.textContent = `Couldn’t open it (${e.message || e}). Try again.`;
   }
 }
 
+// A phone's keyboard makes the visible part of this page smaller, but a frame in it isn't told. So the
+// frame is fitted to what's visible, and the tool in it sees a smaller window
+const seen = window.visualViewport;
+function fit() {
+  const on = seen && document.body.classList.contains('has-tool');
+  document.body.style.height = on ? `${Math.round(seen.height)}px` : '';
+  document.body.style.top = on ? `${Math.round(seen.offsetTop)}px` : '';
+}
+if (seen) ['resize', 'scroll'].forEach((e) => seen.addEventListener(e, fit));
+
 let menuAt = 0;
 $('act-back').addEventListener('click', async () => {
-  if (!frame) return;
   $('act-back').disabled = true;
-  // What a page does as it's closed: the tools save. Trainers save every answer; the last ones get a
-  // moment to reach the account too
+  if (onPage) { await Promise.race([Promise.resolve(saveNow()), wait(2500)]); location.reload(); return; }
+  // What a page does as it's closed: the tools save
   const win = frame.contentWindow;
   try {
     win.dispatchEvent(new win.Event('pagehide'));
     if (win.jdSave) await Promise.race([win.jdSave(), wait(2500)]);
   } catch { /* the menu matters more */ }
-  drop();
+  drop(); opening = null;
   closeTool();
   document.body.classList.remove('has-tool');
+  fit();
   $('act-top').hidden = true;
   $('main').hidden = false;
   $('act-back').disabled = false;
@@ -111,7 +93,7 @@ $('act-back').addEventListener('click', async () => {
   dispatchEvent(new Event('pageshow'));      // what's waiting in each tool has changed (app/hub.js)
 });
 
-const hub = startHub({ opened: () => settle && settle.yes(), failed: (e) => settle && settle.no(e) });
+const hub = startHub({ hello: () => asks && asks.hello(), wants: () => opening, opened: () => asks && asks.opened(), failed: (e) => asks && asks.failed(e) });
 const signedIn = hub ? hub.signedIn : null;
 if (hub) {
   $('act-outside').hidden = true;

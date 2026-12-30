@@ -1,5 +1,5 @@
 // What a player's Discord profile says while an Activity is open (scripts/activity/presence.js),
-// and that the pages the hub opens still have what it needs (scripts/activity/hub.js).
+// and that the pages the hub opens still have what it needs (scripts/activity/mount.js).
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -110,7 +110,7 @@ test('turning it off isn’t sent forever when the SDK dislikes Discord’s empt
 });
 
 test('every page the hub opens has a <main>, one script of ours to start it, and relative styles', () => {
-  const hub = fs.readFileSync(new URL('../../../scripts/activity/hub.js', import.meta.url), 'utf8');
+  const hub = fs.readFileSync(new URL('../../../scripts/activity/mount.js', import.meta.url), 'utf8');
   const pages = [...hub.matchAll(/^ {2}(\w+): `\$\{SITE\}(\/[\w/]+\/)`/gm)];
   assert.deepEqual(pages.map((p) => p[1]).sort(), Object.keys(TOOL).filter((t) => t !== 'menu').sort());
   pages.forEach(([, tool, path]) => {
@@ -122,10 +122,14 @@ test('every page the hub opens has a <main>, one script of ours to start it, and
   });
 });
 
-test('no page of the Activity reloads or moves to another address: Discord connects a frame only once', () => {
+test('no page of the Activity reloads by itself or moves away (Discord connects a frame only once), or uses what Discord blocks', () => {
   const dir = new URL('../../../scripts/activity/', import.meta.url);
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js') && x !== 'discord-sdk.js')) {
-    assert.doesNotMatch(fs.readFileSync(new URL(f, dir), 'utf8'), /location\.(?:reload|assign|replace)\(|location(?:\.href)?\s*=[^=]/, f);
+    // hub.js may, in one place: the way back from a tool that couldn't have a frame
+    const js = fs.readFileSync(new URL(f, dir), 'utf8').replace(f === 'hub.js' ? 'if (onPage) { await Promise.race([Promise.resolve(saveNow()), wait(2500)]); location.reload(); return; }' : '\0', '');
+    assert.doesNotMatch(js, /location\.(?:reload|assign|replace)\(|location(?:\.href)?\s*=[^=]/, f);
+    // "document.open, write, and writeln are disabled in embedded apps"
+    assert.doesNotMatch(js.replace(/\/\/.*$/gm, ''), /(?:document|doc|contentDocument)\.(?:open|write|writeln)\(/, f);
   }
 });
 

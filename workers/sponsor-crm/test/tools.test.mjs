@@ -106,7 +106,7 @@ test('the commands: one per tool, valid for Discord, nothing for admins, and onl
   forServer().forEach((c) => { assert.match(c.name, /^[-\w]{1,32}$/); assert.ok(c.description.length <= 100); assert.ok(!c.contexts); });
   assert.deepEqual(everywhere().filter((c) => c.type === 4).map((c) => [c.name, c.handler]), [['tools', 2]]);
   assert.deepEqual(forServer().find((c) => c.name === 'leaderboard').options, BOT.find((c) => c.name === 'leaderboard').options);
-  const hub = fs.readFileSync(new URL('../../../scripts/activity/hub.js', import.meta.url), 'utf8');
+  const hub = fs.readFileSync(new URL('../../../scripts/activity/mount.js', import.meta.url), 'utf8');
   Object.values(OPENS).filter(Boolean).forEach((t) => assert.match(hub, new RegExp(`^  ${t}: `, 'm')));
 
   const calls = [];

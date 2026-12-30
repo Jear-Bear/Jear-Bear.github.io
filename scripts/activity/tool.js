@@ -1,11 +1,15 @@
-// tool.js — a tool in its own frame inside the hub (hub.js writes the frame). The connection to
-// Discord is the hub's; activity.js sees the hub around it and goes through that.
-import { startActivity } from './activity.js?v=10';
+// tool.js — a tool in its own frame inside the hub (activity/tool/, opened by hub.js). The connection
+// to Discord is the hub's; activity.js sees the hub around it and goes through that.
+import { mount, saveNow } from './mount.js?v=1';
 
-const { app, shell } = document.documentElement.dataset;
-if (shell == null) import(app).catch((e) => window.parent.jdHost.failed(e));       // a game: its own script calls startActivity()
-else {
-  await startActivity({ load: () => import(app) });
-  if (shell) { const s = document.createElement('script'); s.src = shell; document.body.append(s); }
-  window.jdSave = () => window.jdStudy && import('../app/sync.js?v=6').then((m) => m.sync(window.jdStudy.app, { force: true })).catch(() => {});
-}
+const hub = window.parent.jdHost;
+try {
+  hub.hello();
+  // The room Discord keeps at the edges of a phone, except the top, where the hub's bar is
+  const edge = window.parent.getComputedStyle(window.parent.document.documentElement);
+  const root = document.documentElement.style;
+  ['right', 'bottom', 'left'].forEach((side) => { const v = edge.getPropertyValue(`--discord-safe-area-inset-${side}`); if (v) root.setProperty(`--discord-safe-area-inset-${side}`, v); });
+  root.setProperty('--discord-safe-area-inset-top', '0px');
+  window.jdSave = saveNow;
+  await mount(hub.wants());
+} catch (e) { hub.failed(e); }

@@ -125,7 +125,7 @@ let opened = Date.now();       // when the tool was opened
 let started = null;            // what the profile's timer counts from
 const show = sender((activity) => sdk.commands.setActivity({ activity }), { tell: (activity, err) => stamp(err ? `profile refused: ${String(err.message || err.code || err).slice(0, 80)}` : activity ? `profile: ${activity.details}` : 'profile cleared') });
 // Staging's tag in the corner says what happened to the last update, to check on a real phone
-const stamp = (text) => document.querySelectorAll('[data-staging]').forEach((el) => { el.textContent = `STAGING · ${text} · ${new Date().toLocaleTimeString()}`; });
+export const stamp = (text) => document.querySelectorAll('[data-staging]').forEach((el) => { el.textContent = `STAGING · ${text} · ${new Date().toLocaleTimeString()}`; });
 const showing = () => { try { return localStorage.getItem(SHOW) !== 'off'; } catch { return true; } };
 function present() {
   if (!canShow || !activityToken) return;
@@ -314,9 +314,10 @@ const begin = () => connect().catch((e) => say(`Playing without Discord sign-in 
 
 // game: 'wordle' or 'crossword' (none for the trainers); mode: the crossword's ('kana' or
 // 'kanji'); load: imports the tool's own app.js (after jdActivity is set)
+let hub = false;
 export async function startActivity({ game, mode = null, load }) {
   activity.mode = mode;
-  tool = game === 'crossword' && mode === 'kanji' ? 'kanjicross' : game;
+  if (!hub) tool = game === 'crossword' && mode === 'kanji' ? 'kanjicross' : game;
   if (!prepare()) return;
   const note = $('act-outside');
   if (note) note.hidden = true;
@@ -330,14 +331,17 @@ export async function startActivity({ game, mode = null, load }) {
     });
   }
   try { await load(); } catch (e) { if (host) host.failed(e); else say(`Couldn’t start: ${e.message || e}`); return; }
-  if (host) host.opened(); else begin();
+  if (host) host.opened();
+  else if (hub) { drawLinkNote(); drawChannel(); present(); }        // the tool is on the hub's own page
+  else begin();
 }
 
 // --- the hub: one Activity for every tool (hub.js) ---------------------------------------------
 // Going back to the menu never reloads the page, because Discord only connects a frame once: the
-// tool's frame is taken away instead. on: { opened, failed(error) }, called by the tool's frame.
+// tool's frame is taken away instead. on: { hello, wants, opened, failed(error) }, called by the tool's
+// frame. If a tool had to go on the hub's own page, going back does reload it, and the kept sign-in
+// (signIn) carries on.
 // → { signedIn: settles once Discord sign-in worked or gave up } or null outside Discord
-let hub = false;
 const own = (x) => JSON.parse(JSON.stringify(x));        // a copy that outlives the tool's frame
 export function startHub(on) {
   hub = true;
