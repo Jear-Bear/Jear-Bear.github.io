@@ -65,7 +65,7 @@ function lookups(env, channel, now) {
     puzzle: () => once('puzzle', async () => { const f = await dayFile(env, day); return f && Array.isArray(f.puzzles) && f.puzzles.length ? f : null; }),
     points: (p) => once(p, () => standings(env, Object.keys(GAMES), ...PERIODS[p].from(day), 'everyone')),
     yesterday: () => once('yesterday', () => env.DB.prepare('SELECT COUNT(DISTINCT r.user_id) AS players, SUM(r.won) AS solves FROM game_results r JOIN board_profiles p ON p.user_id = r.user_id AND p.opt_in = 1 WHERE r.day = ?').bind(addDays(day, -1)).first()),
-    line: () => once('line', async () => { const r = await env.DB.prepare("SELECT value FROM discord_bot WHERE key = 'status'").first(); return lineFor(day, r ? JSON.parse(r.value).lines : null); }),
+    line: () => once('line', async () => { const r = await env.DB.prepare("SELECT value FROM discord_bot WHERE key = 'status'").first(); return lineFor(day, r ? JSON.parse(r.value) : null); }),
     members: () => once('members', async () => {
       const get = async (path) => { const r = await botApi(env, 'GET', path); if (r.ok) return r.json(); r.body?.cancel().catch(() => {}); return null; };
       const c = await get(`/channels/${channel}`);

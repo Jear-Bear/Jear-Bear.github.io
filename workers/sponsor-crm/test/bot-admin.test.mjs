@@ -7,7 +7,7 @@ const { default: app } = await import('../src/index.js');
 const { issueToken } = await import('../src/auth.js');
 const { saveSettings, botSettings } = await import('../src/bot-daily.js');
 const { chicagoTime, nextTime, sendDue } = await import('../src/bot-admin.js');
-const { LINES } = await import('../../discord-status/src/lines.js');
+const { LINES, DATES } = await import('../../discord-status/src/lines.js');
 
 console.error = () => {};
 const OTHER = '900000000000000009', QUIET = '900000000000000010', SECOND = '900000000000000011', ELSEWHERE = '900000000000000012', THEIRS = '900000000000000013';
@@ -168,19 +168,28 @@ test('Chicago time, through both clock changes', () => {
   assert.equal(nextTime({ repeat: 'once', date: '2027-01-01', time: '09:00' }, Date.parse('2027-01-02')), null);
 });
 
-test('the online status: on or off, his own lines, and back to the built-in ones', async () => {
+test('the online status: on or off, his own lines, special dates, and what’s coming', async () => {
   const w = await desk();
   const saved = () => JSON.parse(w.env.DB.raw.prepare("SELECT value FROM discord_bot WHERE key = 'status'").get().value);
   assert.equal((await w.call('PUT', '/status', { on: false })).status.on, false);
   assert.deepEqual(saved(), { on: false });
-  const r = await w.call('PUT', '/status', { lines: ['まだまだ', ' まだまだ ', '', '復習中'] });
-  assert.deepEqual(saved(), { on: false, lines: ['まだまだ', '復習中'] });
-  assert.ok(['まだまだ', '復習中'].includes(r.status.today));
+  let r = await w.call('PUT', '/status', { lines: ['まだまだ', ' まだまだ ', '', '復習中'] });
+  assert.deepEqual(saved().lines, ['まだまだ', '復習中']);
+  assert.equal(r.status.dates.length, DATES.length, 'the special dates stay');
+  assert.ok(['まだまだ', '復習中', ...DATES.map((x) => x.text)].includes(r.status.today));
+  assert.equal(r.status.next.length, 14);
+  const before = saved();
   await w.call('PUT', '/status', { on: true });
-  assert.deepEqual(saved(), { on: true, lines: ['まだまだ', '復習中'] });
+  assert.deepEqual(saved(), { ...before, on: true }, 'switching it off and on forgets nothing');
   assert.equal((await w.call('PUT', '/status', { lines: ['x'.repeat(129)] })).status, 400);
-  await w.call('PUT', '/status', { lines: LINES });
-  assert.deepEqual(saved(), { on: true });
+
+  const dates = r.status.dates.map((x) => ({ ...x, on: false }));
+  r = await w.call('PUT', '/status', { dates });
+  assert.ok(r.status.dates.every((x) => !x.on) && r.status.next.every((x) => !x.special));
+  assert.deepEqual(r.status.lines, ['まだまだ', '復習中'], 'the lines stay');
+  for (const more of [{ when: '02-30', text: 'x' }, { when: '01-01', text: 'x' }, { when: '05-05', text: ' ' }, null]) assert.equal((await w.call('PUT', '/status', { dates: [...dates, more] })).status, 400);
+  r = await w.call('PUT', '/status', { lines: LINES, dates: DATES });
+  assert.deepEqual([r.status.own, r.status.soonest, saved().lines, saved().dates], [false, 57, undefined, undefined]);
 });
 
 test('each daily post pings its own role, and only that one', async () => {
