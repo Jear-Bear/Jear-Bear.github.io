@@ -1,4 +1,4 @@
-// app.js — the sponsor CRM shell: navigation, settings.
+// app.js — the sponsor CRM shell: navigation, theme, settings.
 // Loaded as a module by /desk/. Nothing is fetched and no data is shown
 // without a session, which comes from /desk/sign-in/ (sign-in.js).
 
@@ -64,12 +64,16 @@ function shell() {
     b.setAttribute('aria-label', `${n} to review`);
   });
   const signOut = h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { clearSession(); showLogin('out'); } }, 'Sign out');
+  const theme = h('button', { type: 'button', class: 'crm-theme-btn', onclick: () => window.deskTheme.set(window.deskTheme.now() === 'dark' ? 'light' : 'dark') });
+  const nameTheme = () => { const to = window.deskTheme.now() === 'dark' ? 'Light theme' : 'Dark theme'; theme.title = to; theme.setAttribute('aria-label', to); };
+  nameTheme();
+  window.addEventListener('desk-theme', nameTheme);
   const sync = h('span', { class: 'crm-sync', 'aria-live': 'polite' });
   subscribe((s) => { sync.textContent = s.loading ? 'Syncing…' : s.error ? 'Offline' : ''; });
   app.replaceChildren(
     h('header', { class: 'crm-top' },
       h('a', { class: 'crm-brand', href: '#/dashboard' }, h('span', { class: 'crm-brand-ja', lang: 'ja' }, '営業'), h('span', {}, 'Sponsor desk')),
-      h('div', { class: 'crm-top-right' }, sync, signOut)),
+      h('div', { class: 'crm-top-right' }, sync, theme, signOut)),
     nav,
     h('main', { class: 'crm-main', id: 'main', tabindex: '-1' }));
   document.body.classList.add('is-signed-in');
@@ -236,8 +240,13 @@ function settingsView(root) {
       clearSession();
       showLogin('everywhere');
     });
+    const themes = [['auto', 'Match my computer'], ['light', 'Light'], ['dark', 'Dark']].map(([id, label]) => h('button', {
+      type: 'button', class: 'crm-seg-btn', dataset: { themePick: id }, onclick: () => window.deskTheme.set(id),
+    }, label));
     root.replaceChildren(
       h('div', { class: 'crm-view-head' }, h('h1', { class: 'crm-view-title' }, 'Settings', h('span', { class: 'crm-view-ja', lang: 'ja' }, '設定'))),
+      h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Appearance'),
+        h('div', { class: 'crm-seg', role: 'group', 'aria-label': 'Theme' }, themes)),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Import'),
         h('p', { class: 'crm-note' }, 'Bring in your spreadsheet tracker. You’ll see how each column maps, and a preview, before anything is saved. Re-importing skips deals that are already here.'),
         button('Import a tracker…', () => openImport(), { kind: 'primary' })),
@@ -290,10 +299,19 @@ function settingsView(root) {
           [['n', 'New record in this section'], ['/', 'Search'], ['Esc', 'Close the panel'], ['g then d / r / k / p / c / v', 'Go to Dashboard, Review, Calendar, Pipeline, Companies, Videos']]
             .map(([k, d]) => [h('dt', {}, h('kbd', {}, k)), h('dd', {}, d)]))),
     );
+    markTheme(root);
   };
   render();
   return render;
 }
+function markTheme(root = document) {
+  root.querySelectorAll('[data-theme-pick]').forEach((b) => {
+    const on = b.dataset.themePick === window.deskTheme.pref();
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+window.addEventListener('desk-theme', () => markTheme());
 
 // --- Keyboard ----------------------------------------------------------------------------
 let gPressed = 0;

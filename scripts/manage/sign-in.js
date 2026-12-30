@@ -57,7 +57,7 @@ function draw() {
   if (!window.google || !started) return;
   button.replaceChildren();
   window.google.accounts.id.renderButton(button, {
-    theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', locale: 'en',
+    theme: window.deskTheme.now() === 'dark' ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', locale: 'en',
     width: Math.min(340, button.clientWidth || 340),
   });
 }
@@ -108,6 +108,7 @@ async function begin() {
 if (window.top !== window.self) document.documentElement.hidden = true;
 else if (!connect && hasSession()) goDesk();
 else {
+  window.addEventListener('desk-theme', draw);
   const refresh = () => { if (started && !document.hidden && Date.now() - at > FRESH_MS) prepare().catch(() => {}); };
   setInterval(refresh, 30 * 1000);
   document.addEventListener('visibilitychange', refresh);
