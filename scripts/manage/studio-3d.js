@@ -4,7 +4,7 @@
 // through the window. What glows has a soft bloom. When a device can't keep up, the extras go first.
 
 import * as T from '../../vendor/three/three.min.js?v=188';
-import { ROOM, CHAIR, SPOTS, buildRoom, person, drawScreens } from './studio-3d-room.js?v=1';
+import { ROOM, CHAIR, SPOTS, buildRoom, person, drawScreens } from './studio-3d-room.js?v=2';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
