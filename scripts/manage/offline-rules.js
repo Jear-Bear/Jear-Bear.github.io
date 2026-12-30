@@ -8,7 +8,7 @@
 //   look     back online: does it still hold? { state: ok | already | skip | changed, why, base, can }
 
 import { validate, ENTITIES } from './schema.js';
-import { brandKey } from './game.js';
+import { brandKey, ITEMS } from './game.js';
 
 export const OLD_MS = 3 * 86400000;                   // an email pressed longer ago than this asks again
 const DEAL_FACTS = ['stage', 'quoted', 'final', 'publish_date'];
@@ -39,7 +39,7 @@ export function toItem(method, path, body, view, { key, at }) {
   if (method === 'POST' && a === 'mail' && b === 'done') { const t = view.thread(x.thread) || find((view.mail || {}).threads, x.thread); return x.undo ? null : make('put-away', 'No answer needed', t ? t.subject : '', { thread: x.thread, message: x.message }); }
   if (method === 'POST' && a === 'game') {
     if (b === 'step') { const v = find(s.videos, x.video_id); const done = x.done !== false; return make('step', done ? STEP[x.step] : `Not ${STEP[x.step].toLowerCase()} after all`, v ? v.title : '', { video_id: x.video_id, step: x.step, done, base: { done: ((view.game || {}).steps || []).includes(`${x.video_id}:${x.step}`) } }); }
-    if (b === 'item') return make('item', 'Something for the room', '', { id: x.id });
+    if (b === 'item') return make('item', 'For the room', (ITEMS.find((i) => i.id === x.id) || {}).name, { id: x.id });
     const brand = brandKey(x.name); const f = ((view.game || {}).files || []).find((q) => q.brand === brand) || null;
     if (b === 'vet') return make('vet', { keep: 'Good fit', maybe: 'Maybe', pass: 'Turned down' }[x.verdict] || 'Your notes', x.name, { brand, name: x.name, website: x.website || null, checks: clean(x.checks), notes: x.notes || null, verdict: x.verdict || null, base: vetFacts(f) });
     if (b === 'research') return make('research', x.cancel ? 'Stop the research' : 'Ask Claude to look into them', x.name, { brand, name: x.name, website: x.website || null, ask: x.ask || null, cancel: Boolean(x.cancel), base: { waiting: Boolean(f && f.waiting) } });
