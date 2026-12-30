@@ -1,10 +1,15 @@
-// studio-look.js: the mouse in first person. A captured mouse can report a single huge jump out of nowhere, a burst
+// studio-look.js: the mouse and the view in first person. A captured mouse can report a single huge jump out of nowhere, a burst
 // of old movement after a slow picture, or whatever it did before it was captured. This takes the movement in as it
 // comes and hands it out per picture, so the view turns as far as the hand moved and never jumps.
 const KEY = 'crm.3d.mouse'; const STEP = 0.0009;                          // how far one count turns the view, at the middle of the slider
 let speed = (() => { try { const x = Number(localStorage.getItem(KEY)); return x >= 0.2 && x <= 4 ? x : 1; } catch { return 1; } })();
 export const mouseSpeed = () => speed;
 export function setMouseSpeed(x) { speed = Math.max(0.2, Math.min(4, x)); try { localStorage.setItem(KEY, String(speed)); } catch { /* storage blocked */ } }
+
+// How much of the room he sees at once in first person, across the picture, in degrees
+const WIDE = 'crm.3d.fov'; let fov = (() => { try { const x = Number(localStorage.getItem(WIDE)); return x >= 60 && x <= 120 ? x : 96; } catch { return 96; } })();
+export const viewWidth = () => fov;
+export function setViewWidth(x) { fov = Math.max(60, Math.min(120, x)); try { localStorage.setItem(WIDE, String(fov)); } catch { /* storage blocked */ } }
 
 export function steady() {
   let x = 0; let y = 0; let usual = 4; let odd = null; let from = 0;

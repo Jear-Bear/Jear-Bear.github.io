@@ -159,3 +159,49 @@
 }
 .stu-here, .stu-side { scroll-margin-top: 104px; }
 html:has(.stu) { overflow-anchor: none; } /* the panel changes height: stay at its top, not at what is under it */
+
+/* --- Played full screen (studio-play.js): the room is the window, the rest lies over it --- */
+.stu:focus { outline: none; }
+.stu-quests, .stu-keysbar { display: none; }
+body.is-game { overflow: hidden; background: #0d0a12; }
+body.is-game :is(.crm-top, .crm-tabs, .stu-foot, .stu-around, .stu-mode, .stu-title) { display: none; }
+body.is-game .crm-main { max-width: none; margin: 0; padding: 0; }
+.is-game .stu, .is-game .stu-row, .is-game .stu-screen { position: fixed; inset: 0; align-self: stretch; height: 100%; border: 0; background: #0d0a12; }
+.is-game .stu-screen canvas { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
+.is-game .stu-screen canvas[hidden] { display: none; }
+.is-game .stu-top { position: fixed; right: 22px; bottom: 20px; z-index: 3; max-width: min(520px, 44vw); font-size: 13px; } .is-game .stu:is(.is-open, .is-paused, :has(.pho.is-out)) .stu-top { display: none; }
+.is-game .stu-hud { position: fixed; top: 18px; left: 22px; z-index: 2; display: grid; gap: 10px; justify-items: start; margin: 0; padding: 12px 14px; color: #fff4dc; background: rgb(20 15 26 / .72); border: 2px solid rgb(255 233 184 / .22); pointer-events: none; }
+.is-game .stu-hud :is(small, dt) { color: #cbbfa8; } .is-game .stu-hud .stu-purse { gap: 4px 18px; }
+.is-game .stu-quests { position: absolute; top: 138px; left: 22px; z-index: 2; display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.stu-quests li { max-width: 300px; padding: 5px 12px 6px; color: #fff4dc; background: rgb(20 15 26 / .6); border-left: 3px solid #ffd76a; }
+.stu-quests b { display: block; font-size: 13.5px; } .stu-quests span { display: block; overflow: hidden; font-size: 12px; color: #d8ccb4; text-overflow: ellipsis; white-space: nowrap; }
+.is-game .stu-keysbar { position: absolute; left: 22px; bottom: 20px; display: flex; gap: 10px; margin: 0; }
+.stu-keysbar button { min-height: 34px; padding: 3px 12px 3px 6px; font: 500 13px var(--font-gothic); color: #fff4dc; background: rgb(20 15 26 / .72); border: 2px solid rgb(255 233 184 / .22); cursor: pointer; }
+.is-game .stu-walk { bottom: 66px; left: 22px; } .is-game .stu-look label { display: none; }
+.is-game .stu-side { position: fixed; top: 22px; right: 22px; bottom: 22px; z-index: 4; width: min(430px, calc(100vw - 44px)); height: auto; min-height: 0; padding: 18px 20px 22px; overflow-y: auto; background: var(--paper-light); border: 2px solid var(--line); box-shadow: 0 18px 50px rgb(0 0 0 / .5); visibility: hidden; opacity: 0; transform: translateX(26px); transition: transform .18s ease-out, opacity .18s, visibility 0s .18s; }
+.is-game .stu.is-open .stu-side { visibility: visible; opacity: 1; transform: none; transition: transform .18s ease-out, opacity .18s; }
+.is-game .stu.is-open .stu-keysbar { visibility: hidden; }
+
+.pho { position: fixed; right: max(3vw, 14px); bottom: 0; z-index: 6; width: 372px; max-width: calc(100vw - 28px); transform: translateY(105%) rotate(3deg); transition: transform .22s cubic-bezier(.2, .9, .3, 1.1); }
+.pho[hidden] { display: none; } .pho.is-out { transform: translateY(0); }
+.pho-case { position: relative; display: flex; flex-direction: column; height: min(720px, calc(100vh - 96px)); margin: 0 14px 34px; padding: 12px; background: #16131b; border: 3px solid #37303f; border-radius: 34px; box-shadow: 0 22px 60px rgb(0 0 0 / .55), inset 0 0 0 2px #050408; }
+.pho-bar { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 1px 16px 7px; font-size: 12.5px; color: #fff4dc; } .pho-bar i { width: 74px; height: 16px; background: #050408; border-radius: 9px; }
+.pho-screen { flex: 1; min-height: 0; overflow: hidden; background: var(--paper-light); border-radius: 22px; }
+.pho .stu-side, .is-game .pho .stu-side { position: static; visibility: visible; width: auto; height: 100%; min-height: 0; padding: 14px 16px 30px; overflow-y: auto; border: 0; box-shadow: none; opacity: 1; transform: none; transition: none; overscroll-behavior: contain; }
+.pho-hand, .pho-thumb { position: absolute; image-rendering: pixelated; pointer-events: none; }
+.pho-hand { right: -34px; bottom: -92px; width: 300px; height: 338px; z-index: -1; } .pho-thumb { right: -40px; bottom: -60px; width: 224px; height: 252px; }
+.pho-day { display: grid; justify-items: center; padding: 6px 0 12px; } .pho-day strong { font: 600 44px/1.15 var(--font-mincho, serif); } .pho-day span { font-size: 13px; color: var(--muted); }
+.pho-next { padding: 10px 12px 12px; background: var(--paper); border: 2px solid var(--line); } .stu-side .pho-next h2 { margin: 0 0 8px; font-size: 1rem; } .pho-next .stu-btn { width: 100%; margin-top: 8px; padding: 5px 10px; }
+.pho-apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; margin-top: 18px; }
+.pho-apps button { position: relative; display: grid; justify-items: center; gap: 5px; padding: 0; font: 500 11.5px var(--font-gothic); color: var(--ink); background: none; border: 0; cursor: pointer; }
+.pho-apps i { display: grid; place-items: center; width: 52px; height: 52px; font: 600 25px var(--font-mincho, serif); color: #fff7e6; border-radius: 13px; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .16); } .pho-apps button:hover i { filter: brightness(1.15); } .pho-apps .stu-count { position: absolute; top: -5px; right: 4px; }
+
+.pau { position: fixed; inset: 0; z-index: 8; display: grid; align-items: center; padding: 24px clamp(24px, 9vw, 150px); background: linear-gradient(90deg, rgb(13 10 18 / .93), rgb(13 10 18 / .55) 60%, rgb(13 10 18 / .25)); }
+.pau[hidden] { display: none; } .stu.is-paused:not(:has(.pau.is-live)) .stu-screen canvas { filter: blur(5px) saturate(.7); } .pau.is-live { background: linear-gradient(90deg, rgb(13 10 18 / .95) 36%, rgb(13 10 18 / .1) 62%, transparent); }
+.pau-box { width: min(460px, 100%); color: #fff4dc; } .pau-box h2 { margin: 0 0 22px; font: 600 40px/1.2 var(--font-mincho, serif); color: #fff4dc; } .pau-sign { margin: 0; font: 500 15px var(--font-mincho, serif); letter-spacing: .4em; color: #ffd76a; }
+.pau-item { display: block; width: 100%; padding: 11px 16px; font: 500 19px var(--font-gothic); text-align: left; color: #fff4dc; background: none; border: 0; border-left: 4px solid transparent; cursor: pointer; }
+.pau-item:is(:hover, :focus) { color: #1c1426; background: #ffd76a; border-color: #d9483b; outline: none; }
+.pau-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-bottom: 1px solid rgb(255 233 184 / .16); } .pau-slide { display: flex; align-items: center; gap: 10px; } .pau-slide input { width: 200px; accent-color: #ffd76a; } .pau-slide output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; } .pau-row + .pau-item { margin-top: 18px; }
+.pau-pick { display: flex; border: 2px solid #6a5f52; } .pau-pick button { min-height: 34px; padding: 3px 13px; font: 500 13.5px var(--font-gothic); color: #fff4dc; background: #1c1426; border: 0; cursor: pointer; } .pau-pick button[aria-pressed="true"] { color: #1c1426; background: #ffd76a; } .pau :is(button, input):focus-visible { outline: 3px solid #fff4dc; outline-offset: 2px; }
+@media (max-width: 719px) { .is-game .stu-hud .stu-purse, .is-game .stu-quests { display: none; } .is-game .stu-side { inset: auto 0 0; width: auto; max-height: 68vh; } .pho-hand, .pho-thumb { display: none; } .pho { right: 14px; } }
+@media (prefers-reduced-motion: reduce) { .pho, .is-game .stu-side { transition: none !important; } }
