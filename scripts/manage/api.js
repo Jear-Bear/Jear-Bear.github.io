@@ -61,7 +61,7 @@ export async function request(method, path, body, { direct = false } = {}) {
     if (res.status === 401 && !path.startsWith('login')) { if (session && layer) layer.ended(); clearSession(); onSignedOut(); }
     throw new ApiError(res.status, (data && data.error) || `Request failed (${res.status})`, data && data.details);
   }
-  return l ? l.saw(method, path, data) : data;
+  return l ? l.saw(method, path, data, body) : data;
 }
 
 // Keeps a session the Worker gave (sign-in.js)
