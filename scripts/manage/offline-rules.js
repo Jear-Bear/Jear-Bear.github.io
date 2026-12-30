@@ -181,7 +181,7 @@ export function look(i, now) {
     if (!r) return i.kind === 'occurrence' && !i.base ? ok : changed('It’s gone.', { can: 'drop' });
     const keys = Object.keys(i.data); const cur = pickOf(r, keys); if (keys.every((k) => same(cur[k], i.data[k]))) return already;
     const diff = keys.filter((k) => !same(cur[k], i.data[k]) && !same(cur[k], i.base ? i.base[k] : null));
-    return diff.length && (i.base || i.kind === 'edit') ? changed(`It changed somewhere else: ${diff.map((k) => `${label(i, k)} is ${say(cur[k])} now, you set ${say(i.data[k])}`).join('; ')}.`, { can: 'accept', base: cur }) : diff.length ? changed('That day was changed somewhere else.', { can: 'accept', base: cur }) : ok;
+    return diff.length && (i.base || i.kind === 'edit') ? changed(`It has changed since: ${diff.map((k) => `${label(i, k)} is ${say(cur[k])} now, you set ${say(i.data[k])}`).join('; ')}.`, { can: 'accept', base: cur }) : diff.length ? changed('That day has changed since.', { can: 'accept', base: cur }) : ok;
   }
   return changed('The desk doesn’t know this change.', { can: 'drop' });
 }

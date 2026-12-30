@@ -85,12 +85,21 @@ const view = () => {
     occurrence: (id, date) => { for (const c of cals()) { const r = c.items.find((x) => x.series_id === id && x.original_date === date); if (r) return r; } return null; },
   };
 };
+// Something was really done: the copies say so too, even if the connection goes before they're read again
+function apply(i) {
+  for (const [p, v] of copies) {
+    if (p === 'claude' || p === 'insights' || p === 'uploads' || p === 'drafts') continue;
+    const now = overlay(p, v, [{ ...i, status: 'waiting' }]); if (p.startsWith('mail')) [...(now.threads || []), ...(now.messages || [])].forEach((x) => { delete x.queued; });
+    copies.set(p, now); if (net.keep) save(`c:${p}`, kept(p, now));
+  }
+}
 const layer = {
   slow: SLOW_MS,
   off: () => net.off,
   // Every answer worth having later. A thread or a week that's no longer looked at makes room for new ones
-  saw(method, path, data) {
-    if (method !== 'GET' || !KEEP.test(path)) return data;
+  saw(method, path, data, body) {
+    if (method !== 'GET') { if (hasCopy()) try { (toItem(method, path, body, view(), { key: (data && data.id) || crypto.randomUUID(), at: Date.now() }) || []).forEach(apply); } catch { /* the next read has it */ } return data; }
+    if (!KEEP.test(path)) return data;
     copies.delete(path); copies.set(path, data); net.at = Date.now();
     for (const [start, most] of [['mail/thread/', 40], ['calendar?', 6], ['activities?', 60]]) { const mine = [...copies.keys()].filter((p) => p.startsWith(start)); mine.slice(0, Math.max(0, mine.length - most)).forEach((p) => { copies.delete(p); if (net.keep) drop([`c:${p}`]); }); }
     if (net.keep) { save(`c:${path}`, kept(path, data)); if (path === 'state') meta(); }
@@ -160,7 +169,7 @@ async function work() {
   const gone = (i) => { net.items = net.items.filter((x) => x.key !== i.key); };
   const line = (i) => ({ what: i.what, about: i.about, mail: i.kind === 'mail' });
   const settle = (i, r) => {
-    if (r.state === 'done') { gone(i); report.done.push(line(i)); } else if (r.state === 'already') { gone(i); report.done.push(line(i)); } else if (r.state === 'skip') { gone(i); if (r.why) report.notes.push(`${i.about || i.what}: ${r.why}`); } else hold(i, r);
+    if (r.state === 'done' || r.state === 'already') { gone(i); apply(i); report.done.push(line(i)); } else if (r.state === 'skip') { gone(i); if (r.why) report.notes.push(`${i.about || i.what}: ${r.why}`); } else hold(i, r);
   };
   const seen = new Set();
   for (;;) {
