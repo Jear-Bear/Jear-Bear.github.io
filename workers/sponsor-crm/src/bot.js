@@ -224,4 +224,5 @@ export async function interactions(request, env, ctx) {
   }
 }
 
-export { standings };
+// For the picture cards (discord-pictures.js), so a card and the text can't disagree
+export { standings, since, puzzleName, GAME, PERIOD, SCOPE };

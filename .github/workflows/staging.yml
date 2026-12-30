@@ -47,8 +47,17 @@ jobs:
           # Not for search engines
           printf '/*\n  X-Robots-Tag: noindex, nofollow\n' > _site/_headers
           printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
-          # A small tag in the corner of every page
-          tag='<div style="position:fixed;left:8px;bottom:8px;z-index:9999;padding:3px 8px;border-radius:4px;background:#c2410c;color:#fff;font:600 11px/1.4 system-ui,sans-serif;letter-spacing:.06em;pointer-events:none">STAGING</div>'
+          # The Discord Activities load through Discord's proxy (/.proxy/site/…). The same address here
+          # shows them in a normal browser, without Discord (docs/discord-activity.md)
+          printf '/.proxy/site/* /:splat 200\n' > _site/_redirects
+          # What isn't live yet, for the Discord Activities: the profile pictures come from here, and
+          # an account is linked in Kana Wordle's Settings on the live site
+          sed -i 's|`${SITE}/images/activity/|`https://staging.jareddesu.com/images/activity/|' _site/scripts/activity/presence.js
+          sed -i 's|`${SITE}/account/?link=discord`|`${SITE}/tools/wordle/`|' _site/scripts/activity/activity.js
+          grep -q 'staging.jareddesu.com/images/activity/' _site/scripts/activity/presence.js
+          # A small tag in the corner of every page. In an Activity it also says what happened to the last
+          # profile update (activity.js, stamp)
+          tag='<div data-staging style="position:fixed;left:8px;bottom:8px;z-index:9999;padding:3px 8px;border-radius:4px;background:#c2410c;color:#fff;font:600 11px/1.4 system-ui,sans-serif;letter-spacing:.06em;pointer-events:none">STAGING</div>'
           find _site -name '*.html' -print0 | xargs -0 sed -i "s|</body>|${tag}</body>|"
           # Cloudflare Pages takes files up to 25 MiB
           find _site -type f -size +25M -print -delete
