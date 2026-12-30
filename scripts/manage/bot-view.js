@@ -192,7 +192,38 @@ export function botView(root) {
     };
     const go = button('Save', () => put(go, box.value.split('\n')), { kind: 'primary' });
     const reset = st.own && button('Back to the built-in lines', () => { if (window.confirm('Replace your lines with the built-in ones?')) put(reset, []); });
-    openPanel({ label: 'Online status', title: 'Lines, one per row', subtitle: 'Each one is shown for a day, and all of them come up before any repeats.', body: [h('div', { class: 'crm-field' }, box), st.own ? null : h('p', { class: 'crm-note is-muted' }, 'With your own list, the special dates (New Year, the JLPT and so on) are left out.'), err], footer: [go, reset], isDirty: () => dirty });
+    openPanel({ label: 'Online status', title: 'Lines, one per row', subtitle: 'Each one is shown for a day. New lines come up first, and one that was shown lately waits its turn, whatever you change here.', body: [h('div', { class: 'crm-field' }, box), err], footer: [go, reset], isDirty: () => dirty });
+  }
+  // Special dates: a switch, the date and its line; ones he added can be taken off again
+  const MONTHS = Array.from({ length: 12 }, (_, i) => day(`2028-${String(i + 1).padStart(2, '0')}-01`, { month: 'long' }));
+  const dateName = (when) => ({ jlpt: 'JLPT day (first Sunday of July and December)', 'jlpt-eve': 'The day before the JLPT' }[when] || day(`2028-${when}`, { month: 'long', day: 'numeric' }));
+  function editDates() {
+    let dirty = false;
+    const touch = () => { dirty = true; };
+    const rows = data.status.dates.map((x) => ({ ...x }));
+    const listEl = h('ul', { class: 'crm-bot-list' }), err = h('p', { class: 'crm-field-error', role: 'alert' });
+    const show = () => listEl.replaceChildren(...rows.map((x) => {
+      const row = h('li', { class: ['crm-bot-row', !x.on && 'is-off'] },
+        toggle(x.on, dateName(x.when), (on) => { x.on = on; row.classList.toggle('is-off', !on); touch(); }),
+        h('div', { class: 'crm-bot-main' }, field(dateName(x.when), h('input', { type: 'text', lang: 'ja', value: x.text, oninput: (e) => { x.text = e.target.value; touch(); } }))),
+        x.builtIn ? null : button('Remove', () => { rows.splice(rows.indexOf(x), 1); touch(); show(); }, { kind: 'chip' }));
+      return row;
+    }));
+    const month = h('select', {}, MONTHS.map((m, i) => h('option', { value: String(i + 1).padStart(2, '0') }, m)));
+    const date = h('input', { type: 'number', min: 1, max: 31, value: 1 });
+    const text = h('input', { type: 'text', lang: 'ja' });
+    const add = button('Add date', () => {
+      const when = `${month.value}-${String(Number(date.value) || 0).padStart(2, '0')}`, d = new Date(`2028-${when}T12:00:00Z`);
+      err.textContent = Number.isNaN(d.getTime()) || d.toISOString().slice(5, 10) !== when ? 'That date doesn’t exist.' : rows.some((x) => x.when === when) ? 'That date already has a line above.' : !text.value.trim() ? 'Type the line to show that day.' : '';
+      if (err.textContent) return;
+      rows.push({ when, text: text.value.trim(), on: true, builtIn: false }); text.value = ''; touch(); show();
+    });
+    const go = button('Save', async () => {
+      go.disabled = true; err.textContent = '';
+      try { data = await request('PUT', 'bot/status', { dates: rows.map(({ when, text: t, on }) => ({ when, text: t, on })) }); closePanel({ force: true }); toast('Special dates saved', { kind: 'ok', ms: 2500 }); draw(); } catch (e) { err.textContent = e.message; } finally { go.disabled = false; }
+    }, { kind: 'primary' });
+    show();
+    openPanel({ label: 'Online status', title: 'Special dates', subtitle: 'On these days the bot shows this line in place of one from the list. Turn one off and that day gets an ordinary line.', body: [listEl, h('div', { class: 'crm-bot-controls' }, field('Month', month), field('Day', date), field('Line', text, true)), add, err], footer: [go], isDirty: () => dirty });
   }
   function statusSection() {
     const st = data.status, now = st.now, seen = now && Date.now() - Date.parse(now.at) < 15 * 60000;
@@ -200,8 +231,11 @@ export function botView(root) {
     return h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Online status'),
       h('ul', { class: 'crm-bot-list' }, h('li', { class: ['crm-bot-row', !st.on && 'is-off'] },
         toggle(st.on, 'Show as online', (on) => save('status', { on }, on ? 'It comes online within 5 minutes' : 'It goes offline within 5 minutes')),
-        h('div', { class: 'crm-bot-main' }, h('h3', {}, 'Show as online, with a new line each day'), h('p', { class: 'crm-bot-text', lang: 'ja' }, st.today), h('p', { class: 'crm-note is-muted' }, `Today’s line, from ${st.own ? 'your own' : 'the built-in'} ${st.lines.length}. ${state}`)),
-        button('Edit lines', editLines, { kind: 'chip' }))));
+        h('div', { class: 'crm-bot-main' }, h('h3', {}, 'Show as online, with a new line each day'), h('p', { class: 'crm-bot-text', lang: 'ja' }, st.today), h('p', { class: 'crm-note is-muted' }, `Today’s line, from ${st.own ? 'your own' : 'the built-in'} ${st.lines.length}. ${state}`),
+          h('p', { class: 'crm-note is-muted' }, `Each day it picks at random from the lines that have waited longest, so ${st.lines.length === 1 ? 'with one line, it’s the same every day' : `the same one takes at least ${st.soonest} days to come back`}.`),
+          h('div', { class: 'crm-bot-controls' }, button('Edit lines', editLines, { kind: 'chip' }), button('Special dates', editDates, { kind: 'chip' }))))),
+      h('h3', { class: 'crm-bot-next-title' }, 'The next 14 days'),
+      h('ol', { class: 'crm-mini-list crm-bot-next' }, st.next.map((x) => h('li', {}, h('span', { class: 'crm-muted' }, day(x.day)), h('span', { lang: 'ja' }, x.text), x.special ? h('span', { class: 'crm-muted' }, 'special date') : null))));
   }
 
   // --- the top: who posts ---

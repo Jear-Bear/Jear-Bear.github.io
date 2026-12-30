@@ -28,7 +28,7 @@ const safeUrl = (url, local) => { try { const u = new URL(url); return (u.protoc
 
 export class Gateway {
   // open(url) → a WebSocket (addEventListener, send, close); load/save: kept between restarts;
-  // settings() → { on, lines }; report({ state, … }): for the dashboard; wake(ms): tick again in ms
+  // settings() → { on, … }, the rest for lines.js; report({ state, … }): for the dashboard; wake(ms): tick again in ms
   constructor({ token, open, load, save, settings, report = async () => {}, wake, startUrl = START, local = false, now = Date.now, random = Math.random }) {
     Object.assign(this, { token, open, load, save, settings, report, wake, startUrl, local, now, random });
     this.ws = null; this.ready = false; this.kept = null; this.conf = null; this.confAt = -Infinity;
@@ -115,7 +115,7 @@ export class Gateway {
     }
   }
 
-  line() { return lineFor(chicagoDay(this.now()), this.conf.lines); }
+  line() { return lineFor(chicagoDay(this.now()), this.conf); }
   sayLine() {
     const line = this.line();
     if (line === this.today) return;

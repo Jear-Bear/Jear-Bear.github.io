@@ -32,7 +32,7 @@ export class BotStatus extends DurableObject {
       settings: async () => {
         const r = await env.DB.prepare("SELECT value FROM discord_bot WHERE key = 'status'").first();
         const s = r ? JSON.parse(r.value) || {} : {};
-        return { on: s.on !== false, lines: s.lines };
+        return { ...s, on: s.on !== false };
       },
       report: async (r) => {
         await env.DB.prepare('INSERT INTO discord_bot (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
