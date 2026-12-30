@@ -106,21 +106,6 @@ jobs:
       - name: Deploy
         run: npx wrangler deploy
 
-      # Once: Jared asked for the old Crossword+ waitlist's emails to be deleted (Dec 29, 2026). Its form is
-      # gone by now. Only if the list is still the one the October 11 launch email went to: a much longer
-      # list, or anyone who signed up after that email, is left alone and shows as a warning. Prints counts
-      # only. Take this step out after it has run
-      - name: Clear the old Crossword+ waitlist
-        run: |
-          count() { npx wrangler d1 execute sponsor-crm --remote -y --json --command "SELECT COUNT(*) AS n, COALESCE(SUM(created_at >= '2026-10-12T05:00:00'), 0) AS late FROM crossword_waitlist" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s)[0].results[0];process.stdout.write(`${r.n} ${r.late}`)})'; }
-          read -r n late <<< "$(count)"
-          echo "On the list: $n. Signed up after the launch email: $late."
-          if [ "$n" = 0 ]; then exit 0; fi
-          if [ "$late" != 0 ] || [ "$n" -gt 50 ]; then echo "::warning::The waitlist isn't the one that got the launch email, so nothing was deleted"; exit 0; fi
-          npx wrangler d1 execute sponsor-crm --remote -y --command "DELETE FROM crossword_waitlist" > /dev/null
-          read -r left late <<< "$(count)"
-          echo "Deleted $((n - left)). Left: $left."
-
       # The bot's public key, owner and server, from its token. Prints only those IDs, never the token
       - name: Look up the Discord bot
         if: env.DISCORD_BOT_TOKEN != ''

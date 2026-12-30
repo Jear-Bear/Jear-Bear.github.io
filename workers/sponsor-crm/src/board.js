@@ -167,10 +167,10 @@ export const esc = (s) => String(s).replace(/[\\*_~`|>#[\]()<@:]/g, (c) => `\\${
 export const fmtSeconds = (s) => { s = Math.max(0, Math.round(s || 0)); const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
 export const medal = (i) => MEDALS[i] || `${i + 1}.`;
 
-// Who a player is in the post and the picture: their Discord username and avatar when their
+// Who a player is in the post and the picture: the name they go by in the server and their avatar when their
 // account has Discord linked (the discord_* columns on board_profiles, discord.js), else their
 // nickname and an initial circle
-export const displayName = (r) => String((r.discord_id && r.discord_username) || r.nickname || '?');
+export const displayName = (r) => String((r.discord_id && (r.discord_name || r.discord_username)) || r.nickname || '?');
 export function avatarUrl(r) {
   if (!r.discord_id || !r.discord_avatar || !/^\d{5,25}$/.test(r.discord_id) || !/^(a_)?[0-9a-f]{20,40}$/.test(r.discord_avatar)) return null;
   return `https://cdn.discordapp.com/avatars/${r.discord_id}/${r.discord_avatar}.png?size=64`;
@@ -281,7 +281,7 @@ export async function buildPost(env, day, games = Object.keys(GAMES)) {
       embeds: fit(embeds).slice(0, 9),          // room for the picture's embed
       allowed_mentions: { parse: [] },
     },
-    bonuses,
+    bonuses, players,
     card: cardOf({ ...helpers, label: dayLabel(day), rows: results, streak: longest }),
     extras: embeds.slice(own),
   };
@@ -322,7 +322,7 @@ export async function previewPost(env, dayParam, format, game) {
   }
   const all = await activeRoutes(env);
   const route = all.find((r) => r.games.includes(games[0])) || all[0] || { kind: 'daily' };
-  const sent = await env.DB.prepare('SELECT posted_at FROM discord_posts WHERE day = ? AND kind = ?').bind(day, route.kind).first();
+  const sent = await env.DB.prepare('SELECT posted_at FROM discord_posts WHERE day = ? AND kind = ? AND skipped IS NULL').bind(day, route.kind).first();
   return { day, games, posted_at: sent ? sent.posted_at : null, message: post ? post.message : null, bonuses: post ? post.bonuses.length : 0, picture: post ? 'add &format=png to see it, once it’s drawn' : null };
 }
 
@@ -353,12 +353,14 @@ export function routes(env) {
 // The routes in use: the bot's channels while it's live, otherwise the webhooks. Never both.
 const activeRoutes = async (env) => (await botRoutes(env, Object.keys(GAMES))) || routes(env);
 
+const podium = (env, post) => post.bonuses.map((x) => env.DB.prepare('UPDATE game_results SET points = points + ? WHERE game = ? AND puzzle_id = ? AND user_id = ?').bind(x.bonus, x.game, x.puzzle_id, x.user_id));
+
 // The cron, every 5 minutes; most runs find nothing to do.
 // Posts yesterday's results when it's time in Chicago (DISCORD_POST_HOUR:MINUTE, default 9:05, or
 // the time set in the dashboard while the bot is live) and once more an hour later, if they
 // haven't been posted yet, one post per channel (routes), each with the card drawn for it overnight,
 // or as text when there's none. The later run retries a failed post, or adds a picture that came
-// late. While the bot is live, the day's crossword goes out too, at its own time (bot-daily.js).
+// late. A post with fewer players on it than the minimum set in the dashboard is left out. While the bot is live, the day's crossword goes out too, at its own time (bot-daily.js).
 export async function dailyPost(env, when = Date.now()) {
   const p = chicagoParts(new Date(when));
   const now = Number(p.hour) * 60 + Number(p.minute);
@@ -381,7 +383,16 @@ export async function dailyPost(env, when = Date.now()) {
       continue;
     }
     const post = await buildPost(env, day, route.games);
-    if (!post) { out.push({ kind: route.kind, skipped: 'nobody played' }); continue; }
+    if (!post || post.players < s.minPlayers) {
+      // Left out, and decided once: the row says why, and the points for the day are the same as if it had gone out
+      const n = post ? post.players : 0;
+      await env.DB.batch([
+        env.DB.prepare('INSERT OR IGNORE INTO discord_posts (day, kind, posted_at, skipped) VALUES (?, ?, ?, ?)').bind(day, route.kind, new Date().toISOString(), `${n}/${s.minPlayers}`),
+        ...(post ? podium(env, post) : []),
+      ]);
+      out.push({ kind: route.kind, skipped: `${n} played` });
+      continue;
+    }
     const ping = route.bot && route.role ? { text: `<@&${route.role}> `, allowed_mentions: { parse: [], roles: [route.role] } } : { text: '', allowed_mentions: { parse: [] } };
     let pictured = await withPicture(env, day, route.games, post, { content: `${ping.text}Daily results for ${dayLabel(day)}`, allowed_mentions: ping.allowed_mentions, ...(route.bot ? { components: boardButton() } : {}) });
     const text = JSON.stringify({ ...post.message, content: ping.text + post.message.content, allowed_mentions: ping.allowed_mentions });
@@ -401,7 +412,7 @@ export async function dailyPost(env, when = Date.now()) {
     const messageId = /^\d{5,25}$/.test(String(sent.id || '')) ? String(sent.id) : null;
     await env.DB.batch([
       env.DB.prepare('INSERT OR IGNORE INTO discord_posts (day, kind, posted_at, message_id, picture_at) VALUES (?, ?, ?, ?, ?)').bind(day, route.kind, new Date().toISOString(), messageId, pictured ? new Date().toISOString() : null),
-      ...post.bonuses.map((x) => env.DB.prepare('UPDATE game_results SET points = points + ? WHERE game = ? AND puzzle_id = ? AND user_id = ?').bind(x.bonus, x.game, x.puzzle_id, x.user_id)),
+      ...podium(env, post),
     ]);
     if (messageId && !pictured) pictures.push({ route, messageId, post });
     out.push({ kind: route.kind, ok: true });

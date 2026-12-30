@@ -50,3 +50,89 @@ html[data-inhub] [data-staging] { display: none !important; }      /* the hub's 
    Discord already did that, and a file can't be saved from its frame */
 html[data-surface="activity"] :is([data-install], #data, .sync-note, .sp-board, .tool-about) { display: none; }
 html[data-surface="activity"] [data-sync]:not(:has(.sync-now)) { display: none; }
+
+/* --- On a computer --------------------------------------------------------------------------------
+   Discord's frame is wide and short there (about 1440 × 590 full screen, less in a window), so what
+   you play is sized by its height too, and sits together in the middle. Phones and tablets, which
+   are touched, keep the site's own layout */
+@media (min-width: 700px) and (pointer: fine) {
+  /* The hub's bar has the tool's name already: no cover above the tool */
+  html[data-inhub] .page-head { display: block; padding: 18px 0 16px !important; }
+  html[data-inhub] .page-head-copy { max-width: 60rem; margin: 0 !important; padding: 0 !important; }
+  html[data-inhub] .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html[data-inhub] .page-head .page-intro { margin: 0; max-width: none; font-size: 15px; line-height: 1.6; }
+  html[data-inhub] .page-v { display: none; }
+
+  /* The crosswords: the options on one line, then the board with the theme and clues right beside it.
+     --above: everything over and under the board, so all of it fits; a long clue list scrolls alone.
+     The game's own boxes (.cw-play, .cw-board-col) step aside so their parts can share these rows */
+  html[data-surface="activity"] .cw.act { --above: 126px; --least: 200px; --most: 420px;
+    --board: clamp(var(--least), calc(100dvh - var(--above)), var(--most));
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--board) minmax(230px, 392px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto; align-items: center; padding-top: 10px; padding-bottom: 16px; }
+  html[data-surface="activity"] body[data-size="daily"] .cw.act { --least: 252px; --most: 640px; }
+  .cw.act > * { grid-column: 1 / -1; min-width: 0; }
+  .cw.act > .act-status { grid-row: 1; margin: 0 0 8px; }
+  .cw.act > .cw-empty { grid-row: 4; }
+  .cw.act > :is(.cw-deck, .cw-streak) { grid-row: 6; }
+  .cw.act > .cw-section { grid-row: 7; }                                       /* what comes after the puzzle stays under it */
+  .cw.act > .act-channel { grid-row: 8; }
+  .cw.act > .act-note { grid-row: 9; }
+  .cw.act > .cw-stats { grid-row: 10; }
+  .cw.act > #plus-sec { grid-row: 11; }
+  .cw.act > .cw-bar { grid-row: 2; margin: 0 56px 8px 0; max-width: calc(100% - 56px); flex-wrap: nowrap; justify-self: center; }
+  .cw.act > .cw-top { grid-row: 2; margin: 0 0 8px; justify-self: end; }
+  .cw.act :is(.cw-account, .cw-seg-sub, #level-wrap .cw-label) { display: none; }          /* who you are and the menu's words are in the hub */
+  .cw.act #level-wrap, .cw.act .cw-select { min-width: 0; }
+  .cw.act :is(.cw-seg button, .cw-date-btn) { white-space: nowrap; }
+  .cw.act > .cw-play:not([hidden]), .cw.act .cw-board-col { display: contents; }
+  html[data-surface="activity"] .cw.act .cw-tools { grid-area: 3 / 2; min-height: 40px; margin: 0 0 6px; }
+  .cw.act .cw-board-wrap { grid-area: 4 / 2 / 6 / 3; align-self: start; }
+  .cw.act > .cw-theme { grid-area: 3 / 3; margin: 0 0 6px 32px; }
+  html[data-surface="activity"] .cw.act .cw-clues { grid-area: 4 / 3; position: static; align-self: stretch; contain: size; max-height: none; overflow-y: auto;
+    grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; margin: 0 0 0 32px; }
+  .cw.act:has(> .cw-theme[hidden]) .cw-clues { grid-row: 3 / 5; }
+  html[data-surface="activity"] .cw.act .cw-clue-bar { display: none; }        /* the clue is lit up right beside the board */
+  .cw.act .cw-keys { grid-area: 5 / 3; margin: 10px 0 0 32px; }
+  .cw.act .cw-keys.is-tiles { grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); }
+  .cw.act .cw-tile { height: 40px; font-size: 20px; }
+
+  /* Kana Wordle: the board, and beside it the theme, the hints and the keys */
+  html[data-surface="activity"] .wd.act { max-width: 1040px; }
+  html[data-surface="activity"] .wd.act .wd-bar { margin: 0 0 14px; flex-wrap: nowrap; }
+  .wd.act :is(.wd-acct, .wd-label) { display: none; }
+  .wd.act :is(.wd-select-wrap, .wd-select) { min-width: 0; }
+  .wd.act .wd-seg button { white-space: nowrap; }
+  html[data-surface="activity"] .wd.act .wd-game { display: grid; grid-template-columns: auto minmax(0, 440px); grid-template-rows: auto auto 1fr; justify-content: center; align-items: start; justify-items: center; gap: clamp(6px, 2vh, 12px) 40px; max-width: none; }
+  html[data-surface="activity"] .wd.act .wd-board { --tile: clamp(24px, calc((100dvh - 122px) / 8), 64px); --tile-safe: var(--tile); grid-area: 1 / 1 / -1 / 2; }
+  html[data-surface="activity"] .wd.act .wd-keys { align-self: end; }
+  html[data-surface="activity"] .wd.act .wd-key { height: clamp(28px, calc((100dvh - 218px) / 6), 48px); }
+}
+/* A study card in a short frame: closer together, so its button is on the screen */
+@media (min-width: 700px) and (max-height: 620px) and (pointer: fine) {
+  html[data-inhub] .kj-zone { gap: 6px; padding: 0 4px 8px; }
+  html[data-inhub] .kj-prompt:not(.is-text) { font-size: clamp(44px, 13vh, 84px); }
+  html[data-inhub] .kj-body { gap: 8px; }
+  html[data-inhub] .kj-feedback:empty { min-height: 0; }
+}
+
+/* Discord's small picture-in-picture view: too small to use, so only what you're on */
+@media (max-height: 240px) {
+  .act-top, body.has-tool .act-top { display: none; }
+  .act-h1 { margin: 6px 0; font-size: 18px; }
+  .act-tools { grid-template-columns: repeat(4, 48px); gap: 8px; margin: 8px 0; }
+  .act-tools button { display: block; min-height: 0; padding: 0; border: 0; }
+  .act-tools button > span:last-child, #act-menu > :is(.act-note, .act-channel, .act-toggle) { display: none; }
+  .act-glyph { width: 48px; height: 48px; font-size: 26px; }
+  html[data-inhub] :is(.site-tabs, .app-tabs, .page-head, .kj-hud, .kt-hud, .kj-bar, .kt-session-bar) { display: none !important; }
+  html[data-inhub] .kj-prompt:not(.is-text) { font-size: 72px; }
+  html[data-inhub] :is(.kj-zone, .kt-card-zone) { overflow: hidden; }
+  html[data-surface="activity"] :is(.cw.act, .wd.act) { display: block; padding: 0; }
+  :is(.cw.act, .wd.act) > :not(.cw-play, .wd-game), .cw-board-col > :not(.cw-board-wrap), .cw.act .cw-clues, .wd-game > :not(.wd-board) { display: none !important; }
+  html[data-surface="activity"] .cw.act .cw-play { display: block; margin: 0; }
+  html[data-surface="activity"] .cw-board-wrap { width: min(100vw - 8px, 100dvh - 8px); margin: 4px auto; }
+  html[data-surface="activity"] .cw-grid .cw-num { display: none; }
+  html[data-surface="activity"] .wd.act .wd-game { display: flex; }
+  html[data-surface="activity"] .wd.act .wd-board { --tile: calc((100dvh - 30px) / 8); --tile-safe: var(--tile); gap: 2px; margin: 4px auto; width: calc(var(--len) * (var(--tile) + 2px)); }
+  html[data-surface="activity"] .wd.act :is(.wd-row, .wd-board) { gap: 2px; }
+}
