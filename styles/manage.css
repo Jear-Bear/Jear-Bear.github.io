@@ -42,7 +42,7 @@ body[data-page="sponsor-manage"] { font-size: 14px; line-height: 1.6; overflow-x
 body[data-page="sponsor-manage"] section + section { margin-top: 0; }   /* base.css spaces page sections apart */
 body[data-page="sponsor-manage"] :is(input, select, textarea) { color: var(--ink); }
 body[data-page="sponsor-manage"] :is([type="checkbox"], [type="radio"]) { accent-color: var(--page-color); }
-body[data-page="sponsor-manage"] :is([type="checkbox"], [type="radio"]):disabled:not(.crm-switch > *) { opacity: 0.4; }
+:root[data-theme="dark"] :is([type="checkbox"], [type="radio"]):disabled:not(.crm-switch > *) { opacity: 0.4; }
 body.has-panel { overflow: hidden; }
 @media (min-width: 1100px) { body.has-panel { overflow: auto; } }
 
