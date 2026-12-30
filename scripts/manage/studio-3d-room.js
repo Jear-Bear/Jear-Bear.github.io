@@ -333,6 +333,11 @@ export function drawScreens(live, v, t) {
 
 // The rest of the room, which only shows when he looks through his own eyes: the two walls the picture is seen
 // through, a plain closed door, the ceiling and its fan. It throws no shadow, so the light stays the same.
+// Up close the grain gets finer and the bumps lower, so a wall stays a wall at arm's length
+export function closeUp(on) {
+  Object.values(skins()).forEach((s) => Object.values(s).forEach((t) => t.repeat.set(on ? 2.6 : 1, on ? 2.6 : 1)));
+  Object.entries(finishes || {}).forEach(([, m]) => { if (!m.normalScale) return; m.userData.bump ??= m.normalScale.x; m.normalScale.setScalar(m.userData.bump * (on ? 0.4 : 1)); });
+}
 export function buildRest() {
   const { x: X, z: Z, y: Y } = ROOM; const WALL = '#c3b799'; const TRIM = '#efe8d8'; const g = new T.Group(); const k = new Kit();
   k.box('wall', WALL, X, 0, -0.3, 0.3, Y, Z + 0.6, { round: 0 }).box('wall', WALL, -0.3, 0, Z, X + 0.6, Y, 0.3, { round: 0 }).box('wall', '#d8cfb8', -0.3, Y, -0.3, X + 0.6, 0.2, Z + 0.6, { round: 0 });

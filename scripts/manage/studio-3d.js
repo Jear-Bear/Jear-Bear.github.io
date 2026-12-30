@@ -4,7 +4,7 @@
 // through the window. What glows has a soft bloom. When a device can't keep up, the extras go first.
 
 import * as T from '../../vendor/three/three.min.js?v=188';
-import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, person, drawScreens } from './studio-3d-room.js?v=4';
+import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=4';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
@@ -35,7 +35,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   scene.add(sky, key, key.target, sun, sun.target, lamp, paper, glass, moon, box);
   function light(day, rec) {
     sky.color.set(day ? '#eaf3fb' : '#8b90b8'); sky.groundColor.set(day ? '#bba98c' : '#4d3a2a'); sky.intensity = day ? 1.35 : 0.5; scene.environmentIntensity = day ? 0.55 : 0.16;
-    key.intensity = day ? 210 : 270; key.color.set(day ? '#fff6e6' : '#ffdcae'); sun.visible = day; lamp.intensity = day ? 1.5 : 8; paper.intensity = day ? 3 : 17; paper.color.set(day ? '#fff2d8' : '#ffa850'); glass.intensity = day ? 1.5 : 5; moon.intensity = day ? 0 : 7; box.intensity = rec ? 26 : 0; bulb.intensity = day ? 5 : 9; gl.toneMappingExposure = day ? 0.86 : 0.98;
+    key.intensity = day ? 210 : 270; key.color.set(day ? '#fff6e6' : '#ffdcae'); sun.visible = day; lamp.intensity = day ? 1.5 : 8; paper.intensity = day ? 3 : 17; paper.color.set(day ? '#fff2d8' : '#ffa850'); glass.intensity = day ? 1.5 : inside ? 2.2 : 5; moon.intensity = day ? 0 : 7; box.intensity = rec ? 26 : 0; bulb.intensity = day ? 5 : 9; gl.toneMappingExposure = day ? 0.86 : 0.98;
     const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); const f = x.createRadialGradient(32, 30, 4, 32, 32, 46); (day ? ['#e9e3d4', '#cfc6b2'] : ['#2a2230', '#0f0c14']).forEach((s, i) => f.addColorStop(i, s)); x.fillStyle = f; x.fillRect(0, 0, 64, 64); if (scene.background) scene.background.dispose(); scene.background = new T.CanvasTexture(c); scene.background.colorSpace = T.SRGBColorSpace;
   }
 
@@ -72,7 +72,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   let lit = null; let corners = null; const gold = new T.MeshBasicMaterial({ color: new T.Color('#ffcf55').multiplyScalar(1.7) });
   function point(id) {
     if (id === lit) return; lit = id; dirty = true; if (corners) { scene.remove(corners); corners.traverse((m) => m.geometry && m.geometry.dispose()); corners = null; } if (!id) return;
-    const [x, y, z, w, h, d] = SPOTS[id].box; corners = new T.Group(); corners.position.set(x + w / 2, y + h / 2, z + d / 2); const len = Math.min(0.3, w * 0.5, h * 0.35); const s = 0.045;
+    const [x, y, z, w, h, d] = SPOTS[id].box; corners = new T.Group(); corners.position.set(x + w / 2, y + h / 2, z + d / 2); const len = Math.min(inside ? 0.16 : 0.3, w * 0.5, h * 0.35); const s = inside ? 0.018 : 0.045;
     [-1, 1].forEach((i) => [-1, 1].forEach((j) => [-1, 1].forEach((k) => { const c = [i * (w / 2 + 0.06), j * (h / 2 + 0.06), k * (d / 2 + 0.06)]; [[len, s, s, 0], [s, len, s, 1], [s, s, Math.min(len, d * 0.4), 2]].forEach(([a, b, q, axis]) => { const m = new T.Mesh(new T.BoxGeometry(a, b, q), gold); const o = [...c]; o[axis] -= [i, j, k][axis] * ([a, b, q][axis] / 2 - s / 2); m.position.set(...o); corners.add(m); }); }))); scene.add(corners);
   }
 
@@ -121,20 +121,22 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
 
   // Through his own eyes: the mouse looks once he has pressed the room (Esc gives it back), a drag looks everywhere
   // else, and the keys walk where he looks. What's open turns his head to it until he looks away himself
-  let inside = false; let rest = null; let relit = true; let auto = null; const eye = { az: 0, el: 0.05, x: 0, y: 2.35, z: 0, fov: 60 };
+  let inside = false; let rest = null; let relit = true; let auto = null; let been = false; const eye = { az: 0, el: 0.05, x: 0, y: 2.35, z: 0, fov: 60 };
   const dot = document.createElement('i'); dot.className = 'stu-dot'; dot.hidden = true; const say = document.createElement('p'); say.className = 'stu-walk stu-look'; say.hidden = true; say.textContent = 'Click the room to look with the mouse. WASD walks, E opens, Esc gives the mouse back.'; host.append(dot, say);
   const locked = () => document.pointerLockElement === el; const release = () => { if (locked()) document.exitPointerLock(); };
   const grab = () => { try { const p = el.requestPointerLock && el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* a drag still looks around */ } };
   function eyes(on) {
     if (on === inside) return; inside = on; if (on && !rest) { rest = buildRest(); scene.add(rest); } if (rest) rest.visible = on; bulb.visible = on; him.group.visible = !on; el.classList.toggle('is-eyes', on); if (!on) release();
-    cam.near = on ? 0.06 : 0.5; cam.far = on ? 40 : 80; if (!on) cam.fov = 26; cam.updateProjectionMatrix(); eye.az = me.rot + Math.PI; eye.el = 0.05; auto = open; set = false; relit = true; moved = true; dirty = true; marks.forEach((s) => s.scale.set(...(on ? [0.26, 0.31, 1] : [0.5, 0.59, 1]))); told();
+    cam.near = on ? 0.06 : 0.5; cam.far = on ? 40 : 80; if (!on) cam.fov = 26; cam.updateProjectionMatrix(); closeUp(on); const seen = lit; point(null); point(seen); glass.intensity = v && v.day ? 1.5 : on ? 2.2 : 5;
+    if (on && !been && !open) { been = true; path = []; stand(); [me.x, me.z] = open1(5.6, 6.6); me.rot = Math.atan2(7.1 - me.x, 0.8 - me.z); me.aim = me.rot; }                      // the first look is across the room at the desk
+    eye.az = me.rot + Math.PI; eye.el = 0.05; auto = open; set = false; relit = true; moved = true; dirty = true; marks.forEach((s) => s.scale.set(...(on ? [0.26, 0.31, 1] : [0.5, 0.59, 1]))); told();
   }
   function told() { dot.hidden = !inside || Boolean(open); say.hidden = !inside || Boolean(open) || locked(); }
   const turn = (dx, dy) => { eye.az -= dx; eye.el = clamp(eye.el + dy, -1.25, 1.25); auto = null; dirty = true; };
   function see(dt) {
     const p = open && SPOTS[open]; const seat = sitting; const s = set && !calm() ? (open || me.sit > 0.02 ? 7 : 30) : 1e6; const still = calm(); set = true; const old = [eye.x, eye.y, eye.z, eye.az, eye.el, eye.fov];
-    const wide1 = (across, most) => Math.min(most, (Math.atan(across / cam.aspect) * 360) / Math.PI); const fov = seat ? wide1(1.02, 74) : p && !path.length ? wide1(0.85, 56) : wide1(1.12, 70);
-    eye.x = ease(eye.x, seat ? CHAIR[0] - 0.2 : me.x, s, dt); eye.z = ease(eye.z, seat ? 2.9 : me.z, s, dt); eye.y = ease(eye.y, seat ? 2.55 : 2.35, s, dt); eye.fov = ease(eye.fov, fov, still ? 1e6 : 6, dt);
+    const wide1 = (across, most) => Math.min(most, (Math.atan(across / cam.aspect) * 360) / Math.PI); const fov = seat ? wide1(0.98, 76) : p && !path.length ? wide1(0.85, 56) : wide1(1.12, 70);
+    eye.x = ease(eye.x, seat ? CHAIR[0] - 0.38 : me.x, s, dt); eye.z = ease(eye.z, seat ? 3.2 : me.z, s, dt); eye.y = ease(eye.y, seat ? 2.55 : 2.35, s, dt); eye.fov = ease(eye.fov, fov, still ? 1e6 : 6, dt);
     if (path.length) eye.az = turnTo(eye.az, (me.aim ?? me.rot) + Math.PI, still ? 1e6 : 5, dt), eye.el = ease(eye.el, 0.05, 5, dt);
     else if (auto && SPOTS[auto]) { const [x, y, z, w, h, d] = seat ? [6.4, 1.7, 0.45, 2.5, 1.4, 0.5] : SPOTS[auto].box; const dx = x + w / 2 - eye.x; const dz = z + d / 2 - eye.z; eye.az = turnTo(eye.az, Math.atan2(dx, dz) + Math.PI, still ? 1e6 : 6, dt); eye.el = ease(eye.el, Math.atan2(eye.y - y - h / 2, Math.hypot(dx, dz)), still ? 1e6 : 6, dt); }
     const sway = still || seat ? 0 : swing; const c = Math.cos(eye.el); const px = eye.x; const py = eye.y + Math.sin(me.stride * 5) * 0.022 * sway; cam.position.set(px, py, eye.z); cam.lookAt(px - Math.sin(eye.az) * c, py - Math.sin(eye.el), eye.z - Math.cos(eye.az) * c); cam.updateMatrixWorld();
@@ -143,7 +145,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   }
   // The place in the middle of what he sees, when it's close enough to reach
   function ahead(ok) {
-    let best = null; let gap = 4.8; const b = new T.Box3(); const hit = new T.Vector3(); const way = new T.Ray(cam.position.clone(), cam.getWorldDirection(new T.Vector3()));
+    let best = null; let gap = 4.8; const b = new T.Box3(); const hit = new T.Vector3(); ray.setFromCamera(new T.Vector2(0, 0), cam); const way = ray.ray;
     Object.entries(SPOTS).forEach(([id, p]) => { if (!ok(id)) return; const [x, y, z, w, h, d] = p.box; b.min.set(x - 0.1, y - 0.1, z - 0.1); b.max.set(x + w + 0.1, y + h + 0.1, z + d + 0.1); if (!way.intersectBox(b, hit)) return; const q = hit.distanceTo(cam.position) + 0.001 * Math.hypot(p.at[0] - me.x, p.at[1] - me.z); if (q < gap) { gap = q; best = id; } }); return best;
   }
 
