@@ -12,7 +12,7 @@
 import { h, $ } from './dom.js';
 import { request, saveSession, hasSession, API_BASE } from './api.js';
 
-const WHY = { ended: 'Your session ended. Sign in again.', out: 'Signed out.', everywhere: 'Signed out on every device.' };
+const WHY = { ended: 'Your session ended. Sign in again.', out: 'Signed out.', everywhere: 'Signed out on every device.', saved: 'You’re back online. Sign in, and what you did gets checked and done.' };
 const FRESH_MS = 8 * 60 * 1000;            // the Worker's sign-in is good for 10 minutes: get a new one before that
 const q = new URLSearchParams(location.hash.slice(1));
 const connect = q.get('connect');

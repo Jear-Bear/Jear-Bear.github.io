@@ -11,6 +11,7 @@ import { gmailComposeUrl } from './pitching.js';
 import { preflight, careful } from './game.js';
 import { openDeal, openCompany } from './panels.js';
 import { toast, toastError } from './ui.js';
+import { net } from './offline.js';
 
 const HOLD_S = 6;                       // how long Send can be taken back
 const live = (list) => list.filter((r) => !r.archived);
@@ -66,7 +67,7 @@ export function createInbox(ui) {
   // --- One conversation ---
   function threadCard(t) {
     const d = deal(t.deal_id); const warn = careful(t); const older = t.messages.slice(0, -1); const last = t.messages[t.messages.length - 1];
-    const say = (m) => h('blockquote', { class: ['stu-say', m.mine && 'is-mine'] }, h('div', { class: 'stu-words' }, m.text || '(no text)'), m.cut ? h('p', { class: 'crm-muted' }, 'The rest is in Gmail.') : null, m.files.length ? h('p', { class: 'crm-muted' }, `Files, open them in Gmail: ${m.files.join(', ')}`) : null, h('cite', {}, `${m.mine ? 'You' : m.from.name}, ${fmtDate(m.at)}`));
+    const say = (m) => h('blockquote', { class: ['stu-say', m.mine && 'is-mine'] }, h('div', { class: 'stu-words' }, m.text || '(no text)'), m.cut ? h('p', { class: 'crm-muted' }, 'The rest is in Gmail.') : null, m.files.length ? h('p', { class: 'crm-muted' }, `Files, open them in Gmail: ${m.files.join(', ')}`) : null, h('cite', {}, m.queued ? 'You, saved here and not sent yet' : `${m.mine ? 'You' : m.from.name}, ${fmtDate(m.at)}`));
     const target = { key: `t:${t.id}`, thread: t, deal: d, to: t.reply.to, name: t.from.name, subject: t.reply.subject, known: Boolean(t.company_id) || t.messages.some((m) => m.mine), turn: t.turn };
     return [title(t.company_id ? companyName(t.company_id) : t.from.name, t.subject), said(), sample(),
       warn.length ? h('ul', { class: 'stu-auto' }, warn.map((w) => h('li', { class: 'is-bad' }, w))) : null,
@@ -116,7 +117,7 @@ export function createInbox(ui) {
     return [risky ? h('p', { class: 'stu-hint is-pass' }, 'I’d leave this one alone, or say no.') : null,
       s.counter ? counter(x, s) : h('div', { class: 'stu-jobs is-tight stu-moves' }, shown.map((m, i) => press(m.name, () => (m.id === 'counter' ? (s.counter = suggest(x), render(true)) : write(x, m.id, { text: m.text })), { key: String(i + 1), main: !i && !risky })), list.length > shown.length ? press('More moves', () => { s.more = true; render(); }, { key: 'M' }) : null),
       claude() ? tell : null, acts(claude() ? press('Plan it with Claude', () => plan(x), { key: 'L' }) : null, press('Write it myself', () => { s.text = `Hi ${first(x.name)},\n\n\n\nJared`; s.move = 'mine'; render(true); }, { key: 'W' }),
-        !claude() && x.deal ? press('Write it in the Claude app', () => viaApp(x, s), { small: 'Uses your own plan' }) : null), cost()];
+        !claude() && x.deal && !net.off ? press('Write it in the Claude app', () => viaApp(x, s), { small: 'Uses your own plan' }) : null), cost()];
   }
   const suggest = (x) => { const std = standard(x.deal), now = x.deal ? x.deal.final ?? x.deal.quoted : null; const floor = floorFor(x.deal && x.deal.package, store.state.rateCard) || 0; return Math.max(floor, Math.round(((std + now) / 2) / 25) * 25); };
   function counter(x, s) {
@@ -141,7 +142,7 @@ export function createInbox(ui) {
     s.el = h('textarea', { rows: 10, 'aria-label': 'Your email', readonly: s.busy, oninput: (e) => { s.text = e.target.value; look(); }, onkeydown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && go1.el && !go1.el.disabled) { e.preventDefault(); go1.el.click(); } } }); s.el.value = s.text;
     const tweak = h('input', { type: 'text', maxlength: 1000, placeholder: 'Change something: “mention March”', 'aria-label': 'What should Claude change?', onkeydown: (e) => { if (e.key === 'Enter' && e.target.value.trim()) { e.preventDefault(); write(x, s.move, { say: e.target.value, keep: true }); } } });
     const inGmail = !(box.mail && box.mail.connected); const mail = x.thread || !inGmail;
-    go1.el = mail ? press('Send', () => startSend(x, s), { main: true }) : press('Open in Gmail', () => window.open(gmailComposeUrl({ to: x.to, subject: x.subject, body: s.text }), '_blank', 'noopener'), { main: true, small: 'You press Send there' }); go1.el.append(h('kbd', {}, /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘↵' : 'Ctrl ↵')); go1.el.dataset.send = '1';
+    go1.el = !mail && net.off ? press('Save it for later', () => setAside(x, s), { main: true, small: 'It opens in Gmail when you’re back' }) : mail ? press('Send', () => startSend(x, s), { main: true, small: net.off ? 'Goes out when you’re back online' : null }) : press('Open in Gmail', () => window.open(gmailComposeUrl({ to: x.to, subject: x.subject, body: s.text }), '_blank', 'noopener'), { main: true, small: 'You press Send there' }); go1.el.append(h('kbd', {}, /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘↵' : 'Ctrl ↵')); go1.el.dataset.send = '1';
     look();
     return [h('p', { class: 'stu-sub stu-here' }, s.busy ? 'Claude is writing…' : `To ${x.to || 'nobody yet'}`), x.thread && x.thread.reply.also.length ? h('p', { class: 'crm-muted' }, `Goes to ${first(x.name)} alone. Also on theirs: ${x.thread.reply.also.join(', ')}`) : null, s.el, s.error ? h('p', { class: 'stu-hint is-maybe' }, s.error) : null, checks,
       s.busy ? acts(press('Stop', () => s.stop.abort(), { key: 'S' })) : [claude() ? [h('div', { class: 'stu-tweaks' }, ['Shorter', 'Warmer', 'Firmer'].map((w) => press(w, () => write(x, s.move, { say: `Make it ${w.toLowerCase()}.`, keep: true })))), tweak] : null,
@@ -156,18 +157,27 @@ export function createInbox(ui) {
     s.timer = setTimeout(() => deliver(x, s), HOLD_S * 1000); render(true);
   }
   function stopSend(s) { clearTimeout(s.timer); s.sending = null; window.removeEventListener('beforeunload', leaving); render(true); }
+  async function setAside(x, s) {
+    try { await request('POST', 'mail/later', { key: crypto.randomUUID(), to: x.to, subject: x.subject, text: s.text, deal_id: x.deal.id }); } catch (err) { toastError(err); return; }
+    drafts.delete(x.key); session.call = null; session.said = 'Saved here. When you’re back online it’s checked, then you open it in Gmail.'; render(true);
+  }
+  // From the Outbox: his words back in the box, under the conversation as it is now
+  function draft(i) {
+    const key = i.thread ? `t:${i.thread}` : `d:${i.deal_id}`; const s = state({ key }); Object.assign(s, { text: i.text, move: 'mine', plan: null, sending: null, id: null });
+    if (i.thread) { open.delete(i.thread); go('mail'); pick(i.thread); } else { go('phone'); session.call = i.deal_id; render(true); }
+  }
   async function deliver(x, s) {
-    window.removeEventListener('beforeunload', leaving);
+    window.removeEventListener('beforeunload', leaving); let res;
     try {
-      await request('POST', 'mail/send', { key: s.id, to: x.to, subject: x.subject, text: s.text, ...(x.thread ? { thread: x.thread.id, last: x.thread.last } : { deal_id: x.deal.id }) });
+      res = await request('POST', 'mail/send', { key: s.id, to: x.to, subject: x.subject, text: s.text, ...(x.thread ? { thread: x.thread.id, last: x.thread.last } : { deal_id: x.deal.id }) });
     } catch (err) { s.sending = null; toastError(err); if (x.thread) open.delete(x.thread.id); if (ui.alive()) render(true); return; }
-    drafts.delete(x.key); run += 1; ui.fly(); toast(`Sent to ${first(x.name)}`, { kind: 'ok', ms: 2500 });
+    drafts.delete(x.key); run += 1; const kept = res && res.queued; const done = kept ? 'Saved.' : 'Sent.'; if (!kept) ui.fly(); toast(kept ? 'Saved. It goes out when you’re back online, if nothing has changed.' : `Sent to ${first(x.name)}`, { kind: 'ok', ms: kept ? 5000 : 2500 });
     if (x.thread) { const row = box.mail.threads.find((t) => t.id === x.thread.id); if (row) row.turn = 'them'; open.delete(x.thread.id); }
     if (!ui.alive()) return;
     const here = (x.thread && session.thread === x.thread.id) || (!x.thread && session.call === (x.deal && x.deal.id));
-    if (here && x.thread) onward(run > 1 ? `Sent. ${run} in a row.` : 'Sent.'); else if (here) { session.call = null; session.said = 'Sent.'; render(true); }
+    if (here && x.thread) onward(run > 1 ? `${done} ${run} in a row.` : done); else if (here) { session.call = null; session.said = done; render(true); }
     ui.reload();
-    if (box.mail.pretend) setTimeout(async () => { await load(); if (ui.alive()) render(); }, 17000);
+    if (box.mail.pretend && !kept) setTimeout(async () => { await load(); if (ui.alive()) render(); }, 17000);
   }
 
   // --- Planning a deal ---
@@ -203,6 +213,7 @@ export function createInbox(ui) {
   function askCard() {
     const c = box.claude;
     if (!c) return [title('Ask Claude'), h('p', { class: 'crm-muted' }, 'Loading…')];
+    if (c.away) return [title('Claude needs a connection', 'You’re offline right now.'), h('p', {}, 'Starting lines and everything else still work. Claude is back when you are.')];
     if (!c.on) return [title('Claude can sit at this desk', 'Drafts in seconds, plans for a deal, and answers about your numbers.'), h('p', {}, 'It isn’t switched on yet. It needs an API key, which is billed by use and apart from your Claude plan.'), h('p', { class: 'crm-muted' }, 'Until then, “Write it in the Claude app” on any deal uses your own plan.')];
     const busy = talk.length && talk[talk.length - 1].busy;
     const ask = async (q) => {
@@ -226,5 +237,5 @@ export function createInbox(ui) {
       price(d.quoted, floorFor(d.package, store.state.rateCard), standard(d)), ...composer({ key: `d:${d.id}`, thread: null, deal: d, to: who.email || '', name: who.name, subject, known: Boolean(d.pitched_on), turn: 'you' }),
       acts(press('Update the deal', () => openDeal(d)), press('All calls', () => { session.call = null; render(true); }))];
   }
-  return { load, listCard, askCard, dealCard, pick, note, forDeal: (d) => waitingMail().find((t) => t.deal_id === d.id) || null, link };
+  return { load, listCard, askCard, dealCard, pick, draft, note, forDeal: (d) => waitingMail().find((t) => t.deal_id === d.id) || null, link };
 }

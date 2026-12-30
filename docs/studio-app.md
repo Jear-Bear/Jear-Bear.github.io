@@ -4,6 +4,8 @@
 `https://www.jareddesu.com/desk/`, not a copy: a change to the desk shows up in the app the next time it
 loads, and what you do in it is on every other device, because it all lives in the desk's own server.
 
+It also opens and plays without a connection, from an encrypted copy (docs/studio-offline.md).
+
 What it adds to the page:
 
 - its own window, icon and place in the Dock or taskbar, with the page's top bar as its title bar
@@ -36,7 +38,7 @@ it like any other.
 
 ## What the page can and can't do
 
-The page runs sandboxed, with no access to the computer beyond the six calls in `preload.js`, which only answer
+The page runs sandboxed, with no access to the computer beyond the seven calls in `preload.js`, which only answer
 the desk's own pages. The window can't leave `/desk/`; every other link opens in the browser. Camera,
 microphone, location and the rest are refused.
 

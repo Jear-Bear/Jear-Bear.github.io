@@ -15,7 +15,9 @@ import { fetchRange, itemsFor } from './cal-view.js';
 import { openCalItem, openRuleItem } from './cal-panel.js';
 import { invalidateInsights } from './insights-view.js';
 import { button, toast, toastError, panelOpen } from './ui.js';
-import { createInbox, waitingMail } from './inbox.js?v=3';
+import { createInbox, waitingMail } from './inbox.js?v=4';
+import { createOutbox, outboxCount, outboxOpen } from './outbox.js?v=1';
+import { net, whenNet, sync, heldItems } from './offline.js';
 
 const PLACES = {
   mail: { name: 'Inbox', x: 322, pose: 'sit', mark: [342, 82], tab: ['pipeline', 'Pipeline tab'] },
@@ -28,6 +30,7 @@ const PLACES = {
   week: { name: 'Calendar', x: 262, mark: [260, 66], tab: ['calendar', 'Calendar tab'] },
   shelf: { name: 'Trophies', x: 286, tab: ['dashboard', 'Dashboard'] },
   city: { name: 'Window', x: 48, tab: ['insights', 'Insights tab'] },
+  out: { name: 'Outbox', x: 322, pose: 'sit', mark: [342, 82], tab: ['settings', 'Settings tab'] },      // only there after playing offline
 };
 // Where a press on the picture goes, checked in this order
 const HIT = [
@@ -115,12 +118,13 @@ function brands() {
 
 function jobs() {
   const d = dash() || { toInvoice: [] }; const v = currentVideo(); const left = v && STEPS.find(([id]) => !stepDone(v, id));
-  return tonight({
+  const stuck = heldItems(); const first = stuck.length ? [{ id: 'out', name: 'See what changed', note: `${stuck.length === 1 ? 'One thing' : `${stuck.length} things`} you did offline ${stuck.length === 1 ? 'waits' : 'wait'} for you` }] : [];
+  return [...first, ...tonight({
     mail: waitingMail().map((t) => ({ note: `${t.company_id ? companyName(t.company_id) : t.from.name}: ${t.subject}` })),
     review: waiting().length, turns: turns().map((t) => ({ note: `${companyName(t.d.company_id)}: ${t.note}` })), toInvoice: d.toInvoice,
     video: left ? { title: v.title, step: { script: 'Finish the script', filmed: 'Film your next video', edited: 'Finish the edit' }[left[0]] } : null,
     unvetted: brands().filter((b) => b.rank < 3).length,
-  });
+  })].slice(0, 3);
 }
 
 const safe = (url) => { try { const u = new URL(url); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null; } catch { return null; } };
@@ -139,9 +143,9 @@ export function studioView(root, params) {
 
   const canvas = h('canvas', { role: 'img', 'aria-label': 'Your studio. The buttons under it open each place.' });
   const ctx = canvas.getContext('2d'); const buffer = document.createElement('canvas'); buffer.width = W; buffer.height = H; const bx = buffer.getContext('2d');
-  const hud = h('div', { class: 'stu-hud' }); const side = h('div', { class: 'stu-side', tabindex: '-1' }); const around = h('nav', { class: 'stu-around', 'aria-label': 'Places in the room' });
+  const hud = h('div', { class: 'stu-hud' }); const above = h('div', { class: 'stu-top' }); const side = h('div', { class: 'stu-side', tabindex: '-1' }); const around = h('nav', { class: 'stu-around', 'aria-label': 'Places in the room' });
   const float = h('p', { class: 'stu-float', 'aria-live': 'polite' });
-  root.replaceChildren(h('div', { class: 'stu' }, h('h1', { class: 'stu-title' }, 'Studio'), hud,
+  root.replaceChildren(h('div', { class: 'stu' }, h('h1', { class: 'stu-title' }, 'Studio'), above, hud,
     h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, float), side), around,
     h('p', { class: 'stu-foot crm-muted' }, 'The tabs above hold the same things in full. ',
       h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }), ' ', h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setSound(!soundOn()); foot(); chime('coin'); } }))));
@@ -199,7 +203,7 @@ export function studioView(root, params) {
       stamp = mark; if (mark) render();
       const res = await fn();
       if (state) { invalidateInsights(); await reload(); }
-      stamp = null; session.said = said; busyNow = false; await load({ quiet: true, focus: true });
+      stamp = null; session.said = said && net.off ? 'Saved here. It’s checked and done when you’re back online.' : said; busyNow = false; await load({ quiet: true, focus: true });
       return res === undefined ? true : res;
     } catch (err) { stamp = null; busyNow = false; toastError(err); render(); return false; }
   }
@@ -217,8 +221,8 @@ export function studioView(root, params) {
         h('div', {}, h('dt', {}, 'Points this week'), h('dd', {}, num.format(game.week)))));
   }
   function drawAround() {
-    const count = { mail: waitingMail().length, desk: waiting().length, phone: turns().length, research: brands().filter((b) => b.rank === 0).length };
-    around.replaceChildren(...Object.entries(PLACES).map(([id, p]) => h('button', { type: 'button', class: ['stu-chip', session.at === id && 'is-on'], 'aria-pressed': String(session.at === id), onclick: () => go(id) },
+    const count = { out: outboxCount(), mail: waitingMail().length, desk: waiting().length, phone: turns().length, research: brands().filter((b) => b.rank === 0).length };
+    around.replaceChildren(...Object.entries(PLACES).filter(([id]) => id !== 'out' || outboxOpen() || session.at === 'out').map(([id, p]) => h('button', { type: 'button', class: ['stu-chip', session.at === id && 'is-on'], 'aria-pressed': String(session.at === id), onclick: () => go(id) },
       p.name, count[id] ? h('span', { class: 'stu-count' }, count[id] > 99 ? '99+' : count[id]) : null)));
   }
 
@@ -233,6 +237,11 @@ export function studioView(root, params) {
   const mailbox = createInbox({
     press, acts, title, said, rows, session, link, render: (f) => render(f), go: (...a) => go(...a), price: (...a) => price(...a), alive: () => alive, fly,
     think: (on) => { thinking = Math.max(0, thinking + (on ? 1 : -1)); drawRoom(); }, reload: () => load({ quiet: true }),
+  });
+
+  const outbox = createOutbox({
+    press, acts, title, rows, go: (...a) => go(...a), render: () => render(), sync: async () => { await sync(); await load({ quiet: true }); }, reload: () => act(async () => {}), signIn: () => window.dispatchEvent(new CustomEvent('desk-sign-in')),
+    draft: async (i) => { await reload(); await load({ quiet: true }); mailbox.draft(i); },
   });
 
   // --- Places ---
@@ -400,12 +409,12 @@ export function studioView(root, params) {
 
   // --- Drawing it all ---
   function render(focus = false) {
-    if (!alive) return; drawHud(); drawAround();
+    if (!alive) return; const line = outbox.strip(); above.replaceChildren(...(line ? [line] : [])); drawHud(); drawAround();
     if (!game) { drawRoom(); return; }
     const typing = side.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
     if (typing && !focus) { drawRoom(); return; }
     const top = side.scrollTop;
-    const p = PLACES[session.at]; const cards = { mail: mailbox.listCard, ask: mailbox.askCard, desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
+    const p = PLACES[session.at]; const cards = { out: outbox.card, mail: mailbox.listCard, ask: mailbox.askCard, desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
     const body = game.picks > 0 && !session.at && session.noGift !== game.level && ITEMS.some((i) => !game.items.includes(i.id)) ? gift() : p ? cards[session.at]() : homeCard();
     clear(side); side.append(...[p ? h('div', { class: 'stu-back' }, press('Room', () => go(null), { key: 'Esc' }), h('a', { href: `#/${p.tab[0]}` }, p.tab[1])) : null, ...body].flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
     if (focus) {
@@ -435,7 +444,8 @@ export function studioView(root, params) {
   const theme = () => drawRoom();
   document.addEventListener('keydown', keys); window.addEventListener('desk-theme', theme);
   const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(canvas);
-  stop = () => { alive = false; cancelAnimationFrame(raf); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
+  stop = () => { alive = false; cancelAnimationFrame(raf); unhook(); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
+  const unhook = whenNet((what) => { if (alive && what !== 'keep') render(what === 'done' && session.at === 'out'); });
   size(); render(); load(); raf = requestAnimationFrame(tick);
   const again = () => { if (alive && !busyNow) render(); };
   running = { root, canvas, load, again };
