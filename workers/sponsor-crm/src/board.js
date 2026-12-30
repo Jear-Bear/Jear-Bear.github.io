@@ -343,7 +343,8 @@ export async function dailyPost(env, when = Date.now()) {
     }
     const post = await buildPost(env, day, route.games);
     if (!post) { out.push({ kind: route.kind, skipped: 'nobody played' }); continue; }
-    const res = await fetch(route.bot ? route.hook : `${route.hook}?wait=true`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(route.bot ? botHeaders(env) : {}) }, body: JSON.stringify(post.message) });
+    const message = route.bot && route.role ? { ...post.message, content: `<@&${route.role}> ${post.message.content}`, allowed_mentions: { parse: [], roles: [route.role] } } : post.message;
+    const res = await fetch(route.bot ? route.hook : `${route.hook}?wait=true`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(route.bot ? botHeaders(env) : {}) }, body: JSON.stringify(message) });
     if (!res.ok) {
       console.error('Discord post failed', route.kind, res.status, (await res.text().catch(() => '')).slice(0, 300));
       if (route.bot) await noteError(env, 'Couldn’t post the results', res.status);

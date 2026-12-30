@@ -36,10 +36,19 @@ accepts the session: every `/api/bot` route answers 401 without one.
   its own on/off and channel. The crossword and the results have their own times (Chicago, in
   5-minute steps; the results' time counts once the bot is live), and Preview shows the real post
   without sending it.
-- **Scheduled messages:** once, every day or on the days you pick, in any channel of the server,
-  with one role to ping at most. They only go out while the bot is live. One that's more than two
-  hours late is skipped, and one that may have gone out isn't repeated. The row says why when one
-  didn't go out.
+- **Pings:** every post, daily or scheduled, can ping one role, and starts with nobody. Discord is
+  told with each post to notify that role and nothing else, so `@everyone` in a message or a
+  player's name does nothing. A role that isn't set to be mentioned by anyone needs the bot to have
+  Mention Everyone; the tab says so when that's missing, and never changes it.
+- **Scheduled messages:** once, every day or on the days you pick. Channels and roles come from
+  the servers the bot is in. A message is shown filled in before it can be scheduled. They only go
+  out while the bot is live. One that's more than two hours late is skipped, and one that may have
+  gone out isn't repeated.
+- **Live data:** inserts like `{{week_top3}}` and one card per message (`src/bot-data.js`), read
+  from the site when the message goes out: the day's crossword, yesterday's results, points for
+  this week, last week or this month, the server's member count. Only players on the Discord
+  leaderboard are named. If something isn't there at that moment, the message is skipped, never
+  posted with a gap, and its row says why.
 - **Online status:** on/off, and the lines.
 
 `/bot setup` still works and changes the same settings; it puts the crossword and the results in
@@ -145,6 +154,7 @@ secret and the Worker's `DISCORD_BOT_TOKEN`, and take the bot out of the server.
 | `src/bot.js` | the commands |
 | `src/bot-daily.js` | settings, the day's crossword post, where posts go, who's in the server |
 | `src/bot-admin.js`, `scripts/manage/bot-view.js` | the dashboard, and sending scheduled messages |
+| `src/bot-data.js` | the live data they can hold |
 | `src/board.js` | the results post, shared with the webhook: `activeRoutes` picks one or the other |
 | `migrations/0034_discord_bot.sql`, `0035_bot_messages.sql` | the bot's settings, the server flag on `board_profiles`, scheduled messages |
 | `scripts/discord-bot.mjs` | connects the bot during the deploy |

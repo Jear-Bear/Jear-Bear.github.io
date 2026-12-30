@@ -23,8 +23,8 @@ const ANNOUNCE = 'bot-crossword';       // the announcement's kind in discord_po
 
 // --- settings -------------------------------------------------------------------------------------
 // live: the one switch above. channel: the results, and today's crossword unless crosswordChannel
-// says otherwise. wordleChannel: Kana Wordle's own post, or null for the same one. role: who the
-// crossword pings. …On: each post's own switch. …At: Chicago time. IDs or null
+// says otherwise. wordleChannel: Kana Wordle's own post, or null for the same one. role,
+// resultsRole, wordleRole: the one role each post pings, or null for nobody. …On: each post's own switch. …At: Chicago time. IDs or null
 export const TIME = /^([01]\d|2[0-3]):[0-5][05]$/;                                       // the timer runs every 5 minutes
 export async function botSettings(env) {
   const r = await env.DB.prepare("SELECT value FROM discord_bot WHERE key = 'settings'").first();
@@ -34,7 +34,7 @@ export async function botSettings(env) {
   const usual = [env.DISCORD_POST_HOUR ?? 9, env.DISCORD_POST_MINUTE ?? 5].map((n) => String(Number(n) || 0).padStart(2, '0')).join(':');
   const at = (v) => (TIME.test(String(v || '')) ? v : usual);
   return {
-    live: s.live === true, channel: id(s.channel), wordleChannel: id(s.wordleChannel), crosswordChannel: id(s.crosswordChannel), role: id(s.role),
+    live: s.live === true, channel: id(s.channel), wordleChannel: id(s.wordleChannel), crosswordChannel: id(s.crosswordChannel), role: id(s.role), resultsRole: id(s.resultsRole), wordleRole: id(s.wordleRole),
     resultsOn: s.resultsOn !== false, wordleOn: s.wordleOn !== false, crosswordOn: s.crosswordOn !== false,
     resultsAt: at(s.resultsAt), crosswordAt: at(s.crosswordAt),
   };
@@ -68,12 +68,12 @@ export async function botRoutes(env, games) {
   if (!env.DISCORD_BOT_TOKEN) return null;
   const s = await botSettings(env);
   if (!s.live) return null;
-  const route = (kind, channel, list) => ({ kind, games: list, bot: true, hook: botUrl(env, `/channels/${channel}/messages`) });
+  const route = (kind, channel, list, role) => ({ kind, games: list, bot: true, role, hook: botUrl(env, `/channels/${channel}/messages`) });
   const apart = s.wordleChannel && s.wordleChannel !== s.channel;
   const main = games.filter((g) => (g === 'wordle' ? s.wordleOn && !apart : s.resultsOn));
   return [
-    ...(s.channel && main.length ? [route('daily', s.channel, main)] : []),
-    ...(apart && s.wordleOn ? [route('daily-wordle', s.wordleChannel, ['wordle'])] : []),
+    ...(s.channel && main.length ? [route('daily', s.channel, main, s.resultsRole)] : []),
+    ...(apart && s.wordleOn ? [route('daily-wordle', s.wordleChannel, ['wordle'], s.wordleRole)] : []),
   ];
 }
 
@@ -83,6 +83,10 @@ export const playButtons = () => [{ type: 1, components: [button('Play the cross
 
 // The day's theme and one easy clue, straight from the puzzle the site serves; null when the
 // site has no crossword for that day
+export const warmUp = (f, day) => {
+  const mini = f.puzzles.find((p) => p.id === `${day}-beginner-mini`);
+  return (mini && (mini.clues || []).find((x) => x.dir === 'across' && x.clue)) || null;
+};
 export async function crosswordEmbed(env, day) {
   const f = await dayFile(env, day);
   if (!f || !Array.isArray(f.puzzles) || !f.puzzles.length) return null;
@@ -90,8 +94,7 @@ export async function crosswordEmbed(env, day) {
   if (f.theme && f.theme.en) lines.push(`Today’s theme: **${esc(f.theme.en)}**${f.theme.ja ? ` · ${esc(f.theme.ja)}` : ''}`);
   const kanji = f.puzzles.some((p) => p.mode === 'kanji');
   lines.push(`${kanji ? 'Kana or kanji, four' : 'Four'} levels, each with a quick mini and a full daily.`);
-  const mini = f.puzzles.find((p) => p.id === `${day}-beginner-mini`);
-  const c = mini && (mini.clues || []).find((x) => x.dir === 'across' && x.clue);
+  const c = warmUp(f, day);
   if (c) lines.push('', `Warm-up (Beginner mini, ${c.num} across): *${esc(c.clue)}* · ${c.len} kana`);
   return { title: `Daily Crossword · ${dayLabel(day)}`, url: LINKS.crossword, color: 0x4c6cb3, description: lines.join('\n') };
 }

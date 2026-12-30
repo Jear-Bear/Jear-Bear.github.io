@@ -673,6 +673,9 @@ body.is-dragging-upload .crm-videos-planned .crm-row.is-video:not(.is-head) { ou
 .crm-bot-controls .crm-field { flex: 0 1 200px; }
 .crm-bot-controls .crm-field:has([type="time"]) { flex-basis: 120px; }
 .crm-field-name { font-size: 12px; color: var(--ink-soft); }
+.crm-form-grid > .is-wide { grid-column: 1 / -1; }
+.crm-note.is-warn { color: var(--warn); }
+.crm-bot-ping { padding: 0 3px; background: color-mix(in srgb, #5865f2 16%, transparent); color: #3c45a5; }
 .crm-bot-text { font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; margin: 4px 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .crm-bot-days { grid-column: 1 / -1; border: 0; padding: 0; margin: 0; min-width: 0; }
 .crm-bot-days[hidden], .crm-field[hidden] { display: none; }

@@ -30,31 +30,47 @@ export function botView(root) {
   // --- pieces ---
   const toggle = (on, label, onchange) => h('label', { class: 'crm-switch' },
     h('input', { type: 'checkbox', role: 'switch', checked: on, 'aria-label': label, onchange: (e) => onchange(e.target.checked) }), h('span', { 'aria-hidden': 'true' }));
-  const channels = () => (data.server ? data.server.channels : []);
-  const channelName = (id) => { const c = channels().find((x) => x.id === id); return c ? `#${c.name}` : 'a channel that’s gone'; };
-  const roleName = (id) => { const r = (data.server ? data.server.roles : []).find((x) => x.id === id); return r ? `@${r.name}` : 'a role that’s gone'; };
+  const many = () => data.servers.length > 1;
+  const channels = () => data.servers.flatMap((sv) => sv.channels.map((c) => ({ ...c, server: sv })));
+  const channel = (id) => channels().find((c) => c.id === id);
+  const roles = (channelId) => { const c = channel(channelId); return c ? c.server.roles : []; };
+  const roleOf = (id) => data.servers.flatMap((sv) => sv.roles).find((x) => x.id === id);
+  const channelName = (id) => { const c = channel(id); return c ? `#${c.name}${many() ? ` in ${c.server.name}` : ''}` : 'a channel that’s gone'; };
+  const roleName = (id) => { const x = roleOf(id); return x ? `@${x.name}` : 'a role that’s gone'; };
   function channelSelect(value, { empty, label, ...more }) {
-    const el = h('select', { 'aria-label': label, disabled: !data.server, ...more }, h('option', { value: '' }, data.server ? empty : 'Not in a server yet'));
+    const el = h('select', { 'aria-label': label, disabled: !channels().length, ...more }, h('option', { value: '' }, channels().length ? empty : 'Not in a server yet'));
     const groups = new Map();
-    for (const c of channels()) { if (!groups.has(c.group)) groups.set(c.group, []); groups.get(c.group).push(h('option', { value: c.id }, `#${c.name}`)); }
+    for (const c of channels()) { const g = [many() && c.server.name, c.group].filter(Boolean).join(' · '); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(h('option', { value: c.id }, `#${c.name}`)); }
     groups.forEach((options, g) => el.append(...(g ? [h('optgroup', { label: g }, options)] : options)));
-    if (value && !channels().some((c) => c.id === value)) el.append(h('option', { value }, 'A channel that’s gone'));
+    if (value && !channel(value)) el.append(h('option', { value }, 'A channel that’s gone'));
     el.value = value || '';
     return el;
   }
-  function roleSelect(value, more) {
-    const roles = data.server ? data.server.roles : [];
-    const el = h('select', { disabled: !data.server, ...more }, h('option', { value: '' }, 'Nobody'), roles.map((r) => h('option', { value: r.id }, `@${r.name}`)));
-    if (value && !roles.some((r) => r.id === value)) el.append(h('option', { value }, 'A role that’s gone'));
-    el.value = value || '';
+  // The roles of the server that channel is in
+  function fillRoles(el, channelId, value) {
+    const list = roles(channelId);
+    el.replaceChildren(h('option', { value: '' }, 'Nobody'), ...list.map((x) => h('option', { value: x.id }, `@${x.name}`)));
+    if (value && !list.some((x) => x.id === value) && !roleOf(value)) el.append(h('option', { value }, 'A role that’s gone'));
+    el.value = list.some((x) => x.id === value) || (value && !roleOf(value)) ? value : '';
+    el.disabled = !list.length;
     return el;
   }
+  const roleSelect = (value, channelId, more) => fillRoles(h('select', more), channelId, value);
+  // What Discord won't let the bot do in that channel, or null
+  function blocked(channelId, role) {
+    const c = channel(channelId), x = role && roleOf(role);
+    if (!c) return null;
+    if (!c.post) return `The bot can’t post in #${c.name} yet. It needs View Channel, Send Messages and Embed Links there.`;
+    if (x && !x.mentionable && !c.pingAny) return `The post would show @${x.name}, but nobody would be notified. In Discord, either turn on “Allow anyone to @mention this role” for it, or give the bot the permission “Mention @everyone, @here and All Roles”.`;
+    return null;
+  }
+  const warning = (text) => (text ? h('p', { class: 'crm-note is-warn' }, text) : null);
   const timeInput = (value, label, more) => h('input', { type: 'time', step: 300, value, 'aria-label': label, ...more });
   const field = (label, control, wide) => h('label', { class: ['crm-field', wide && 'is-wide'] }, h('span', { class: 'crm-field-name' }, label), control);
 
   // --- a post, as Discord would show it, near enough (**bold** and line breaks) ---
-  const rich = (text) => String(text || '').split('\n').flatMap((line, i) => [i ? h('br') : null, line.split(/(\*\*[^*]+\*\*)/).map((s) => (/^\*\*.+\*\*$/.test(s) ? h('strong', {}, s.slice(2, -2)) : s.replace(/\\([\\*_~`|>#-])/g, '$1').replace(/(^|\s)\*([^*\n]+)\*/g, '$1$2')))]);
-  const asPost = (m) => h('div', { class: 'crm-bot-post' }, h('p', {}, rich(m.content)),
+  const rich = (text) => String(text || '').split('\n').flatMap((line, i) => [i ? h('br') : null, line.split(/(\*\*[^*]+\*\*)/).map((s) => (/^\*\*.+\*\*$/.test(s) ? h('strong', {}, s.slice(2, -2)) : s.replace(/(^|\s)\*([^*\n]+)\*/g, '$1$2').replace(/\\([\\*_~`|>#[\]()<@:-])/g, '$1')))]);
+  const asPost = (m, ping) => h('div', { class: 'crm-bot-post' }, h('p', {}, ping ? [h('strong', { class: 'crm-bot-ping' }, ping), ' '] : null, rich(m.content)),
     (m.embeds || []).map((e) => h('div', { class: 'crm-bot-embed' }, e.title ? h('p', {}, h('strong', {}, e.title)) : null, e.description ? h('p', {}, rich(e.description)) : null,
       (e.fields || []).map((f) => h('p', {}, h('strong', {}, rich(f.name)), h('br'), rich(f.value))))),
     (m.components || []).flatMap((r) => r.components).length ? h('p', { class: 'crm-bot-buttons' }, m.components.flatMap((r) => r.components).map((b) => h('span', {}, b.label))) : null);
@@ -65,35 +81,47 @@ export function botView(root) {
   }
 
   // --- the daily posts ---
-  function dailyPost({ title, what, on, key, controls, post }) {
+  function dailyPost({ title, what, on, key, controls, post, stop }) {
     const see = button('Preview', () => preview(post, title, see), { kind: 'chip' });
     return h('li', { class: ['crm-bot-row', !on && 'is-off'] },
       toggle(on, title, (v) => save('settings', { [key]: v }, `${title}: ${v ? 'on' : 'off'}`)),
-      h('div', { class: 'crm-bot-main' }, h('h3', {}, title), h('p', { class: 'crm-note is-muted' }, what), h('div', { class: 'crm-bot-controls' }, controls)), see);
+      h('div', { class: 'crm-bot-main' }, h('h3', {}, title), h('p', { class: 'crm-note is-muted' }, what), h('div', { class: 'crm-bot-controls' }, controls), on ? warning(stop) : null), see);
   }
   function dailySection() {
     const s = data.settings;
     const pick = (key, label, empty, said) => channelSelect(s[key], { label, empty, onchange: (e) => save('settings', { [key]: e.target.value || null }, said) });
     const at = (key, label) => timeInput(s[key], label, { onchange: (e) => { if (e.target.value) save('settings', { [key]: e.target.value }, 'Time saved'); } });
-    const ping = roleSelect(s.role, { 'aria-label': 'Role to ping', onchange: (e) => save('settings', { role: e.target.value || null }, 'Ping saved') });
+    const ping = (key, where, label) => field('Ping', roleSelect(s[key], where, { 'aria-label': `Role to ping for ${label}`, onchange: (e) => save('settings', { [key]: e.target.value || null }, 'Ping saved') }));
+    const crossword = s.crosswordChannel || s.channel, apart = s.wordleChannel && s.wordleChannel !== s.channel;
     return h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Daily posts'),
       h('ul', { class: 'crm-bot-list' },
-        dailyPost({ title: 'Today’s crossword', what: 'The day’s theme, a warm-up clue and buttons to play.', on: s.crosswordOn, key: 'crosswordOn', post: 'crossword',
-          controls: [field('Channel', pick('crosswordChannel', 'Channel for today’s crossword', s.channel ? 'Same as the results' : 'Pick a channel', 'Channel saved')), field('Time', at('crosswordAt', 'Time for today’s crossword')), field('Ping', ping)] }),
-        dailyPost({ title: 'Crossword results', what: 'Yesterday’s results and streaks. Last week’s points on Mondays, season winners on the 1st.', on: s.resultsOn, key: 'resultsOn', post: 'results',
-          controls: [field('Channel', pick('channel', 'Channel for the results', 'Pick a channel', 'Channel saved')), field('Time', at('resultsAt', 'Time for the results'))] }),
-        dailyPost({ title: 'Kana Wordle results', what: 'Goes out at the same time as the crossword results.', on: s.wordleOn, key: 'wordleOn', post: 'wordle',
-          controls: [field('Channel', pick('wordleChannel', 'Channel for the Kana Wordle results', 'In the crossword results post', 'Channel saved'))] })));
+        dailyPost({ title: 'Today’s crossword', what: 'The day’s theme, a warm-up clue and buttons to play.', on: s.crosswordOn, key: 'crosswordOn', post: 'crossword', stop: blocked(crossword, s.role),
+          controls: [field('Channel', pick('crosswordChannel', 'Channel for today’s crossword', s.channel ? 'Same as the results' : 'Pick a channel', 'Channel saved')), field('Time', at('crosswordAt', 'Time for today’s crossword')), ping('role', crossword, 'today’s crossword')] }),
+        dailyPost({ title: 'Crossword results', what: 'Yesterday’s results and streaks. Last week’s points on Mondays, season winners on the 1st.', on: s.resultsOn, key: 'resultsOn', post: 'results', stop: blocked(s.channel, s.resultsRole),
+          controls: [field('Channel', pick('channel', 'Channel for the results', 'Pick a channel', 'Channel saved')), field('Time', at('resultsAt', 'Time for the results')), ping('resultsRole', s.channel, 'the results')] }),
+        dailyPost({ title: 'Kana Wordle results', what: 'Goes out at the same time as the crossword results.', on: s.wordleOn, key: 'wordleOn', post: 'wordle', stop: apart ? blocked(s.wordleChannel, s.wordleRole) : null,
+          controls: [field('Channel', pick('wordleChannel', 'Channel for the Kana Wordle results', 'In the crossword results post', 'Channel saved')), apart ? ping('wordleRole', s.wordleChannel, 'the Kana Wordle results') : null] })));
   }
 
   // --- scheduled messages ---
-  function editMessage(m) {
-    const f = m || { name: '', text: '', channel: '', role: '', repeat: 'weekly', days: '', date: '', time: '18:00', on: true };
-    let dirty = false;
+  function editMessage(m, draft) {
+    const f = draft || m || { name: '', text: '', card: '', channel: '', role: '', repeat: 'weekly', days: '', date: '', time: '18:00', on: true };
+    let dirty = Boolean(draft);
     const name = h('input', { value: f.name, maxlength: 60, placeholder: 'Only you see this' });
     const text = h('textarea', { rows: 7, maxlength: 2000 }, f.text);
-    const channel = channelSelect(f.channel, { label: 'Channel', empty: 'Pick a channel' });
-    const role = roleSelect(f.role, {});
+    const where = channelSelect(f.channel, { label: 'Channel', empty: 'Pick a channel' });
+    const role = roleSelect(f.role, f.channel, {});
+    const stop = h('div', { class: 'is-wide' });
+    const check = () => stop.replaceChildren(...[warning(blocked(where.value, role.value))].filter(Boolean));
+    where.addEventListener('change', () => { fillRoles(role, where.value, role.value); check(); });
+    role.addEventListener('change', check); check();
+    const insert = h('select', { onchange: () => {
+      if (!insert.value) return;
+      text.setRangeText(`{{${insert.value}}}`, text.selectionStart, text.selectionEnd, 'end');
+      insert.value = ''; dirty = true; text.focus();
+    } }, h('option', { value: '' }, 'Pick what to add'), data.inserts.map((x) => h('option', { value: x.id }, x.label)));
+    const card = h('select', {}, h('option', { value: '' }, 'None'), data.cards.map((x) => h('option', { value: x.id }, x.label)));
+    card.value = f.card || '';
     const repeat = h('select', {}, [['weekly', 'Every week'], ['daily', 'Every day'], ['once', 'Once']].map(([v, l]) => h('option', { value: v }, l)));
     repeat.value = f.repeat;
     const days = DAYS.map((d, i) => h('label', { class: 'crm-check' }, h('input', { type: 'checkbox', value: i, checked: f.days.includes(String(i)) }), ` ${d}`));
@@ -104,18 +132,37 @@ export function botView(root) {
     const show = () => { daysField.hidden = repeat.value !== 'weekly'; dateField.hidden = repeat.value !== 'once'; };
     repeat.addEventListener('change', show); show();
     const err = h('p', { class: 'crm-field-error', role: 'alert' });
-    const go = button(m ? 'Save' : 'Schedule it', async () => {
+    const go = button('Preview', async () => {
       go.disabled = true; err.textContent = '';
-      const body = { name: name.value, text: text.value, channel: channel.value, role: role.value || null, repeat: repeat.value, days: days.map((d) => d.querySelector('input')).filter((i) => i.checked).map((i) => i.value).join(''), date: date.value || null, time: time.value, on: m ? m.on : true };
-      try { data = await request(m ? 'PATCH' : 'POST', `bot/messages${m ? `/${m.id}` : ''}`, body); dirty = false; closePanel({ force: true }); toast(m ? 'Saved' : 'Scheduled', { kind: 'ok', ms: 2500 }); draw(); } catch (e) { err.textContent = e.message; } finally { go.disabled = false; }
+      const body = { name: name.value, text: text.value, card: card.value || null, channel: where.value, role: role.value || null, repeat: repeat.value, days: days.map((d) => d.querySelector('input')).filter((i) => i.checked).map((i) => i.value).join(''), date: date.value || null, time: time.value, on: m ? m.on : true };
+      try { const r = await request('POST', 'bot/try', { ...body, id: m ? m.id : null }); dirty = false; confirmMessage(m, body, r); } catch (e) { err.textContent = e.message; } finally { go.disabled = false; }
     }, { kind: 'primary' });
     const remove = m && button('Delete', async () => {
       if (!window.confirm(`Delete “${m.name}”? This can’t be undone.`)) return;
       data = await busy(remove, () => request('DELETE', `bot/messages/${m.id}`)); closePanel({ force: true }); toast('Deleted'); draw();
     });
     const body = h('div', { class: 'crm-form-grid', oninput: () => { dirty = true; } },
-      field('Message', text, true), field('Name', name, true), field('Channel', channel), field('Ping', role), field('How often', repeat), field('Time (Chicago)', time), dateField, daysField);
-    openPanel({ label: 'Scheduled message', title: m ? m.name : 'New message', body: [body, h('p', { class: 'crm-note is-muted' }, 'Discord’s formatting works, like **bold** and links. Only the role you pick can be pinged.'), err], footer: [go, remove], isDirty: () => dirty });
+      field('Message', text, true), field('Add live data at the cursor', insert), field('Card under the message', card), field('Channel', where), field('Ping', role), stop, field('How often', repeat), field('Time (Chicago)', time), dateField, daysField, field('Name', name, true));
+    openPanel({ label: 'Scheduled message', title: m ? m.name : 'New message', body: [body, h('p', { class: 'crm-note is-muted' }, 'Live data looks like {{week_top3}} here and is filled in when the message goes out. Discord’s formatting works, like **bold** and links. Only the role you pick can be pinged.'), err], footer: [go, remove], isDirty: () => dirty });
+  }
+  // The finished message, before anything is saved
+  function confirmMessage(m, body, r) {
+    const err = h('p', { class: 'crm-field-error', role: 'alert' });
+    const go = button(m ? 'Save' : 'Schedule it', async () => {
+      go.disabled = true; err.textContent = '';
+      try { data = await request(m ? 'PATCH' : 'POST', `bot/messages${m ? `/${m.id}` : ''}`, body); closePanel({ force: true }); toast(m ? 'Saved' : 'Scheduled', { kind: 'ok', ms: 2500 }); draw(); } catch (e) { err.textContent = e.message; } finally { go.disabled = false; }
+    }, { kind: 'primary' });
+    const live = /\{\{/.test(body.text) || body.card;
+    openPanel({
+      label: 'Preview · nothing is saved or sent yet', title: body.name || 'New message',
+      body: [
+        r.problem ? h('p', { class: 'crm-note is-warn' }, `Right now this would be skipped: ${r.problem}. If that’s still so when it’s due, nothing is posted and the Bot tab says why.`) : null,
+        asPost(r.message, r.role && roleName(r.role)), warning(blocked(body.channel, body.role)),
+        h('p', { class: 'crm-note' }, `${whenText(body)} · ${channelName(body.channel)} · ${r.role ? `pings ${roleName(r.role)}` : 'pings nobody'}`),
+        live ? h('p', { class: 'crm-note is-muted' }, 'This is the data as it is now. The message uses what’s there when it goes out.') : null, err,
+      ],
+      footer: [go, button('Keep editing', () => editMessage(m, { ...body, card: body.card || '', role: body.role || '', date: body.date || '' }))], isDirty: () => true,
+    });
   }
   function messageRow(m) {
     const finished = m.on && !m.next_at;
@@ -125,13 +172,13 @@ export function botView(root) {
     };
     const facts = [finished ? (m.last_at ? 'Sent' : 'Finished') : m.on ? `Next: ${fmtDateTime(m.next_at)}` : 'Off', m.last_at ? `Last sent ${fmtDateTime(m.last_at)}` : null].filter(Boolean).join(' · ');
     return h('li', { class: ['crm-bot-row', (!m.on || finished) && 'is-off'] }, toggle(m.on && !finished, m.name, flip),
-      h('div', { class: 'crm-bot-main' }, h('h3', {}, m.name), h('p', { class: 'crm-note' }, `${whenText(m)} · ${data.server ? channelName(m.channel) : 'not in a server'}${m.role ? ` · pings ${roleName(m.role)}` : ''}`),
-        h('p', { class: 'crm-bot-text' }, m.text), h('p', { class: 'crm-note is-muted' }, facts), m.note ? h('p', { class: 'crm-note is-error' }, m.note) : null),
+      h('div', { class: 'crm-bot-main' }, h('h3', {}, m.name), h('p', { class: 'crm-note' }, `${whenText(m)} · ${channelName(m.channel)}${m.role ? ` · pings ${roleName(m.role)}` : ''}`),
+        m.text ? h('p', { class: 'crm-bot-text' }, m.text) : null, m.card ? h('p', { class: 'crm-note' }, `Card: ${(data.cards.find((x) => x.id === m.card) || {}).label || 'one that’s gone'}`) : null, h('p', { class: 'crm-note is-muted' }, facts), m.on ? warning(blocked(m.channel, m.role)) : null, m.note ? h('p', { class: 'crm-note is-error' }, m.note) : null),
       button('Edit', () => editMessage(m), { kind: 'chip' }));
   }
   const messagesSection = () => h('section', { class: 'crm-section' },
-    h('div', { class: 'crm-section-head' }, h('h2', { class: 'crm-section-title' }, 'Scheduled messages'), button('New message', () => editMessage(null), { kind: 'primary', disabled: !data.server, title: data.server ? null : 'Add the bot to your server first' })),
-    data.messages.length ? h('ul', { class: 'crm-bot-list' }, data.messages.map(messageRow)) : h('p', { class: 'crm-note is-muted' }, 'Nothing scheduled. A message can go out once, every day or on the days you pick.'));
+    h('div', { class: 'crm-section-head' }, h('h2', { class: 'crm-section-title' }, 'Scheduled messages'), button('New message', () => editMessage(null), { kind: 'primary', disabled: !channels().length, title: channels().length ? null : 'Add the bot to a server first' })),
+    data.messages.length ? h('ul', { class: 'crm-bot-list' }, data.messages.map(messageRow)) : h('p', { class: 'crm-note is-muted' }, 'Nothing scheduled. A message can go out once, every day or on the days you pick, with live data from the site in it.'));
 
   // --- online status ---
   function editLines() {
@@ -159,23 +206,23 @@ export function botView(root) {
 
   // --- the top: who posts ---
   function goLive(btn) {
-    if (!window.confirm('Go live? From the next one on, the bot sends the daily posts and scheduled messages in your server.\n\nTurn off Sapphire’s daily crossword message too, or people will hear about it twice.')) return;
+    if (!window.confirm('Go live? From the next one on, the bot sends the daily posts and scheduled messages, each in the channel you picked.\n\nTurn off Sapphire’s daily crossword message too, or people will hear about it twice.')) return;
     btn.disabled = true;
     save('settings', { live: true }, 'The bot is live');
   }
   function top() {
     const live = data.settings.live;
     const flip = live ? button('Back to test mode', () => { flip.disabled = true; save('settings', { live: false }, 'Test mode: the bot posts nothing'); })
-      : button('Go live', () => goLive(flip), { kind: 'primary', disabled: !data.server || !data.connected });
+      : button('Go live', () => goLive(flip), { kind: 'primary', disabled: !channels().length || !data.connected });
     const notes = [
       !data.connected && ['bad', 'The bot isn’t connected: its token is missing.'],
-      data.connected && !data.server && ['warn', 'The bot isn’t in a server yet, so there are no channels to pick. Everything else can be looked at.'],
-      data.server && data.server.problem && ['bad', data.server.problem],
+      data.connected && !data.servers.length && !data.problem && ['warn', 'The bot isn’t in a server yet, so there are no channels to pick. Everything else can be looked at.'],
+      data.problem && ['bad', data.problem],
       data.error && Date.now() - Date.parse(data.error.at) < 7 * 86400000 && ['warn', `Last problem: ${data.error.text}, ${fmtDateTime(data.error.at)}`],
     ].filter(Boolean);
     return h('section', { class: ['crm-bot-top', live && 'is-live'] },
       h('div', {}, h('p', { class: 'crm-bot-state' }, live ? 'Live' : 'Test mode'),
-        h('p', { class: 'crm-note' }, live ? `The bot sends everything that’s switched on below${data.server && data.server.name ? `, in ${data.server.name}` : ''}.` : 'The bot posts nothing. Set things up below, preview them, then go live. Until then the results post keeps going out the old way.')),
+        h('p', { class: 'crm-note' }, live ? `The bot sends everything that’s switched on below${data.servers.length ? `, in ${list(data.servers.map((x) => x.name))}` : ''}.` : 'The bot posts nothing. Set things up below, preview them, then go live. Until then the results post keeps going out the old way.')),
       flip, notes.length ? h('ul', { class: 'crm-checks' }, notes.map(([k, t]) => h('li', { class: `is-${k}` }, t))) : null);
   }
 
