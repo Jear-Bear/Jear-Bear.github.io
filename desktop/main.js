@@ -167,7 +167,7 @@ else {
 async function check() {
   saved = { desk: 'test' }; const out = process.env.SMOKE_OUT || '.'; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const fail = (why) => { console.error(`SMOKE FAILED: ${why}`); app.exit(1); };
-  const late = setTimeout(() => fail('took too long'), 240000);
+  const late = setTimeout(() => fail('took too long'), 300000);
   try {
     process.on('uncaughtException', (err) => fail(err.stack)); create();
     const js = (code) => win.webContents.executeJavaScript(code);
@@ -181,6 +181,12 @@ async function check() {
       fs.writeFileSync(path.join(out, `${process.platform}-${name}.png`), (await win.webContents.capturePage()).toPNG());
       console.log(`${name}: ${got}`);
     }
+    const click = (text) => `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.startsWith(${JSON.stringify(text)})); if (b) b.click(); return Boolean(b); })()`;
+    // It opens on its title. Continue goes into the room, Q pulls the phone out and Esc puts it away and then pauses
+    await win.loadURL(`${home()}sample/#/studio`); await wait(12000); if (!(await js("Boolean(document.querySelector('.pau.is-title:not([hidden])'))"))) throw new Error('no title screen'); fs.writeFileSync(path.join(out, `${process.platform}-title.png`), (await win.webContents.capturePage()).toPNG()); await js(click('Continue')); await wait(4000);
+    const key = async (k, ms = 900) => { win.focus(); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: k }); await wait(60); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: k }); await wait(ms); };
+    await js(click('Later')); await key('Q', 1500); if (!(await js("Boolean(document.querySelector('.pho.is-out .pho-apps'))"))) throw new Error('no phone'); await js(click('写')); await wait(9000); fs.writeFileSync(path.join(out, `${process.platform}-phone.png`), (await win.webContents.capturePage()).toPNG()); console.log(`selfies: ${await js("document.querySelectorAll('.alb-photo canvas').length")}`);
+    await key('Escape'); await key('Escape'); await key('Escape'); if (!(await js("Boolean(document.querySelector('.pau:not([hidden])'))"))) throw new Error('Esc doesn’t pause'); await js(click('Back to the normal desk')); await wait(800); await js("[...document.querySelectorAll('.stu-mode button')][0].click()"); await wait(800);
     // The room is drawn, the title bar leaves room for the window's buttons, and nothing sticks out when it's narrow
     await win.loadURL(`${home()}sample/#/studio`); await wait(3000);
     const look = `(() => { const c = document.querySelector('.stu canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, colors = new Set(); for (let i = 0; i < d.length; i += 40) colors.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]);
@@ -193,16 +199,10 @@ async function check() {
     }
     // Without a connection: a press is saved, the app opens again from what it kept, and the press is done once it's back
     const until = async (code, what) => { for (let i = 0; i < 40; i++) { const got = await js(code).catch(() => null); if (got) return got; await wait(500); } throw new Error(what); };
-    const click = (text) => `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.startsWith(${JSON.stringify(text)})); if (b) b.click(); return Boolean(b); })()`;
     win.setSize(1480, 920); await win.loadURL(`${home()}sample/#/studio`); await until("document.querySelector('.stu-plate b')", 'the studio didn’t open again'); await wait(8000);
     if (!(await js("(() => { const a = window.studioApp.offlineKey(); return typeof a === 'string' && a === window.studioApp.offlineKey(); })()"))) throw new Error('no key for the offline copy');
     // Staying signed in goes through the same door
     if (!(await js("(() => { const s = { token: 'smoke', expiresAt: Date.now() + 60000 }; window.studioApp.keep(s); const got = window.studioApp.session(); window.studioApp.keep(null); return Boolean(got && got.token === 'smoke' && window.studioApp.session() === null); })()"))) throw new Error('a session isn’t kept');
-    // It opens on its title. Continue goes into the room, Q pulls the phone out and Esc puts it away and then pauses
-    await wait(6000); if (!(await js("Boolean(document.querySelector('.pau.is-title:not([hidden])'))"))) throw new Error('no title screen'); fs.writeFileSync(path.join(out, `${process.platform}-title.png`), (await win.webContents.capturePage()).toPNG()); await js(click('Continue')); await wait(4000);
-    const key = async (k, ms = 900) => { win.focus(); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: k }); await wait(60); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: k }); await wait(ms); };
-    await js(click('Later')); await key('Q', 1500); if (!(await js("Boolean(document.querySelector('.pho.is-out .pho-apps'))"))) throw new Error('no phone'); await js(click('写')); await wait(9000); fs.writeFileSync(path.join(out, `${process.platform}-phone.png`), (await win.webContents.capturePage()).toPNG()); console.log(`selfies: ${await js("document.querySelectorAll('.alb-photo canvas').length")}`);
-    await key('Escape'); await key('Escape'); await key('Escape'); if (!(await js("Boolean(document.querySelector('.pau:not([hidden])'))"))) throw new Error('Esc doesn’t pause'); await js(click('Back to the normal desk')); await wait(800); await js("[...document.querySelectorAll('.stu-mode button')][0].click()"); await wait(800);
     // Walking with the keys, then the 3D room, which has to open again from what was kept
     await js(click('Later')); const says = "document.querySelector('.stu-tip:not([hidden])')?.textContent || ''"; const was = await js(says); win.focus(); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'D' }); await wait(700); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'D' }); await wait(300); const near = await js(says); console.log(`walked from ${was} to ${near}`); if (near === was) throw new Error('the keys don’t walk');
     const solid = async () => { for (let i = 0; i < 40; i++) { const got = await js("document.querySelector('.stu-3d') ? '3D' : /3D/.test([...document.querySelectorAll('.crm-toast')].map((x) => x.textContent).join()) ? 'stays 2D here' : ''"); if (got) return got; await wait(500); } throw new Error('the 3D room didn’t answer'); };

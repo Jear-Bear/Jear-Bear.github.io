@@ -48,7 +48,7 @@ export function createAlbum({ draw, press, acts, title, date, take, drop, again 
   // One at a time, so the room never stalls for the whole album
   async function next() { if (busy) return; busy = true; while (queue.length) { const [shot, box] = queue.shift(); if (box.isConnected) { const c = kept.get(shot.key) || (await draw(shot)); if (!c) { box.replaceChildren(h('em', {}, 'Your selfies need the 3D room, and this device can’t show it.')); queue.length = 0; break; } if (!kept.has(shot.key)) kept.set(shot.key, stamped(c, shot)); put(box, shot); await new Promise((r) => setTimeout(r, 30)); } } busy = false; }
   const put = (box, shot) => { const from = kept.get(shot.key); const c = h('canvas', { role: 'img', 'aria-label': `Selfie, ${shot.label}` }); c.width = from.width; c.height = from.height; c.getContext('2d').drawImage(from, 0, 0); box.replaceChildren(c); };
-  const photo = (shot) => { const box = h('span', { class: 'alb-photo' }); if (kept.has(shot.key)) put(box, shot); else { queue.push([shot, box]); setTimeout(next, 60); } return box; };
+  const photo = (shot) => { const box = h('span', { class: 'alb-photo' }); if (kept.has(shot.key)) put(box, shot); else { box.append(h('em', {}, 'Developing…')); queue.push([shot, box]); setTimeout(next, 60); } return box; };
   const save = (shot) => { const c = kept.get(shot.key); if (c) c.toBlob((b) => { const a = h('a', { href: URL.createObjectURL(b), download: `selfie-${shot.on}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }); };
   return {
     back() { if (!open) return false; open = null; return true; },

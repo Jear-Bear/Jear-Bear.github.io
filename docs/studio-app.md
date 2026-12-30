@@ -73,3 +73,21 @@ the desk's own pages. The window can't leave `/desk/`; every other link opens in
 microphone, location and the rest are refused.
 
 **Studio → Use the test desk** switches to staging's desk and its made-up data, with its own sign-in.
+
+## Played like a game
+
+- **Full screen** (`body.is-game`, `crm.play`): "Play full screen" lets the room fill the window and tucks the tabs and
+  the side panel away. It is on from the start in the app, and a choice on the site.
+- **The title** shows once each time the app opens: Continue, Settings, Quit. Continue goes back to 2D, 3D or first
+  person, whichever was played last (`crm.3d`). The app's window opens full screen unless he left it that way, and F11
+  still switches it.
+- **Esc** closes what's open, then the phone, then pauses. The pause menu's Settings hold the room (2D, 3D, first
+  person), mouse speed, field of view, 3D picture, sounds and time of day, each remembered on the device.
+- **The phone** (Q): the side panel moves into its screen, so every app uses the desk's own cards and buttons, and
+  sending still takes his press.
+- **The album**: a selfie for each milestone and anniversary, from days the desk holds (`milestones()` in
+  `scripts/manage/game.js`: payments, videos with a won deal, full pitch weeks, then levels and room sizes as they
+  happen). Each is written down once in the `studio` setting with its date and the room as it was. Moments older than
+  a week when first found get the first room. He can take his own and remove those. The pictures are drawn by the 3D
+  room when looked at and never stored.
+- **What he can open** is outlined along its own edges, from the same parts that are pressed.
