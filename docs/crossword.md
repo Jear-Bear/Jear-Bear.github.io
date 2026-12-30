@@ -120,21 +120,12 @@ Daily results for Wed, Nov 18 · 12 players, 31 solves
   "+N more finished". The day's fastest solve gets 👑.
 - **Kana Wordle:** a block per daily (level and length), players grouped by score, best first
   (👑), losses last as X/8; 💡 used a hint. (Kana Wordle allows 8 guesses, so it's /8.)
-- **The picture** (`board-image.js`): a dark card per game ("Kana Wordle, Nov 17"), a tile
-  per player per puzzle, 8 to a row: their Discord avatar if their account has Discord
-  linked, otherwise a circle with their initial in a color picked from their name; the name;
-  for Wordle their colored squares (never the kana: results only store each guess's colors,
-  `game_results.pattern`), for the crossword their time and ★ for no reveals. Drawn with
-  satori 0.12 and resvg (both WebAssembly) and a Noto Sans JP subset (`assets/`, SIL Open
-  Font License, `assets/OFL.txt`); kanji in a name are fetched from Google Fonts for just
-  those characters. About 190 KB for 18 players.
-- **Order of sending:** the text goes out first, then the picture is attached by editing that
-  message. If the picture can't be drawn or attached, the post stays as text and the next cron
-  run (an hour later) tries the picture again.
-- **Cloudflare's free plan:** a cron run gets 10 ms of CPU, and drawing the picture takes
-  far more (roughly half a second locally). Cloudflare allows occasional overruns, but if the
-  run is stopped the post stays text-only (that's why the text goes first). Workers Paid
-  ($5/month) allows 30 seconds a run and makes the picture reliable.
+- **The picture:** one card with the fastest crosswords and the best Kana Wordle games, drawn overnight
+  by a GitHub workflow. When it's ready it replaces the lists above; otherwise they go out as text
+  and the run an hour later looks again. A player shows with their Discord avatar if their account
+  has Discord linked, otherwise a circle with their initial. For Wordle it has their colored squares
+  (never the kana: results only store each guess's colors, `game_results.pattern`). Details:
+  `docs/discord-bot.md`, "Pictures".
 
 Puzzles nobody finished are left out, and a day nobody played gets no post. Mondays add
 **Last week's points** (top 10, Monday to Sunday), and the 1st adds **Season winners**
@@ -152,8 +143,8 @@ posted (results are still collected).
 Add the secret `DISCORD_WORDLE_WEBHOOK` (a webhook in the Wordle channel) and Kana Wordle gets
 its own post there, with its own weekly and monthly points; the crossword post then has only
 the crossword (board.js `routes`). Each is recorded in `discord_posts` (`daily`,
-`daily-wordle`) and retried on its own, and every post's text goes out before any picture is
-drawn.
+`daily-wordle`) and retried on its own, and a missing picture never
+holds a post up.
 
 **Changing the time.** Once the Discord bot is live: the Bot tab in Sponsor desk
 (`docs/discord-bot.md`). Until then: `DISCORD_POST_HOUR` and `DISCORD_POST_MINUTE` in
@@ -172,7 +163,6 @@ it to `GAMES` in `board.js`:
 - `points(row, streak)`: the points at insert time (`streak`: the current daily streak in that game)
 - `compare(a, b)`: ranks a puzzle's finishers; `podium`: bonus points for the top places, or `null`
 - `embeds({ day, byPuzzle, name, medal, fmtSeconds })`: the post's embeds for that game (`name(r)`: the player's name, escaped)
-- `cards({ day, byPuzzle, displayName, avatarUrl, dayShort })`: its cards in the picture
 - `streakName`: the game in the group-streak line
 - `streakWonOnly`: count only won games toward the streak
 

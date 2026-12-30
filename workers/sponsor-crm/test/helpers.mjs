@@ -8,7 +8,6 @@ import { DatabaseSync } from 'node:sqlite';
 
 // Not needed here, and they come from npm: the picture's renderer and the Claude connector
 const STUBS = {
-  './board-image.js': 'export async function renderResults() { return globalThis.fakePicture ? globalThis.fakePicture() : new Uint8Array(10); }',
   './board-cards.js': 'const draw = (kind) => async (card) => { globalThis.cards = [...(globalThis.cards || []), { kind, ...card }]; if (globalThis.cardFails) throw new Error("no picture"); return { png: new Uint8Array(10), alt: `${kind} in words` }; }; export const leaderboardCard = draw("leaderboard"), statsCard = draw("stats");',
   '@cloudflare/workers-oauth-provider': 'export class OAuthProvider {} export class AuthorizationError extends Error {}',
   'agents/mcp/server': 'export const createMcpHandler = () => () => new Response();',
@@ -53,6 +52,7 @@ export function world({ day = '2026-12-29', token = 'test-token', hook = HOOK } 
     const u = new URL(url), method = init.method || 'GET';
     if (u.hostname === 'www.jareddesu.com') {
       const f = new URL(`../../..${u.pathname}`, import.meta.url);
+      if (u.pathname.startsWith('/images/') && method === 'HEAD') return new Response(null, { status: answers.picture ? 200 : 404 });
       return !answers.noPuzzle && fs.existsSync(f) ? new Response(fs.readFileSync(f)) : new Response('', { status: 404 });
     }
     if (u.hostname !== 'discord.com') throw new Error(`A test tried to reach ${u.hostname}`);

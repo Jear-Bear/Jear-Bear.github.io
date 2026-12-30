@@ -22,7 +22,7 @@
 import { GAMES, setShown, catchUp, buildPost, rankGame, streakOn, chicagoDate, shortDay, dayLabel, esc, medal, fmtSeconds, displayName, avatarUrl } from './board.js';
 import { monday } from './board-site.js';
 import { addDays } from '../../../scripts/crossword/streak.js';
-import { SNOWFLAKE, LINKS, botSettings, saveSettings, lastError, botApi, buildAnnouncement, crosswordEmbed, playButtons, playButton, linkButton, checkMembers, markMember } from './bot-daily.js';
+import { SNOWFLAKE, LINKS, botSettings, saveSettings, lastError, botApi, buildAnnouncement, crosswordPost, playButtons, above, playButton, linkButton, checkMembers, markMember } from './bot-daily.js';
 
 const EPHEMERAL = 64;                    // only the person who ran the command sees the reply
 const MANAGE = 0x20n | 0x8n;             // Manage Server, Administrator
@@ -55,9 +55,7 @@ const caught = (env, userId) => Promise.race([catchUp(env, userId).catch((err) =
 
 // --- commands ----------------------------------------------------------------------------------------
 async function crossword(env) {
-  const embed = await crosswordEmbed(env, chicagoDate());
-  if (!embed) return { content: 'Today’s crossword isn’t up yet.', components: playButtons() };
-  return { embeds: [embed], components: playButtons() };
+  return (await crosswordPost(env, chicagoDate())) || { content: 'Today’s crossword isn’t up yet.', components: playButtons() };
 }
 
 const gamesOf = (game) => (game === 'all' ? Object.keys(GAMES) : [game]);
@@ -201,7 +199,7 @@ async function preview(env, o) {
   const m = await buildAnnouncement(env, chicagoDate(), wrong ? null : s.role);
   if (!m) return { content: 'The site has no crossword for today, so nothing would be posted.' };
   const ping = wrong ? 'The role set belongs to a bot, so pick another with /bot setup.' : s.role ? 'Nobody is pinged by it.' : 'No role is set, so the post pings nobody.';
-  return { content: `-# Preview, only you see this. ${ping}\n${m.content}`, embeds: m.embeds, components: m.components };
+  return above(`-# Preview, only you see this. ${ping}`, m);
 }
 
 async function live(env, o) {
@@ -230,7 +228,7 @@ async function verified(env, request, body) {
 }
 
 const send = (data) => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
-const reply = (data, hidden) => send({ type: 4, data: { ...data, ...(hidden ? { flags: EPHEMERAL } : {}), allowed_mentions: { parse: [] } } });
+const reply = (data, hidden) => send({ type: 4, data: { ...data, ...(hidden ? { flags: (data.flags || 0) | EPHEMERAL } : {}), allowed_mentions: { parse: [] } } });
 const options = (list) => Object.fromEntries((list || []).map((o) => [o.name, o.value]));
 
 export async function interactions(request, env, ctx) {

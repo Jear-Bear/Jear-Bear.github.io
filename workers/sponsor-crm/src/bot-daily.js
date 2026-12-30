@@ -83,40 +83,59 @@ const button = (label, url) => ({ type: 2, style: 5, label, url });
 // (board: they also want to be on the leaderboard)
 export const linkButton = (board) => [{ type: 1, components: [button('Link my account', `${LINKS.link}${board ? '&then=board' : ''}`)] }];
 export const playButton = [{ type: 1, components: [button('Play today’s crossword', LINKS.crossword)] }];
-export const playButtons = () => [{ type: 1, components: [button('Play the crossword', LINKS.crossword), button('Kana Wordle', LINKS.wordle), button('Leaderboards', LINKS.leaderboard)] }];
+const row = (...buttons) => ({ type: 1, components: buttons });
+const more = () => [button('Kana Wordle', LINKS.wordle), button('Leaderboards', LINKS.leaderboard)];
+export const boardButton = () => [row(button('Leaderboards', LINKS.leaderboard))];
+// Discord draws every link button gray, so the main one stands out by having the first row to itself
+export const playButtons = () => [row(button('Play today’s crossword', LINKS.crossword)), row(...more())];
 
-// The day's theme and one easy clue, straight from the puzzle the site serves; null when the
-// site has no crossword for that day
-export const warmUp = (f, day) => {
-  const mini = f.puzzles.find((p) => p.id === `${day}-beginner-mini`);
-  return (mini && (mini.clues || []).find((x) => x.dir === 'across' && x.clue)) || null;
-};
-export async function crosswordEmbed(env, day) {
+// Discord's newer message layout ("Components V2"): text, pictures and buttons in any order. A
+// message with this flag can't also have content or embeds
+export const V2 = 1 << 15;
+const said = (content) => ({ type: 10, content });
+// A line above a message, whichever layout it has
+export const above = (text, m) => (m.flags & V2 ? { ...m, components: [said(text), ...m.components] } : { ...m, content: [text, m.content].filter(Boolean).join('\n') });
+
+// The puzzle in the day's picture (scripts/pictures/crossword.mjs draws the same one), and its
+// first clue across, so the number in the clue is there to see in the grid
+export const pictured = (f, day) => f.puzzles.find((p) => p.id === `${day}-beginner-daily`) || null;
+export const warmUp = (f, day) => (pictured(f, day)?.clues || []).find((x) => x.dir === 'across' && x.clue) || null;
+const pictureUrl = (env, day) => `${env.CROSSWORD_SITE || 'https://www.jareddesu.com'}/images/discord/crossword/${day}.png`;
+async function pictureIsUp(env, day) {
+  try { const r = await fetch(pictureUrl(env, day), { method: 'HEAD', cf: { cacheTtl: 300 } }); return r.ok; } catch { return false; }
+}
+
+// The day's crossword as a message, straight from the puzzle the site serves: the drawn picture, a
+// warm-up clue and the buttons, or an embed while there's no picture. Null when the site has no
+// crossword for that day. text: a line above it
+export async function crosswordPost(env, day, text = '') {
   const f = await dayFile(env, day);
   if (!f || !Array.isArray(f.puzzles) || !f.puzzles.length) return null;
+  const c = warmUp(f, day), theme = f.theme && f.theme.en ? f.theme : null;
+  if (c && await pictureIsUp(env, day)) {
+    const p = pictured(f, day);
+    const alt = `Daily Crossword, ${dayLabel(day)}.${theme ? ` Today’s theme: ${theme.ja ? `${theme.ja}, ` : ''}${theme.en}.` : ''} Beside it, the day’s empty ${p.width}×${p.height} grid.`;
+    return { flags: V2, components: [
+      ...(text ? [said(text)] : []),
+      { type: 12, items: [{ media: { url: pictureUrl(env, day) }, description: alt }] },
+      said(`-# Warm-up from this grid: ${c.num} across, ${c.len} kana\n${esc(c.clue)}`),
+      ...playButtons(),
+    ] };
+  }
   const lines = [];
-  if (f.theme && f.theme.en) lines.push(`Today’s theme: **${esc(f.theme.en)}**${f.theme.ja ? ` · ${esc(f.theme.ja)}` : ''}`);
-  const kanji = f.puzzles.some((p) => p.mode === 'kanji');
-  lines.push(`${kanji ? 'Kana or kanji, four' : 'Four'} levels, each with a quick mini and a full daily.`);
-  const c = warmUp(f, day);
-  if (c) lines.push('', `Warm-up (Beginner mini, ${c.num} across): *${esc(c.clue)}* · ${c.len} kana`);
-  return { title: `Daily Crossword · ${dayLabel(day)}`, url: LINKS.crossword, color: 0x4c6cb3, description: lines.join('\n') };
+  if (theme) lines.push(`Today’s theme: **${esc(theme.en)}**${theme.ja ? ` · ${esc(theme.ja)}` : ''}`);
+  lines.push(`${f.puzzles.some((p) => p.mode === 'kanji') ? 'Kana or kanji, four' : 'Four'} levels, each with a quick mini and a full daily.`);
+  if (c) lines.push('', `Warm-up (Beginner daily, ${c.num} across): *${esc(c.clue)}* · ${c.len} kana`);
+  return { ...(text ? { content: text } : {}), embeds: [{ title: `Daily Crossword · ${dayLabel(day)}`, url: LINKS.crossword, color: 0x4c6cb3, description: lines.join('\n') }], components: playButtons() };
 }
 
 // The announcement as it's sent, or null when there's no crossword to announce
 export async function buildAnnouncement(env, day, role) {
-  const embed = await crosswordEmbed(env, day);
-  if (!embed) return null;
-  return {
-    content: `${role ? `<@&${role}> ` : ''}Today’s crossword is up!`,
-    embeds: [embed],
-    components: playButtons(),
-    allowed_mentions: { parse: [], roles: role ? [role] : [] },          // that one role, never anything else
-  };
+  const m = await crosswordPost(env, day, `${role ? `<@&${role}> ` : ''}Today’s crossword is up!`);
+  return m && { ...m, allowed_mentions: { parse: [], roles: role ? [role] : [] } };          // that one role, never anything else
 }
 
-// Called by board.js's daily post when it's time, after any results text and before
-// any picture is drawn (drawing can use up the run). The day is claimed before sending: it can
+// Called by board.js's daily post when it's time, after any results. The day is claimed before sending: it can
 // ping, so if a send might have gone through, it isn't tried again.
 export async function announceToday(env, when = Date.now()) {
   if (!env.DISCORD_BOT_TOKEN) return { skipped: 'no bot' };

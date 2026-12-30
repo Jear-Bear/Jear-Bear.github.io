@@ -41,7 +41,6 @@ test('live: results and today’s crossword go out as the bot, never through the
   assert.deepEqual(today.body.allowed_mentions, { parse: [], roles: [ROLE] });
   assert.match(today.body.embeds[0].description, /\*\*Body & health\*\* · 体と健康/);
   assert.match(today.body.embeds[0].description, /Warm-up/);
-  assert.ok(w.calls.some((c) => c.key === `PATCH /channels/${CHANNEL}/messages/910000000000000009`), 'the picture is added to the bot’s post');
 });
 
 test('nothing goes out twice: a second run, or a switch right after the webhook posted', async () => {
@@ -96,14 +95,6 @@ test('no crossword on the site: no announcement', async () => {
   const w = world(); await live(w.env); w.answers.noPuzzle = true;
   await cron(app, w.env, NINE);
   assert.equal(w.posts().length, 0);
-});
-
-test('a failed picture doesn’t hold up the announcement', async () => {
-  const w = world(); yesterday(w.env); await live(w.env);
-  globalThis.fakePicture = () => { assert.equal(w.posts().length, 2); throw new Error('out of CPU'); };
-  await cron(app, w.env, NINE);
-  delete globalThis.fakePicture;
-  assert.equal(w.posts().length, 2);
 });
 
 test('Kana Wordle results can go to their own channel', async () => {

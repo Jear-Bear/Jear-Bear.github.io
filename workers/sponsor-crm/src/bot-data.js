@@ -12,7 +12,7 @@ import { monday } from './board-site.js';
 import { standings } from './bot.js';
 import { addDays } from '../../../scripts/crossword/streak.js';
 import { lineFor } from '../../discord-status/src/lines.js';
-import { LINKS, SNOWFLAKE, botApi, crosswordEmbed, playButtons, warmUp } from './bot-daily.js';
+import { LINKS, SNOWFLAKE, botApi, crosswordPost, warmUp } from './bot-daily.js';
 
 const PERIODS = {
   week: { name: 'This week', from: (d) => [monday(d), d] },
@@ -45,7 +45,7 @@ const pointsCard = (p) => async (x) => {
   return { embeds: [{ title: `${PERIODS[p].name}’s points · ${from === to ? shortDay(to) : `${shortDay(from)} to ${shortDay(to)}`}`, url: LINKS.leaderboard, color: 0xc9a227, description: rows.slice(0, 10).map((r) => `${line(r)} (${r.played} played)`).join('\n'), ...(rows.length > 10 ? { footer: { text: `+${rows.length - 10} more` } } : {}) }] };
 };
 export const CARDS = {
-  crossword: { label: 'Today’s crossword, with Play buttons', what: 'the site has no crossword for the day', get: async (x) => { const e = await crosswordEmbed(x.env, x.day); return e && { embeds: [e], components: playButtons() }; } },
+  crossword: { label: 'Today’s crossword, with Play buttons', what: 'the site has no crossword for the day', get: (x) => crosswordPost(x.env, x.day) },
   results: { label: 'Yesterday’s results', what: 'nobody played the day before', get: async (x) => { const p = await buildPost(x.env, addDays(x.day, -1)); return p && { embeds: p.message.embeds }; } },
   week: { label: 'This week’s points', what: 'nobody has points for this week', get: pointsCard('week') },
   last_week: { label: 'Last week’s points', what: 'nobody has points for last week', get: pointsCard('last_week') },
@@ -75,7 +75,8 @@ function lookups(env, channel, now) {
   };
 }
 
-// { content, embeds, components, missing }. missing: what isn't there, in words; with any of
+// { content, embeds, components, flags, missing }. flags: set when the card uses Discord's newer layout
+// (bot-daily.js, V2). missing: what isn't there, in words; with any of
 // those the message isn't sent
 export async function fill(env, { text, card, channel }, now = Date.now()) {
   const x = lookups(env, channel, now), values = {}, missing = new Set();
@@ -89,5 +90,5 @@ export async function fill(env, { text, card, channel }, now = Date.now()) {
   if (!extra) missing.add(has(CARDS, card) ? CARDS[card].what : 'its card is gone');
   // One pass, so what's filled in is never read as an insert itself
   const content = text.replace(TOKEN, (all, n) => values[n.trim()] ?? all);
-  return { content, embeds: (extra || {}).embeds || [], components: (extra || {}).components || [], missing: [...missing] };
+  return { content, embeds: (extra || {}).embeds || [], components: (extra || {}).components || [], flags: (extra || {}).flags || 0, missing: [...missing] };
 }

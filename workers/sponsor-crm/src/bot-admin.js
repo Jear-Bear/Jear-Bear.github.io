@@ -15,11 +15,12 @@
 // is told so with every post (allowed_mentions), whatever the text or the data in it says.
 
 import { HttpError } from './data.js';
-import { GAMES, buildPost, chicagoDate } from './board.js';
+import { GAMES, buildPost, chicagoDate, dayLabel } from './board.js';
+import { resultsHash } from './board-results.js';
 import { addDays } from '../../../scripts/crossword/streak.js';
 import { LINES, DATES, change, cleanDates, cleanLines, linesFrom, soonest, validDate } from '../../discord-status/src/lines.js';
 import { CARDS, INSERTS, fill, unknownInserts } from './bot-data.js';
-import { TIME, botApi, botSettings, saveSettings, putBot, lastError, noteError, buildAnnouncement } from './bot-daily.js';
+import { TIME, botApi, botSettings, saveSettings, putBot, lastError, noteError, buildAnnouncement, boardButton, above } from './bot-daily.js';
 
 const TEXT_MAX = 2000;                               // Discord's limit
 const MESSAGES_MAX = 50, LINES_MAX = 400, DATES_MAX = 60;
@@ -50,11 +51,12 @@ export function nextTime({ repeat, days, date, time }, after) {
 }
 const iso = (t) => (t == null ? null : new Date(t).toISOString());
 
-// The message as Discord gets it, or the problem that stops it
-async function outgoing(env, m, now) {
-  const { content, embeds, components, missing } = await fill(env, m, now);
-  const message = { content: `${m.role ? `<@&${m.role}> ` : ''}${content}`, embeds, components, allowed_mentions: { parse: [], roles: m.role ? [m.role] : [] } };
-  const problem = missing.length ? missing.join(', and ') : message.content.length > TEXT_MAX ? `it’s over ${TEXT_MAX} characters once the live data is in` : null;
+// The message as Discord gets it, or the problem that stops it. shown: for the preview, without the ping
+async function outgoing(env, m, now, shown) {
+  const { content, embeds, components, flags, missing } = await fill(env, m, now);
+  const ping = m.role ? `<@&${m.role}> ` : '', text = `${shown ? '' : ping}${content}`;
+  const message = { ...(!flags ? { content: text, embeds, components } : text.trim() ? above(text, { flags, components }) : { flags, components }), allowed_mentions: { parse: [], roles: m.role ? [m.role] : [] } };
+  const problem = missing.length ? missing.join(', and ') : ping.length + content.length > TEXT_MAX ? `it’s over ${TEXT_MAX} characters once the live data is in` : null;
   return { message, problem };
 }
 
@@ -237,16 +239,19 @@ async function preview(env, post) {
   if (post === 'crossword') return { message: await buildAnnouncement(env, chicagoDate(), null), none: 'The site has no crossword for today, so nothing would be posted.' };
   const apart = Boolean(s.wordleChannel && s.wordleChannel !== s.channel);
   const games = post === 'wordle' ? ['wordle'] : Object.keys(GAMES).filter((g) => (g === 'wordle' ? s.wordleOn && !apart : true));
-  const built = await buildPost(env, addDays(chicagoDate(), -1), games);
-  return { message: built ? built.message : null, picture: Boolean(built && built.cards.length), none: 'Nobody on the leaderboard played yesterday, so nothing would be posted.' };
+  const day = addDays(chicagoDate(), -1), built = await buildPost(env, day, games);
+  const { results } = built ? await env.DB.prepare('SELECT hash, png FROM bot_pictures WHERE day = ?').bind(day).all() : { results: [] };
+  const hash = results.length ? await resultsHash(built.card) : null, png = results.find((r) => r.hash === hash)?.png;
+  if (png) return { message: { content: `Daily results for ${dayLabel(day)}`, embeds: built.extras, components: boardButton() }, image: `data:image/png;base64,${png}` };
+  return { message: built ? built.message : null, picture: Boolean(built), none: 'Nobody on the leaderboard played yesterday, so nothing would be posted.' };
 }
 
 // The same checks and the same filling-in as the real thing, with the data as it is now
 async function tryMessage(env, body) {
   const was = body.id ? await env.DB.prepare('SELECT * FROM bot_messages WHERE id = ?').bind(String(body.id)).first() : null;
   const m = await readMessage(env, body, was);
-  const { message, problem } = await outgoing(env, m, Date.now());
-  return { message: { ...message, content: message.content.replace(`<@&${m.role}> `, '') }, role: m.role, problem, next: m.next };
+  const { message, problem } = await outgoing(env, m, Date.now(), true);
+  return { message, role: m.role, problem, next: m.next };
 }
 
 export async function botAdmin(env, method, a, b, body, url) {
