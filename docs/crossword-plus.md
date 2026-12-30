@@ -1,8 +1,7 @@
 # Crossword+
 
-Optional extras on top of the free daily crossword. Built and ready to sell
-once Stripe is connected (see "Accounts and payments"); until then the page
-shows the waitlist.
+Optional extras on top of the free daily crossword. On sale through
+Stripe (see "Accounts and payments").
 
 **What's free:** today's puzzles, kana and kanji, every level and size, plus
 one My deck puzzle per account, ever, for anyone signed in (signing in is free).
@@ -54,12 +53,8 @@ when it ends, what it'll cost, and how to cancel. Stripe's own trial reminder is
 always 7 days before the end, which for a 7-day trial is the start, so it's not
 needed. After deploying, press **Connect Stripe** once so the webhook also gets the
 `trial_will_end` event.
-There's no founding or waitlist discount (decided Oct 2026: no promo code);
-waitlist members pay the same price. Ending in .99 is the standard for small
+There's no founding discount (decided Oct 2026: no promo code). Ending in .99 is the standard for small
 subscriptions, and keeping it under $3 makes it feel like a tip, not a bill.
-
-**Launch when:** about 150–200 sign-ups, or 3–4 weeks of steady sign-ups
-(a few a day, not one spike). Waitlists usually convert at roughly 5–15%.
 
 ## The promises (keep these)
 
@@ -83,8 +78,7 @@ sponsor ad (orange, labelled **AD**).
 - **Intro** at the top says **today's puzzles are always free**, no account.
 - **Page section** below How to play: the Crossword+ card (badge, the three
   selling points in bold, the price, **See Crossword+**, a YouTube-membership
-  "say thanks" link and the support email). Before sales open it's the
-  waitlist form instead; for members it's a thank-you. It never pops up.
+  "say thanks" link and the support email). For members it's a thank-you. It never pops up.
 - **Crossword+** tab (it was "My deck" until Oct 2026): My deck, bonus puzzles,
   the member's status and Manage subscription; for everyone else the Free strip
   and one Crossword+ card with the perks and the plans.
@@ -153,19 +147,12 @@ open the page with `?ads=preview` (works on staging too).
 The privacy page (section 4, and the short version) already says free pages may show
 Google ads that use cookies, and that Crossword+ members see none.
 
-## Where the emails go
+## The old waitlist
 
-`POST /public/crossword-interest` on the sponsor Worker
-(`workers/sponsor-crm/src/waitlist.js`) stores email, language, the optional
-"what sounds good" picks and the date in D1 (table `crossword_waitlist`,
-migration 0011). They are never in the repo. The endpoint is rate-limited
-per hashed IP and per day, has a honeypot field and only accepts the site's
-origin.
-
-See them in the Sponsor desk → **Traffic** tab → **Crossword+ waitlist**:
-count, last 7 days, what people want most, the list, **Copy emails** and
-**Download CSV**. The CSV has each person's leave link
-(`/public/crossword-leave?t=…`), which deletes them in one click.
+Before Crossword+ opened, the page took emails for one launch email (sent October 11, 2026).
+The form, the desk's list and the emails themselves are gone (Jared's call, Dec 2026). What's
+left is the leave link in that email (`/public/crossword-leave?t=…`, `waitlist.js`), which
+still answers, and the empty table `crossword_waitlist`.
 
 ## Bonus puzzles (the backlog)
 
@@ -184,7 +171,7 @@ node scripts/crossword/cli.mjs bonus-draft 2      # build the next 2 into data/c
 node scripts/crossword/cli.mjs bonus-publish bonus-005   # check clues, seal, add to the index
 ```
 
-The Sponsor desk's waitlist card shows **Bonus puzzles ready**: the Worker
+The Sponsor desk's **Users** tab, under **Crossword+**, shows **Bonus puzzles ready**: the Worker
 fetches each sealed file from the site and opens it, so the count is only of
 puzzles it can actually read.
 
@@ -252,59 +239,9 @@ day, kana and kanji, about 100 KB) and is listed in `index.json`: about
 - Days from before this change are still readable in the repo's git history.
   That's fine for a soft paywall; nobody's going to solve from commit diffs.
 
-## Telling people (without being pushy)
-
-Mention it where people already are, once, as a question, not a sale:
-
-**YouTube community post / pinned comment**
-
-> Quick one: the daily kana crossword (jareddesu.com/tools/crossword) is free
-> and always will be. A few of you asked for older puzzles, so I'm thinking
-> about an optional Crossword+ with every past puzzle plus some bonus ones each
-> week. Would you use it? If yes, there's a spot to leave your email under
-> the puzzle and I'll send exactly one email when it's ready. If not, no
-> worries at all, the dailies aren't going anywhere.
-
-**Discord**
-
-> Thinking about adding an optional Crossword+ (full archive + weekly bonus
-> puzzles). The dailies stay free no matter what. If you'd want it, drop your
-> email at the bottom of the crossword page, and tell me here what you'd
-> actually use. Brutal honesty welcome.
-
-**In a video** (a line, not a segment): "The crossword's free and staying
-free. If you want more puzzles, there's a waitlist for an optional
-Crossword+ on the page."
-
-## The launch email (when it's ready)
-
-Send it once, from your own address, BCC or one by one, with each person's
-leave link at the bottom:
-
-> Subject: Crossword+ is here (the one email I promised)
->
-> Hi! You asked me to tell you when Crossword+ was ready. It is: every past
-> puzzle and new bonus puzzles each week, for $X/month or $Y/year. [link]
->
-> The daily puzzles are still free, same as always.
->
-> Thanks for playing,
-> Jared
->
-> You won't get more emails about this. To be removed from the list right now:
-> [leave link]
-
-## Deciding whether to build it
-
-Check the waitlist after 3 to 4 weeks next to the crossword's daily visits
-(Traffic tab). A few hundred sign-ups means it's worth building payments
-(Lemon Squeezy handles the overseas VAT) and moving puzzles older than 7 days
-out of the public repo into the Worker. Under about 50 means keep it free and
-grow the audience first.
-
 ## The funnel (Sponsor desk)
 
-Traffic tab → **Crossword+ funnel**, for the same range as the rest of the tab: how many
+Users tab → **Crossword+** → **Funnel**, for the range picked there: how many
 did each step, and what share made it from the step before.
 
 1. Visited the crossword, 2. finished a puzzle, 3. saw a Crossword+ offer (the solved
@@ -375,7 +312,7 @@ Code: `workers/sponsor-crm/src/stripe.js`.
 A member is: an active (or trialing, or past-due while Stripe retries)
 subscription, or **free access** you give an email in the Sponsor desk.
 
-In the desk (Traffic → Crossword+ members) each account can have free access
+In the desk (**Users**, then press the person) each account can have free access
 removed, be turned off or back on, be signed out everywhere, or be **deleted**:
 the account, its saved progress and its free-puzzle count go for good (for test
 or leftover accounts). An account with a live subscription can't be deleted until
@@ -402,7 +339,7 @@ it's cancelled in Stripe, so nobody keeps getting charged for an account that's 
    together with the secret key.
 5. GitHub → Actions → **Sponsor CRM deploy** → Run workflow (pushes the new
    secrets to the Worker).
-6. Sponsor desk → Traffic → Crossword+ members → **Connect Stripe**. It makes
+6. Sponsor desk → Users → Crossword+ → **Connect Stripe**. It makes
    the two prices, the portal settings and the webhook (safe to press again).
    The crossword page then shows the plans, marked "Test mode".
 7. Try it with Stripe's test card `4242 4242 4242 4242`, any future date, any
@@ -424,10 +361,6 @@ it's cancelled in Stripe, so nobody keeps getting charged for an account that's 
      (migration 0017), so a test customer is never used in live mode.
    - Buy a month with a real card, check the desk shows it, then refund and cancel
      it in Stripe.
-
-**Founding price for the waitlist:** in Stripe, make a coupon ($1.00 off,
-forever) and a promotion code for it (e.g. `FOUNDING`). Checkout has a box
-for codes, so put the code in the launch email.
 
 **Tax:** with Stripe you're the seller, so sales tax and VAT are yours to
 handle. Stripe Tax (0.5% per sale) can work it out: turn it on in Stripe and

@@ -11,7 +11,8 @@ import { openImport, exportAs, CSV_TABLES } from './io.js';
 import { calendarView, invalidate as invalidateCalendar } from './cal-view.js';
 import { reviewView, refreshReviewCount, whenReviewCountChanges } from './review.js';
 import { insightsView, invalidateInsights } from './insights-view.js';
-import { trafficView } from './traffic-view.js?v=14';
+import { trafficView } from './traffic-view.js?v=15';
+import { usersView } from './users-view.js?v=1';
 import { botView } from './bot-view.js?v=1';
 import { DEFAULT_AVOID, DEFAULT_TEMPLATES, templatesFrom, avoidFrom } from './pitching.js';
 import { closePanel, panelOpen, panelDirty, toast, button, busy } from './ui.js';
@@ -28,6 +29,7 @@ const VIEWS = [
   { id: 'calendar', label: 'Calendar', render: calendarView },
   { id: 'insights', label: 'Insights', render: insightsView },
   { id: 'traffic', label: 'Traffic', render: trafficView },
+  { id: 'users', label: 'Users', render: usersView },
   { id: 'pipeline', label: 'Pipeline', render: pipelineView },
   { id: 'companies', label: 'Companies', render: companiesView },
   { id: 'videos', label: 'Videos', render: videosView },

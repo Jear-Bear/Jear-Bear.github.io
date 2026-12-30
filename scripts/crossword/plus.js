@@ -1,44 +1,23 @@
-// plus.js — the low-key Crossword+ waitlist.
+// plus.js — the quiet Crossword+ mentions on the crossword page.
 //
-// The daily puzzles stay free. This only asks regular solvers whether they'd
-// like optional extras (past puzzles, unlimited deck puzzles, bonus puzzles), and if so, takes an
-// email for one note when it's ready. To keep it from being pushy:
-//   - the solved screen (お見事) shows a short version on every solve, until you
-//     sign up (then just a one-line "you're on the list") or tap "Not for me"
-//     (hidden for 30 days);
-//   - it never covers the grid or interrupts a puzzle;
+// The daily puzzles stay free. These only point at Crossword+ (past puzzles, unlimited deck
+// puzzles, bonus puzzles), and are kept from being pushy:
+//   - the solved screen (お見事) has one line under the result, which "Not now" hides for 30 days;
+//   - nothing covers the grid or interrupts a puzzle;
 //   - the page section (always there, below How to play) never pops up.
-// Once sales open, the same places link to the Crossword+ panel instead, and while the
-// free week (no card) is open to someone, they offer that first: "Try it free for a week".
-// Emails go to the sponsor Worker's private database (waitlist.js), never the repo.
+// While the free week (no card) is open to someone, they offer that first: "Try it free for a week".
 
 import { lang } from '../games/i18n.js?v=1';
 import { info, isMember, onAccount, currentUser, signedIn, track } from './account.js?v=12';
 import { adsOn } from './ads.js?v=10';
 
-const API = 'https://sponsor-crm.jared-65b.workers.dev';
 const KEY = 'jareddesu.crossword.plus';
 const SUPPORT_URL = 'https://www.youtube.com/@jareddesu/join';
 export const SUPPORT_EMAIL = 'support@jareddesu.com';
-const WANTS = ['archive', 'deck', 'bonus', 'sync', 'print'];
 const HIDE_DAYS = 30;
 
 const T = {
   en: {
-    title: 'Want more puzzles?',
-    body: 'The daily puzzles are free, and they’ll stay that way. I’m working on an optional Crossword+ for people who want more: every past puzzle, unlimited crosswords from your own Anki deck, and a few bonus puzzles each week. Would you use it?',
-    short: 'The daily puzzles will always be free. Would you use an optional Crossword+ with every past puzzle, unlimited crosswords from your Anki deck and weekly bonus puzzles?',
-    wantsLabel: 'What sounds good? (optional)',
-    'want.archive': 'Every past puzzle', 'want.bonus': 'Bonus puzzles', 'want.deck': 'Crosswords from my Anki deck', 'want.sync': 'Streaks on all my devices', 'want.print': 'Printable puzzles',
-    email: 'Your email', submit: 'Tell me when it’s ready', not: 'Not for me',
-    fine: 'One email when it launches. No newsletter, and you can remove yourself anytime.',
-    thanks: 'Thanks! I’ll write once, when it’s ready.', sending: 'Sending…',
-    badEmail: 'That email doesn’t look quite right.', failed: 'Couldn’t send that. Please try again in a bit.',
-    hidden: 'Got it. I won’t ask for a while.',
-    onList: 'You’re on the Crossword+ list. I’ll email once when it’s ready.',
-    openTitle: 'Crossword+ is here',
-    openShort: 'Every past puzzle, unlimited crosswords from your Anki deck and weekly bonus puzzles, for {price} a month. Today’s puzzles stay free.',
-    openBody: 'Every past puzzle, as many crosswords from your own Anki deck as you like, and a few bonus puzzles every week, for {month} a month or {year} a year. Today’s puzzles stay free, and you can cancel anytime.',
     openCta: 'See Crossword+',
     badge: 'Crossword+',
     sectionTitle: 'Want more puzzles?',
@@ -60,20 +39,6 @@ const T = {
     thanksYT: 'Just want to say thanks? {link} helps too.', thanksYTLink: 'Joining the channel on YouTube',
   },
   ja: {
-    title: 'もっと解きたい？',
-    body: '毎日のパズルは無料で、これからもずっと無料です。もっと解きたい人向けに、過去のパズル全部、Ankiデッキのクロスワード作り放題、毎週のボーナスパズルが遊べる「クロスワード＋」（任意の有料プラン）を準備しています。使ってみたいですか？',
-    short: '毎日のパズルはずっと無料です。過去のパズル全部、Ankiデッキのクロスワード作り放題、毎週のボーナスパズルが遊べる任意の「クロスワード＋」、使ってみたいですか？',
-    wantsLabel: '気になるもの（任意）',
-    'want.archive': '過去のパズル全部', 'want.bonus': 'ボーナスパズル', 'want.deck': 'Ankiデッキでクロスワード', 'want.sync': '記録をどの端末でも', 'want.print': '印刷できるパズル',
-    email: 'メールアドレス', submit: '始まったら教えて', not: '興味なし',
-    fine: '始まったときにメールを1通だけ送ります。メルマガはなく、いつでも削除できます。',
-    thanks: 'ありがとう！準備ができたら1回だけお知らせします。', sending: '送信中…',
-    badEmail: 'メールアドレスを確認してください。', failed: '送信できませんでした。少ししてからもう一度お試しください。',
-    hidden: 'わかりました。しばらく聞きません。',
-    onList: 'クロスワード＋のリストに登録済みです。準備ができたら1回だけお知らせします。',
-    openTitle: 'クロスワード＋が始まりました',
-    openShort: '過去のパズル全部、Ankiデッキのクロスワード作り放題、毎週のボーナスパズルが月{price}で。今日のパズルはずっと無料です。',
-    openBody: '過去のパズル全部、Ankiデッキのクロスワード作り放題、毎週のボーナスパズルが、月{month}または年{year}で遊べます。今日のパズルはずっと無料で、いつでも解約できます。',
     openCta: 'クロスワード＋を見る',
     badge: 'クロスワード＋',
     sectionTitle: 'もっと解きたい？',
@@ -169,71 +134,18 @@ function h(tag, attrs, ...kids) {
   return n;
 }
 
-// Once Crossword+ is for sale (Stripe connected), the asks become a link to
-// the Crossword+ panel instead of the waitlist. The page opens the panel on
-// this event (app.js).
+// What's on sale (account.js). The page opens the Crossword+ panel on this event (app.js).
 let open = null;
 info().then((i) => { open = i; });
 const openPanel = () => document.dispatchEvent(new CustomEvent('crossword:plus'));
 
-// Should the solved screen mention it? solves = puzzles this browser has solved
+// Should the solved screen mention it?
 export function plusEligible() {
   const s = read();
   if (isMember()) return false;                  // already a member
-  return s.joined || !(s.hideUntil && Date.now() < s.hideUntil);
+  return !(s.hideUntil && Date.now() < s.hideUntil);
 }
 
-// The form. compact: the solved-screen version (with "Not for me")
-export function plusForm({ compact = false } = {}) {
-  const chosen = new Set();
-  const status = h('p', { class: 'cw-plus-status', role: 'status', 'aria-live': 'polite' });
-  const email = h('input', { type: 'email', class: 'cw-plus-email', autocomplete: 'email', inputmode: 'email', required: true, placeholder: t('email'), 'aria-label': t('email'), maxlength: '254' });
-  // Spam trap only bots fill in. Named so browser autofill and password
-  // managers leave it alone (a field called "website" got autofilled, and the
-  // server quietly dropped those sign-ups).
-  const honey = h('input', { type: 'text', name: 'cw-trap-x9', tabindex: '-1', autocomplete: 'off', 'data-1p-ignore': true, 'data-lpignore': 'true', class: 'cw-plus-hp', 'aria-hidden': 'true' });
-  const chips = h('div', { class: 'cw-plus-chips', role: 'group', 'aria-label': t('wantsLabel') },
-    WANTS.map((w) => h('button', {
-      type: 'button', class: 'cw-plus-chip', 'aria-pressed': 'false',
-      onclick: (e) => { const on = !chosen.has(w); on ? chosen.add(w) : chosen.delete(w); e.currentTarget.setAttribute('aria-pressed', String(on)); },
-    }, t(`want.${w}`))));
-  const submit = h('button', { type: 'submit', class: 'btn cw-plus-submit' }, t('submit'));
-  const box = h('div', { class: `cw-plus${compact ? ' is-compact' : ''}` });
-
-  const form = h('form', {
-    class: 'cw-plus-form', novalidate: true,
-    onsubmit: async (e) => {
-      e.preventDefault();
-      const v = email.value.trim();
-      if (!/^[^\s@<>"]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/.test(v)) { status.textContent = t('badEmail'); email.focus(); return; }
-      submit.disabled = true; status.textContent = t('sending');
-      try {
-        const res = await fetch(`${API}/public/crossword-interest`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: v, wants: [...chosen], lang: lang(), trap: honey.value }),
-        });
-        if (!res.ok) throw new Error(String(res.status));
-        write({ joined: true });
-        box.replaceChildren(h('p', { class: 'cw-plus-thanks' }, t('thanks')));
-      } catch {
-        status.textContent = t('failed');
-        submit.disabled = false;
-      }
-    },
-  }, compact ? null : h('span', { class: 'cw-plus-wants' }, t('wantsLabel')), compact ? null : chips,
-  h('div', { class: 'cw-plus-row' }, email, submit), honey, status);
-
-  const not = compact ? h('button', {
-    type: 'button', class: 'btn-link cw-plus-not',
-    onclick: () => { write({ hideUntil: Date.now() + HIDE_DAYS * 86400000 }); box.replaceChildren(h('p', { class: 'cw-plus-thanks' }, t('hidden'))); },
-  }, t('not')) : null;
-
-  if (read().joined) box.append(h('p', { class: 'cw-plus-thanks' }, t('thanks')));
-  else box.append(h('p', { class: 'cw-plus-title' }, t('title')), h('p', { class: 'cw-plus-body' }, t(compact ? 'short' : 'body')), form, h('p', { class: 'cw-plus-fine' }, t('fine'), not ? ' ' : null, not));
-  return box;
-}
-
-// For the solved screen: the short form, or "you’re on the list" once signed up
 // The solved screen's one quiet line (never a box, never in the way of the next puzzle):
 // signed out, a free account; signed in without Crossword+, Crossword+ (and, while the
 // page shows ads, that it removes them). "Not now" hides it for 30 days.
@@ -251,7 +163,8 @@ export function plusNudge() {
   return line;
 }
 
-// The page section (#plus-sec): the Crossword+ card, or the waitlist before it opens
+// The page section (#plus-sec): the Crossword+ card. Without the prices (still loading, or the
+// Worker can't be reached) it's only what Crossword+ is
 export function mountPlusSection() {
   const slot = document.getElementById('plus-form');
   const thanks = () => h('p', { class: 'cw-plus-fine' }, rich('thanksYT', { link: h('a', { href: SUPPORT_URL, target: '_blank', rel: 'noopener' }, t('thanksYTLink')) }));
@@ -268,9 +181,7 @@ export function mountPlusSection() {
         h('p', {}, weekOffered() ? plusCta() : h('button', { type: 'button', class: 'btn btn-plus', onclick: () => { openPanel(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, t('openCta'))),
         h('p', { class: 'cw-plus-fine' }, t('free'))];
     } else {
-      const form = plusForm();
-      form.prepend(plusBadge());
-      kids = [form];
+      kids = [plusBadge(), h('p', { class: 'cw-plus-title' }, t('sectionTitle')), plusPerks(), h('p', { class: 'cw-plus-fine' }, t('free'))];
     }
     slot.replaceChildren(h('div', { class: 'cw-plus is-section' }, ...kids, supportLine(), isMember() ? null : thanks()));
   };
