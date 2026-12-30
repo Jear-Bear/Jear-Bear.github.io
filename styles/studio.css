@@ -30,6 +30,8 @@
 @media (hover: none) { .stu-mode button { min-height: 40px; min-width: 48px; } }
 .stu-tip { transform: translate(-50%, -100%); }
 .stu-screen .stu-rays { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; image-rendering: auto; pointer-events: none; } .stu-rays + .stu-3d { position: relative; }
+/* Darker corners over the 3D picture (studio-gfx.js) */
+.stu-vig { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 42%, rgb(0 0 0 / .32) 74%, rgb(0 0 0 / .92) 118%); pointer-events: none; } .stu-vig[hidden] { display: none; }
 .stu-meter { position: absolute; left: 10px; top: 10px; margin: 0; padding: 1px 7px; font: 500 11.5px/1.6 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; white-space: pre; color: #d9f7c9; background: rgb(13 10 18 / .72); pointer-events: none; } .stu-meter[hidden] { display: none; } .is-game .stu-meter { left: auto; right: 14px; top: auto; bottom: 12px; }
 .stu-screen .stu-3d.is-over { cursor: pointer; } .stu-3d.is-eyes { touch-action: none; cursor: crosshair; }
 .stu-dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; background: #ffe9b8; box-shadow: 0 0 0 1.5px rgb(23 18 28 / .55); border-radius: 50%; pointer-events: none; } .stu-dot[hidden] { display: none; }
@@ -184,6 +186,7 @@ body.is-game .crm-main { max-width: none; margin: 0; padding: 0; }
 .is-game .stu-side { position: fixed; top: 22px; right: 22px; bottom: 22px; z-index: 4; width: min(430px, calc(100vw - 44px)); height: auto; min-height: 0; padding: 18px 20px 22px; overflow-y: auto; background: var(--paper-light); border: 2px solid var(--line); box-shadow: 0 18px 50px rgb(0 0 0 / .5); visibility: hidden; opacity: 0; transform: translateX(26px); transition: transform .18s ease-out, opacity .18s, visibility 0s .18s; }
 .is-game .stu.is-open .stu-side { visibility: visible; opacity: 1; transform: none; transition: transform .18s ease-out, opacity .18s; }
 .is-game .stu.is-open .stu-keysbar { visibility: hidden; }
+.is-game .stu.is-paused .stu-side { visibility: hidden; opacity: 0; }
 
 .pho { position: fixed; right: max(3vw, 14px); bottom: 0; z-index: 6; width: 372px; max-width: calc(100vw - 28px); transform: translateY(105%) rotate(3deg); transition: transform .22s cubic-bezier(.2, .9, .3, 1.1); }
 .pho[hidden] { display: none; } .pho.is-out { transform: translateY(0); }
@@ -206,6 +209,8 @@ body.is-game .crm-main { max-width: none; margin: 0; padding: 0; }
 .pau-item:is(:hover, :focus) { color: #1c1426; background: #ffd76a; border-color: #d9483b; outline: none; }
 .pau-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-bottom: 1px solid rgb(255 233 184 / .16); } .pau-slide { display: flex; align-items: center; gap: 10px; } .pau-slide input { width: 200px; accent-color: #ffd76a; } .pau-slide output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; } .pau-row + .pau-item { margin-top: 18px; }
 .pau-pick { display: flex; border: 2px solid #6a5f52; } .pau-pick button { min-height: 34px; padding: 3px 13px; font: 500 13.5px var(--font-gothic); color: #fff4dc; background: #1c1426; border: 0; cursor: pointer; } .pau-pick button[aria-pressed="true"] { color: #1c1426; background: #ffd76a; } .pau :is(button, input):focus-visible { outline: 3px solid #fff4dc; outline-offset: 2px; }
+.pau-row.is-out { color: #a99d88; } .pau-row small { font-size: 13px; } .pau-note { margin: 0; padding: 8px 0; font-size: 13px; color: #e6dac2; border-bottom: 1px solid rgb(255 233 184 / .16); } .pau-head { margin: 16px 0 2px; font: 500 13px var(--font-gothic); color: #ffd76a; }
+.pau.is-long { padding-block: 14px; } .is-long .pau-box { max-height: calc(100vh - 28px); padding-right: 14px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6a5f52 transparent; } .is-long .pau-box h2 { margin-bottom: 8px; font-size: 30px; } .is-long .pau-row { padding: 5px 0; } .is-long .pau-pick button { min-height: 29px; padding: 2px 10px; font-size: 12.5px; }
 .pau.is-title { background: linear-gradient(90deg, rgb(13 10 18 / .82), rgb(13 10 18 / .35) 48%, transparent 75%); } .is-game .stu.is-title.is-title :is(.stu-side, .stu-hud, .stu-quests, .stu-keysbar, .stu-top, .stu-tip, .stu-walk, .stu-dot) { visibility: hidden; }
 .pau-box .pau-name { margin: 4px 0 10px; font-size: clamp(48px, 7vw, 86px); line-height: 1.02; text-shadow: 0 3px 24px rgb(0 0 0 / .5); } .pau-at { margin: 0 0 30px; color: #e6dac2; }
 .alb { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; margin-top: 14px; } .alb button { display: grid; gap: 2px; padding: 0 0 6px; font: 500 12.5px/1.35 var(--font-gothic); text-align: left; color: var(--ink); background: none; border: 0; cursor: pointer; } .alb small { color: var(--muted); }

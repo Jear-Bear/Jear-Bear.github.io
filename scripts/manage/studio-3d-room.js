@@ -4,7 +4,7 @@
 // carpet, cloth) is drawn on a canvas when it opens, so there are no image files and nothing is copied.
 // x runs along the right wall, z along the left one, y is up. One unit is about a step.
 
-import * as T from '../../vendor/three/three.min.js?v=190';
+import * as T from '../../vendor/three/three.min.js?v=191';
 import { FROG, LITTLE } from './studio-art.js?v=5';
 
 export const ROOM = { x: 10.8, z: 8.6, y: 6.6 };

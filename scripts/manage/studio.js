@@ -18,7 +18,8 @@ import { button, toast, toastError, panelOpen } from './ui.js';
 import { createInbox, waitingMail } from './inbox.js?v=4';
 import { createOutbox, outboxCount, outboxOpen } from './outbox.js?v=1';
 import { net, whenNet, sync, heldItems } from './offline.js';
-import { playing, setPlaying, createPhone, createPause, createAlbum } from './studio-play.js?v=4';
+import { playing, setPlaying, createPhone, createPause, createAlbum } from './studio-play.js?v=5';
+import * as gfx from './studio-gfx.js?v=1';
 import { mouseSpeed, setMouseSpeed, viewWidth, setViewWidth } from './studio-look.js?v=2';
 
 // x: where a press walks him to. by: where he stands to open it from the keyboard, and box: what lights up then
@@ -199,8 +200,8 @@ export function studioView(root, params) {
     if (!on) { keepIt(false); const near = session.at || deep.near(); deep.stop(); deep = null; canvas.hidden = false; me.x = near ? PLACES[near].x : HOME; me.y = Math.max(FRONT, floorAt(me.x)); goal = me.x; arrive(); size(); drawMode(); return; }
     opening = true; drawMode();
     try {
-      const room = await import('./studio-3d.js?v=13'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
-      deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (id || spot || session.at) go(id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, thud, news: (text) => toast(text), back: (names) => toast(names.length > 1 ? `${names.length} things went out of reach, so they’re back in their places.` : `${names[0]}: out of reach, so it’s back in its place.`), lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
+      const room = await import('./studio-3d.js?v=15'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
+      deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (id || spot || session.at) go(id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, thud, news: (text) => { dropped = text; toast(text); menu.again(); }, back: (names) => toast(names.length > 1 ? `${names.length} things went out of reach, so they’re back in their places.` : `${names[0]}: out of reach, so it’s back in its place.`), lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
       canvas.hidden = true; keepIt(true); drawRoom();
     } catch (err) {
       if (deep) { deep.stop(); deep = null; } canvas.hidden = false; if (!alive) return; console.warn(err); solid.title = `It didn’t open: ${err.message}`;
@@ -216,25 +217,40 @@ export function studioView(root, params) {
     render(); size(); if (on && game) root.querySelector('.stu').focus({ preventScroll: true });
   }
   const again3d = async () => { if (!deep) return; const eyes = deep.inside(); await setDeep(false); await setDeep(true, { eyes }); };
+  // How the 3D room is drawn: a preset, and on the picture page everything apart. Nothing here is saved anywhere but on this device
+  let noUltra = null; let asked = false; let dropped = ''; const probe = (redraw) => { if (asked) return; asked = true; gfx.whyNot().then((why) => { noUltra = why; if (why && menu.live()) redraw(); }); };
+  const setLevel = (x) => { const was = gfx.level(); dropped = ''; gfx.preset(x); if (deep && was === x && deep.level() !== 'ultra' === (x !== 'ultra') && x !== null) { deep.tune(); return Promise.resolve(); } return again3d(); };
+  const presets = (redraw) => {
+    probe(redraw); const then = (p) => Promise.resolve(p).then(redraw); const level = gfx.level(); const own = gfx.custom(); const name = { 0: 'Light', 2: 'Best', ultra: 'Ultra' }[level] || 'Automatic';
+    return [['3D picture', [seg('Automatic', !own && level === null, () => then(setLevel(null))), seg('Best', !own && level === '2', () => then(setLevel('2'))), seg('Light', !own && level === '0', () => then(setLevel('0'))), seg('Ultra', !own && level === 'ultra', () => { if (noUltra) { toast(noUltra); return; } then(setLevel('ultra')); }), ...(own ? [seg('Custom', true, () => {})] : [])]],
+      own ? `Custom is ${name} with your own changes. Pick ${name} to undo them.` : null, noUltra || (level === 'ultra' && dropped) || null];
+  };
+  const picture = (redraw) => {
+    const now = gfx.values(); const ultra = gfx.level() === 'ultra' && !noUltra && !dropped; const change = (id, v) => { gfx.set(id, v); if (deep) deep.tune(); };
+    const rate = (() => { try { return localStorage.getItem('crm.3d.fps'); } catch { return null; } })(); const shows = rate ? rate === 'on' : ultra; const setRate = (x) => { try { localStorage.setItem('crm.3d.fps', x); } catch { /* storage blocked */ } if (deep) deep.dirty(); redraw(); };
+    const slide = ({ id, name, of: [least, most, step] }) => { const shown = h('output', {}, now[id] || id === 'bright' ? `${now[id]}%` : 'Off'); return [name, h('span', { class: 'pau-slide' }, h('input', { type: 'range', min: String(least), max: String(most), step: String(step), value: String(now[id]), 'aria-label': name, oninput: (e) => { const v = Number(e.target.value); shown.textContent = v || id === 'bright' ? `${v}%` : 'Off'; change(id, v); }, onchange: redraw }), shown)]; };
+    return [...presets(redraw), deep ? null : 'These change the 3D room. You’re in the 2D one now.', { head: 'Light' },
+      ...gfx.PICKS.map((o) => [o.name, o.ultra && !ultra ? 'Only with Ultra' : o.usual && ultra ? 'Ultra always smooths' : o.of.map(([v, label]) => seg(label, now[o.id] === v, () => { change(o.id, v); redraw(); }))]),
+      { head: 'Camera' }, ...gfx.SLIDES.map(slide), ['Frame rate', [seg('Show', shows, () => setRate('on')), seg('Hide', !shows, () => setRate('off'))]]];
+  };
   const menu = createPause({
     where: () => (game ? `Level ${game.level}, ${game.rank}. ${jobs().length ? `${jobs().length} ${jobs().length === 1 ? 'thing' : 'things'} for tonight.` : 'Nothing left tonight.'}` : 'Opening the studio…'),
     resume: () => { if (menu.title()) { begin(); return; } pause(false); if (deep && deep.inside()) deep.hold(); }, leave: () => { const on = !full; pause(false); play(on); }, full: () => full, tidy: () => (deep && deep.untidy() ? () => { menu.open(false); pause(false); deep.tidy(); if (deep.inside()) deep.hold(); } : null), quit: window.studioApp && window.studioApp.quit ? () => window.studioApp.quit() : null,
-    rows: (redraw) => {
-      const then = (p) => Promise.resolve(p).then(redraw); const level = (() => { try { return localStorage.getItem('crm.3d.level'); } catch { return null; } })(); const setLevel = (x) => { try { if (x === null) localStorage.removeItem('crm.3d.level'); else localStorage.setItem('crm.3d.level', x); } catch { /* storage blocked */ } return again3d(); };
+    picture, rows: (redraw) => {
+      const then = (p) => Promise.resolve(p).then(redraw);
       const pace = h('input', { type: 'range', min: '0.2', max: '3', step: '0.05', value: String(mouseSpeed()), 'aria-label': 'Mouse speed', oninput: (e) => setMouseSpeed(Number(e.target.value)) }); const shown = h('output', {}, `${Math.round(viewWidth())}°`); const width = h('input', { type: 'range', min: '60', max: '120', step: '1', value: String(viewWidth()), 'aria-label': 'Field of view', oninput: (e) => { setViewWidth(Number(e.target.value)); shown.textContent = `${Math.round(viewWidth())}°`; if (deep) deep.dirty(); } });
-      const quietRate = () => { try { return localStorage.getItem('crm.3d.fps') === 'off'; } catch { return false; } }; const setRate = (x) => { try { localStorage.setItem('crm.3d.fps', x); } catch { /* storage blocked */ } if (deep) deep.dirty(); };
+     
       const paced = h('output', {}, `${Math.round(mouseSpeed() * 100)}%`); pace.addEventListener('input', () => { paced.textContent = `${Math.round(mouseSpeed() * 100)}%`; }); const now = window.deskTheme ? window.deskTheme.now() : 'dark';
       return [
         ['Room', [seg('2D', !deep, () => then(setDeep(false))), seg('3D', deep && !deep.inside(), () => then(setDeep(true))), seg('First person', deep && deep.inside(), () => then(setDeep(true, { eyes: true })))]],
-        ['Mouse speed', h('span', { class: 'pau-slide' }, pace, paced)], ['Field of view', h('span', { class: 'pau-slide' }, width, shown)], ['3D picture', [seg('Automatic', level === null, () => then(setLevel(null))), seg('Best', level === '2', () => then(setLevel('2'))), seg('Light', level === '0', () => then(setLevel('0'))), seg('Ultra', level === 'ultra', () => { if (!navigator.gpu) { toast('This browser can’t show Ultra. The studio app for Mac or Windows can.'); return; } then(setLevel('ultra')); })]],
-        ...(level === 'ultra' ? [['Frame rate', [seg('Show', !quietRate(), () => { setRate('on'); redraw(); }), seg('Hide', quietRate(), () => { setRate('off'); redraw(); })]]] : []),
+        ['Mouse speed', h('span', { class: 'pau-slide' }, pace, paced)], ['Field of view', h('span', { class: 'pau-slide' }, width, shown)], ...presets(redraw),
         ['Sounds', [seg('On', soundOn(), () => { setSound(true); foot(); chime('coin'); redraw(); }), seg('Off', !soundOn(), () => { setSound(false); foot(); redraw(); })]],
         ['Time of day', [seg('Night', now === 'dark', () => { if (now !== 'dark') window.deskTheme.set('dark'); redraw(); }), seg('Day', now === 'light', () => { if (now !== 'light') window.deskTheme.set('light'); redraw(); })]],
       ];
     },
   });
   root.querySelector('.stu').append(menu.el); root.querySelector('.stu').tabIndex = -1;
-  function pause(on) { if (on && menu.on()) return; if (on) { letGo(); if (deep) deep.letGo(); } menu.open(on); root.querySelector('.stu').classList.toggle('is-paused', on); if (on && deep) deep.dirty(); if (!on) root.querySelector('.stu').focus({ preventScroll: true }); }
+  function pause(on) { if (on && menu.on()) return; if (on) { letGo(); if (deep) deep.letGo(); } menu.open(on); root.querySelector('.stu').classList.toggle('is-paused', on); if (deep) { deep.dirty(); if (game) render(); } if (!on) root.querySelector('.stu').focus({ preventScroll: true }); }
   // The app opens on its title, with the room turning slowly behind it. Continue goes into the room the way he last played it
   let after = null;
   async function greet() { greeted = true; after = (() => { try { return localStorage.getItem('crm.3d') || 'eyes'; } catch { return 'eyes'; } })(); menu.open(true, true); root.querySelector('.stu').classList.add('is-title'); if (after !== 'off') await setDeep(true, { quiet: true, keep: false }); if (deep && menu.title()) { deep.show3(true); deep.aside(window.innerWidth > 900 ? -340 : 0); } }
@@ -502,7 +518,7 @@ export function studioView(root, params) {
   let studio2 = null;
   const album = createAlbum({
     press, acts, title, date: (d) => fmtDate(d, { year: true }), again: () => render(true),
-    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=13'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
+    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=15'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
     take: async () => { let shot = null; await act(async () => { shot = await request('POST', 'game/selfie'); }, { state: false }); if (shot) chime('coin'); return shot; },
     drop: (shot) => act(() => request('POST', 'game/selfie-drop', { key: shot.key }), { state: false }),
   });
@@ -567,7 +583,7 @@ export function studioView(root, params) {
     const top = side.scrollTop;
     const p = PLACES[session.at] || (held1 && session.at === 'stats' ? { tab: ['insights', 'Insights tab'] } : held1 && session.at === 'album' ? { tab: ['dashboard', 'Dashboard'] } : null); const cards = { stats: statsCard, album: () => album.card(game.shots || []), out: outbox.card, mail: mailbox.listCard, ask: mailbox.askCard, desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
     const gifting = !held1 && game.picks > 0 && !session.at && session.noGift !== game.level && ITEMS.some((i) => !game.items.includes(i.id)); const body = gifting ? gift() : p ? cards[session.at]() : held1 ? phone.home({ game, jobs: jobs(), press, go, count: counts() }) : homeCard();
-    root.querySelector('.stu').classList.toggle('is-open', Boolean(p || gifting) && !held1); if (deep) deep.aside(menu.title() ? (window.innerWidth > 900 ? -340 : 0) : full && Boolean(p || gifting) && !held1 && window.innerWidth > 719 ? 452 : 0); if (full) quests.replaceChildren(...jobs().map((j) => h('li', { class: session.at === j.id ? 'is-on' : '' }, h('b', {}, j.name), h('span', {}, j.note))));
+    root.querySelector('.stu').classList.toggle('is-open', Boolean(p || gifting) && !held1); if (deep) deep.aside(menu.title() ? (window.innerWidth > 900 ? -340 : 0) : full && Boolean(p || gifting) && !held1 && !menu.on() && window.innerWidth > 719 ? 452 : 0); if (full) quests.replaceChildren(...jobs().map((j) => h('li', { class: session.at === j.id ? 'is-on' : '' }, h('b', {}, j.name), h('span', {}, j.note))));
     clear(side); side.append(...[p ? h('div', { class: 'stu-back' }, press(held1 ? 'Home' : 'Room', () => go(null), { key: 'Esc' }), h('a', { href: `#/${p.tab[0]}` }, p.tab[1])) : null, ...body].flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
     if (focus) {
       side.scrollTop = 0; side.focus({ preventScroll: true });
