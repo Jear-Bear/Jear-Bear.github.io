@@ -108,20 +108,20 @@ export function createInbox(ui) {
 
   function composer(x, { risky = false } = {}) {
     const s = state(x); const list = moves(x).filter((m) => claude() || m.text).sort((a, b) => (risky ? (b.id === 'pass') - (a.id === 'pass') : 0));
-    if (s.sending) return [h('div', { class: 'stu-sheet stu-sending' }, h('p', {}, h('b', {}, `Sending to ${x.to}`)), h('span', { class: 'stu-bar' }, bar(s)), acts(press('Take it back', () => stopSend(s), { main: true, key: 'U' })))];
+    if (s.sending) return [h('div', { class: 'stu-sheet stu-sending stu-here' }, h('p', {}, h('b', {}, `Sending to ${x.to}`)), h('span', { class: 'stu-bar' }, bar(s)), acts(press('Take it back', () => stopSend(s), { main: true, key: 'U' })))];
     if (s.plan) return planCard(x, s);
     if (s.text || s.busy || s.wrote) return editor(x, s);
     const shown = s.more ? list : list.slice(0, 5);
     const tell = h('input', { type: 'text', value: s.tell, maxlength: 1000, placeholder: 'Or tell Claude what to say', 'aria-label': 'Tell Claude what to say', oninput: (e) => { s.tell = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter' && s.tell.trim()) { e.preventDefault(); write(x, 'own', { say: s.tell }); } } });
     return [risky ? h('p', { class: 'stu-hint is-pass' }, 'I’d leave this one alone, or say no.') : null,
-      s.counter ? counter(x, s) : h('div', { class: 'stu-jobs is-tight' }, shown.map((m, i) => press(m.name, () => (m.id === 'counter' ? (s.counter = suggest(x), render(true)) : write(x, m.id, { text: m.text })), { key: String(i + 1), main: !i && !risky })), list.length > shown.length ? press('More moves', () => { s.more = true; render(); }, { key: 'M' }) : null),
+      s.counter ? counter(x, s) : h('div', { class: 'stu-jobs is-tight stu-moves' }, shown.map((m, i) => press(m.name, () => (m.id === 'counter' ? (s.counter = suggest(x), render(true)) : write(x, m.id, { text: m.text })), { key: String(i + 1), main: !i && !risky })), list.length > shown.length ? press('More moves', () => { s.more = true; render(); }, { key: 'M' }) : null),
       claude() ? tell : null, acts(claude() ? press('Plan it with Claude', () => plan(x), { key: 'L' }) : null, press('Write it myself', () => { s.text = `Hi ${first(x.name)},\n\n\n\nJared`; s.move = 'mine'; render(true); }, { key: 'W' }),
         !claude() && x.deal ? press('Write it in the Claude app', () => viaApp(x, s), { small: 'Uses your own plan' }) : null), cost()];
   }
   const suggest = (x) => { const std = standard(x.deal), now = x.deal ? x.deal.final ?? x.deal.quoted : null; const floor = floorFor(x.deal && x.deal.package, store.state.rateCard) || 0; return Math.max(floor, Math.round(((std + now) / 2) / 25) * 25); };
   function counter(x, s) {
     const n = h('input', { type: 'number', min: 1, max: 100000, step: 5, value: s.counter, 'aria-label': 'Your counter offer in dollars', oninput: (e) => { s.counter = e.target.value; } });
-    return h('div', { class: 'stu-counter' }, h('label', {}, 'Counter at $', n), acts(press('Write it', () => { const amount = Number(s.counter); if (amount > 0) { s.counter = null; write(x, 'counter', { amount }); } }, { main: true, key: '1' }), press('Back', () => { s.counter = null; render(true); })));
+    return h('div', { class: 'stu-counter stu-here' }, h('label', {}, 'Counter at $', n), acts(press('Write it', () => { const amount = Number(s.counter); if (amount > 0) { s.counter = null; write(x, 'counter', { amount }); } }, { main: true, key: '1' }), press('Back', () => { s.counter = null; render(true); })));
   }
 
   async function write(x, move, { say = '', amount = null, text = '', keep = false } = {}) {
@@ -143,7 +143,7 @@ export function createInbox(ui) {
     const inGmail = !(box.mail && box.mail.connected); const mail = x.thread || !inGmail;
     go1.el = mail ? press('Send', () => startSend(x, s), { main: true }) : press('Open in Gmail', () => window.open(gmailComposeUrl({ to: x.to, subject: x.subject, body: s.text }), '_blank', 'noopener'), { main: true, small: 'You press Send there' }); go1.el.append(h('kbd', {}, '⌘↵'));
     look();
-    return [h('p', { class: 'stu-sub' }, s.busy ? 'Claude is writing…' : `To ${x.to || 'nobody yet'}`), x.thread && x.thread.reply.also.length ? h('p', { class: 'crm-muted' }, `Goes to ${first(x.name)} alone. Also on theirs: ${x.thread.reply.also.join(', ')}`) : null, s.el, s.error ? h('p', { class: 'stu-hint is-maybe' }, s.error) : null, checks,
+    return [h('p', { class: 'stu-sub stu-here' }, s.busy ? 'Claude is writing…' : `To ${x.to || 'nobody yet'}`), x.thread && x.thread.reply.also.length ? h('p', { class: 'crm-muted' }, `Goes to ${first(x.name)} alone. Also on theirs: ${x.thread.reply.also.join(', ')}`) : null, s.el, s.error ? h('p', { class: 'stu-hint is-maybe' }, s.error) : null, checks,
       s.busy ? acts(press('Stop', () => s.stop.abort(), { key: 'S' })) : [claude() ? [h('div', { class: 'stu-tweaks' }, ['Shorter', 'Warmer', 'Firmer'].map((w) => press(w, () => write(x, s.move, { say: `Make it ${w.toLowerCase()}.`, keep: true })))), tweak] : null,
         acts(go1.el, press('Start over', () => { drafts.delete(x.key); render(true); }), press('Copy', async () => { try { await navigator.clipboard.writeText(s.text); toast('Copied', { kind: 'ok', ms: 1500 }); } catch { s.el.select(); } }))], cost()];
   }
@@ -177,9 +177,9 @@ export function createInbox(ui) {
     ui.think(false); if (ui.alive()) render(true);
   }
   function planCard(x, s) {
-    const p = s.plan; if (p.busy) return [h('p', { class: 'stu-sub' }, 'Claude is thinking it through…')];
+    const p = s.plan; if (p.busy) return [h('p', { class: 'stu-sub stu-here' }, 'Claude is thinking it through…')];
     const list = (name, items, kind) => (items.length ? [h('h3', {}, name), h('ul', { class: 'stu-auto' }, items.map((t) => h('li', { class: `is-${kind}` }, t)))] : null);
-    return [h('div', { class: 'stu-found' }, h('h3', {}, 'The plan'), h('p', {}, p.read), p.open_at != null ? h('p', {}, h('b', {}, `Ask for ${fmtMoney(p.open_at)}`), p.aim_for != null && p.aim_for !== p.open_at ? `, and ${fmtMoney(p.aim_for)} is a good result. ` : '. ', p.numbers_why) : null, list('What they want', p.they_want, 'none'), list('On your side', p.your_edge, 'good'), list('Watch out for', p.watch, 'warn')),
+    return [h('div', { class: 'stu-found stu-here' }, h('h3', {}, 'The plan'), h('p', {}, p.read), p.open_at != null ? h('p', {}, h('b', {}, `Ask for ${fmtMoney(p.open_at)}`), p.aim_for != null && p.aim_for !== p.open_at ? `, and ${fmtMoney(p.aim_for)} is a good result. ` : '. ', p.numbers_why) : null, list('What they want', p.they_want, 'none'), list('On your side', p.your_edge, 'good'), list('Watch out for', p.watch, 'warn')),
       h('div', { class: 'stu-jobs' }, p.moves.slice(0, 3).map((m, i) => press(m.name, () => { s.plan = null; write(x, m.move === 'counter' && p.open_at == null ? 'own' : m.move, { say: m.say, amount: m.move === 'counter' ? p.open_at : null }); }, { key: String(i + 1), main: !i, small: m.why }))), acts(press('Back to the moves', () => { s.plan = null; render(true); })), cost()];
   }
 
