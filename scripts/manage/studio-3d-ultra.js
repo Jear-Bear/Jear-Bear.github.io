@@ -37,10 +37,11 @@ export function boxes(lo, hi, n, most = 3) {
 // any: also one that's worked out without a card, for tests
 export async function card(any = false) { try { if (!navigator.gpu) return null; const a = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }); return a && (any || !(a.info && a.info.isFallbackAdapter)) ? a : null; } catch { return null; } }
 
-// canvas: where it shows. moves(): the parts of the room that turn, move, come or go by themselves. gone(): the card dropped it
-export async function openUltra({ canvas, adapter, gone = () => {}, target = null }) {
+// canvas: where it shows. gone(): the card dropped it. For tests: target, a picture to draw on in its place, or copy: worked out
+// without a card, so every picture is read back and painted on the canvas
+export async function openUltra({ canvas, adapter, gone = () => {}, target = null, copy = false }) {
   const want = ['timestamp-query'].filter((f) => adapter.features.has(f)); const device = await adapter.requestDevice({ requiredFeatures: want, requiredLimits: { maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 1 << 28) } }); let over = false; device.lost.then(() => { if (!over) gone(); });
-  const context = canvas ? canvas.getContext('webgpu') : null; const format = target ? target.format : navigator.gpu.getPreferredCanvasFormat(); if (context) context.configure({ device, format, alphaMode: 'opaque' });
+  const context = canvas && !copy ? canvas.getContext('webgpu') : null; const format = target ? target.format : copy ? 'rgba8unorm' : navigator.gpu.getPreferredCanvasFormat(); let sheet = null; let back = false; if (context) context.configure({ device, format, alphaMode: 'opaque' });
   const compute = (code) => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } }); const show = device.createShaderModule({ code: SHOW });
   const [eye, light, keep, smooth, join, steady, glow, present] = await Promise.all([...[EYE, LIGHT, KEEP, SMOOTH, JOIN, STEADY, GLOW].map(compute), device.createRenderPipelineAsync({ layout: 'auto', vertex: { module: show, entryPoint: 'vs' }, fragment: { module: show, entryPoint: 'fs', targets: [{ format }] }, primitive: { topology: 'triangle-list' } })]);
   const smp = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' }); const flat = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
@@ -109,7 +110,7 @@ export async function openUltra({ canvas, adapter, gone = () => {}, target = nul
     const lw = Math.max(16, Math.round(w * share)); const lh = Math.max(16, Math.round(h * share)); if (size && size.w === w && size.h === h && size.lw === lw && size.lh === lh) return; scale = share; Object.values(X).flat().forEach((t) => t.destroy()); if (canvas) { canvas.width = w; canvas.height = h; }
     const full = (format1) => device.createTexture({ size: [w, h], format: format1, usage: TEX }); const part = (format1) => device.createTexture({ size: [lw, lh], format: format1, usage: TEX }); const two = (f) => [f(), f()]; const H = 'rgba16float'; const L = 'rgba32float'; size = { w, h, lw, lh };
     X = { gpos: full(L), gnor: full(H), gcol: full(H), mix: full(H), out: two(() => full(H)), lpos: two(() => part(L)), lnor: two(() => part(H)), soft: part(H), shiny: part(H), softA: two(() => part(H)), shinyA: two(() => part(H)), sums: two(() => part(H)), softB: two(() => part(H)), shinyB: two(() => part(H)), glow: Array.from({ length: BLUR }, (_, i) => device.createTexture({ size: [Math.max(1, w >> (i + 2)), Math.max(1, h >> (i + 2))], format: H, usage: TEX })), up: Array.from({ length: BLUR }, (_, i) => device.createTexture({ size: [Math.max(1, w >> (i + 2)), Math.max(1, h >> (i + 2))], format: H, usage: TEX })) };
-    groups = {}; fresh = true;
+    if (copy) { if (sheet) sheet.destroy(); sheet = device.createTexture({ size: [w, h], format, usage: 0x10 | 0x1 }); } groups = {}; fresh = true;
   }
   const view = new WeakMap(); const V = (t) => { if (!view.has(t)) view.set(t, t.createView()); return view.get(t); }; const bind = (name, pipe, n, list) => { const key = `${name}${n}`; groups[key] ??= device.createBindGroup({ layout: pipe.getBindGroupLayout(n), entries: list.map(([binding, r]) => ({ binding, resource: r instanceof GPUBuffer ? { buffer: r } : r instanceof GPUTexture ? V(r) : r })) }); return groups[key]; };
   const clockOn = want.length > 0; const marks = clockOn ? device.createQuerySet({ type: 'timestamp', count: 2 }) : null; const markBuf = clockOn ? buffer(16, USE.QUERY | USE.COPY_SRC) : null; const markOut = clockOn ? buffer(16, USE.COPY_DST | USE.MAP) : null; let reading = false; let cost = 0;
@@ -133,10 +134,14 @@ export async function openUltra({ canvas, adapter, gone = () => {}, target = nul
     X.glow.forEach((t, i) => { device.queue.writeBuffer(hows[i], 0, new Float32Array([i ? 0 : 1, 1, look.bright ?? 1.35, 0])); go(`down${a}${i}`, glow, [[0, i ? X.glow[i - 1] : X.out[a]], [1, flat], [2, t], [3, hows[i]], [4, X.up[BLUR - 1]]], null, t.width, t.height); });
     for (let i = BLUR - 2; i >= 0; i--) { device.queue.writeBuffer(hows[BLUR + i], 0, new Float32Array([2, 1, 0, 0])); go(`up${i}`, glow, [[0, X.glow[i]], [1, flat], [2, X.up[i]], [3, hows[BLUR + i]], [4, i === BLUR - 2 ? X.glow[BLUR - 1] : X.up[i + 1]]], null, X.up[i].width, X.up[i].height); }
     p.end(); device.queue.writeBuffer(hows[8], 0, new Float32Array([look.exposure, look.glow ?? 0.2, w, h]));
-    const r = c.beginRenderPass({ colorAttachments: [{ view: (target || context.getCurrentTexture()).createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] }); r.setPipeline(present); r.setBindGroup(0, bind(`show${a}`, present, 0, [[0, X.out[a]], [1, X.up[0]], [2, flat], [3, hows[8]]])); r.draw(3); r.end();
+    const r = c.beginRenderPass({ colorAttachments: [{ view: (target || (copy ? sheet : context.getCurrentTexture())).createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] }); r.setPipeline(present); r.setBindGroup(0, bind(`show${a}`, present, 0, [[0, X.out[a]], [1, X.up[0]], [2, flat], [3, hows[8]]])); r.draw(3); r.end();
     const timed = clockOn && !reading; const measured = `${size.w}${size.lw}`; if (timed) { c.resolveQuerySet(marks, 0, 2, markBuf, 0); c.copyBufferToBuffer(markBuf, 0, markOut, 0, 16); } device.queue.submit([c.finish()]);
     if (timed) { reading = true; markOut.mapAsync(1).then(() => { const t = new BigUint64Array(markOut.getMappedRange()); const ms = Number(t[1] - t[0]) / 1e6; if (measured !== `${size.w}${size.lw}`) { markOut.unmap(); reading = false; return; } markOut.unmap(); if (ms > 0 && ms < 5000) cost = cost ? cost * 0.9 + ms * 0.1 : ms; reading = false; }).catch(() => {}); }
-    was.copy(now); wasEye.copy(at); frames += 1; fresh = false; return true;
+    if (copy && !back) paint(); was.copy(now); wasEye.copy(at); frames += 1; fresh = false; return true;
+  }
+  async function paint() {
+    back = true; const { w, h } = size; const row = Math.ceil((w * 4) / 256) * 256; const b = buffer(row * h, USE.COPY_DST | USE.MAP); const c = device.createCommandEncoder(); c.copyTextureToBuffer({ texture: sheet }, { buffer: b, bytesPerRow: row }, [w, h]); device.queue.submit([c.finish()]);
+    await b.mapAsync(1); const px = new Uint8Array(b.getMappedRange()); const x = canvas.getContext('2d'); const im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(px.subarray(y * row, y * row + w * 4), y * w * 4); if (canvas.width === w && canvas.height === h) x.putImageData(im, 0, 0); b.destroy(); back = false;
   }
   return { device, take, frame, resize, timed: clockOn, size: () => size, cost: () => cost, forget: () => { cost = 0; }, still: () => still, frames: () => frames, restart: () => { fresh = true; }, stop() { over = true; device.destroy(); } };
 }
