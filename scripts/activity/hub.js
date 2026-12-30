@@ -8,7 +8,7 @@
 // only copy: a change there shows up here by itself. The frame has this page's address, so
 // storage and Discord's proxy work the same in it.
 
-import { startHub, openTool, closeTool, presenceOn, setPresence } from './activity.js?v=9';
+import { startHub, openTool, closeTool, presenceOn, setPresence, cardShown, setCard } from './activity.js?v=10';
 import { TOOL } from './presence.js?v=3';
 
 // The games open their Activity page (no Crossword+, archive or ads there); the trainers, the site's
@@ -47,7 +47,7 @@ async function pageOf(id) {
   [...new Set(styles)].forEach((href) => add('link', { rel: 'stylesheet', href }));
   // A game's script is its Activity's own (wordle.js…), which calls startActivity() itself. A trainer
   // gets that from tool.js, and shell.js: the Study / Progress / Settings tabs, and sync
-  add('script', { type: 'module', src: new URL(`${SITE}/scripts/activity/tool.js?v=1`, location.origin).href });
+  add('script', { type: 'module', src: new URL(`${SITE}/scripts/activity/tool.js?v=2`, location.origin).href });
   const root = page.documentElement;
   Object.assign(root.dataset, { theme: 'dark', surface: 'activity', tab: 'study', inhub: '', app: app.src });
   if (!TOOLS[id].includes('/activity/')) root.dataset.shell = shell ? shell.src : '';
@@ -120,6 +120,9 @@ if (hub) {
   const box = $('act-presence');
   box.checked = presenceOn();
   box.addEventListener('change', () => setPresence(box.checked));
+  const card = $('act-card');
+  card.checked = cardShown();
+  card.addEventListener('change', () => setCard(card.checked));
   // What's waiting in each trainer, and again once the account's progress has arrived
   const due = import('../app/hub.js?v=3').catch(() => {});
   addEventListener('jd-synced', () => due.then(() => dispatchEvent(new Event('pageshow'))));

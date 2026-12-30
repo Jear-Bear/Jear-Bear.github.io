@@ -21,6 +21,7 @@
 // DISCORD_TOOLS_PUBLIC_KEY (public, wrangler.toml) checks that a request is Discord's.
 
 import { leaderboard, myStats } from './bot.js';
+import { launched } from './discord-card.js';
 
 const EPHEMERAL = 64;                    // only the person who ran the command sees the reply
 const FRESH = 5 * 60;                    // seconds: an older signed request is a replay
@@ -50,10 +51,10 @@ const inside = [{ type: 1, components: [{ type: 2, style: 1, label: 'Open the le
 const say = (data, hidden) => send({ type: 4, data: { ...data, ...(hidden ? { flags: EPHEMERAL } : {}), allowed_mentions: { parse: [] } } });
 
 // Opens the Activity, on `tool` or on the menu (which also forgets a tool picked a moment ago)
-async function launch(env, user, tool) {
+async function launch(env, msg, user, tool) {
   if (SNOWFLAKE.test(user)) {
     const now = Math.floor(Date.now() / 1000);
-    const stmts = [env.DB.prepare('DELETE FROM activity_opens WHERE discord_id = ? OR at < ?').bind(user, now - WAITS)];
+    const stmts = [env.DB.prepare('DELETE FROM activity_opens WHERE discord_id = ? OR at < ?').bind(user, now - WAITS), ...launched(env, msg, user)];
     if (tool) stmts.push(env.DB.prepare('INSERT OR REPLACE INTO activity_opens (discord_id, tool, at) VALUES (?, ?, ?)').bind(user, tool, now));
     await env.DB.batch(stmts).catch((err) => console.error('Discord tools', err && err.message));    // the menu still opens
   }
@@ -77,10 +78,11 @@ export async function toolsInteractions(request, env) {
   try {
     if (msg.type === 3) {                                                                // a button
       const id = /^open:(\w+)$/.exec(String(data.custom_id || ''));
-      return id && KEYS.has(id[1]) ? await launch(env, user, id[1]) : say({ content: 'That button is out of date.' }, true);
+      return id && KEYS.has(id[1]) ? await launch(env, msg, user, id[1]) : say({ content: 'That button is out of date.' }, true);
     }
     const name = msg.type === 2 ? String(data.name || '') : '';
-    if (Object.prototype.hasOwnProperty.call(OPENS, name)) return await launch(env, user, OPENS[name]);
+    if (Object.prototype.hasOwnProperty.call(OPENS, name)) return await launch(env, msg, user, OPENS[name]);
+    if (msg.type === 2 && data.type === 4) return await launch(env, msg, user, null);        // the App Launcher's own button (Entry Point)
     if (name === 'leaderboard') {
       const home = String(env.DISCORD_BOT_GUILD_ID || '');
       if (!home || String(msg.guild_id || '') !== home) return say({ content: `The Discord leaderboard is only shown in Jared’s server. Anyone can join the ones on the site: ${BOARDS}`, components: inside }, true);

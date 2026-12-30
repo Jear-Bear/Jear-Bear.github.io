@@ -37,6 +37,7 @@ const DISCORD = /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com$/;
 // The hub's page, when this is a tool inside it. Discord's own window can't be looked into
 const host = (() => { try { return (window.parent !== window && window.parent.jdHost) || null; } catch { return null; } })();
 let toolWin = null;            // the open tool's window, in the hub
+const CARD = 'jareddesu.activity.card';            // 'off': keep the guesses off the live card in the channel
 let tool = 'menu';             // what's open: a key of presence.js TOOL
 let linked = null;             // null until signed in
 const $ = (id) => document.getElementById(id);
@@ -226,7 +227,25 @@ const activity = {
     if (!activityToken || !sdk || !sdk.channelId) { pending.push(result); return; }
     call('activity/finish', { ...result, channelId: sdk.channelId }).then(loadFinishes).catch(() => {});
   },
+  // Each guess's colors, for the live card in the channel (the Worker's discord-card.js)
+  progress(result) {
+    guesses = result;
+    if (!cardOn() || !activityToken || !sdk || !sdk.channelId) return;
+    call('activity/progress', { ...result, channelId: sdk.channelId, instanceId: sdk.instanceId }).catch(() => { /* the live site doesn't have it yet, or it's off */ });
+  },
+  // Discord's own window for sending something to friends or a channel. open: the tool its link opens
+  share(message, open) {
+    if (sdk) sdk.commands.shareLink({ message, custom_id: open }).catch(() => {});
+  },
 };
+let guesses = null;            // the last ones, for turning the card back on
+const cardOn = () => { try { return localStorage.getItem(CARD) !== 'off'; } catch { return true; } };
+export const cardShown = cardOn;
+export function setCard(on) {
+  try { if (on) localStorage.removeItem(CARD); else localStorage.setItem(CARD, 'off'); } catch { /* private mode */ }
+  if (on && guesses) activity.progress(guesses);
+  if (!on && activityToken && sdk) call('activity/hide', { channelId: sdk.channelId, instanceId: sdk.instanceId }).catch(() => {});
+}
 
 async function connect() {
   say('Connecting to Discord…');
@@ -303,7 +322,7 @@ export async function startActivity({ game, mode = null, load }) {
   if (note) note.hidden = true;
   if (host) {
     Object.defineProperty(activity, 'name', { get: host.name });
-    activity.finished = host.finished;
+    Object.assign(activity, { finished: host.finished, progress: host.progress, share: host.share });
     addEventListener('act-signed-in', async (e) => {
       const { refresh } = await import('../crossword/account.js?v=12');
       await refresh();
@@ -319,10 +338,11 @@ export async function startActivity({ game, mode = null, load }) {
 // tool's frame is taken away instead. on: { opened, failed(error) }, called by the tool's frame.
 // → { signedIn: settles once Discord sign-in worked or gave up } or null outside Discord
 let hub = false;
+const own = (x) => JSON.parse(JSON.stringify(x));        // a copy that outlives the tool's frame
 export function startHub(on) {
   hub = true;
   if (!prepare()) return null;
-  window.jdHost = { ...on, name: () => activity.name, finished: (r) => activity.finished(JSON.parse(JSON.stringify(r))), leave };
+  window.jdHost = { ...on, name: () => activity.name, finished: (r) => activity.finished(own(r)), progress: (r) => activity.progress(own(r)), share: (text, open) => activity.share(text, open), leave };
   return { signedIn: begin(), asked: () => wanted || (sdk && sdk.customId) };
 }
 function turnTo(name, win) {

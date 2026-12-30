@@ -502,7 +502,7 @@ export async function deletePlus(db, id) {
     db.prepare('DELETE FROM profile_reports WHERE user_id = ? OR reporter = ?').bind(id, id),
     db.prepare('DELETE FROM board_follows WHERE follower = ? OR followed = ?').bind(id, id),
     // Its linked Discord account's Activity results, then the profile (with the Discord data)
-    db.prepare('DELETE FROM activity_finishes WHERE discord_id IN (SELECT discord_id FROM board_profiles WHERE user_id = ? AND discord_id IS NOT NULL)').bind(id),
+    ...['activity_finishes', 'activity_progress', 'activity_launches'].map((t) => db.prepare(`DELETE FROM ${t} WHERE discord_id IN (SELECT discord_id FROM board_profiles WHERE user_id = ? AND discord_id IS NOT NULL)`).bind(id)),
     db.prepare('DELETE FROM board_profiles WHERE user_id = ?').bind(id),
     db.prepare('DELETE FROM plus_logins WHERE email = ?').bind(u.email),
     db.prepare('DELETE FROM plus_users WHERE id = ?').bind(id),

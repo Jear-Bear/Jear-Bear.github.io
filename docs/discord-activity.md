@@ -293,6 +293,25 @@ only the Activity.
 - Not known until it's tried in Discord: whether `confirm()`
   boxes (used for "Mark as known") work in every Discord app, and how the trainers look on phones.
 
+## The live card
+
+Kana Wordle in a channel shows one card with everyone's colored grid, brought up to date with each
+guess, never a letter (`workers/sponsor-crm/src/discord-card.js`, table `activity_cards`). It works like this:
+
+- `/wordle`, `/tools` or a card's **Play** button opens the Activity, and Discord gives the Worker a
+  token for that channel. The player's first guess posts the card with it, and later guesses edit it.
+  The app doesn't have to be a member of the server, needs no channel permission, and a DM works the same.
+- The token lasts 15 minutes. After that the card stays as it is, and the next command starts a new
+  one. To keep one card going all day, the app would need its bot in the server and a bot token.
+- Discord allows about five edits every few seconds. One guess is one edit, and a refusal waits and tries again.
+- Opening it from the App Launcher gives the Worker no token, so that alone makes no card. Setting the
+  Entry Point command's handler to 1 (`scripts/discord-tools.mjs`) changes that. Do it only once the
+  Interactions Endpoint URL is set, or the App Launcher stops working.
+- `DISCORD_LIVE_CARD` in `wrangler.toml`: `server` (only the bot's server), `everywhere` or `off`.
+  Each player can turn theirs off in the menu.
+- **Share** on the result opens Discord's own share window (`shareLink`) with the colors and a link that opens Kana Wordle.
+- The day's results and the group's streak are the bot's morning post (`docs/discord-bot.md`), so this app posts no summary of its own.
+
 ## Testing locally
 
 To see how the hub looks without Discord, open

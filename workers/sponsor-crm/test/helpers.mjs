@@ -78,8 +78,8 @@ export function solve(env, user, puzzle, { seconds = 100, revealed = 0, points =
 }
 
 // A command as Discord sends it: signed, from someone in the server
-export async function command(app, env, name, options = [], { user = '700000000000000001', guild = GUILD, dm = false, permissions = '0', type = 2, at = Date.now(), sign = true, path = '/discord/interactions', data = null } = {}) {
-  const body = JSON.stringify({ type, ...(dm ? { context: 1, user: { id: user } } : { context: 0, guild_id: guild, member: { user: { id: user }, permissions } }), data: data || { name, options } });
+export async function command(app, env, name, options = [], { user = '700000000000000001', guild = GUILD, dm = false, permissions = '0', type = 2, at = Date.now(), sign = true, path = '/discord/interactions', data = null, extra = {} } = {}) {
+  const body = JSON.stringify({ type, ...extra, ...(dm ? { context: 1, user: { id: user } } : { context: 0, guild_id: guild, member: { user: { id: user }, permissions } }), data: data || { name, options } });
   const ts = String(Math.floor(at / 1000));
   const sig = hex(await crypto.subtle.sign({ name: 'Ed25519' }, pair.privateKey, new TextEncoder().encode(ts + body)));
   const later = [];

@@ -69,7 +69,7 @@ const t = translator({
     keyClean: ' without hints   ', keyHint: ' 💡 with hints',
     statsEyebrow: 'statistics', statsTitle: 'Your daily record',
     solvedIn: 'solved in {n}/{tries}', lost: 'out of guesses', usedHints: ({ n }) => (n ? ` · ${n} hint${n === 1 ? '' : 's'}` : ' · no hints'),
-    copy: 'Copy result', nextWord: 'Next word →', keepPlaying: 'Keep playing in practice →',
+    copy: 'Copy result', share: 'Share', nextWord: 'Next word →', keepPlaying: 'Keep playing in practice →',
     nextIn: 'Next daily word in {time}', copied: 'Copied. Paste it anywhere.',
     shareDaily: 'Kana Wordle #{day} {level} {len}', sharePractice: 'Kana Wordle practice {level} {len}',
     'set.title': 'Settings', 'set.lang': 'Language',
@@ -113,7 +113,7 @@ const t = translator({
     keyClean: ' ヒントなし   ', keyHint: ' 💡 ヒントあり',
     statsEyebrow: '記録', statsTitle: 'デイリーの成績',
     solvedIn: '{n}/{tries}回で正解', lost: '回数切れ', usedHints: ({ n }) => (n ? ` · ヒント${n}回` : ' · ヒントなし'),
-    copy: '結果をコピー', nextWord: '次の単語 →', keepPlaying: '練習モードで続ける →',
+    copy: '結果をコピー', share: '共有', nextWord: '次の単語 →', keepPlaying: '練習モードで続ける →',
     nextIn: '次の単語まで {time}', copied: 'コピーしました。どこにでも貼り付けられます。',
     shareDaily: 'かなWordle #{day} {level} {len}文字', sharePractice: 'かなWordle 練習 {level} {len}文字',
     'set.title': '設定', 'set.lang': '表示言語',
@@ -385,6 +385,7 @@ function submit() {
   if (game.done) recordStats();
   save();
   if (game.done) reportBoard();
+  if (ACTIVITY && ACTIVITY.progress && game.mode === 'daily') ACTIVITY.progress({ puzzleId: puzzleId(), pattern: pattern(), hints: game.hints || 0 });
   renderBoard();
   flipLast();
   renderKeys();
@@ -530,7 +531,7 @@ function showResult({ statsOnly = false } = {}) {
       game.mode === 'daily' ? statsBlock() : null,
       game.mode === 'daily' ? h('p', { class: 'wd-next', id: 'next-in' }) : null,
       game.mode === 'daily' ? boardInvite({ open: openBoardSettings, cls: { line: 'wd-invite', link: 'btn-link' } }) : null);
-    actions.append(h('button', { type: 'button', class: 'btn btn-primary', onclick: share }, t('copy')));
+    actions.append(h('button', { type: 'button', class: 'btn btn-primary', onclick: share }, t(ACTIVITY && ACTIVITY.share ? 'share' : 'copy')));
     if (game.mode === 'practice') actions.append(h('button', { type: 'button', class: 'btn-link', onclick: () => start({ fresh: true }) }, t('nextWord')));
     else actions.append(h('button', { type: 'button', class: 'btn-link', onclick: () => { settings.mode = 'practice'; save(); start(); } }, t('keepPlaying')));
     tickCountdown();
@@ -556,13 +557,13 @@ function tickCountdown() {
 // The Discord leaderboard: a finished daily goes to it once, while the account has it on.
 // Practice games never count. Inside the Discord Activity (activity/wordle/), it also goes
 // to the voice channel's list of who finished today (ACTIVITY.finished).
+const puzzleId = () => { const [, date, level, len] = game.key.split(':'); return `wordle-${date}-${level}-${len}`; };
+// Each guess's colors, for Discord (c right spot, p elsewhere, n one dakuten off, a not in it); no kana
+const pattern = () => game.guesses.map((g) => score(g, game.answer).map((m) => ({ correct: 'c', present: 'p', close: 'n', absent: 'a' })[m]).join(''));
 function reportBoard() {
   if (game.mode !== 'daily') return;
-  const [, date, level, len] = game.key.split(':');
   const done = game;
-  // pattern: each guess's colors for the post's picture (c right spot, p elsewhere, n one dakuten off, a not in it); no kana
-  const pattern = game.guesses.map((g) => score(g, game.answer).map((m) => ({ correct: 'c', present: 'p', close: 'n', absent: 'a' })[m]).join(''));
-  const result = { game: 'wordle', puzzleId: `wordle-${date}-${level}-${len}`, guesses: game.guesses.length, hints: game.usedHints ?? game.hints ?? 0, won: Boolean(game.won), word: game.guesses[game.guesses.length - 1], pattern };
+  const result = { game: 'wordle', puzzleId: puzzleId(), guesses: game.guesses.length, hints: game.usedHints ?? game.hints ?? 0, won: Boolean(game.won), word: game.guesses[game.guesses.length - 1], pattern: pattern() };
   if (ACTIVITY) ACTIVITY.finished(result);
   if (game.board || !signedIn()) return;
   sendResult(result).then((r) => { if (r && r.ok) { done.board = 1; save(); } });
@@ -578,7 +579,11 @@ function share() {
   const head = game.mode === 'daily' ? t('shareDaily', { day: game.day, level: LEVEL_NAME(game.level), len: game.len }) : t('sharePractice', { level: LEVEL_NAME(game.level), len: game.len });
   const grid = game.guesses.map((g) => score(g, game.answer).map((m) => EMOJI[m]).join('')).join('\n');
   const hints = game.hints ? ` ${'💡'.repeat(game.hints)}` : '';
-  const text = `${head} ${game.won ? game.guesses.length : 'X'}/${TRIES}${settings.hard ? '*' : ''}${hints}\n${grid}\nhttps://www.jareddesu.com/tools/wordle/`;
+  const text = `${head} ${game.won ? game.guesses.length : 'X'}/${TRIES}${settings.hard ? '*' : ''}${hints}\n${grid}`;
+  if (ACTIVITY && ACTIVITY.share) { ACTIVITY.share(text, 'wordle'); return; }        // Discord's own share sheet, with a link that opens it
+  copyText(`${text}\nhttps://www.jareddesu.com/tools/wordle/`);
+}
+function copyText(text) {
   (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast(t('copied')), () => toast(text));
 }
 

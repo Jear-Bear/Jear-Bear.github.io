@@ -403,7 +403,7 @@ const app = {
         if (what === 'site' && m === 'POST') return json(await putSite(request, env), 200, origin);
         if (what === 'stats' && m === 'POST') return json(await putStats(request, env), 200, origin);
         if (what === 'result' && m === 'POST') return json(await postResult(request, env), 200, origin);
-        const out = await discordRoute(what, request, env, origin);       // Discord linking and the Activity (discord.js)
+        const out = await discordRoute(what, request, env, origin, ctx);       // Discord linking and the Activity (discord.js)
         if (out) return json(out, 200, origin);
         return json({ error: 'Not found' }, 404, origin);
       } catch (err) {
