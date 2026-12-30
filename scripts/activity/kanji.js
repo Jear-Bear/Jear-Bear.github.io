@@ -2,4 +2,4 @@
 // mode, its own Discord app. The shared part is activity.js; docs/discord-activity.md.
 import { startActivity } from './activity.js?v=13';
 
-startActivity({ game: 'crossword', mode: 'kanji', load: () => import('../crossword/app.js?v=49') });
+startActivity({ game: 'crossword', mode: 'kanji', load: () => import('../crossword/app.js?v=50') });
