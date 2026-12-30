@@ -286,9 +286,9 @@ export const JOIN = FRAME + /* wgsl */`
 fn blend(rough: f32, nv: f32, f0: vec3f) -> vec3f { let r = rough * vec4f(-1.0, -0.0275, -0.572, 0.022) + vec4f(1.0, 0.0425, 1.04, -0.04); let a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y; let ab = vec2f(-1.04, 1.04) * a + r.zw; return f0 * ab.x + ab.y; }
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= vec2u(F.size.xy))) { return; } let g = textureLoad(gpos, id.xy, 0); let c = textureLoad(gcol, id.xy, 0); let kind = u32(g.w) & 3u; if (kind == 0u || (kind == 3u && c.a > 0.3)) { textureStore(out, id.xy, vec4f(c.rgb, 1.0)); return; }
-  let gn = textureLoad(gnor, id.xy, 0); let n = unoct(gn.xy); let b = unoct(gn.zw); let far = distance(g.xyz, F.eye.xyz); let px = far * F.cfg.x * F.size.x / F.light.x; let at = (vec2f(id.xy) + 0.5) * F.light.xy / F.size.xy - 0.5; let f = floor(at); let r = at - f;
+  let gn = textureLoad(gnor, id.xy, 0); let n = unoct(gn.xy); let b = unoct(gn.zw); let far = distance(g.xyz, F.eye.xyz); let px = far * F.cfg.x * F.size.x / F.light.x; let at = (vec2f(id.xy) + 0.5) * F.light.xy / F.size.xy - 0.5; let f = floor(at + 0.5); let r = at - f;
   var e = vec3f(0.0); var s = vec3f(0.0); var w = 0.0;
-  for (var j = -1; j <= 2; j++) { for (var i = -1; i <= 2; i++) {
+  for (var j = -1; j <= 1; j++) { for (var i = -1; i <= 1; i++) {
     let o = vec2f(f32(i), f32(j)); let q = clamp(vec2i(f + o), vec2i(0), vec2i(F.light.xy) - 1); let p = textureLoad(lpos, q, 0); let kq = u32(p.w) & 3u; if (kq == 0u || (kq == 3u) != (kind == 3u)) { continue; } let away = abs(o - r); let k = max(0.0, 1.6 - away.x) * max(0.0, 1.6 - away.y); let nq = unoct(textureLoad(lnor, q, 0).xy);
     let u = k * k * (pow(max(0.0, dot(n, nq)), 24.0) * exp(-abs(dot(n, p.xyz - g.xyz)) / (px * 0.5 + 0.002)) + 1e-5) * select(0.02, 1.0, u32(p.w) / 4u == u32(g.w) / 4u); e += textureLoad(soft, q, 0).rgb * u; s += textureLoad(shiny, q, 0).rgb * u; w += u;
   } }

@@ -67,3 +67,6 @@ jobs:
         env: { IN_LOG: '1' }
       - run: node .github/studio-3d/rays.mjs
         env: { PARTS: '1' }
+      - if: runner.os == 'macOS'
+        run: npm install --prefix "$RUNNER_TEMP/look" --no-audit --no-fund electron@45.8.3 && "$RUNNER_TEMP/look/node_modules/.bin/electron" .github/studio-3d/look.js "$RUNNER_TEMP/ultra"
+        env: { ULTRA: card, IN_LOG: '1' }
