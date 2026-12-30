@@ -162,7 +162,8 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   const locked = () => document.pointerLockElement === el; let mineToEnd = false; let had = false; const release = () => { if (locked()) { mineToEnd = true; document.exitPointerLock(); } };
   // Without the system's own acceleration where the browser can, so the same push always turns him as far
   const grab = () => { const plain = () => { try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* a drag still looks around */ } }; try { const p = el.requestPointerLock && el.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch((err) => { if (err && err.name === 'NotSupportedError') plain(); }); } catch { plain(); } };
-  const caught = () => { if (locked()) { had = true; hand.start(performance.now()); } else if (had) { had = false; const own = mineToEnd; mineToEnd = false; if (!own) esc(); } told(); };      // Esc took the mouse back const moving = (e) => { if (locked()) { hand.move(e.movementX, e.movementY, e.timeStamp || performance.now()); dirty = true; } };
+  const caught = () => { if (locked()) { had = true; hand.start(performance.now()); } else if (had) { had = false; const own = mineToEnd; mineToEnd = false; if (!own) esc(); } told(); };
+  const moving = (e) => { if (locked()) { hand.move(e.movementX, e.movementY, e.timeStamp || performance.now()); dirty = true; } };
   function eyes(on) {
     if (on === inside) return; inside = on; if (on && !rest) { rest = buildRest(); scene.add(rest); } if (rest) rest.visible = on; bulb.visible = on; him.group.visible = !on; el.classList.toggle('is-eyes', on); if (!on) release();
     cam.near = on ? 0.06 : 0.5; cam.far = on ? 40 : 80; if (!on) cam.fov = 26; cam.updateProjectionMatrix(); closeUp(on); hover = null; glass.intensity = v && v.day ? 1.5 : on ? 2.2 : 5;
