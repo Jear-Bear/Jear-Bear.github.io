@@ -1,0 +1,7 @@
+/* The page's own top bar is the window's title bar */
+.crm-top, .crm-login-wrap::before { -webkit-app-region: drag; }
+.crm-top :is(a, button) { -webkit-app-region: no-drag; }
+.crm-login-wrap::before { content: ""; position: fixed; inset: 0 0 auto; height: 50px; }
+/* Played in a window, the top edge still moves it */
+body.is-game::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 5; height: 20px; -webkit-app-region: drag; }
+@media (display-mode: fullscreen) { body.is-game::before { display: none; } }

@@ -137,7 +137,7 @@ function editor(p) {
   };
 }
 
-function proposalCard(p, { onDone, selected }) {
+export function proposalCard(p, { onDone, selected }) {
   const ed = editor(p);
   const ev = p.evidence || {};
   const link = ev.gmail_link && safeGmail(ev.gmail_link);
@@ -221,7 +221,7 @@ export function reviewView(root) {
     const empty = !data.proposals.length && !data.suggestions.length && !data.ideas.length;
     root.replaceChildren(...[
       h('div', { class: 'crm-view-head' }, h('h1', { class: 'crm-view-title' }, 'Review', h('span', { class: 'crm-view-ja', lang: 'ja' }, '確認')),
-        h('div', { class: 'crm-view-actions' }, button('Refresh', () => load(), { kind: 'chip' }))),
+        h('div', { class: 'crm-view-actions' }, button('One at a time', () => { location.hash = '#/studio?at=desk'; }, { kind: 'chip' }), button('Refresh', () => load(), { kind: 'chip' }))),
       h('p', { class: 'crm-note is-muted' }, 'What Claude filed from your email. Nothing changes until you pass it, and you can edit any value first.'),
       empty ? h('div', { class: 'crm-empty' }, h('p', {}, 'Nothing to review. Claude files proposals here when your scheduled tasks run.')) : null,
       data.proposals.length ? h('section', { class: 'crm-section' },

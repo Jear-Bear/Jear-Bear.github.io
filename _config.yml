@@ -2,6 +2,7 @@
 # tooling and raw guide recordings out of the published site.
 exclude:
   - workers/
+  - desktop/
   - .github/
   - guide/audio/raw/
   - data/wordle/clues.json

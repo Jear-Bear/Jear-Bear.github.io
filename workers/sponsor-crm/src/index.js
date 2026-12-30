@@ -28,6 +28,9 @@
 //   POST /api/ingest/stats          from the stats Action (Bearer CRM_INGEST_KEY)
 //   POST /api/invoices              number an invoice and record it as a payment
 //   GET  /go/:slug                  tracked sponsor link: redirect + count (public)
+//   GET|POST /api/mail…                                Gmail in the studio (mail.js)
+//   GET|POST /api/claude, /write, /plan, /ask          Claude in the studio (claude-api.js)
+//   POST /api/offline/check|do      what was done without a connection: checked, then done (offline.js)
 //   GET|POST /api/drafts, POST /api/drafts/:id/cancel   ask Claude to draft an email
 //   GET  /api/traffic?days=28       website traffic (Cloudflare Web Analytics, stored in D1)
 //   POST /api/traffic/refresh       pull the last 7 days from Cloudflare now
@@ -71,11 +74,15 @@ import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { createMcpHandler } from 'agents/mcp/server';
 import { createServer } from './mcp.js';
 import { handleAuthorize, redirectAllowed } from './authorize.js';
-import { startLogin, loginOwner, ownerOf } from './owner.js';
+import { startLogin, loginOwner, loginApp, ownerOf } from './owner.js';
 import { listReview, passProposal, dismissProposal, decideIdea } from './claude.js';
 import { ingestStats, pullPublicStats, loadInsights, putIncome, decideRateRule } from './stats.js';
 import { handleGo, recordClick, recordView, sponsorCards, createInvoice } from './growth.js';
 import { listDrafts, requestDraft, closeDraft } from './drafts.js';
+import { mailRoute, claudeRoute } from './inbox.js';
+import { checkOffline, doOffline } from './offline.js';
+import { callback as mailCallback } from './mail.js';
+import { getGame, setStep, pickItem, saveVet, askResearch, takeSelfie, dropSelfie } from './game.js';
 import { availability, inquiry } from './public.js';
 import { leaveWaitlist } from './waitlist.js';
 import { loginGoogle, loginEmail, loginVerify, deleteMe, me as plusMe, logout as plusLogout, listPlus, grantPlus, updatePlus, deletePlus, trackEvent, funnelReport } from './plus.js';
@@ -142,7 +149,7 @@ async function requireSession(request, env) {
   return session;
 }
 
-async function route(request, env, url) {
+async function route(request, env, url, ctx) {
   const parts = url.pathname.replace(/\/+$/, '').split('/').filter(Boolean); // ['api', …]
   if (parts[0] !== 'api') throw new HttpError(404, 'Not found');
   const [, a, b, c, d, e] = parts;
@@ -152,6 +159,7 @@ async function route(request, env, url) {
   if (!configured(env)) throw new HttpError(503, 'The CRM isn’t configured yet (missing secrets)');
   if (m === 'GET' && a === 'login' && !b) return startLogin(env);
   if (m === 'POST' && a === 'login' && b === 'google' && !c) return loginOwner(request, env, (await readJson(request)) || {});
+  if (m === 'POST' && a === 'login' && b === 'app' && !c) return loginApp(request, env, (await readJson(request)) || {});
   if (m === 'POST' && a === 'ingest' && b === 'stats' && !c) {
     const auth = request.headers.get('Authorization') || '';
     if (!(await ingestKeyMatches(env, auth.startsWith('Bearer ') ? auth.slice(7) : ''))) throw new HttpError(401, 'Bad ingest key');
@@ -188,7 +196,18 @@ async function route(request, env, url) {
   if (a === 'drafts' && !b && m === 'GET') return listDrafts(db);
   if (a === 'drafts' && !b && m === 'POST') return requestDraft(db, await readJson(request));
   if (a === 'drafts' && b && c === 'cancel' && !d && m === 'POST') return closeDraft(db, b, { status: 'cancelled' });
+  if (a === 'mail' && !d) { const out = await mailRoute(env, m, b, c, () => readJson(request)); if (out) return out; }
+  if (a === 'claude' && b !== 'grants' && !c) { const out = await claudeRoute(env, ctx, m, b, () => readJson(request)); if (out) return out; }
+  if (a === 'offline' && !c && m === 'POST') {
+    if (b === 'check') return checkOffline(env, await readJson(request));
+    if (b === 'do') return doOffline(env, await readJson(request), (x) => mailRoute(env, 'POST', 'done', undefined, async () => x));
+  }
   if (a === 'insights' && !b && m === 'GET') return loadInsights(db);
+  if (a === 'game' && !b && m === 'GET') return getGame(db);
+  if (a === 'game' && !c && m === 'POST') {
+    const acts = { step: setStep, item: pickItem, vet: saveVet, research: askResearch, selfie: takeSelfie, 'selfie-drop': dropSelfie };
+    if (Object.hasOwn(acts, b || '')) return acts[b](db, await readJson(request));
+  }
   if (a === 'plus' && !b && m === 'GET') return { ...(await listPlus(db)), stripe: await stripeStatus(env, db) };
   if (a === 'plus' && b === 'stripe-setup' && !c && m === 'POST') return stripeSetup(env, db, url.origin);
   if (a === 'plus' && b === 'stripe-sync' && !c && m === 'POST') return stripeResync(env, db, await readJson(request));
@@ -286,6 +305,10 @@ const app = {
     if (url.pathname === '/discord/tools' && request.method === 'POST') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });
       return toolsInteractions(request, env, ctx);
+    }
+    if (url.pathname === '/mail/callback' && request.method === 'GET') {
+      if (!configured(env)) return new Response('Not configured', { status: 503 });
+      return mailCallback(env, url);
     }
     if (url.pathname === '/authorize' || url.pathname === '/authorize/google') {
       if (!configured(env)) return new Response('Not configured', { status: 503 });
@@ -436,7 +459,7 @@ const app = {
     }
 
     try {
-      const out = await route(request, env, url);
+      const out = await route(request, env, url, ctx);
       // A route can answer with its own Response (the post's picture)
       if (out instanceof Response) {
         if (origin) { out.headers.set('Access-Control-Allow-Origin', origin); out.headers.set('Vary', 'Origin'); }

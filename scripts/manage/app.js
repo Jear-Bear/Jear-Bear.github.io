@@ -9,11 +9,17 @@ import { dashboardView, pipelineView, companiesView, videosView, paymentsView, r
 import { openDeal, openCompany } from './panels.js';
 import { openImport, exportAs, CSV_TABLES } from './io.js';
 import { calendarView, invalidate as invalidateCalendar } from './cal-view.js';
-import { reviewView, refreshReviewCount, whenReviewCountChanges } from './review.js';
+import { reviewView, refreshReviewCount, whenReviewCountChanges } from './review.js?v=2';
 import { insightsView, invalidateInsights } from './insights-view.js';
 import { trafficView } from './traffic-view.js?v=16';
 import { usersView } from './users-view.js?v=2';
 import { botView } from './bot-view.js?v=1';
+import { studioView, studioOff } from './studio.js?v=24';
+import { desktop, appSettings } from './desktop.js?v=24';
+import { net, begin, whenNet, sync, warm, lost, forget, hasCopy, reachable, waitingItems } from './offline.js';
+import { offlineSettings, summed } from './outbox.js?v=1';
+import { today } from './store.js';
+import { addDays, weekStart } from './rules.js';
 import { DEFAULT_AVOID, DEFAULT_TEMPLATES, templatesFrom, avoidFrom } from './pitching.js';
 import { closePanel, panelOpen, panelDirty, toast, button, busy } from './ui.js';
 
@@ -24,6 +30,7 @@ if (window.top !== window.self) {
 }
 
 const VIEWS = [
+  { id: 'studio', label: 'Studio', render: studioView },
   { id: 'dashboard', label: 'Dashboard', render: dashboardView },
   { id: 'review', label: 'Review', render: reviewView },
   { id: 'calendar', label: 'Calendar', render: calendarView },
@@ -44,6 +51,8 @@ let current = null;   // { id, rerender }
 
 // --- Sign in ---------------------------------------------------------------------------
 // Another page, so Google's script never runs where the data is. It comes back to the same tab
+// Signing out clears this device, so what isn't done yet would go with it
+const mayLeave = (what) => !net.items.length || window.confirm(`${what}? ${net.items.length === 1 ? 'One thing' : `${net.items.length} things`} you did offline ${net.items.length === 1 ? 'isn’t' : 'aren’t'} done yet and would be dropped.`);
 function showLogin(why) {
   closePanel({ force: true });
   app.replaceChildren();
@@ -65,17 +74,18 @@ function shell() {
     b.hidden = !n;
     b.setAttribute('aria-label', `${n} to review`);
   });
-  const signOut = h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { clearSession(); showLogin('out'); } }, 'Sign out');
+  const signOut = h('button', { type: 'button', class: 'crm-link-btn', onclick: async () => { if (!mayLeave('Sign out')) return; await forget(); clearSession(); showLogin('out'); } }, 'Sign out');
   const theme = h('button', { type: 'button', class: 'crm-theme-btn', onclick: () => window.deskTheme.set(window.deskTheme.now() === 'dark' ? 'light' : 'dark') });
   const nameTheme = () => { const to = window.deskTheme.now() === 'dark' ? 'Light theme' : 'Dark theme'; theme.title = to; theme.setAttribute('aria-label', to); };
   nameTheme();
   window.addEventListener('desk-theme', nameTheme);
-  const sync = h('span', { class: 'crm-sync', 'aria-live': 'polite' });
-  subscribe((s) => { sync.textContent = s.loading ? 'Syncing…' : s.error ? 'Offline' : ''; });
+  const state = h('span', { class: 'crm-sync', 'aria-live': 'polite' });
+  const tell = () => { const n = waitingItems().length; state.textContent = net.off ? `Offline${n ? `, ${n} saved` : ''}` : store.loading || net.working ? 'Syncing…' : store.error ? 'Offline' : ''; };
+  subscribe(tell); whenNet(tell); tell();
   app.replaceChildren(
     h('header', { class: 'crm-top' },
-      h('a', { class: 'crm-brand', href: '#/dashboard' }, h('span', { class: 'crm-brand-ja', lang: 'ja' }, '営業'), h('span', {}, 'Sponsor desk')),
-      h('div', { class: 'crm-top-right' }, sync, theme, signOut)),
+      h('a', { class: 'crm-brand', href: '#/' }, h('span', { class: 'crm-brand-ja', lang: 'ja' }, '営業'), h('span', {}, 'Sponsor desk')),
+      h('div', { class: 'crm-top-right' }, state, theme, signOut)),
     nav,
     h('main', { class: 'crm-main', id: 'main', tabindex: '-1' }));
   document.body.classList.add('is-signed-in');
@@ -84,7 +94,7 @@ function shell() {
 function route() {
   if (!store.state) return;
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
-  const id = VIEWS.some((v) => v.id === path) ? path : 'dashboard';
+  const id = VIEWS.some((v) => v.id === path) ? path : studioOff() ? 'dashboard' : 'studio';
   const view = VIEWS.find((v) => v.id === id);
   document.querySelectorAll('.crm-tabs a').forEach((a) => {
     if (a.dataset.view === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -107,7 +117,17 @@ async function start() {
   route();
   refreshReviewCount();
   lastSync = Date.now();
+  if (waitingItems().length && !net.off) sync().then(freshen);      // left from last time
+  later();
 }
+// A little after things settle, so opening the desk stays quick
+const later = () => setTimeout(() => { if (store.state) { const w = weekStart(today()); warm(`calendar?from=${addDays(w, -14)}&to=${addDays(w, 20)}`); } }, 4000);
+
+whenNet((what) => {
+  if (what === 'fresh') { freshen(); later(); }
+  if (what === 'done' && net.report) { const r = net.report; if (r.done.length || r.held) toast(`You’re back online. ${summed(r)}.`, { kind: r.held ? 'info' : 'ok', ms: 9000, action: 'See it', onAction: () => { location.hash = '#/studio?at=out'; } }); }
+});
+window.addEventListener('desk-sign-in', () => showLogin('saved'));
 
 // Re-render the current view whenever the data changes
 subscribe((s) => { if (!s.loading && s.state && current && current.rerender) current.rerender(); });
@@ -123,7 +143,7 @@ const EVERY_MS = 5 * 60 * 1000;
 let lastSync = Date.now();
 let hiddenAt = null;
 async function freshen() {
-  if (!store.state || !hasSession() || store.loading || panelDirty()) return;
+  if (!store.state || !hasSession() || net.off || store.loading || panelDirty()) return;
   lastSync = Date.now();
   invalidateCalendar();
   invalidateInsights();
@@ -137,7 +157,22 @@ document.addEventListener('visibilitychange', () => {
   hiddenAt = null;
 });
 window.addEventListener('focus', () => { if (Date.now() - lastSync >= AWAY_MS) freshen(); });
-setInterval(() => { if (!document.hidden && Date.now() - lastSync >= EVERY_MS) freshen(); }, 30 * 1000);
+// The desktop app also looks while it's in the background, to say when a brand is waiting
+setInterval(() => { if (Date.now() - lastSync >= (document.hidden ? 3 * EVERY_MS : EVERY_MS) && (!document.hidden || window.studioApp)) freshen(); }, 30 * 1000);
+desktop();
+
+// A window that stays open for days still gets the newest desk: it looks now and then whether the page it was made from
+// has changed. Out of sight it loads the new one by itself, unless something typed would be lost. Otherwise it asks
+const codeAt = (text) => { const v = /manage\/app\.js\?v=(\d+)/.exec(text); return v ? Number(v[1]) : 0; };
+const mineAt = codeAt([...document.scripts].map((s) => s.src).join(' ')); let told = 0; let newest = mineAt;
+const typed = () => panelOpen() || [...document.querySelectorAll('textarea, input[type="text"]')].some((x) => x.value !== x.defaultValue && x.offsetParent !== null) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement ? document.activeElement.tagName : '');
+const swap = () => { if (newest > mineAt && document.hidden && !typed() && !net.off) location.reload(); };
+async function lookForNew() {
+  if (net.off || !mineAt) return;
+  try { const r = await fetch(location.pathname, { cache: 'no-store', credentials: 'omit' }); if (r.ok) newest = Math.max(newest, codeAt(await r.text())); } catch { return; }
+  if (newest <= mineAt) return; if (document.hidden) { swap(); return; } if (told !== newest) { told = newest; toast('There’s a new version of your desk.', { ms: 30000, action: 'Load it', onAction: () => location.reload() }); }
+}
+setInterval(lookForNew, 20 * 60 * 1000); document.addEventListener('visibilitychange', () => setTimeout(swap, 1500));
 
 // --- Settings --------------------------------------------------------------------------
 function settingsView(root) {
@@ -236,9 +271,25 @@ function settingsView(root) {
       } catch (err) { grantsEl.replaceChildren(h('li', { class: 'crm-note is-error' }, err.message)); }
     };
     drawGrants();
+    const inboxEl = h('div', {}, h('p', { class: 'crm-note is-muted' }, 'Loading…'));
+    const drawInbox = async () => {
+      try {
+        const [m, c] = await Promise.all([request('GET', 'mail'), request('GET', 'claude')]);
+        const level = h('select', {}, [['best', 'Best writing, about 2¢ an email'], ['middle', 'Good and faster, about 1¢ an email'], ['cheap', 'Cheapest, a tenth of a cent an email']].map(([v, t]) => h('option', { value: v }, t))); level.value = c.level;
+        const limit = h('input', { type: 'number', min: 0, max: 100, step: 1, value: c.limit });
+        const voice = h('textarea', { rows: 4, maxlength: 2000, placeholder: 'For example: I never write “kindly”. I sign with just my name.' }); voice.value = c.voice;
+        const saveClaude = button('Save', async () => { await busy(saveClaude, () => api.setting('claude', { level: level.value, limit: Number(limit.value), voice: voice.value })); toast('Saved', { kind: 'ok', ms: 2500 }); });
+        const cut = button('Disconnect Gmail', async () => { if (!window.confirm('Disconnect Gmail from the desk?')) return; await busy(cut, () => request('POST', 'mail/disconnect', {})); drawInbox(); }, { kind: 'chip' });
+        inboxEl.replaceChildren(...[
+          h('p', { class: 'crm-note' }, m.pretend ? 'Made-up emails, for trying it out.' : m.connected ? `Gmail is connected as ${m.address}. The desk reads it when you look and keeps no copy.` : 'Gmail isn’t connected. The studio’s Inbox shows how.'), m.connected && !m.pretend ? cut : null,
+          h('p', { class: 'crm-note' }, c.away ? 'You’re offline. Changes here need a connection.' : c.on ? `Claude was used ${c.uses} ${c.uses === 1 ? 'time' : 'times'} this month, for $${c.used.toFixed(2)}.` : 'Claude isn’t switched on in the studio yet.'),
+          h('div', { class: 'crm-form-grid' }, h('label', { class: 'crm-field' }, 'How Claude writes', level), h('label', { class: 'crm-field' }, 'Monthly limit ($)', limit), h('label', { class: 'crm-field is-wide' }, 'How you like your emails', voice)), h('div', { class: 'crm-row-actions' }, saveClaude)].filter(Boolean));
+      } catch (err) { inboxEl.replaceChildren(h('p', { class: 'crm-note is-error' }, err.message)); }
+    };
+    drawInbox();
     const outAll = button('Sign out on every device', async () => {
-      if (!window.confirm('Sign out everywhere, including this browser?')) return;
-      await busy(outAll, () => api.logoutAll());
+      if (!mayLeave('Sign out everywhere, including here') || (!net.items.length && !window.confirm('Sign out everywhere, including here?'))) return;
+      await busy(outAll, () => api.logoutAll()); await forget();
       clearSession();
       showLogin('everywhere');
     });
@@ -249,6 +300,9 @@ function settingsView(root) {
       h('div', { class: 'crm-view-head' }, h('h1', { class: 'crm-view-title' }, 'Settings', h('span', { class: 'crm-view-ja', lang: 'ja' }, '設定'))),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Appearance'),
         h('div', { class: 'crm-seg', role: 'group', 'aria-label': 'Theme' }, themes)),
+      h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Inbox and Claude'), inboxEl),
+      h('section', { class: 'crm-section', id: 'desk-app' }, h('h2', { class: 'crm-section-title' }, 'Desktop app'), appSettings()),
+      h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Without a connection'), offlineSettings(button)),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Import'),
         h('p', { class: 'crm-note' }, 'Bring in your spreadsheet tracker. You’ll see how each column maps, and a preview, before anything is saved. Re-importing skips deals that are already here.'),
         button('Import a tracker…', () => openImport(), { kind: 'primary' })),
@@ -298,7 +352,7 @@ function settingsView(root) {
         outAll),
       h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Keyboard'),
         h('dl', { class: 'crm-keys' },
-          [['n', 'New record in this section'], ['/', 'Search'], ['Esc', 'Close the panel'], ['g then d / r / k / p / c / v', 'Go to Dashboard, Review, Calendar, Pipeline, Companies, Videos']]
+          [['n', 'New record in this section'], ['/', 'Search'], ['Esc', 'Close the panel'], ['g then s / d / r / k / p / c / v', 'Go to Studio, Dashboard, Review, Calendar, Pipeline, Companies, Videos']]
             .map(([k, d]) => [h('dt', {}, h('kbd', {}, k)), h('dd', {}, d)]))),
     );
     markTheme(root);
@@ -332,7 +386,7 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'g') {
     gPressed = Date.now();
   } else if (Date.now() - gPressed < 1200) {
-    const to = { d: 'dashboard', r: 'review', k: 'calendar', p: 'pipeline', c: 'companies', v: 'videos' }[e.key];
+    const to = { s: 'studio', d: 'dashboard', r: 'review', k: 'calendar', p: 'pipeline', c: 'companies', v: 'videos' }[e.key];
     if (to) { e.preventDefault(); location.hash = `#/${to}`; }
     gPressed = 0;
   }
@@ -343,4 +397,17 @@ window.addEventListener('beforeunload', (e) => {
   if (panelDirty()) { e.preventDefault(); e.returnValue = ''; }
 });
 
-if (hasSession()) start(); else showLogin();
+// The page itself, kept for when there's no connection (desk/sw.js). It never holds data, only code
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register(new URL('../../desk/sw.js', import.meta.url)).then(() => navigator.serviceWorker.ready).then((reg) => {
+    // Twice, since the letters he sees load last
+    const tell = () => { const used = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => !u.startsWith(API_BASE)); reg.active.postMessage({ keep: [location.href.split('#')[0], ...new Set(used)] }); };
+    tell(); setTimeout(tell, 6000);
+  }).catch(() => {});
+}
+
+begin().then(async () => {
+  if (hasSession()) { start(); return; }
+  // No session and no connection: his own copy opens, where he chose to keep one
+  if (hasCopy() && !(await reachable())) { lost(); start(); } else showLogin(waitingItems().length ? 'saved' : undefined);
+});

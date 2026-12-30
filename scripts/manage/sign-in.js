@@ -5,21 +5,26 @@
 //   #why=ended|out|everywhere   what to say
 //   #back=/bot                  the tab to go back to
 //   #connect=…                  connecting Claude (authorize.js): the approval goes there instead
+//   #app=…                      signing in the desktop app: a pass goes back to it through its own link
+// Inside the app (window.studioApp) there's no Google button, since Google doesn't allow one there:
+// it opens this page in the normal browser with #app, and waits for the pass.
 
 import { h, $ } from './dom.js';
 import { request, saveSession, hasSession, API_BASE } from './api.js';
 
-const WHY = { ended: 'Your session ended. Sign in again.', out: 'Signed out.', everywhere: 'Signed out on every device.' };
+const WHY = { ended: 'Your session ended. Sign in again.', out: 'Signed out.', everywhere: 'Signed out on every device.', saved: 'You’re back online. Sign in, and what you did gets checked and done.' };
 const FRESH_MS = 8 * 60 * 1000;            // the Worker's sign-in is good for 10 minutes: get a new one before that
 const q = new URLSearchParams(location.hash.slice(1));
 const connect = q.get('connect');
+const forApp = q.get('app');
+const inApp = window.studioApp || null;
 const back = /^\/[a-z]+(\?[\w=&%.-]*)?$/.test(q.get('back') || '') ? `#${q.get('back')}` : '';
 const goDesk = () => location.replace(`../${back}`);
 
 const main = $('#main');
 const button = h('div', { class: 'crm-google' });
 const say = h('p', { class: 'crm-login-error', role: 'alert' });
-const note = h('p', { class: 'crm-note is-muted', role: 'status' }, connect ? 'Sign in to connect Claude to your desk.' : WHY[q.get('why')] || '');
+const note = h('p', { class: 'crm-note is-muted', role: 'status' }, connect ? 'Sign in to connect Claude to your desk.' : forApp ? 'Sign in to open the studio app.' : WHY[q.get('why')] || '');
 const more = h('div', {});
 let started = null, at = 0;                // what the Worker gave for this sign-in, and when
 
@@ -39,8 +44,15 @@ async function done(credential) {
   say.textContent = '';
   note.textContent = 'Checking…';
   try {
-    const r = await request('POST', 'login/google', { credential, state: started.state, ...(connect ? { connect } : {}) });
+    const r = await request('POST', 'login/google', { credential, state: started.state, ...(connect ? { connect } : {}), ...(forApp ? { app: forApp } : {}) });
     if (connect) { location.replace(`${API_BASE}/authorize/google?grant=${encodeURIComponent(r.grant)}`); return; }
+    if (forApp) {
+      const to = `jareddesu-studio://signed-in?pass=${encodeURIComponent(r.pass)}`;
+      note.textContent = 'You’re in. The studio app takes it from here.';
+      button.replaceChildren(h('a', { class: 'crm-btn is-primary', href: to }, 'Open the app'));
+      location.href = to;
+      return;
+    }
     enter(r);
   } catch (err) {
     note.textContent = '';
@@ -84,9 +96,29 @@ async function begin() {
   }
 }
 
+// Inside the app: a secret for this sign-in stays here, its hash goes to the browser
+const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+let verifier = null;
+function beginInApp() {
+  const go = h('button', { type: 'button', class: 'crm-btn is-primary', onclick: async () => {
+    say.textContent = '';
+    verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+    inApp.signIn(b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+    note.textContent = 'Finish in your browser, then come back here.';
+    go.textContent = 'Open the browser again';
+  } }, 'Sign in with your browser');
+  inApp.onPass(async (pass) => {
+    if (!verifier) return;
+    note.textContent = 'Checking…';
+    try { enter(await request('POST', 'login/app', { pass, verifier })); } catch (err) { note.textContent = ''; say.textContent = err.message; } finally { verifier = null; }
+  });
+  main.replaceChildren(h('div', { class: 'crm-login' }, h('p', { class: 'crm-login-mark', lang: 'ja' }, '営業'), h('h1', {}, 'Sponsor desk'), note, go, say));
+}
+
 // Refuse to run inside a frame (GitHub Pages can't send frame-ancestors)
 if (window.top !== window.self) document.documentElement.hidden = true;
-else if (!connect && hasSession()) goDesk();
+else if (!connect && !forApp && hasSession()) goDesk();
+else if (inApp) beginInApp();
 else {
   window.addEventListener('desk-theme', draw);
   const refresh = () => { if (started && !document.hidden && Date.now() - at > FRESH_MS) prepare().catch(() => {}); };

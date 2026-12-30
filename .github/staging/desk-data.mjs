@@ -9,10 +9,12 @@ const { issueToken } = await import('../../workers/sponsor-crm/src/auth.js');
 const { createProposal, suggestVideoIdea, saveInsight, logEmail } = await import('../../workers/sponsor-crm/src/claude.js');
 const { ingestStats } = await import('../../workers/sponsor-crm/src/stats.js');
 const { createItem } = await import('../../workers/sponsor-crm/src/calendar.js');
+const { saveVet, askResearch, saveResearch, setStep } = await import('../../workers/sponsor-crm/src/game.js');
 
 const w = world(), { env } = w, db = env.DB, SITE = 'https://staging.jareddesu.com';
 Object.assign(env, { ALLOWED_ORIGINS: SITE, CF_ANALYTICS_TOKEN: 'made-up', CF_ACCOUNT_ID: 'made-up' });
-const { token } = await issueToken(env, 1);
+db.raw.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('desk_owner', ?, '')").run(JSON.stringify({ sub: 'sample', email: 'sample@example.com' }));       // only for the calls below
+const { token } = await issueToken(env, 1, 'sample');
 const today = new Date(), iso = (d) => d.toISOString().slice(0, 10);
 const day = (n) => iso(new Date(today.getTime() + n * 86400000));
 const month = (n) => iso(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + n, 1))).slice(0, 7);
@@ -94,6 +96,17 @@ const evidence = (subject, quote) => ({ email_date: `${day(-1)}T14:00:00Z`, subj
 await createProposal(db, { kind: 'stage_change', deal_id: dTalk, company_id: nami, values: { stage: 'Won' }, evidence: evidence('Re: Spring video', 'We’re happy to go ahead at $700.'), reason: 'They agreed to the price.', confidence: 'high' });
 await createProposal(db, { kind: 'new_company_deal', values: { company: { name: 'Mori Keyboards (sample)', category: 'Keyboards & desk', domains: ['morikeys.example.com'] }, contact: { name: 'Emi Sample', email: 'emi@morikeys.example.com' }, deal: { quoted: 500, notes: 'Asked about a desk setup video' } }, evidence: evidence('Working together', 'We’d love to be part of a desk video this spring.'), reason: 'A new brand asking to sponsor.', confidence: 'medium' });
 await createProposal(db, { kind: 'income', values: { month: month(-1), source: 'affiliates', amount: 85.5, program: 'Sample affiliate' }, evidence: evidence('Your payout', 'You’ve been paid $85.50'), reason: 'An affiliate payout.', confidence: 'low' });
+// Brands Claude found, for the studio's packs of ten, and two of their files
+const FOUND = [['Sora Notebooks', 'Keyboards & desk', 'High', 'Grid paper made for writing kanji. Two study channels carried them last year.'], ['Umi Audio', 'Keyboards & desk', 'Medium', 'Quiet headphones. No sign yet that they pay creators.'], ['Hana Bento Club', 'Snack boxes', 'Medium', 'A monthly lunch box from Osaka.'], ['Fuji Phrase Cards', 'Tutoring & lessons', 'High', 'Printed cards with native audio.'], ['Tsuki Rail Passes', 'Japan travel', 'High', 'Regional passes, with a creator page on their site.'], ['Kawa Readers', 'E-books, manga & import', 'High', 'Graded readers by level, sent worldwide.'], ['Nagi Lamps', 'Keyboards & desk', 'Medium', 'Paper desk lamps.'], ['Riku AI Tutor', 'Tutoring & lessons', 'Low', 'AI tutors that promise fast results.'], ['Asa Coffee', 'Snack boxes', 'Low', 'Commission only, no flat fee listed.'], ['Yama Backpacks', 'Japan travel', 'Medium', 'Carry-on packs for long trips.'], ['Kiri Stationery', 'Keyboards & desk', 'High', 'Pens and ink, already in one of your videos.'], ['Mizu Phone Plans', 'Japan travel', 'Medium', 'Travel data plans for visitors.']];
+for (const [i, [name, category, fit, notes]] of FOUND.entries()) {
+  const domain = `${name.toLowerCase().replace(/[^a-z]+/g, '')}.example.com`;
+  await createProposal(db, { kind: 'new_company_deal', values: { company: { name: `${name} (sample)`, category, fit, notes, domains: [domain], website: `https://${domain}`, contact_method: 'email' }, contact: { name: 'Creator team', email: `hello@${domain}` }, deal: { source: 'Cold', stage: 'Researching' } }, evidence: { email_date: `${day(-2 - (i % 4))}T14:00:00Z`, subject: 'Found while looking for sponsors' }, reason: 'Fits a video you have planned.', confidence: 'medium' });
+}
+const file = await askResearch(db, { name: 'Tsuki Rail Passes (sample)', website: 'https://tsukirailpasses.example.com', ask: 'Do they pay for videos or only give passes?' });
+await saveResearch(db, { brand: file.brand, summary: 'They sell regional rail passes and run a creator page with an application form. Two travel channels had paid segments last spring.', pays: 'Their creator page says a flat fee, amount not listed.', sponsored: ['A Kyushu travel channel', 'A slow-travel vlog'], good: ['Flat fee on their own creator page'], flags: ['Refunds take up to six weeks'], sources: [{ title: 'Creator page', url: 'https://tsukirailpasses.example.com/creators' }], suggests: { flat_fee: 'yes', niche: 'yes', track: 'yes', trusted: 'unsure' } });
+await askResearch(db, { name: 'Umi Audio (sample)', website: 'https://umiaudio.example.com' });
+await saveVet(db, { name: 'Kumo Pens (sample)', checks: { flat_fee: 'yes', niche: 'yes', use_it: 'yes', track: 'yes' }, verdict: 'keep' });
+await setStep(db, { video_id: vSoon, step: 'script' });
 await suggestVideoIdea(db, { title: 'Sample: A week of reading manga on the train', why: 'Reading videos did better than the average last month, and two brands asked for travel topics.', source: 'both', evidence: ['Reading video: 12,400 views', 'Nami Travel (sample) asked for a trip topic'] });
 const monday = day(-((today.getUTCDay() + 6) % 7));
 await saveInsight(db, { kind: 'weekly', week_of: monday, text: 'Two pitches went out last week against a target of five, and one brand is close to a yes. The open slot in three weeks still has no sponsor. The one thing to do this week: answer the usage rights question.' });
@@ -140,13 +153,14 @@ if (SQL) {
   // Everything but the sign-in's own rows, which belong to whoever signs in on staging
   const q = (v) => (v == null ? 'NULL' : typeof v === 'number' || typeof v === 'bigint' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
   const tables = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid").all().map((t) => t.name).filter((t) => !['auth_throttle', 'public_hits', 'd1_migrations'].includes(t));
+  db.raw.prepare("DELETE FROM settings WHERE key = 'desk_owner'").run();       // staging keeps whoever signed in there
   const out = ['PRAGMA defer_foreign_keys = true;'];
   for (const t of [...tables].reverse()) out.push(t === 'settings' ? "DELETE FROM settings WHERE key NOT IN ('desk_owner', 'session_epoch');" : `DELETE FROM ${t};`);
   for (const t of tables) for (const r of db.raw.prepare(`SELECT * FROM ${t}`).all()) out.push(`INSERT OR REPLACE INTO ${t} (${Object.keys(r).map((c) => `"${c}"`).join(', ')}) VALUES (${Object.values(r).map(q).join(', ')});`);
   process.stdout.write(`${out.join('\n')}\n`);
 } else {
   const out = {};
-  for (const p of ['state', 'review', 'insights', 'drafts', 'uploads', 'plus', 'crossword-bonus', 'sponsor-cards?months=12', 'bot', 'bot/preview?post=crossword']) out[p] = await call('GET', p).catch((e) => ({ error: e.message }));
+  for (const p of ['game', 'state', 'review', 'insights', 'drafts', 'uploads', 'plus', 'crossword-bonus', 'sponsor-cards?months=12', 'bot', 'bot/preview?post=crossword']) out[p] = await call('GET', p).catch((e) => ({ error: e.message }));
   for (const d of [7, 28, 90, 365]) { out[`traffic?days=${d}`] = await call('GET', `traffic?days=${d}`); out[`plus/funnel?days=${d}`] = await call('GET', `plus/funnel?days=${d}`); }
   out.calendar = await call('GET', `calendar?from=${day(-60)}&to=${day(60)}`);
   out.activities = [];
@@ -154,3 +168,4 @@ if (SQL) {
   out['claude/grants'] = [{ id: 'sample', client: 'Claude (sample)', createdAt: Date.now() - 86400000 * 20, expiresAt: null, scope: ['crm'] }];
   process.stdout.write(JSON.stringify(out));
 }
+export { app, env, token, SITE };

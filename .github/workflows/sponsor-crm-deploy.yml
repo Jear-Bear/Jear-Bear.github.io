@@ -15,6 +15,7 @@ on:
       - 'scripts/manage/insights.js'
       - 'scripts/manage/traffic.js'
       - 'scripts/manage/pitching.js'
+      - 'scripts/manage/game.js'
       - 'scripts/crossword/streak.js'
       - 'scripts/crossword/ahead.mjs'
       - 'scripts/wordle/daily.js'
@@ -44,6 +45,10 @@ jobs:
       YT_API_KEY: ${{ secrets.YT_API_KEY }}      # optional: the Uploads list
       CRM_INGEST_KEY: ${{ secrets.CRM_INGEST_KEY }}  # optional: daily history from the stats Action
       CF_ANALYTICS_TOKEN: ${{ secrets.CF_ANALYTICS_TOKEN }}  # optional: website traffic (Account Analytics: Read only)
+      # The studio's inbox and Claude (all optional; docs/studio-inbox.md)
+      GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID || vars.GMAIL_CLIENT_ID }}
+      GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       # Accounts and supporting the site (all optional; see docs/supporting.md)
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}      # payments (sk_test_… to try it, sk_live_… to sell)
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}            # email sign-in links
@@ -114,7 +119,7 @@ jobs:
           printf '%s' "$CRM_SESSION_KEY" | npx wrangler secret put CRM_SESSION_KEY
           if [ -n "$YT_API_KEY" ]; then printf '%s' "$YT_API_KEY" | npx wrangler secret put YT_API_KEY; fi
           if [ -n "$CRM_INGEST_KEY" ]; then printf '%s' "$CRM_INGEST_KEY" | npx wrangler secret put CRM_INGEST_KEY; fi
-          for name in STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY RESEND_API_KEY GOOGLE_CLIENT_ID LOGIN_EMAIL_FROM STRIPE_AUTOMATIC_TAX DISCORD_CROSSWORD_WEBHOOK DISCORD_WORDLE_WEBHOOK DISCORD_CLIENT_SECRET DISCORD_KANA_CROSSWORD_CLIENT_SECRET DISCORD_KANJI_CROSSWORD_CLIENT_SECRET DISCORD_BOT_TOKEN DISCORD_BOT_PUBLIC_KEY DISCORD_BOT_OWNER_ID DISCORD_BOT_GUILD_ID; do
+          for name in GMAIL_CLIENT_ID GMAIL_CLIENT_SECRET ANTHROPIC_API_KEY STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY RESEND_API_KEY GOOGLE_CLIENT_ID LOGIN_EMAIL_FROM STRIPE_AUTOMATIC_TAX DISCORD_CROSSWORD_WEBHOOK DISCORD_WORDLE_WEBHOOK DISCORD_CLIENT_SECRET DISCORD_KANA_CROSSWORD_CLIENT_SECRET DISCORD_KANJI_CROSSWORD_CLIENT_SECRET DISCORD_BOT_TOKEN DISCORD_BOT_PUBLIC_KEY DISCORD_BOT_OWNER_ID DISCORD_BOT_GUILD_ID; do
             if [ -n "${!name}" ]; then printf '%s' "${!name}" | npx wrangler secret put "$name"; fi
           done
           if [ -n "$CF_ANALYTICS_TOKEN" ]; then

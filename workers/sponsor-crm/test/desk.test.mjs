@@ -243,3 +243,23 @@ test('the connector page has no password either: without the owner’s approval,
   }
   assert.equal(c.done.length, 0);
 });
+
+test('the desktop app: a pass works once, only with the secret that started it', async () => {
+  const w = start(), verifier = 'v'.repeat(43), app = createHash('sha256').update(verifier).digest('base64url');
+  const sign = async (extra = {}) => { const s = await w.start(); const credential = await idToken({ ...OWNER, nonce: s.nonce, ...extra }); return w.api('POST', 'login/google', { body: { credential, state: s.state, app } }); };
+  const r = await sign();
+  assert.equal(r.status, 200); assert.ok(r.pass); assert.equal(r.token, undefined);             // the browser never gets the session
+  assert.equal((await w.api('POST', 'login/app', { body: { pass: r.pass, verifier: 'x'.repeat(43) } })).status, 401);
+  assert.equal((await w.api('POST', 'login/app', { body: { pass: r.pass } })).status, 401);
+  assert.equal((await w.api('GET', 'state', { token: r.pass })).status, 401);
+  const got = await w.api('POST', 'login/app', { body: { pass: r.pass, verifier } });
+  assert.equal(got.status, 200);
+  assert.ok(got.expiresAt > Date.now() + 29 * 86400000);
+  assert.equal((await w.api('GET', 'state', { token: got.token })).status, 200);
+  assert.equal((await w.api('POST', 'login/app', { body: { pass: r.pass, verifier } })).status, 401);
+  await w.api('POST', 'logout-all', { token: got.token });
+  assert.equal((await w.api('GET', 'state', { token: got.token })).status, 401);
+  assert.equal((await sign({ email: 'someone@gmail.com', hd: undefined, sub: '2' })).status, 403);
+  const c = await w.google({}, { connect: app });                                               // Claude's grant is no pass, and the other way round
+  assert.equal((await w.api('POST', 'login/app', { body: { pass: c.grant, verifier } })).status, 401);
+});
