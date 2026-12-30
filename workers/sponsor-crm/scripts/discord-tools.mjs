@@ -13,7 +13,6 @@
 
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { COMMANDS as BOT } from './discord-bot.mjs';
 
 const API = process.env.DISCORD_API_BASE || 'https://discord.com/api/v10';
 const ID = /^\d{5,25}$/;
@@ -26,8 +25,7 @@ export const COMMANDS = [
   open('kana', 'Open the Kana Trainer', 'ひらがなとカタカナの練習を開く'),
   open('kanji', 'Open the Kanji Trainer', '漢字の練習を開く'),
   open('nandoku', 'Open the Nandoku Trainer: the hard readings from 漢字でGO!', '難読漢字の練習を開く'),
-  // The same two as the bot's, words and choices included
-  ...BOT.filter((c) => c.name === 'leaderboard' || c.name === 'mystats').map(({ contexts, integration_types, ...c }) => c),
+  // /leaderboard and /mystats join once their answers are the new ones (claude/link-account)
 ];
 // In one server, /tools is a command like the others. Everywhere, it's the app's "Entry Point",
 // the one Discord runs from the App Launcher (type 4; handler 2: Discord opens the Activity itself)
