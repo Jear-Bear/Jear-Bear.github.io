@@ -70,14 +70,16 @@ export function botView(root) {
 
   // --- a post, as Discord would show it, near enough (**bold** and line breaks) ---
   const rich = (text) => String(text || '').split('\n').flatMap((line, i) => [i ? h('br') : null, line.split(/(\*\*[^*]+\*\*)/).map((s) => (/^\*\*.+\*\*$/.test(s) ? h('strong', {}, s.slice(2, -2)) : s.replace(/(^|\s)\*([^*\n]+)\*/g, '$1$2').replace(/\\([\\*_~`|>#[\]()<@:-])/g, '$1')))]);
-  const asPost = (m, ping) => h('div', { class: 'crm-bot-post' }, h('p', {}, ping ? [h('strong', { class: 'crm-bot-ping' }, ping), ' '] : null, rich(m.content)),
+  // Discord's newer layout (text, pictures and buttons in any order) as the older one's parts
+  const parts = (m) => (m.flags ? m.components.map((c) => (c.type === 10 ? h('p', {}, rich(c.content.replace(/^-# /gm, ''))) : c.type === 12 ? c.items.map((x) => h('img', { class: 'crm-bot-picture', src: x.media.url, alt: x.description || '' })) : null)) : null);
+  const asPost = (m, ping, image) => h('div', { class: 'crm-bot-post' }, m.content || ping ? h('p', {}, ping ? [h('strong', { class: 'crm-bot-ping' }, ping), ' '] : null, rich(m.content)) : null, parts(m), image ? h('img', { class: 'crm-bot-picture', src: image, alt: 'The results card' }) : null,
     (m.embeds || []).map((e) => h('div', { class: 'crm-bot-embed' }, e.title ? h('p', {}, h('strong', {}, e.title)) : null, e.description ? h('p', {}, rich(e.description)) : null,
       (e.fields || []).map((f) => h('p', {}, h('strong', {}, rich(f.name)), h('br'), rich(f.value))))),
-    (m.components || []).flatMap((r) => r.components).length ? h('p', { class: 'crm-bot-buttons' }, m.components.flatMap((r) => r.components).map((b) => h('span', {}, b.label))) : null);
+    (m.components || []).some((r) => r.type === 1) ? h('p', { class: 'crm-bot-buttons' }, m.components.filter((r) => r.type === 1).flatMap((r) => r.components).map((b) => h('span', {}, b.label))) : null);
   async function preview(post, title, btn) {
     const r = await busy(btn, () => request('GET', `bot/preview?post=${post}`)).catch(() => null);
     if (!r) return;
-    openPanel({ label: 'Preview · nothing is sent', title, body: r.message ? [asPost(r.message), r.picture ? h('p', { class: 'crm-note is-muted' }, 'The results picture is added after it’s posted.') : null] : h('p', { class: 'crm-note' }, r.none) });
+    openPanel({ label: 'Preview · nothing is sent', title, body: r.message ? [asPost(r.message, null, r.image), r.picture ? h('p', { class: 'crm-note is-muted' }, 'The picture of these results isn’t drawn yet. If it’s ready when they’re posted, it takes the place of the lists.') : null] : h('p', { class: 'crm-note' }, r.none) });
   }
 
   // --- the daily posts ---
