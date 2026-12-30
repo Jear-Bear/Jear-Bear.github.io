@@ -1,0 +1,355 @@
+{
+  "about": "Picture-clue days: what each drawing (scripts/crossword/pictures.js) can clue. In a picture-clue puzzle one drawing is the clue for two different words that cross in its square. answer: as it goes in the grid. word: its written form in words.json (more than one when the lists differ), so 熱い and 暑い stay apart. en / ja: the nudge shown beside the drawing. The picture's own en / ja say what it shows, for screen readers, and never name an answer.",
+  "pictures": {
+    "flower": { "en": "a flower", "ja": "茎と葉っぱがあって、ハチが来るもの", "words": [
+      {"answer": "はな", "word": ["花"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "はる", "word": ["春"], "en": "the season it likes best", "ja": "これがいちばん似合う季節"},
+      {"answer": "さく", "word": ["咲く"], "en": "what it does when it opens", "ja": "つぼみがひらくこと"},
+      {"answer": "にわ", "word": ["庭"], "en": "where it grows at home", "ja": "家で育てる場所"},
+      {"answer": "かびん", "word": ["花瓶"], "en": "where it goes once it’s cut", "ja": "切ったあとに入れるもの"},
+      {"answer": "さくら", "word": ["桜"], "en": "Japan’s favorite kind", "ja": "日本でいちばん人気の種類"},
+      {"answer": "いけばな", "word": ["生け花"], "en": "the art of arranging it", "ja": "うつくしく飾る芸術"},
+      {"answer": "えんげい", "word": ["園芸"], "en": "the hobby of growing it", "ja": "土をいじって育てる趣味"},
+      {"answer": "うえき", "word": ["植木"], "en": "its bigger neighbor in a pot", "ja": "鉢で育てる、もっと大きいもの"}
+    ] },
+    "moon": { "en": "a crescent moon", "ja": "空にうかぶ、細くて白いもの", "words": [
+      {"answer": "つき", "word": ["月"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "よる", "word": ["夜"], "en": "when you see it", "ja": "これが見える時間"},
+      {"answer": "こんや", "word": ["今夜"], "en": "when you can see it next", "ja": "次に見られるのは？"},
+      {"answer": "よなか", "word": ["夜中"], "en": "when it’s up and you’re asleep", "ja": "みんなが寝ているころ"},
+      {"answer": "みかづき", "word": ["三日月"], "en": "this skinny shape", "ja": "この細い形の名前"},
+      {"answer": "しんや", "word": ["深夜"], "en": "when only night owls see it", "ja": "とてもおそい時間"}
+    ] },
+    "sun": { "en": "the sun", "ja": "空にひとつだけ、東からのぼって西にしずむもの", "words": [
+      {"answer": "あさ", "word": ["朝"], "en": "when it shows up", "ja": "これが顔を出すころ"},
+      {"answer": "あつい", "word": ["暑い"], "en": "how it feels in August", "ja": "八月はこう感じる"},
+      {"answer": "なつ", "word": ["夏"], "en": "its busiest season", "ja": "これがいちばん元気な季節"},
+      {"answer": "ひる", "word": ["昼"], "en": "when it’s right overhead", "ja": "これが真上にくるころ"},
+      {"answer": "はれる", "word": ["晴れる"], "en": "what the sky does for it", "ja": "空がこうなると出てくる"},
+      {"answer": "あかるい", "word": ["明るい"], "en": "how it makes a room", "ja": "部屋がこうなる"},
+      {"answer": "たいよう", "word": ["太陽"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "まぶしい", "word": ["まぶしい"], "en": "how it looks if you stare at it", "ja": "見つめるとこうなる"},
+      {"answer": "ひので", "word": ["日の出"], "en": "the moment it appears", "ja": "はじめて顔を見せるとき"},
+      {"answer": "ひあたり", "word": ["日当たり"], "en": "what a south-facing room has plenty of", "ja": "南向きの部屋のいいところ"},
+      {"answer": "ひざし", "word": ["日差し", "陽射"], "en": "what comes through the window", "ja": "窓から入ってくる光"},
+      {"answer": "につこう", "word": ["日光"], "en": "what plants want from it", "ja": "植物が浴びたいもの"}
+    ] },
+    "umbrella": { "en": "an umbrella", "ja": "手で持って、頭の上でひらくもの", "words": [
+      {"answer": "かさ", "word": ["傘"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "あめ", "word": ["雨"], "en": "what it keeps off you", "ja": "これで防ぐもの"},
+      {"answer": "ぬれる", "word": ["濡れる"], "en": "what happens if you forget it", "ja": "忘れるとこうなる"},
+      {"answer": "つゆ", "word": ["梅雨"], "en": "the season you carry it every day", "ja": "毎日持ち歩く季節"},
+      {"answer": "ゆうだち", "word": ["夕立"], "en": "the summer downpour you wish you had it for", "ja": "夏の午後、急にざあっと"}
+    ] },
+    "fish": { "en": "a fish", "ja": "うろことひれがあるもの", "words": [
+      {"answer": "さかな", "word": ["魚"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "うみ", "word": ["海"], "en": "where it lives", "ja": "これがすむ場所"},
+      {"answer": "およぐ", "word": ["泳ぐ"], "en": "how it gets around", "ja": "これの進み方"},
+      {"answer": "つる", "word": ["釣る"], "en": "how you get one with a rod", "ja": "さおでつかまえること"},
+      {"answer": "つり", "word": ["釣"], "en": "the hobby of catching it", "ja": "さおと糸でたのしむ趣味"},
+      {"answer": "さしみ", "word": ["刺身"], "en": "how you might eat it, raw", "ja": "生のまま、しょうゆで"},
+      {"answer": "うお", "word": ["魚"], "en": "an older word for it", "ja": "これの古い呼び名"},
+      {"answer": "りようし", "word": ["漁師"], "en": "who catches it for a living", "ja": "これをとるのが仕事の人"},
+      {"answer": "きんぎよ", "word": ["金魚"], "en": "the kind you win at a festival", "ja": "お祭りですくう種類"}
+    ] },
+    "onigiri": { "en": "a rice ball", "ja": "海苔をまいた、手でにぎる食べもの", "words": [
+      {"answer": "おにぎり", "word": ["おにぎり"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "ごはん", "word": ["御飯"], "en": "what it’s made of, cooked", "ja": "たきたてで、ふっくら"},
+      {"answer": "こめ", "word": ["米"], "en": "what it’s made of, before cooking", "ja": "たく前の材料"},
+      {"answer": "おべんとう", "word": ["お弁当"], "en": "the box you pack it in", "ja": "これをつめて持っていくもの"},
+      {"answer": "べんとう", "word": ["弁当"], "en": "the box you pack it in", "ja": "これをつめて持っていくもの"},
+      {"answer": "さんかく", "word": ["三角"], "en": "its shape", "ja": "この形"},
+      {"answer": "おひる", "word": ["お昼"], "en": "when you might eat it", "ja": "これを食べる時間"}
+    ] },
+    "cat": { "en": "a cat", "ja": "ひげがあって、つめをとぐ動物", "words": [
+      {"answer": "ねこ", "word": ["猫"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "ねる", "word": ["寝る"], "en": "what it does all day", "ja": "一日中していること"},
+      {"answer": "なく", "word": ["鳴く"], "en": "what it does outside your door at 5 a.m.", "ja": "朝五時、ドアの前で"},
+      {"answer": "ねむい", "word": ["眠い"], "en": "how it always looks", "ja": "いつもこんな顔"},
+      {"answer": "かわいい", "word": ["可愛い"], "en": "why you forgive it", "ja": "何をしてもゆるす理由"},
+      {"answer": "ぺつと", "word": ["ペット"], "en": "what it is to its owner", "ja": "飼い主にとっての存在"},
+      {"answer": "まねきねこ", "word": ["招き猫"], "en": "the lucky one with a raised paw", "ja": "片手をあげた、えんぎもの"},
+      {"answer": "しつぽ", "word": ["しっぽ"], "en": "the end that swishes", "ja": "ゆらゆら動くところ"},
+      {"answer": "ひるね", "word": ["昼寝"], "en": "its favorite hobby", "ja": "これがいちばん好きなこと"}
+    ] },
+    "snowman": { "en": "a snowman in a scarf", "ja": "まるい体を二つ重ねた、とけるもの", "words": [
+      {"answer": "ゆき", "word": ["雪"], "en": "what it’s made of", "ja": "これの材料"},
+      {"answer": "ふゆ", "word": ["冬"], "en": "when you build it", "ja": "これを作る季節"},
+      {"answer": "さむい", "word": ["寒い"], "en": "how the day feels", "ja": "外はこう感じる"},
+      {"answer": "しろい", "word": ["白い"], "en": "its color", "ja": "この色"},
+      {"answer": "つめたい", "word": ["冷たい"], "en": "how it feels to your hands", "ja": "さわるとこう感じる"},
+      {"answer": "ふぶき", "word": ["吹雪"], "en": "the storm that buries it", "ja": "これをうめてしまう嵐"},
+      {"answer": "まつしろ", "word": ["真っ白"], "en": "how the whole yard looks", "ja": "庭がいちめんこうなる"},
+      {"answer": "まふらー", "word": ["マフラー"], "en": "what it’s wearing", "ja": "首にまいているもの"},
+      {"answer": "すきー", "word": ["スキー"], "en": "a sport for the same weather", "ja": "同じ天気でたのしむスポーツ"}
+    ] },
+    "campfire": { "en": "a campfire", "ja": "まきを組んで、マッチでつけるもの", "words": [
+      {"answer": "あつい", "word": ["熱い"], "en": "how it feels up close", "ja": "近づくとこう感じる"},
+      {"answer": "あかい", "word": ["赤い"], "en": "its color", "ja": "この色"},
+      {"answer": "もえる", "word": ["燃える"], "en": "what the wood is doing", "ja": "まきがこうなっている"},
+      {"answer": "けむり", "word": ["煙"], "en": "what gets in your eyes", "ja": "目にしみるもの"},
+      {"answer": "こげる", "word": ["焦げる"], "en": "what your marshmallow does", "ja": "マシュマロがこうなる"},
+      {"answer": "ほのお", "word": ["炎"], "en": "the part that dances", "ja": "ゆらゆらおどるところ"}
+    ] },
+    "tea": { "en": "a steaming cup of tea", "ja": "ゆげの立つ、両手で持つうつわ", "words": [
+      {"answer": "おちや", "word": ["お茶"], "en": "what’s in it", "ja": "中に入っているもの"},
+      {"answer": "のむ", "word": ["飲む"], "en": "what you do with it", "ja": "これですること"},
+      {"answer": "まつちや", "word": ["抹茶"], "en": "the green kind you whisk", "ja": "しゃかしゃか泡だてる緑の粉"},
+      {"answer": "あつい", "word": ["熱い"], "en": "why you’re blowing on it", "ja": "ふうふうする理由"},
+      {"answer": "こうちや", "word": ["紅茶"], "en": "what the British would put in it", "ja": "イギリス人ならこれを入れる"},
+      {"answer": "ゆのみ", "word": ["湯飲み", "湯飲"], "en": "what the cup is", "ja": "このうつわの名前"},
+      {"answer": "おかわり", "word": ["お代わり"], "en": "what you ask for when it’s empty", "ja": "からになったらたのむこと"},
+      {"answer": "ちやわん", "word": ["茶碗"], "en": "its cousin, for rice", "ja": "ごはん用のなかま"}
+    ] },
+    "book": { "en": "an open book", "ja": "紙がたくさんとじてあるもの", "words": [
+      {"answer": "ほん", "word": ["本"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "よむ", "word": ["読む"], "en": "what you do with it", "ja": "これですること"},
+      {"answer": "としよかん", "word": ["図書館"], "en": "where you borrow it", "ja": "ただで借りられる場所"},
+      {"answer": "しようせつ", "word": ["小説"], "en": "a made-up story in one", "ja": "作り話が書いてあるもの"},
+      {"answer": "じてん", "word": ["辞典"], "en": "the kind full of definitions", "ja": "意味を調べるための種類"},
+      {"answer": "ぺーじ", "word": ["ページ"], "en": "one side of a sheet", "ja": "何枚目かが下に書いてある"},
+      {"answer": "どくしよ", "word": ["読書"], "en": "the hobby", "ja": "これが好きな人の趣味"},
+      {"answer": "さつか", "word": ["作家"], "en": "who makes up what’s in it", "ja": "中身を考えて書く人"},
+      {"answer": "めくる", "word": ["捲る"], "en": "what your finger does", "ja": "指でこうする"},
+      {"answer": "しよてん", "word": ["書店"], "en": "where you buy it", "ja": "これを買うところ"},
+      {"answer": "とじる", "word": ["閉じる"], "en": "what you do when you’re done", "ja": "おわったらこうする"},
+      {"answer": "ちよしや", "word": ["著者"], "en": "whose name is on the cover", "ja": "表紙に名前がある人"}
+    ] },
+    "train": { "en": "a train", "ja": "線路の上を走るもの", "words": [
+      {"answer": "でんしや", "word": ["電車"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "えき", "word": ["駅"], "en": "where it stops", "ja": "これがとまる場所"},
+      {"answer": "きつぷ", "word": ["切符"], "en": "what you buy to ride it", "ja": "乗る前に買うもの"},
+      {"answer": "ちかてつ", "word": ["地下鉄"], "en": "the kind that runs under the city", "ja": "もぐらのように走る種類"},
+      {"answer": "きゆうこう", "word": ["急行"], "en": "the kind that skips stops", "ja": "小さい所にはとまらない種類"},
+      {"answer": "かいさつ", "word": ["改札"], "en": "the gate you tap through", "ja": "ピッとして通るところ"},
+      {"answer": "しゆうてん", "word": ["終点"], "en": "where everyone has to get off", "ja": "みんな降りるところ"},
+      {"answer": "ふみきり", "word": ["踏切"], "en": "where cars wait for it", "ja": "車がこれを待つところ"},
+      {"answer": "しやしよう", "word": ["車掌"], "en": "who makes the announcements", "ja": "「つぎは〜」とアナウンスする人"},
+      {"answer": "てつどう", "word": ["鉄道"], "en": "a whole network of them", "ja": "線路で人を運ぶしくみ"},
+      {"answer": "ほーむ", "word": ["ホーム"], "en": "where you wait for it", "ja": "これを待つところ"}
+    ] },
+    "star": { "en": "a star", "ja": "とがった角が五つあって、きらきらするもの", "words": [
+      {"answer": "ほし", "word": ["星"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "よる", "word": ["夜"], "en": "when it comes out", "ja": "これが見える時間"},
+      {"answer": "ひかる", "word": ["光る"], "en": "what it does", "ja": "きらっとすること"},
+      {"answer": "そら", "word": ["空"], "en": "where it is", "ja": "これがあるところ"},
+      {"answer": "かがやく", "word": ["輝く"], "en": "what it does, beautifully", "ja": "きらきらとうつくしく"},
+      {"answer": "うちゆう", "word": ["宇宙"], "en": "the place full of them", "ja": "これがいっぱいの、はてしない場所"},
+      {"answer": "すたー", "word": ["スター"], "en": "what a celebrity is, too", "ja": "人気者のこともこう呼ぶ"}
+    ] },
+    "note": { "en": "a music note", "ja": "五線の上に書くしるし", "words": [
+      {"answer": "おと", "word": ["音"], "en": "what your ears get", "ja": "耳にとどくもの"},
+      {"answer": "うた", "word": ["歌"], "en": "what it becomes with words", "ja": "ことばをつけるとこうなる"},
+      {"answer": "うたう", "word": ["歌う"], "en": "what you do in the shower", "ja": "おふろでついしてしまう"},
+      {"answer": "おんがく", "word": ["音楽"], "en": "what it stands for", "ja": "これがあらわすもの"},
+      {"answer": "きく", "word": ["聞く"], "en": "what you do with headphones on", "ja": "ヘッドホンをつけてすること"},
+      {"answer": "ひく", "word": ["弾く"], "en": "what you do at the piano", "ja": "ピアノですること"},
+      {"answer": "からおけ", "word": ["カラオケ"], "en": "a night out with a microphone", "ja": "マイクをにぎる夜"},
+      {"answer": "こんさーと", "word": ["コンサート"], "en": "where you hear it live", "ja": "生で楽しむ場所"},
+      {"answer": "かしゆ", "word": ["歌手"], "en": "who makes a living from it", "ja": "マイクで食べている人"},
+      {"answer": "がつき", "word": ["楽器"], "en": "what you make it with", "ja": "ギターやピアノのこと"},
+      {"answer": "どうよう", "word": ["童謡"], "en": "the kind for children", "ja": "子どものためのもの"},
+      {"answer": "えんそう", "word": ["演奏"], "en": "what the orchestra does", "ja": "オーケストラがすること"},
+      {"answer": "ひびく", "word": ["響く"], "en": "what it does in a big hall", "ja": "大きなホールでこうなる"}
+    ] },
+    "key": { "en": "a key", "ja": "小さくてギザギザ、なくすと家に入れないもの", "words": [
+      {"answer": "かぎ", "word": ["鍵"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "あける", "word": ["開ける"], "en": "what it does when you get home", "ja": "家に着いたらドアを"},
+      {"answer": "しめる", "word": ["閉める"], "en": "what you do before you turn it", "ja": "出かける前にドアを"},
+      {"answer": "どあ", "word": ["ドア"], "en": "where it goes", "ja": "これをさしこむところ"},
+      {"answer": "ろつかー", "word": ["ロッカー"], "en": "what it opens at the gym", "ja": "ジムで荷物を入れるところ"}
+    ] },
+    "clock": { "en": "an alarm clock", "ja": "針がまわって、ベルがなるもの", "words": [
+      {"answer": "とけい", "word": ["時計"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "じかん", "word": ["時間"], "en": "what it tells you", "ja": "これでわかること"},
+      {"answer": "はやい", "word": ["早い"], "en": "how 5 a.m. feels", "ja": "朝五時はこう感じる"},
+      {"answer": "おきる", "word": ["起きる"], "en": "what it makes you do", "ja": "これがなったらすること"},
+      {"answer": "まいあさ", "word": ["毎朝"], "en": "how often it rings", "ja": "これがなるのは？"},
+      {"answer": "ねぼう", "word": ["寝坊"], "en": "what you do if you ignore it", "ja": "止めてふとんにもどるとこうなる"},
+      {"answer": "ちこく", "word": ["遅刻"], "en": "what happens at work if you ignore it", "ja": "会社や学校でおこられること"},
+      {"answer": "めざまし", "word": ["目覚し"], "en": "the kind that rings", "ja": "朝なる種類"},
+      {"answer": "じこく", "word": ["時刻"], "en": "what its hands show", "ja": "針がしめすもの"}
+    ] },
+    "mountain": { "en": "a mountain with snow on top", "ja": "頭に雪をのせた、大きな三角のもの", "words": [
+      {"answer": "やま", "word": ["山"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "のぼる", "word": ["登る"], "en": "what hikers do", "ja": "ハイキングの人がすること"},
+      {"answer": "たかい", "word": ["高い"], "en": "how it is, at 3,776 m", "ja": "三七七六メートルだから"},
+      {"answer": "ふじさん", "word": ["富士山"], "en": "the famous one", "ja": "いちばん有名なもの"},
+      {"answer": "とざん", "word": ["登山"], "en": "the hobby", "ja": "リュックと丈夫なくつでする趣味"},
+      {"answer": "とうげ", "word": ["峠"], "en": "the highest point of the road over it", "ja": "道がいちばん上になるところ"},
+      {"answer": "たに", "word": ["谷"], "en": "the low part beside it", "ja": "となりの低いところ"}
+    ] },
+    "wave": { "en": "ocean waves", "ja": "ざぶんとよせてはかえすもの", "words": [
+      {"answer": "うみ", "word": ["海"], "en": "where you see it", "ja": "これが見られる場所"},
+      {"answer": "なみ", "word": ["波"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "およぐ", "word": ["泳ぐ"], "en": "what you do in it", "ja": "水の中ですること"},
+      {"answer": "かいがん", "word": ["海岸"], "en": "where it ends up", "ja": "これがたどりつくところ"},
+      {"answer": "すいえい", "word": ["水泳"], "en": "the sport", "ja": "プールでもできるスポーツ"},
+      {"answer": "ふね", "word": ["舟"], "en": "what rides on it", "ja": "これにゆられて進むもの"},
+      {"answer": "きし", "word": ["岸"], "en": "where it ends up", "ja": "これがたどりつくところ"},
+      {"answer": "おき", "word": ["沖"], "en": "far out, where it’s deep", "ja": "ずっと遠くの深いところ"},
+      {"answer": "ぼーと", "word": ["ボート"], "en": "what rocks on it", "ja": "これにゆられる小さい乗りもの"}
+    ] },
+    "bird": { "en": "a bird", "ja": "つばさのある動物", "words": [
+      {"answer": "とり", "word": ["鳥"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "とぶ", "word": ["飛ぶ"], "en": "how it gets around", "ja": "これの進み方"},
+      {"answer": "なく", "word": ["鳴く"], "en": "what it does at dawn", "ja": "朝早くからすること"},
+      {"answer": "たまご", "word": ["卵"], "en": "what it laid", "ja": "これが生むもの"},
+      {"answer": "ことり", "word": ["小鳥"], "en": "a little one", "ja": "手にのるくらいの種類"},
+      {"answer": "やきとり", "word": ["焼き鳥"], "en": "a much less lucky one", "ja": "くしにささった、運のわるい種類"},
+      {"answer": "そら", "word": ["空"], "en": "where it’s headed", "ja": "これが向かうところ"},
+      {"answer": "はね", "word": ["羽"], "en": "what keeps it up", "ja": "ぱたぱたさせるもの"}
+    ] },
+    "heart": { "en": "a heart", "ja": "バレンタインによく見る形", "words": [
+      {"answer": "すき", "word": ["好き"], "en": "how you feel", "ja": "相手をこう思う"},
+      {"answer": "こころ", "word": ["心"], "en": "where you feel it", "ja": "これを感じるところ"},
+      {"answer": "あい", "word": ["愛"], "en": "the deep, lasting kind of feeling", "ja": "深くて長くつづく気もち"},
+      {"answer": "こい", "word": ["恋"], "en": "the falling-for-someone kind of feeling", "ja": "だれかに落ちる気もち"},
+      {"answer": "こいびと", "word": ["恋人"], "en": "who gets this on Valentine’s Day", "ja": "チョコをわたす相手"},
+      {"answer": "どきどき", "word": ["どきどき"], "en": "the sound it makes", "ja": "これがはやく打つ音"},
+      {"answer": "しんぞう", "word": ["心臓"], "en": "the real one in your chest", "ja": "むねの中の本物"},
+      {"answer": "しつれん", "word": ["失恋"], "en": "when it breaks", "ja": "ふられてしまうこと"}
+    ] },
+    "envelope": { "en": "a sealed envelope", "ja": "四角くて、ふたをのりでとめるもの", "words": [
+      {"answer": "てがみ", "word": ["手紙"], "en": "what’s inside", "ja": "中に入っているもの"},
+      {"answer": "きつて", "word": ["切手"], "en": "what goes in the corner", "ja": "すみにはる小さい紙"},
+      {"answer": "ぽすと", "word": ["ポスト"], "en": "where you drop it", "ja": "赤い箱"},
+      {"answer": "はがき", "word": ["葉書"], "en": "the kind that doesn’t need one", "ja": "これがいらない、一枚の紙"},
+      {"answer": "ふうとう", "word": ["封筒"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "おくる", "word": ["送る"], "en": "what you do with it", "ja": "遠くの人にこうする"},
+      {"answer": "とどける", "word": ["届ける"], "en": "what the mail carrier does", "ja": "玄関まで持ってきてくれること"},
+      {"answer": "ゆうびん", "word": ["郵便"], "en": "the service that carries it", "ja": "これを運ぶサービス"},
+      {"answer": "はいたつ", "word": ["配達"], "en": "the mail carrier’s job", "ja": "バイクで一軒ずつまわる仕事"}
+    ] },
+    "house": { "en": "a house", "ja": "三角の頭に、えんとつとドアがあるもの", "words": [
+      {"answer": "いえ", "word": ["家"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "すむ", "word": ["住む"], "en": "what you do in it", "ja": "ここで毎日をすごすこと"},
+      {"answer": "かえる", "word": ["帰る"], "en": "what you do at the end of the day", "ja": "一日のおわりにすること"},
+      {"answer": "まど", "word": ["窓"], "en": "where the light comes in", "ja": "光が入ってくるところ"},
+      {"answer": "げんかん", "word": ["玄関"], "en": "where your shoes come off", "ja": "くつをぬぐところ"},
+      {"answer": "るす", "word": ["留守"], "en": "when nobody’s in it", "ja": "だれもいないとき"},
+      {"answer": "となり", "word": ["隣"], "en": "the one next door", "ja": "すぐ横のうち"},
+      {"answer": "やね", "word": ["屋根"], "en": "what keeps the rain out", "ja": "雨から守ってくれるところ"},
+      {"answer": "ただいま", "word": ["ただいま"], "en": "what you say when you walk in", "ja": "着いたらまず言うことば"},
+      {"answer": "まんしよん", "word": ["マンション"], "en": "the tall kind with many families", "ja": "エレベーターがある、背の高い種類"},
+      {"answer": "しようじ", "word": ["障子"], "en": "the paper doors in an old one", "ja": "紙をはった戸"}
+    ] },
+    "tree": { "en": "a tree", "ja": "根と幹があって、何百年も生きるもの", "words": [
+      {"answer": "もり", "word": ["森"], "en": "a whole lot of these", "ja": "これが何千本もあるところ"},
+      {"answer": "はやし", "word": ["林"], "en": "a few of these", "ja": "これが少し集まったところ"},
+      {"answer": "みどり", "word": ["緑"], "en": "the color of its leaves", "ja": "葉っぱの色"},
+      {"answer": "えだ", "word": ["枝"], "en": "one of its arms", "ja": "うでのようにのびるところ"},
+      {"answer": "こうよう", "word": ["紅葉"], "en": "what it does in fall", "ja": "秋に色が変わること"},
+      {"answer": "たいぼく", "word": ["大木"], "en": "a giant one", "ja": "何人もで手をつないで、やっと一周"},
+      {"answer": "うえき", "word": ["植木"], "en": "the kind in a pot", "ja": "鉢や庭で育てるもの"},
+      {"answer": "なみき", "word": ["並木"], "en": "a row of them along a street", "ja": "道にずらっとならんだもの"}
+    ] },
+    "phone": { "en": "a smartphone", "ja": "ポケットに入れて、一日中見てしまうもの", "words": [
+      {"answer": "でんわ", "word": ["電話"], "en": "what it’s for, originally", "ja": "もともとの使い方"},
+      {"answer": "もしもし", "word": ["もしもし"], "en": "what you say when you pick up", "ja": "出たらまず言うことば"},
+      {"answer": "しやしん", "word": ["写真"], "en": "what you take with it, mostly of food", "ja": "これでとる、だいたい食べもの"},
+      {"answer": "けいたい", "word": ["携帯"], "en": "a casual name for it", "ja": "持ち歩くからこう呼ぶ"},
+      {"answer": "しやべる", "word": ["しゃべる"], "en": "what you do on it for hours", "ja": "何時間もこうしてしまう"},
+      {"answer": "はやくち", "word": ["早口"], "en": "how nervous callers talk", "ja": "きんちょうするとこうなる"}
+    ] },
+    "coin": { "en": "a yen coin", "ja": "自動販売機に入れる、まるいもの", "words": [
+      {"answer": "おかね", "word": ["お金"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "かう", "word": ["買う"], "en": "what you do with it at a store", "ja": "店でこれを使ってすること"},
+      {"answer": "はらう", "word": ["払う"], "en": "what you do at the register", "ja": "レジですること"},
+      {"answer": "さいふ", "word": ["財布"], "en": "where you keep it", "ja": "これを入れるもの"},
+      {"answer": "おつり", "word": ["おつり"], "en": "what you get back", "ja": "多く出すともどってくるもの"},
+      {"answer": "ねだん", "word": ["値段"], "en": "what the tag tells you", "ja": "ふだに書いてある数字"},
+      {"answer": "こぜに", "word": ["小銭"], "en": "the jingly kind", "ja": "じゃらじゃらするもの"},
+      {"answer": "ちよきん", "word": ["貯金"], "en": "what you do instead of spending it", "ja": "使わずにためること"},
+      {"answer": "りようがえ", "word": ["両替"], "en": "what you do with it at the airport", "ja": "空港で円をドルに"},
+      {"answer": "せつやく", "word": ["節約"], "en": "how you hang on to it", "ja": "むだづかいをやめること"}
+    ] },
+    "scissors": { "en": "a pair of scissors", "ja": "二枚の刃でチョキチョキするもの", "words": [
+      {"answer": "はさみ", "word": ["はさみ"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "かみのけ", "word": ["髪の毛"], "en": "what a barber uses it on", "ja": "美容師がこれで短くするもの"},
+      {"answer": "かみ", "word": ["紙"], "en": "what it beats in a game", "ja": "あの遊びでこれが勝つ相手"},
+      {"answer": "きる", "word": ["切る"], "en": "what it does", "ja": "チョキンとすること"},
+      {"answer": "じやんけん", "word": ["じゃんけん"], "en": "the game it’s in", "ja": "グー、チョキ、パー"},
+      {"answer": "さいほう", "word": ["裁縫"], "en": "the hobby with needles and thread", "ja": "針と糸の趣味"}
+    ] },
+    "gift": { "en": "a wrapped present", "ja": "リボンのかかった箱", "words": [
+      {"answer": "ぷれぜんと", "word": ["プレゼント"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "あげる", "word": ["あげる"], "en": "what the kind person does", "ja": "相手のためにこうする"},
+      {"answer": "もらう", "word": ["もらう"], "en": "what the lucky person does", "ja": "うれしい人がすること"},
+      {"answer": "おみやげ", "word": ["お土産"], "en": "the kind you bring back from a trip", "ja": "旅先で買って帰るもの"},
+      {"answer": "おいわい", "word": ["お祝い"], "en": "a reason to give it", "ja": "結婚や入学のときに"},
+      {"answer": "おくりもの", "word": ["贈り物"], "en": "a politer name for it", "ja": "ていねいな呼び名"},
+      {"answer": "うけとる", "word": ["受け取る"], "en": "what you do with both hands", "ja": "両手でていねいに"},
+      {"answer": "ほうそう", "word": ["包装"], "en": "the paper and ribbon part", "ja": "きれいな紙でつつむこと"}
+    ] },
+    "shoe": { "en": "a sneaker", "ja": "ひものついた、足に合わせて買うもの", "words": [
+      {"answer": "くつ", "word": ["靴"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "あるく", "word": ["歩く"], "en": "what you do in it", "ja": "いち、に、いち、にと進むこと"},
+      {"answer": "はしる", "word": ["走る"], "en": "what this kind is made for", "ja": "この種類がとくいなこと"},
+      {"answer": "はく", "word": ["はく"], "en": "what you do before you go out", "ja": "出かける前に足に"},
+      {"answer": "ぬぐ", "word": ["脱ぐ"], "en": "what you do at the door", "ja": "玄関でこうする"}
+    ] },
+    "bath": { "en": "a steaming hot bath", "ja": "ゆげの立つ、体をあたためるところ", "words": [
+      {"answer": "おんせん", "word": ["温泉"], "en": "the kind that comes from the ground", "ja": "地面からわきでる種類"},
+      {"answer": "せんとう", "word": ["銭湯"], "en": "the neighborhood kind, with a chimney", "ja": "えんとつのある、町の大きな種類"},
+      {"answer": "ゆかた", "word": ["浴衣"], "en": "what you wear afterwards", "ja": "上がったあとに着るもの"},
+      {"answer": "たおる", "word": ["タオル"], "en": "what you put on your head in it", "ja": "頭にのせるもの"},
+      {"answer": "おふろ", "word": ["お風呂"], "en": "what it is at home", "ja": "家ではこう呼ぶ"}
+    ] },
+    "lantern": { "en": "a paper lantern", "ja": "紙でできた、ぼんやり光るもの", "words": [
+      {"answer": "まつり", "word": ["祭"], "en": "where rows of them hang", "ja": "これがずらりとならぶ夏の行事"},
+      {"answer": "いざかや", "word": ["居酒屋"], "en": "the pub it hangs outside of", "ja": "仕事帰りに一杯飲む店"},
+      {"answer": "やたい", "word": ["屋台"], "en": "the food stand it hangs on", "ja": "たこ焼きや焼きそばを売る店"},
+      {"answer": "ぼんおどり", "word": ["盆踊り"], "en": "the summer dance under it", "ja": "輪になって手をふる、夏の夜の行事"},
+      {"answer": "あかり", "word": ["明かり"], "en": "what it gives", "ja": "暗い道をてらすもの"},
+      {"answer": "おまつり", "word": ["お祭り"], "en": "where rows of them hang", "ja": "これがずらりとならぶ行事"},
+      {"answer": "あかい", "word": ["赤い"], "en": "its color", "ja": "この色"}
+    ] },
+    "candy": { "en": "a wrapped candy", "ja": "両はしをねじった、ひと口サイズのお楽しみ", "words": [
+      {"answer": "あめ", "word": ["飴"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "あじ", "word": ["味"], "en": "what your tongue notices", "ja": "舌でわかること"},
+      {"answer": "あまい", "word": ["甘い"], "en": "how it is", "ja": "辛いの反対"},
+      {"answer": "おかし", "word": ["お菓子"], "en": "the aisle it’s in", "ja": "スーパーのこの売り場にある"},
+      {"answer": "さとう", "word": ["砂糖"], "en": "what it’s mostly made of", "ja": "これの材料"},
+      {"answer": "はいしや", "word": ["歯医者"], "en": "who tells you to cut back", "ja": "食べすぎをしかる人"},
+      {"answer": "むしば", "word": ["虫歯"], "en": "what too much of it gets you", "ja": "食べすぎるとできる"},
+      {"answer": "はみがき", "word": ["歯磨き"], "en": "what to do afterwards", "ja": "食べたあとにすること"},
+      {"answer": "だがし", "word": ["駄菓子"], "en": "the cheap corner-shop kind", "ja": "おこづかいで買えるくらい安い種類"}
+    ] },
+    "suitcase": { "en": "a suitcase", "ja": "車輪がついていて、服をつめるもの", "words": [
+      {"answer": "りよこう", "word": ["旅行"], "en": "why you’re packing it", "ja": "これが必要な理由"},
+      {"answer": "くうこう", "word": ["空港"], "en": "where you wait for it to come around", "ja": "ぐるぐる回って出てくるところ"},
+      {"answer": "ひこうき", "word": ["飛行機"], "en": "where it rides, under your seat", "ja": "これといっしょに空へ"},
+      {"answer": "ほてる", "word": ["ホテル"], "en": "where you unpack it", "ja": "着いてこれをあけるところ"},
+      {"answer": "かばん", "word": ["かばん"], "en": "its smaller cousin", "ja": "もっと小さいなかま"},
+      {"answer": "たび", "word": ["旅"], "en": "why you’re packing it", "ja": "これを持って遠くへ"},
+      {"answer": "かたみち", "word": ["片道"], "en": "the kind of ticket for moving away", "ja": "行きだけで、帰りがないこと"},
+      {"answer": "ひがえり", "word": ["日帰り"], "en": "the kind of trip you don’t need it for", "ja": "これがいらない、ホテルにとまらない種類"}
+    ] },
+    "pencil": { "en": "a pencil", "ja": "けずって使う、細いもの", "words": [
+      {"answer": "えんぴつ", "word": ["鉛筆"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "かく", "word": ["書く"], "en": "what you do with it", "ja": "これですること"},
+      {"answer": "しゆくだい", "word": ["宿題"], "en": "what kids need it for every night", "ja": "毎晩子どもがこれでするもの"},
+      {"answer": "しけん", "word": ["試験"], "en": "when you should bring two", "ja": "二本持っていったほうがいい日"},
+      {"answer": "さくぶん", "word": ["作文"], "en": "what you write with it in class", "ja": "「夏休みの思い出」などと題をつけて"},
+      {"answer": "けす", "word": ["消す"], "en": "what the other end does", "ja": "反対側のゴムですること"},
+      {"answer": "につき", "word": ["日記"], "en": "where you write about your day", "ja": "ねる前に、できごとをつづるもの"}
+    ] },
+    "cake": { "en": "a slice of birthday cake with a candle", "ja": "クリームといちごの、とくべつな日の食べもの", "words": [
+      {"answer": "けーき", "word": ["ケーキ"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "ろうそく", "word": ["ろうそく"], "en": "what you blow out", "ja": "ふーっと消すもの"},
+      {"answer": "あまい", "word": ["甘い"], "en": "how it tastes", "ja": "クリームがたっぷりだから"},
+      {"answer": "おいしい", "word": ["美味しい"], "en": "what you say with your mouth full", "ja": "口いっぱいで言うことば"},
+      {"answer": "きる", "word": ["切る"], "en": "what you do before you share it", "ja": "みんなで分ける前に"},
+      {"answer": "おいわい", "word": ["お祝い"], "en": "why there’s one today", "ja": "今日これがある理由"}
+    ] },
+    "camera": { "en": "a camera", "ja": "レンズをのぞいてパシャッとするもの", "words": [
+      {"answer": "かめら", "word": ["カメラ"], "en": "what it is", "ja": "これの名前"},
+      {"answer": "とる", "word": ["撮る"], "en": "what you do with it", "ja": "シャッターをおすこと"},
+      {"answer": "しやしん", "word": ["写真"], "en": "what comes out of it", "ja": "アルバムにはるもの"},
+      {"answer": "わらう", "word": ["笑う"], "en": "what you do when it’s pointed at you", "ja": "「はい、チーズ」でこうする"},
+      {"answer": "さつえい", "word": ["撮影"], "en": "a day’s work with it", "ja": "映画の現場でしていること"},
+      {"answer": "うつる", "word": ["写る"], "en": "what you end up in", "ja": "自分も入っていること"}
+    ] }
+  }
+}
