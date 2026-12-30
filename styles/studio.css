@@ -133,4 +133,4 @@
   .stu-side .stu-moves .stu-btn { min-width: 0; font-size: 13px; padding: 4px 9px; line-height: 1.25; }
 }
 .stu-here, .stu-side { scroll-margin-top: 104px; }
-.stu { overflow-anchor: none; } /* the panel changes height: stay at its top, not at what is under it */
+html:has(.stu) { overflow-anchor: none; } /* the panel changes height: stay at its top, not at what is under it */
