@@ -73,7 +73,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
 
   // What he can open lights up along its own edges, as if it caught the light: the thing itself is drawn white on a
   // small hidden picture (with the room in front of it, so only what's visible counts), and the edge of that is drawn
-  let lit = null; let over = null; let power = 0; let shining = null;
+  let lit = null; let hover = null; let power = 0; let shining = null;
   const outline = (() => {
     const white = new T.MeshBasicMaterial({ color: '#fff', toneMapped: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }); const blind = new T.MeshBasicMaterial({ colorWrite: false }); const only = new T.Scene(); only.matrixWorldAutoUpdate = false; const parts = new Map();
     const mask = new T.WebGLRenderTarget(4, 4, { samples: 4, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); const flat = new T.Scene(); const front = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -165,7 +165,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   const caught = () => { if (locked()) hand.start(performance.now()); told(); }; const moving = (e) => { if (locked()) { hand.move(e.movementX, e.movementY, e.timeStamp || performance.now()); dirty = true; } };
   function eyes(on) {
     if (on === inside) return; inside = on; if (on && !rest) { rest = buildRest(); scene.add(rest); } if (rest) rest.visible = on; bulb.visible = on; him.group.visible = !on; el.classList.toggle('is-eyes', on); if (!on) release();
-    cam.near = on ? 0.06 : 0.5; cam.far = on ? 40 : 80; if (!on) cam.fov = 26; cam.updateProjectionMatrix(); closeUp(on); over = null; glass.intensity = v && v.day ? 1.5 : on ? 2.2 : 5;
+    cam.near = on ? 0.06 : 0.5; cam.far = on ? 40 : 80; if (!on) cam.fov = 26; cam.updateProjectionMatrix(); closeUp(on); hover = null; glass.intensity = v && v.day ? 1.5 : on ? 2.2 : 5;
     if (on && !been && !open) { been = true; path = []; stand(); [me.x, me.z] = open1(5.6, 6.6); me.rot = Math.atan2(7.1 - me.x, 0.8 - me.z); me.aim = me.rot; }                      // the first look is across the room at the desk
     eye.az = me.rot + Math.PI; eye.el = 0.05; auto = open; set = false; relit = true; moved = true; dirty = true; marks.forEach((s) => s.scale.set(...(on ? [0.26, 0.31, 1] : [0.5, 0.59, 1]))); told();
   }
@@ -190,10 +190,10 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   }
 
   // Dragging turns the room, a press opens what's under it, a press on the floor walks him there
-  let hovered = 0; const away = () => { if (over) { over = null; dirty = true; el.classList.remove('is-over'); } };
+  let hovered = 0; const away = () => { if (hover) { hover = null; dirty = true; el.classList.remove('is-over'); } };
   let hold = null; const ray = new T.Raycaster();
   const down = (e) => { if (e.button) return; if (locked()) { const id = ahead(() => true); if (id && !open) pick(id, null, true); return; } hold = { x: e.clientX, y: e.clientY, az: inside ? eye.az : want.az, el: inside ? eye.el : want.el, far: false, id: e.pointerId, touch: e.pointerType === 'touch' }; };
-  const drag = (e) => { if (locked()) return; if (!hold && !inside && e.pointerType === 'mouse') { const t = performance.now(); if (t - hovered > 90) { hovered = t; const r = el.getBoundingClientRect(); const id = under(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, undefined, 5); if (id !== over) { over = id; dirty = true; el.classList.toggle('is-over', Boolean(id)); } } return; } if (!hold || e.pointerId !== hold.id) return; const dx = e.clientX - hold.x; const dy = e.clientY - hold.y; if (!hold.far && Math.hypot(dx, dy) < 7) return; if (!hold.far) { hold.far = true; try { el.setPointerCapture(e.pointerId); } catch { /* gone already */ } } if (inside) { eye.az = hold.az; eye.el = hold.el; turn(-dx * 0.0052, -dy * 0.0042); return; } want.az = clamp(hold.az - dx * 0.006, 0.1, 1.45); if (!hold.touch) want.el = clamp(hold.el + dy * 0.004, 0.16, 1.1); dirty = true; };
+  const drag = (e) => { if (locked()) return; if (!hold && !inside && e.pointerType === 'mouse') { const t = performance.now(); if (t - hovered > 90) { hovered = t; const r = el.getBoundingClientRect(); const id = under(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, undefined, 5); if (id !== hover) { hover = id; dirty = true; el.classList.toggle('is-over', Boolean(id)); } } return; } if (!hold || e.pointerId !== hold.id) return; const dx = e.clientX - hold.x; const dy = e.clientY - hold.y; if (!hold.far && Math.hypot(dx, dy) < 7) return; if (!hold.far) { hold.far = true; try { el.setPointerCapture(e.pointerId); } catch { /* gone already */ } } if (inside) { eye.az = hold.az; eye.el = hold.el; turn(-dx * 0.0052, -dy * 0.0042); return; } want.az = clamp(hold.az - dx * 0.006, 0.1, 1.45); if (!hold.touch) want.el = clamp(hold.el + dy * 0.004, 0.16, 1.1); dirty = true; };
   const up = (e) => {
     const h = hold; hold = null; if (!h || h.far || e.type === 'pointercancel') return; if (inside && !h.touch) { if (open) pick(null); grab(); return; } const r = el.getBoundingClientRect();
     const best = under(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, undefined, h.touch ? 16 : 5); ray.setFromCamera(new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), cam);
@@ -216,7 +216,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     const sat = ease(me.sit, sitting ? 1 : 0, still ? 1e6 : 11, dt); if (Math.abs(sat - me.sit) > 0.001) { moved = true; dirty = true; } me.sit = sat;
     if (me.aim !== undefined) { const r = turnTo(me.rot, me.aim, still ? 1e6 : 13, dt); if (Math.abs(r - me.rot) > 0.002) { moved = true; dirty = true; } me.rot = r; }
     if (inside ? see(dt) : look(dt)) dirty = true;
-    const want1 = over || lit; const to = want1 && !path.length ? 1 : 0; if (want1 && want1 !== shining) { shining = want1; power = still ? 1 : 0.25; dirty = true; } const p1 = still ? to : ease(power, to, 14, dt); if (Math.abs(p1 - power) > 0.004) dirty = true; power = p1;
+    const want1 = hover || lit; const to = want1 && !path.length ? 1 : 0; if (want1 && want1 !== shining) { shining = want1; power = still ? 1 : 0.25; dirty = true; } const p1 = still ? to : ease(power, to, 14, dt); if (Math.abs(p1 - power) > 0.004) dirty = true; power = p1;
     const lively = !still && now - drew > 40; if (!dirty && !lively) return; drew = now;
     pose(still); alive(still, dt);
     if (moved) { if (!inside || relit) gl.shadowMap.needsUpdate = true; moved = false; relit = false; }
