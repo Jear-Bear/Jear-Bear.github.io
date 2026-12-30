@@ -169,7 +169,7 @@ The report shows at the top of **Traffic** in the app.
 ## Security notes
 
 - The connector's sign-in page only approves apps that return to claude.ai or
-  claude.com (and localhost, for testing), asks for your Sponsor desk password,
+  claude.com (and localhost, for testing), asks you to sign in with Google,
   shares the app's lockout after wrong passwords, and is protected against
   cross-site form posts.
 - Claude gets 1-hour access tokens with refresh; tokens are stored hashed in a
