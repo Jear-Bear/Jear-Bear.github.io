@@ -2,7 +2,8 @@
 // activity/crossword/, activity/kanji/; docs/discord-activity.md): Discord sign-in, the
 // profile text (presence.js), the channel's "Today in this channel" list and linking a
 // jareddesu.com account. Each game's page script calls startActivity(). The hub (hub.js) opens
-// every tool in one Activity: it calls startHub() first, and then the tool goes through the same.
+// every tool in one Activity, each in a frame of its own inside the hub's page. This file runs in
+// both: the hub's copy keeps the one connection to Discord, and a tool's copy goes through it (host).
 //
 // Discord loads an Activity in its own frame, at https://<that app's client id>.discordsays.com,
 // and every request goes through Discord's proxy (each app's URL Mappings in the Developer Portal):
@@ -20,7 +21,7 @@
 // cards, no third-party scripts, no checkout or upgrade prompts, only the game.
 
 import { DiscordSDK, patchUrlMappings } from './discord-sdk.js?v=1';
-import { read, sender, startOf } from './presence.js?v=2';
+import { read, sender, startOf } from './presence.js?v=3';
 
 const WORKER = 'sponsor-crm.jared-65b.workers.dev';
 const API = `https://${WORKER}/public/board`;
@@ -30,10 +31,17 @@ const SIZE = { mini: 'mini', daily: 'daily' };
 const SITE = 'https://www.jareddesu.com';
 const LINK = `${SITE}/account/?link=discord`;     // where a jareddesu.com account gets linked
 const SHOW = 'jareddesu.activity.presence';        // 'off': keep the profile text to the app's name
-const HOME = `${location.pathname}${location.search}`;   // the frame's own address (a game may tidy it away)
+const KEPT = 'jareddesu.activity.session';         // this frame's sign-in, for when the page is loaded again
+const FRAME = new URLSearchParams(location.search).get('frame_id');
+const DISCORD = /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com$/;
+// The hub's page, when this is a tool inside it. Discord's own window can't be looked into
+const host = (() => { try { return (window.parent !== window && window.parent.jdHost) || null; } catch { return null; } })();
+let toolWin = null;            // the open tool's window, in the hub
 let tool = 'menu';             // what's open: a key of presence.js TOOL
 let linked = null;             // null until signed in
 const $ = (id) => document.getElementById(id);
+// The menu and the open tool can both have the note and the channel's list
+const places = (id) => [document, toolWin && toolWin.document].map((d) => d && d.getElementById(id)).filter(Boolean);
 const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function h(tag, attrs, ...kids) {
@@ -93,9 +101,8 @@ function chipText(f) {
   return `Wordle ${LEVEL[level] || level} ${len} · ${f.won ? f.guesses : 'X'}/8${f.hints ? ' 💡' : ''}`;
 }
 
-function drawChannel() {
-  const box = $('act-channel');
-  if (!box) return;
+const drawChannel = () => places('act-channel').forEach(fillChannel);
+function fillChannel(box) {
   const list = people.length ? people : (me ? [me] : []);
   const rows = list.map((p) => {
     const mine = finishes.filter((f) => f.id === p.id);
@@ -115,12 +122,14 @@ let canShow = false;
 let wanted = null;             // the tool a command like /wordle asked for (the Worker says)
 let opened = Date.now();       // when the tool was opened
 let started = null;            // what the profile's timer counts from
-const show = sender((activity) => sdk.commands.setActivity({ activity }));
+const show = sender((activity) => sdk.commands.setActivity({ activity }), { tell: (activity, err) => stamp(err ? `profile refused: ${String(err.message || err.code || err).slice(0, 80)}` : activity ? `profile: ${activity.details}` : 'profile cleared') });
+// Staging's tag in the corner says what happened to the last update, to check on a real phone
+const stamp = (text) => document.querySelectorAll('[data-staging]').forEach((el) => { el.textContent = `STAGING · ${text} · ${new Date().toLocaleTimeString()}`; });
 const showing = () => { try { return localStorage.getItem(SHOW) !== 'off'; } catch { return true; } };
 function present() {
   if (!canShow || !activityToken) return;
   if (!showing()) { show(null); return; }
-  const s = read(tool);
+  const s = toolWin ? read(tool, toolWin.document, toolWin) : read(tool);
   started = startOf(tool, s, opened, started);
   if (s.time && !s.done) delete s.time;     // Discord counts it, so it isn't a change to send
   show({ tool, s, start: started });
@@ -134,15 +143,34 @@ export function setPresence(on) {
 // --- sign-in -----------------------------------------------------------------------------------
 // rpc.activities.write is only for the profile text. Someone who turns it down (or an app that
 // can't ask for it) signs in without it, as before.
+//
+// Discord signs a frame in once. If the page is loaded again in the same frame (a phone short of
+// memory does that), Discord ignores a second hello and refuses a second sign-in, but it still
+// takes commands from the frame. So the first sign-in is kept for as long as the frame lives.
+const kept = () => { try { const k = JSON.parse(sessionStorage.getItem(KEPT)); return k && k.frame === FRAME && DISCORD.test(k.from) ? k : null; } catch { return null; } };
+const keep = (k) => { try { sessionStorage.setItem(KEPT, JSON.stringify(k)); } catch { /* private mode */ } };
+let again = null;              // the kept sign-in, once it's in use
 async function signIn(clientId) {
   const ask = (scope) => sdk.commands.authorize({ client_id: clientId, response_type: 'code', state: '', prompt: 'none', scope });
-  let code;
-  try { ({ code } = await ask(['identify', 'rpc.activities.write'])); canShow = true; } catch { ({ code } = await ask(['identify'])); canShow = false; }
-  const r = await call('activity/token', { code, clientId });
-  await sdk.commands.authenticate({ access_token: r.access_token });
+  let r = again && again.r;
+  if (r) canShow = again.canShow;
+  else {
+    let code;
+    try {
+      try { ({ code } = await ask(['identify', 'rpc.activities.write'])); canShow = true; } catch { ({ code } = await ask(['identify'])); canShow = false; }
+      r = await call('activity/token', { code, clientId });
+      await sdk.commands.authenticate({ access_token: r.access_token });
+      if (r.open) wanted = r.open;
+      const { access_token: _, open: __, ...rest } = r;
+      if (DISCORD.test(sdk.sourceOrigin.replace(/\/$/, ''))) keep({ frame: FRAME, from: sdk.sourceOrigin.replace(/\/$/, ''), canShow, r: rest });
+    } catch (e) {
+      if (activityToken || !kept()) throw e;
+      again = kept(); return signIn(clientId);
+    }
+  }
   activityToken = r.activity;
-  if (r.open) wanted = r.open;
   me = { id: r.discord.id, username: r.discord.username, avatar: r.discord.avatar };
+  activity.name = nameOf(me);
   try {
     // A linked account plays as itself (this frame keeps its own storage, apart from the site)
     if (r.account) localStorage.setItem(STORE, JSON.stringify({ token: r.account.token, uid: r.account.user && r.account.user.email ? r.account.user.email.toLowerCase() : undefined }));
@@ -153,15 +181,16 @@ async function signIn(clientId) {
 
 // tried: what the check button says after it didn't find a link
 function drawLinkNote(tried) {
-  const note = $('act-note');
-  if (!note || linked == null) return;
+  if (linked != null) places('act-note').forEach((note) => fillNote(note, tried));
+}
+function fillNote(note, tried) {
   // The hub's menu has a checkbox for this; a game on its own gets a button
   const hide = h('button', { type: 'button', class: 'btn-link', onclick: () => { setPresence(!showing()); drawLinkNote(tried); } }, showing() ? 'Hide the level from my Discord profile' : 'Show the level on my Discord profile');
   const more = hub || !canShow ? [] : [' · ', hide];
   if (linked) { note.replaceChildren(h('span', {}, 'Your jareddesu.com account is linked: progress here and on the site is the same.'), ...more); return; }
   const again = h('button', { type: 'button', class: 'btn-link', onclick: async () => {
     again.disabled = true;
-    try { await account('Not linked yet. Check again'); } catch { drawLinkNote('Couldn’t check. Try again'); }
+    try { await account('Not linked yet. Check again'); } catch { drawLinkNote('Linked? Close this Activity and open it again'); }
   } }, tried || 'I’ve linked it');
   note.replaceChildren(
     h('span', {}, 'Playing without a jareddesu.com account: your progress stays in this app. Link one to keep it everywhere and join the leaderboard. '),
@@ -178,13 +207,14 @@ async function account(tried) {
   const { refresh } = await import('../crossword/account.js?v=12');
   await refresh();
   if (linked) dispatchEvent(new CustomEvent('jd-signed-in'));
+  if (toolWin) toolWin.dispatchEvent(new toolWin.CustomEvent('act-signed-in', { detail: { linked } }));
   drawLinkNote(tried);
   dispatchEvent(new CustomEvent('act-account', { detail: { name: nameOf(me), linked } }));
 }
 
 // Waits at most ms for a step, so a stuck Discord call can't hold anything up
 const within = (ms, p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} timed out`)), ms))]);
-const say = (text) => { const el = $('act-status'); if (el) el.textContent = text; };
+const say = (text) => { places('act-status').forEach((el) => { el.textContent = text; }); if (text) stamp(text); };
 
 // The game loads at once; Discord sign-in runs alongside it and fills in the name, the account
 // and the channel list when it's done. A daily finished before then is sent once it is.
@@ -205,12 +235,17 @@ async function connect() {
   const host = /^(\d{5,25})\.discordsays\.com$/.exec(location.hostname);
   clientId = host ? host[1] : cfg.clientId;
   if (!clientId || !(cfg.activities || [cfg.clientId]).includes(clientId)) { say('Discord sign-in isn’t set up for this Activity yet: your results stay on this device.'); return; }
+  // The SDK answers to whoever document.referrer names, which after a reload is this page itself
+  const before = kept();
+  if (before && !DISCORD.test(document.referrer.replace(/\/$/, ''))) Object.defineProperty(document, 'referrer', { value: `${before.from}/`, configurable: true });
   sdk = new DiscordSDK(clientId);
-  await within(15000, sdk.ready(), 'Discord');
+  try { await within(before ? 4000 : 15000, sdk.ready(), 'Discord'); } catch (e) {
+    if (!before) throw new Error('Discord didn’t answer. Close this Activity and open it again');
+    again = before; sdk.isReady = true;
+  }
   say('Signing in with Discord…');
   await account();
   say('');
-  activity.name = nameOf(me);
   present();
   setInterval(present, 1000);     // looks every second; presence.js decides what's worth sending
   pending.splice(0).forEach((x) => activity.finished(x));
@@ -224,7 +259,7 @@ async function connect() {
 
 // Links open in the player's browser, through Discord (which asks first). Left alone, one would
 // load the site inside the frame and lose the Activity.
-const leave = (url) => { if (sdk) sdk.commands.openExternalLink({ url }).catch(() => {}); };
+const leave = host ? host.leave : (url) => { if (sdk) sdk.commands.openExternalLink({ url }).catch(() => {}); };
 function outside(e) {
   const a = e.target.closest && e.target.closest('a[href]');
   if (!a || a.hasAttribute('download')) return;
@@ -240,7 +275,7 @@ function outside(e) {
 let ready = null;
 function prepare() {
   if (ready != null) return ready;
-  ready = new URLSearchParams(location.search).has('frame_id');
+  ready = Boolean(host) || new URLSearchParams(location.search).has('frame_id');
   if (!ready) return false;
   document.documentElement.dataset.surface = 'activity';
   patchUrlMappings([{ prefix: '/.proxy/api', target: WORKER }]);
@@ -260,32 +295,39 @@ const begin = () => connect().catch((e) => say(`Playing without Discord sign-in 
 
 // game: 'wordle' or 'crossword' (none for the trainers); mode: the crossword's ('kana' or
 // 'kanji'); load: imports the tool's own app.js (after jdActivity is set)
-let hub = false;
 export async function startActivity({ game, mode = null, load }) {
   activity.mode = mode;
-  if (!hub) tool = game === 'crossword' && mode === 'kanji' ? 'kanjicross' : game;
+  tool = game === 'crossword' && mode === 'kanji' ? 'kanjicross' : game;
   if (!prepare()) return;
   const note = $('act-outside');
   if (note) note.hidden = true;
-  try { await load(); } catch (e) { say(`Couldn’t start: ${e.message || e}`); return; }
-  if (!hub) begin(); else { drawLinkNote(); drawChannel(); present(); }
+  if (host) {
+    Object.defineProperty(activity, 'name', { get: host.name });
+    activity.finished = host.finished;
+    addEventListener('act-signed-in', async (e) => {
+      const { refresh } = await import('../crossword/account.js?v=12');
+      await refresh();
+      if (e.detail.linked) dispatchEvent(new CustomEvent('jd-signed-in'));
+    });
+  }
+  try { await load(); } catch (e) { if (host) host.failed(e); else say(`Couldn’t start: ${e.message || e}`); return; }
+  if (host) host.opened(); else begin();
 }
 
 // --- the hub: one Activity for every tool (hub.js) ---------------------------------------------
+// Going back to the menu never reloads the page, because Discord only connects a frame once: the
+// tool's frame is taken away instead. on: { opened, failed(error) }, called by the tool's frame.
 // → { signedIn: settles once Discord sign-in worked or gave up } or null outside Discord
-export function startHub() {
+let hub = false;
+export function startHub(on) {
   hub = true;
   if (!prepare()) return null;
-  let back = false;
-  try { back = sessionStorage.getItem(MENU) === '1'; sessionStorage.removeItem(MENU); } catch { /* private mode */ }
-  return { signedIn: begin(), asked: () => wanted || (sdk && sdk.customId), back };
+  window.jdHost = { ...on, name: () => activity.name, finished: (r) => activity.finished(JSON.parse(JSON.stringify(r))), leave };
+  return { signedIn: begin(), asked: () => wanted || (sdk && sdk.customId) };
 }
-export function openTool(name) { tool = name; opened = Date.now(); started = null; present(); }
-// Back to the menu. A fresh start, because the tools don't know how to put themselves away; it has
-// to be a reload of this exact address, which is how Discord recognizes the frame
-const MENU = 'jareddesu.activity.menu';
-export function home() {
-  try { sessionStorage.setItem(MENU, '1'); } catch { /* private mode */ }
-  history.replaceState(null, '', HOME);
-  location.reload();
+function turnTo(name, win) {
+  tool = name; toolWin = win; opened = Date.now(); started = null;
+  drawLinkNote(); drawChannel(); present();
 }
+export const openTool = (name, win) => turnTo(name, win);
+export const closeTool = () => turnTo('menu', null);

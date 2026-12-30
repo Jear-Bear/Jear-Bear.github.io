@@ -144,7 +144,8 @@ export function payload(tool, s, start, links = true) {
 // answers in between are skipped, and what's on the profile ends up right. Discord's own limit for
 // profile updates is 5 in 20 seconds. One that fails is tried again, more slowly each time.
 // send(activity) → a promise; null clears it. An older Discord that refuses the links gets it without.
-export function sender(send, { gap = 5000, now = Date.now, later = setTimeout } = {}) {
+// tell(activity, error): what became of each one.
+export function sender(send, { gap = 5000, now = Date.now, later = setTimeout, tell = () => {} } = {}) {
   let last, next, at = -Infinity, waiting = false, links = true, failed = 0;
   const schedule = () => { waiting = true; later(flush, Math.max(0, at + gap * Math.min(12, 2 ** failed) - now())); };
   const flush = async () => {
@@ -152,10 +153,12 @@ export function sender(send, { gap = 5000, now = Date.now, later = setTimeout } 
     const key = JSON.stringify(next);
     if (key === last) return;
     last = key; at = now();
+    const sent = next ? payload(next.tool, next.s, next.start, links) : null;
     try {
-      await send(next ? payload(next.tool, next.s, next.start, links) : null);
-      failed = 0;
-    } catch {
+      await send(sent);
+      failed = 0; tell(sent);
+    } catch (err) {
+      tell(sent, err);
       if (!next && failed >= 2) return;      // clearing it: the SDK can call Discord's empty answer an error
       if (next && links) links = false; else { failed += 1; if (failed > 5) links = true; }
       if (last === key) last = undefined;

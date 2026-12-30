@@ -121,3 +121,28 @@ test('every page the hub opens has a <main>, one script of ours to start it, and
     if (path.startsWith('/tools/')) assert.match(html, /<script src="\.\.\/\.\.\/scripts\/app\/shell\.js\?v=\d+" defer>/, tool);
   });
 });
+
+test('no page of the Activity reloads or moves to another address: Discord connects a frame only once', () => {
+  const dir = new URL('../../../scripts/activity/', import.meta.url);
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js') && x !== 'discord-sdk.js')) {
+    assert.doesNotMatch(fs.readFileSync(new URL(f, dir), 'utf8'), /location\.(?:reload|assign|replace)\(|location(?:\.href)?\s*=[^=]/, f);
+  }
+});
+
+test('each update says what became of it, for the tag on staging', async () => {
+  const told = [], later = [];
+  let no = true;
+  const send = sender(async () => { if (no) { no = false; throw new Error('Invalid activity'); } }, { later: (f) => later.push(f), tell: (a, e) => told.push([a.details, e && e.message]) });
+  send({ tool: 'wordle', s: {}, start: null });
+  while (later.length) await later.shift()();
+  assert.deepEqual(told, [['Kana Wordle', 'Invalid activity'], ['Kana Wordle', undefined]]);
+});
+
+test('a full Wordle board, 8 guesses of 4 or 5 kana, fits on the line', () => {
+  for (const len of [4, 5]) {
+    const rows = Array.from({ length: 8 }, () => Array(len).fill('present'));
+    const { details, state } = describe('wordle', { mode: 'daily', len: String(len), level: 'mixed', rows });
+    assert.equal(state.split(' ').length, 8);
+    assert.ok(state.length <= 128 && /X\/8/.test(details));
+  }
+});

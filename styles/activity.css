@@ -35,7 +35,12 @@ html[data-surface="activity"] .board-about a { display: none; }
 .act-back:hover { color: var(--ink); }
 .act-title { margin: 0; font-size: 14px; font-weight: 600; }
 
-@media (min-width: 900px) { body:has(.act-top:not([hidden])) .cw-clues { top: 68px; max-height: calc(100vh - 84px); } }
+/* An open tool: its frame fills the rest, and scrolls by itself */
+body.has-tool { display: flex; flex-direction: column; height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
+.act-tool { display: block; flex: 1; width: 100%; min-height: 0; border: 0; background: var(--paper); }
+.act-tool.is-opening { position: fixed; inset: 0; height: 100%; visibility: hidden; }
+
+@media (min-width: 900px) { html[data-inhub] .cw-clues { top: 16px; max-height: calc(100vh - 32px); } }
 
 /* A trainer inside Discord: nothing about installing, backup files or signing in again.
    Discord already did that, and a file can't be saved from its frame */

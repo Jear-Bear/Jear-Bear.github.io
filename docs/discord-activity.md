@@ -61,11 +61,16 @@ three. An Activity works once its app's secret is set (discord.js `apps`).
 
 ### The hub
 
-Discord's SDK talks to one page per Activity, so a tool can't be a link to its page. `hub.js`
-fetches the tool's page and puts its `<main>`, dialogs, tabs, styles and scripts into the hub,
-without the site's header, footer, web fonts or analytics. There are no copies: a change to a
-trainer's page shows up in Discord by itself. **All tools** reloads the frame. It has to be a
-reload, because the SDK recognizes Discord by the page's referrer, and a link would change it.
+Discord connects to one page per Activity, **once**. A page that's loaded again never gets an answer
+(the SDK then writes to the page's own address, and Discord takes one hello per frame), so nothing
+here may reload or move to another address: the profile would stop changing and results wouldn't be
+sent. `hub.js` gives each tool a frame of its own inside the hub: it fetches the tool's page and
+writes its `<main>`, dialogs, tabs, styles and scripts there (`tool.js`), without the site's header,
+footer, web fonts or analytics. There are no copies: a change to a trainer's page shows up in Discord
+by itself. **All tools** takes the frame away. If a phone reloads the hub by itself, `activity.js`
+carries on with the sign-in it kept for that frame.
+
+- **On staging** the tag in the corner says what happened to the last profile update, and when.
 
 - **A new tool:** add it to `TOOLS` in `hub.js`, `TOOL` in `presence.js`, a button in
   `activity/hub/index.html` and a picture in `images/activity/`. `npm test` in
@@ -285,7 +290,7 @@ only the Activity.
 - Discord shows its own consent screen the first time someone authorizes. `prompt: 'none'`
   skips it after that.
 
-- Not known until it's tried in Discord: whether reloading the frame ("All tools") and `confirm()`
+- Not known until it's tried in Discord: whether `confirm()`
   boxes (used for "Mark as known") work in every Discord app, and how the trainers look on phones.
 
 ## Testing locally

@@ -55,8 +55,9 @@ jobs:
           sed -i 's|`${SITE}/images/activity/|`https://staging.jareddesu.com/images/activity/|' _site/scripts/activity/presence.js
           sed -i 's|`${SITE}/account/?link=discord`|`${SITE}/tools/wordle/`|' _site/scripts/activity/activity.js
           grep -q 'staging.jareddesu.com/images/activity/' _site/scripts/activity/presence.js
-          # A small tag in the corner of every page
-          tag='<div style="position:fixed;left:8px;bottom:8px;z-index:9999;padding:3px 8px;border-radius:4px;background:#c2410c;color:#fff;font:600 11px/1.4 system-ui,sans-serif;letter-spacing:.06em;pointer-events:none">STAGING</div>'
+          # A small tag in the corner of every page. In an Activity it also says what happened to the last
+          # profile update (activity.js, stamp)
+          tag='<div data-staging style="position:fixed;left:8px;bottom:8px;z-index:9999;padding:3px 8px;border-radius:4px;background:#c2410c;color:#fff;font:600 11px/1.4 system-ui,sans-serif;letter-spacing:.06em;pointer-events:none">STAGING</div>'
           find _site -name '*.html' -print0 | xargs -0 sed -i "s|</body>|${tag}</body>|"
           # Cloudflare Pages takes files up to 25 MiB
           find _site -type f -size +25M -print -delete
