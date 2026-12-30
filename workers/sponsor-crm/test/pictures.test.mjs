@@ -88,6 +88,34 @@ test('no card yet: the lists go out as text, and the card takes their place an h
   assert.equal(w.posts().length, 1);
 });
 
+test('Discord refusing a picture, or a broken database row, never costs the post', async () => {
+  const w = world(); mini(w.env, 'Aiko', 41); await save(w.env);
+  const hook = 'POST /api/webhooks/123456/abc-DEF'; let first = true;
+  w.answers[hook] = () => { if (first) { first = false; return new Response('{"message":"Invalid Form Body"}', { status: 400 }); } return Response.json({ id: '910000000000000009' }); };
+  await cron(app, w.env, NINE);
+  assert.deepEqual(w.posts().map((c) => c.key), [hook, hook]);
+  assert.match(w.posts()[1].body.embeds[0].fields[0].value, /Aiko 0:41/);
+  await cron(app, w.env, '2026-12-29T15:10:00Z');
+  assert.equal(w.posts().length, 2, 'once');
+
+  const x = world(); mini(x.env, 'Aiko', 41); await save(x.env);
+  x.env.DB.raw.prepare("UPDATE bot_pictures SET png = 'not base64!'").run();
+  await cron(app, x.env, NINE);
+  assert.match(x.posts()[0].body.content, /1 player, 1 solve/);
+
+  const y = world(); mini(y.env, 'Aiko', 41); y.env.DB.raw.exec('DROP TABLE bot_pictures');
+  await cron(app, y.env, NINE);
+  assert.match(y.posts()[0].body.content, /1 player, 1 solve/);
+});
+
+test('the crossword post falls back to the older layout if Discord refuses the new one', async () => {
+  const w = world(); w.answers.picture = true; await live(w.env); let first = true;
+  w.answers[POST] = () => { if (first) { first = false; return new Response('{}', { status: 400 }); } return Response.json({ id: '910000000000000009' }); };
+  await cron(app, w.env, NINE);
+  assert.deepEqual(w.posts().map((c) => Boolean(c.body.flags)), [true, false]);
+  assert.match(w.posts()[1].body.content, /crossword is up/);
+});
+
 test('someone who isn’t on the leaderboard is never on it, even if they left after it was drawn', async () => {
   const w = world();
   mini(w.env, 'Aiko', 41);

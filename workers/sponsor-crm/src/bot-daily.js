@@ -108,11 +108,12 @@ async function pictureIsUp(env, day) {
 // The day's crossword as a message, straight from the puzzle the site serves: the drawn picture, a
 // warm-up clue and the buttons, or an embed while there's no picture. Null when the site has no
 // crossword for that day. text: a line above it
-export async function crosswordPost(env, day, text = '') {
+// plain: never the picture
+export async function crosswordPost(env, day, text = '', plain = false) {
   const f = await dayFile(env, day);
   if (!f || !Array.isArray(f.puzzles) || !f.puzzles.length) return null;
   const c = warmUp(f, day), theme = f.theme && f.theme.en ? f.theme : null;
-  if (c && await pictureIsUp(env, day)) {
+  if (c && !plain && await pictureIsUp(env, day)) {
     const p = pictured(f, day);
     const alt = `Daily Crossword, ${dayLabel(day)}.${theme ? ` Today’s theme: ${theme.ja ? `${theme.ja}, ` : ''}${theme.en}.` : ''} Beside it, the day’s empty ${p.width}×${p.height} grid.`;
     return { flags: V2, components: [
@@ -130,8 +131,8 @@ export async function crosswordPost(env, day, text = '') {
 }
 
 // The announcement as it's sent, or null when there's no crossword to announce
-export async function buildAnnouncement(env, day, role) {
-  const m = await crosswordPost(env, day, `${role ? `<@&${role}> ` : ''}Today’s crossword is up!`);
+export async function buildAnnouncement(env, day, role, plain) {
+  const m = await crosswordPost(env, day, `${role ? `<@&${role}> ` : ''}Today’s crossword is up!`, plain);
   return m && { ...m, allowed_mentions: { parse: [], roles: role ? [role] : [] } };          // that one role, never anything else
 }
 
@@ -149,7 +150,8 @@ export async function announceToday(env, when = Date.now()) {
   if (!message) { await noteError(env, `No crossword on the site for ${day}`, 'not posted'); return { skipped: 'no crossword' }; }
   const claim = await env.DB.prepare('INSERT OR IGNORE INTO discord_posts (day, kind, posted_at) VALUES (?, ?, ?)').bind(day, ANNOUNCE, new Date().toISOString()).run();
   if (!claim.meta.changes) return { skipped: 'posted' };
-  const res = await botApi(env, 'POST', `/channels/${channel}/messages`, message);
+  let res = await botApi(env, 'POST', `/channels/${channel}/messages`, message);
+  if (res.status === 400 && message.flags) res = await botApi(env, 'POST', `/channels/${channel}/messages`, await buildAnnouncement(env, day, s.role, true));      // refused, so nothing went out: the older layout
   if (!res.ok) {
     // Discord said no, so nothing went out: the next cron run tries again
     await env.DB.prepare('DELETE FROM discord_posts WHERE day = ? AND kind = ?').bind(day, ANNOUNCE).run();

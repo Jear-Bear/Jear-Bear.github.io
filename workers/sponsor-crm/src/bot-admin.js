@@ -241,7 +241,7 @@ async function preview(env, post) {
   const games = post === 'wordle' ? ['wordle'] : Object.keys(GAMES).filter((g) => (g === 'wordle' ? s.wordleOn && !apart : true));
   const day = addDays(chicagoDate(), -1), built = await buildPost(env, day, games);
   const { results } = built ? await env.DB.prepare('SELECT hash, png FROM bot_pictures WHERE day = ?').bind(day).all() : { results: [] };
-  const hash = results.length ? await resultsHash(built.card) : null, png = results.find((r) => r.hash === hash)?.png;
+  const hash = results.length && built.card ? await resultsHash(built.card) : null, png = results.find((r) => r.hash === hash)?.png;
   if (png) return { message: { content: `Daily results for ${dayLabel(day)}`, embeds: built.extras, components: boardButton() }, image: `data:image/png;base64,${png}` };
   return { message: built ? built.message : null, picture: Boolean(built), none: 'Nobody on the leaderboard played yesterday, so nothing would be posted.' };
 }

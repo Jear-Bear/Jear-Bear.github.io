@@ -282,16 +282,26 @@ export async function buildPost(env, day, games = Object.keys(GAMES)) {
       allowed_mentions: { parse: [] },
     },
     bonuses,
-    card: resultsCard({ ...helpers, label: dayLabel(day), rows: results, streak: longest }),
+    card: cardOf({ ...helpers, label: dayLabel(day), rows: results, streak: longest }),
     extras: embeds.slice(own),
   };
+}
+
+// The picture is an extra: if anything about it goes wrong, the post is the text it always was
+function cardOf(x) {
+  try { return resultsCard(x); } catch (err) { console.error('Results card', err && err.message); return null; }
 }
 
 // A built post with its picture in place of the lists, as Discord takes it (the file comes with it),
 // or null when there's no picture of exactly these results
 async function withPicture(env, day, games, post, more = {}) {
-  const png = post && await savedPicture(env, day, games, post.card).catch((err) => { console.error('Results picture', err && err.message); return null; });
-  if (!png) return null;
+  if (!post || !post.card) return null;
+  try {
+    const png = await savedPicture(env, day, games, post.card);
+    return png && pictureForm(png, post, more);
+  } catch (err) { console.error('Results picture', err && err.message); return null; }
+}
+function pictureForm(png, post, more) {
   const form = new FormData();
   form.append('payload_json', JSON.stringify({ embeds: post.extras, attachments: [{ id: 0, filename: 'results.png', description: resultsAlt(post.card) }], allowed_mentions: { parse: [] }, ...more }));
   form.append('files[0]', new Blob([png], { type: 'image/png' }), 'results.png');
@@ -306,7 +316,7 @@ export async function previewPost(env, dayParam, format, game) {
   const games = Object.prototype.hasOwnProperty.call(GAMES, game) ? [game] : ((await activeRoutes(env))[0] || { games: Object.keys(GAMES) }).games;
   const post = await buildPost(env, day, games);
   if (format === 'png') {
-    const png = post && await savedPicture(env, day, games, post.card);
+    const png = post && post.card && await savedPicture(env, day, games, post.card);
     if (!png) return new Response(JSON.stringify({ error: post ? 'No picture of these results yet' : 'Nobody played that day' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
     return new Response(png, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' } });
   }
@@ -373,9 +383,14 @@ export async function dailyPost(env, when = Date.now()) {
     const post = await buildPost(env, day, route.games);
     if (!post) { out.push({ kind: route.kind, skipped: 'nobody played' }); continue; }
     const ping = route.bot && route.role ? { text: `<@&${route.role}> `, allowed_mentions: { parse: [], roles: [route.role] } } : { text: '', allowed_mentions: { parse: [] } };
-    const pictured = await withPicture(env, day, route.games, post, { content: `${ping.text}Daily results for ${dayLabel(day)}`, allowed_mentions: ping.allowed_mentions, ...(route.bot ? { components: boardButton() } : {}) });
+    let pictured = await withPicture(env, day, route.games, post, { content: `${ping.text}Daily results for ${dayLabel(day)}`, allowed_mentions: ping.allowed_mentions, ...(route.bot ? { components: boardButton() } : {}) });
     const text = JSON.stringify({ ...post.message, content: ping.text + post.message.content, allowed_mentions: ping.allowed_mentions });
-    const res = await fetch(route.bot ? route.hook : `${route.hook}?wait=true`, { method: 'POST', headers: { ...(pictured ? {} : { 'Content-Type': 'application/json' }), ...(route.bot ? botHeaders(env) : {}) }, body: pictured || text });
+    const send = (body) => fetch(route.bot ? route.hook : `${route.hook}?wait=true`, { method: 'POST', headers: { ...(body === text ? { 'Content-Type': 'application/json' } : {}), ...(route.bot ? botHeaders(env) : {}) }, body });
+    let res = await send(pictured || text);
+    if (pictured && [400, 413, 415].includes(res.status)) {       // Discord refused the picture, so nothing went out: the text instead
+      console.error('Discord refused the picture', route.kind, res.status, (await res.text().catch(() => '')).slice(0, 300));
+      pictured = null; res = await send(text);
+    }
     if (!res.ok) {
       console.error('Discord post failed', route.kind, res.status, (await res.text().catch(() => '')).slice(0, 300));
       if (route.bot) await noteError(env, 'Couldn’t post the results', res.status);
