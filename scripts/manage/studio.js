@@ -285,10 +285,12 @@ export function studioView(root, params) {
     const small = live(store.state.rateCard).filter((r) => r.standard != null && r.package !== d.package && (std == null || r.standard < std)).sort((a, b) => b.standard - a.standard)[0];
     const what = d.package ? `the ${d.package.toLowerCase()}` : 'the work'; const money = (n) => fmtMoney(n);
     const lines = [];
-    if (std != null) lines.push(['hold', `Hold at ${money(std)}`, `Thanks for getting back to me. My price for ${what} is ${money(std)}, and that covers everything we talked about.\n\nIf that works for you, I'll hold the date and send over the next steps.`]);
-    if (small) lines.push(['trim', 'Cut the work, not the price', `Thanks for being open about the budget. I'd rather make the work smaller than rush it, so how about ${small.package.toLowerCase()} for ${money(small.standard)} instead?\n\nIt still reaches the same viewers, and we can do the bigger one next time.`]);
+    const good = now != null && std != null && now >= std;        // they already offer his price: take it
+    if (std != null && !good) lines.push(['hold', `Hold at ${money(std)}`, `Thanks for getting back to me. My price for ${what} is ${money(std)}, and that covers everything we talked about.\n\nIf that works for you, I'll hold the date and send over the next steps.`]);
+    if (small && !good) lines.push(['trim', 'Cut the work, not the price', `Thanks for being open about the budget. I'd rather make the work smaller than rush it, so how about ${small.package.toLowerCase()} for ${money(small.standard)} instead?\n\nIt still reaches the same viewers, and we can do the bigger one next time.`]);
     lines.push(['ask', 'Ask what they need first', 'Thanks for getting back to me. Before we settle the price, what does this need to do for you? A date, a goal, and anything that has to be shown would help me suggest the right thing.']);
-    if (now != null) lines.push(['lock', `Lock in ${money(now)}`, `Great, so we're agreed: ${what} for ${money(now)}${d.publish_date ? `, going up on ${fmtDate(d.publish_date, { year: true })}` : ''}.\n\nCould you reply to confirm the price? I'll start as soon as I have that.`]);
+    lines.push(['rights', 'Price the ad rights on their own', 'We can talk about using the clip in your ads. My price covers the video itself, so ad use is separate and depends on where it runs and for how long.\n\nCould you send me both? I\'ll come back with a number.']);
+    if (now != null) lines[good ? 'unshift' : 'push'](['lock', `Lock in ${money(now)}`, `Great, so we're agreed: ${what} for ${money(now)}${d.publish_date ? `, going up on ${fmtDate(d.publish_date, { year: true })}` : ''}.\n\nCould you reply to confirm the price? I'll start as soon as I have that.`]);
     const pick = session.words && lines.find(([id]) => id === session.words.id);
     const body = h('textarea', { rows: 9, 'aria-label': 'Your reply', oninput: (e) => { session.words.text = e.target.value; } }, session.words ? session.words.text : '');
     const subject = m && m.subject ? `Re: ${m.subject.replace(/^(re:\s*)+/i, '')}` : `${companyName(d.company_id)} and まだまだJared`;
