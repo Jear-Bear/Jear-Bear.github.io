@@ -2,8 +2,8 @@
 // computer when a brand is waiting or a payment lands. In a browser it does nothing.
 
 import { store, subscribe, companyName } from './store.js';
-import { turns } from './studio.js?v=3';
-import { waitingMail } from './inbox.js?v=1';
+import { turns } from './studio.js?v=4';
+import { waitingMail } from './inbox.js?v=2';
 
 export function desktop() {
   const app = window.studioApp;

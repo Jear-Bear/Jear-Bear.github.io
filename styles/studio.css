@@ -126,3 +126,9 @@
 .stu-sending .stu-bar i { transition-timing-function: linear; }
 .stu-talk { margin: 12px 0; padding: 10px 14px; background: var(--paper); border: 2px solid var(--line); }
 @media (min-width: 960px) { .stu-side :is(input[type="text"], input[type="number"]) { font-size: 14px; } }
+
+/* The moves stay in sight under a long email */
+@media (min-width: 960px) {
+  .stu-moves { position: sticky; bottom: -18px; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 0 18px; background: var(--paper-light); border-top: 2px solid var(--line); }
+  .stu-side .stu-moves .stu-btn { min-width: 0; font-size: 13px; padding: 4px 9px; line-height: 1.25; }
+}

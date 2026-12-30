@@ -15,7 +15,7 @@ import { fetchRange, itemsFor } from './cal-view.js';
 import { openCalItem, openRuleItem } from './cal-panel.js';
 import { invalidateInsights } from './insights-view.js';
 import { button, toast, toastError, panelOpen } from './ui.js';
-import { createInbox, waitingMail } from './inbox.js?v=1';
+import { createInbox, waitingMail } from './inbox.js?v=2';
 
 const PLACES = {
   mail: { name: 'Inbox', x: 322, pose: 'sit', mark: [342, 82], tab: ['pipeline', 'Pipeline tab'] },
@@ -408,7 +408,12 @@ export function studioView(root, params) {
     const p = PLACES[session.at]; const cards = { mail: mailbox.listCard, ask: mailbox.askCard, desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
     const body = game.picks > 0 && !session.at && session.noGift !== game.level && ITEMS.some((i) => !game.items.includes(i.id)) ? gift() : p ? cards[session.at]() : homeCard();
     clear(side); side.append(...[p ? h('div', { class: 'stu-back' }, press('Room', () => go(null), { key: 'Esc' }), h('a', { href: `#/${p.tab[0]}` }, p.tab[1])) : null, ...body].flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
-    if (focus) { side.scrollTop = 0; side.focus({ preventScroll: true }); } else side.scrollTop = top;
+    if (focus) {
+      side.scrollTop = 0; side.focus({ preventScroll: true });
+      const here = side.querySelector('.stu-here'); // a draft or a plan sits under the email it answers: bring it up
+      if (here && side.scrollHeight > side.clientHeight + 4) side.scrollTop = here.getBoundingClientRect().top - side.getBoundingClientRect().top - 12;
+      else if (here && here.scrollIntoView) here.scrollIntoView({ block: 'nearest' });
+    } else side.scrollTop = top;
     drawRoom();
   }
 
