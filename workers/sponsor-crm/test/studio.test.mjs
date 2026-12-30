@@ -16,7 +16,8 @@ const today = todayIn();
 
 async function start() {
   const w = world(); w.env.ALLOWED_ORIGINS = SITE;
-  const { token } = await issueToken(w.env, 1);
+  w.env.DB.raw.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('desk_owner', ?, ?)").run(JSON.stringify({ sub: '1001', email: 'jared@jareddesu.com' }), '2026-12-01');
+  const { token } = await issueToken(w.env, 1, '1001');
   w.api = async (method, path, body, signedIn = true) => {
     const r = await app.fetch(new Request(`https://worker.test/api/${path}`, { method, body: body && JSON.stringify(body), headers: { Origin: SITE, ...(signedIn ? { Authorization: `Bearer ${token}` } : {}) } }), w.env, { waitUntil() {} });
     return { status: r.status, body: await r.json() };

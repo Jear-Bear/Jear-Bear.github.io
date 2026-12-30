@@ -5,7 +5,7 @@ import { signedIn, onAccount, refresh, boardCall, pictureUrl } from '../crosswor
 import { heard, share } from './board.js?v=4';
 import { ready } from './sync.js?v=6';
 import { TOOLS, nf } from './board-tools.js?v=2';
-import { h, card, sealsOf, numbers, wear, backdrop } from './profile-card.js?v=2';
+import { h, card, sealsOf, numbers, wear, backdrop } from './profile-card.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const box = $('pf'), line = $('pf-say');      // the message sits right under the card, so it's on screen on a phone
@@ -108,7 +108,7 @@ function own(m) {
   people(m, (findable) => { m.findable = findable; state.textContent = words(); });
 }
 async function edit(m) {
-  const { editor } = await import('./profile-edit.js?v=2');
+  const { editor } = await import('./profile-edit.js?v=3');
   $('pf-people').hidden = true; say('');
   document.body.classList.add('is-editing');
   scrollTo({ top: 0, behavior: 'instant' });

@@ -8,10 +8,11 @@ import { avoidFrom, prospectingRules, REPITCH_DAYS } from './pitching.js';
 
 export const POINTS = {
   video: 100, won: 60, wonAtPrice: 20, edited: 60, stream: 40, paid: 40, beat: 30, pitch: 25,
-  filmed: 20, script: 20, invoiced: 20, vet: 15, short: 15, clear: 10, followUp: 10, item: 2,
+  filmed: 20, script: 20, invoiced: 20, vet: 15, short: 15, clear: 10, followUp: 10, reply: 10, item: 2,
 };
 export const PITCHES_THAT_COUNT = 5;      // a week
 export const VETS_THAT_COUNT = 5;         // a day at full points, then the same as any decision
+export const REPLIES_THAT_COUNT = 5;      // a day, and only answers to somebody who was waiting
 export const PACK = 10;                   // new brands come ten at a time
 
 export const need = (level) => 150 + 25 * level;       // points from this level to the next
@@ -99,6 +100,12 @@ export function earned(data) {
     if (p.invoiced_on) add(`inv:${p.id}`, 'invoiced', POINTS.invoiced, `Invoiced ${who}`, p.invoiced_on);
     if (p.paid_on) add(`paid:${p.id}`, 'paid', POINTS.paid, `${who} paid`, p.paid_on);
   });
+  // An email answered while they waited on him. Mail he starts, and more than five a day, earns nothing
+  const perDay = {};
+  (data.answers || []).forEach((a) => {
+    perDay[a.on] = (perDay[a.on] || 0) + 1;
+    add(`reply:${a.answers}`, 'reply', perDay[a.on] <= REPLIES_THAT_COUNT ? POINTS.reply : 0, `Answered ${a.name || 'an email'}`, a.on);
+  });
   (data.decided || []).forEach((p) => add(`item:${p.id}`, 'item', POINTS.item, 'Inbox item', p.decided_at));
   return out;
 }
@@ -165,12 +172,42 @@ export function autoChecks(state, brand, today) {
 
 // --- Tonight --------------------------------------------------------------------------------------------
 // Three jobs at most, the ones where somebody waits or money is due first
-export function tonight({ review = 0, turns = [], video = null, unvetted = 0, toInvoice = [] }) {
+export function tonight({ mail = [], review = 0, turns = [], video = null, unvetted = 0, toInvoice = [] }) {
   const jobs = [];
   if (toInvoice.length) jobs.push({ id: 'bank', name: toInvoice.length === 1 ? 'Send an invoice' : `Send ${toInvoice.length} invoices`, note: 'The work is delivered' });
-  if (turns.length) jobs.push({ id: 'phone', name: turns.length === 1 ? 'Answer one brand' : `${turns.length} brands to answer`, note: turns[0].note });
+  if (mail.length) jobs.push({ id: 'mail', name: mail.length === 1 ? 'Answer one email' : `${mail.length} emails to answer`, note: mail[0].note });
+  else if (turns.length) jobs.push({ id: 'phone', name: turns.length === 1 ? 'Answer one brand' : `${turns.length} brands to answer`, note: turns[0].note });
   if (review) jobs.push({ id: 'desk', name: review > PACK ? `Open a pack of ${PACK}` : `Clear ${review} from Review`, note: review > PACK ? `${review} waiting, ten is plenty for one night` : 'Then the desk is clear' });
   if (video) jobs.push({ id: 'camera', name: video.step, note: video.title });
   if (unvetted) jobs.push({ id: 'research', name: 'Look into one brand', note: `${unvetted} not checked yet` });
   return jobs.slice(0, 3);
+}
+
+// --- Email ------------------------------------------------------------------------------------------------
+// What to look at before Send: [{ state: good | warn | bad, text }]. It reads the words, it never changes them
+export function preflight(text, { floor = null, price = null, offer = null, move = null, to = '', known = true } = {}) {
+  const out = []; const add = (st, t) => out.push({ state: st, text: t }); const words = String(text || '').trim();
+  const amounts = [...words.matchAll(/\$\s?(\d[\d,]*(?:\.\d+)?)(k\b)?/gi)].map((m) => Number(m[1].replace(/,/g, '')) * (m[2] ? 1000 : 1));
+  const blank = /\[[^\]\n]{2,}\]|\{\{[^}]*\}\}/.exec(words);
+  if (!words) return [];
+  if (blank) add('bad', `Fill in ${blank[0]}`);
+  if (/\b(my|our) (floor|minimum|lowest)\b|\blowest I can go\b/i.test(words)) add('bad', 'This gives away your lowest price');
+  if (floor != null && price != null && floor < price && amounts.includes(floor)) add('bad', `Names $${floor}, which is your floor`);
+  const under = floor != null && amounts.filter((n) => n >= 20 && n < floor && n !== offer);
+  if (under && under.length) add('warn', `$${under[0]} is under your floor for this package`);
+  if (['hold', 'counter', 'lock'].includes(move) && !amounts.length) add('bad', 'The price isn’t written out');
+  else if (amounts.length && move !== 'pass') add('good', `Price in writing: $${amounts[0]}`);
+  if (/\b(happy|glad) to (include|add|throw in)\b|\bfor free\b|\bno extra (cost|charge)\b/i.test(words)) add('warn', 'Gives something away for free');
+  if (/\bexclusiv/i.test(words)) add('warn', 'Talks about exclusivity. Say for how long and in which category');
+  if (!to) add('bad', 'No address to send it to'); else if (!known) add('warn', `First email to ${to}`);
+  if (words.split(/\s+/).length > 180) add('warn', 'Long for an email. Most answers fit in six sentences');
+  return out;
+}
+// Signs that an email isn't what it says it is
+export function careful(thread) {
+  const theirs = (thread.messages || []).filter((m) => !m.mine).map((m) => m.text).join('\n'); const out = [];
+  if (/\b(password|verification code|bank (details|account|login)|gift cards?|wire (transfer|us)|seed phrase)\b/i.test(theirs)) out.push('It asks for a password or bank details. Sponsors never need your password.');
+  if (/\.(exe|scr|zip|rar)\b/i.test(theirs) || (thread.messages || []).some((m) => !m.mine && (m.files || []).some((f) => /\.(exe|scr|js|bat|cmd|zip|rar|7z|iso|html?)$/i.test(f)))) out.push('It comes with a file that could be a program. Don’t open it.');
+  if (thread.reply && thread.reply.asks) out.push(`It wants answers sent to ${thread.reply.asks}, which isn’t where it came from.`);
+  return out;
 }

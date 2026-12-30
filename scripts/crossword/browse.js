@@ -3,7 +3,7 @@
 // Used for past dailies (app.js), bonus puzzles and deck puzzles (deck.js).
 //
 // openBrowse({ title, items, onPick, start })
-//   items: [{ date: 'YYYY-MM-DD', label, sub, done, some (partly done), locked, current }]
+//   items: [{ date: 'YYYY-MM-DD', label, sub, done, some (partly done), current }]
 //   start: the date whose month opens first (default: the newest item)
 
 import { lang, dateLocale } from '../games/i18n.js?v=1';
@@ -49,7 +49,7 @@ export function openBrowse({ title, items, onPick, start }) {
   const shown = () => all.filter((x) => !unsolved || !x.done);
 
   const row = (x) => h('li', {}, h('button', { type: 'button', class: x.current ? 'is-on' : '', onclick: () => pick(x) },
-    h('span', {}, x.label), h('span', { class: 'cw-date-done' }, x.locked ? '🔒' : x.sub || (x.done ? '✓' : ''))));
+    h('span', {}, x.label), h('span', { class: 'cw-date-done' }, x.sub || (x.done ? '✓' : ''))));
 
   function calendar() {
     const [y, m] = month.split('-').map(Number);
@@ -69,11 +69,10 @@ export function openBrowse({ title, items, onPick, start }) {
       if (!its.length) { cells.push(h('span', { class: 'cw-cal-day is-empty' }, d)); continue; }
       const done = its.every((x) => x.done);
       const some = its.some((x) => x.done || x.some);
-      const locked = its.every((x) => x.locked);
       cells.push(h('button', {
         type: 'button',
-        class: `cw-cal-day${done ? ' is-done' : some ? ' is-some' : ''}${locked ? ' is-locked' : ''}${its.some((x) => x.current) ? ' is-on' : ''}${day === date ? ' is-picked' : ''}`,
-        'aria-label': `${dayName(date)}${its.length > 1 ? ` · ${t('count', { n: its.length })}` : ''}${done ? ' ✓' : ''}${locked ? ' 🔒' : ''}`,
+        class: `cw-cal-day${done ? ' is-done' : some ? ' is-some' : ''}${its.some((x) => x.current) ? ' is-on' : ''}${day === date ? ' is-picked' : ''}`,
+        'aria-label': `${dayName(date)}${its.length > 1 ? ` · ${t('count', { n: its.length })}` : ''}${done ? ' ✓' : ''}`,
         onclick: () => { if (its.length === 1) pick(its[0]); else { day = date; render(); } },
       }, h('span', {}, d), its.length > 1 ? h('span', { class: 'cw-cal-n' }, its.length) : null));
     }

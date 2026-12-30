@@ -111,8 +111,7 @@ whichever device played more recently).
 One account per browser, as on the crossword: signing out forgets the dailies and stats
 here (they're on the account), another account signing in starts clean, and someone who
 played signed out keeps their games, which join the first account they sign in with.
-Signed-out players keep everything in `jareddesu.wordle.v1`, as before. Crossword+
-members see no sponsor cards on this page either.
+Signed-out players keep everything in `jareddesu.wordle.v1`, as before.
 
 ## Discord leaderboard
 

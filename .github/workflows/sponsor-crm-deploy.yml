@@ -15,7 +15,9 @@ on:
       - 'scripts/manage/insights.js'
       - 'scripts/manage/traffic.js'
       - 'scripts/manage/pitching.js'
+      - 'scripts/manage/game.js'
       - 'scripts/crossword/streak.js'
+      - 'scripts/crossword/ahead.mjs'
       - 'scripts/wordle/daily.js'
       - 'workers/discord-status/src/lines.js'
       - '.github/workflows/sponsor-crm-deploy.yml'
@@ -39,12 +41,15 @@ jobs:
       # Also accepts the secrets as first saved (CLOUDFARE_…)
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLOUDFARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFARE_ACCOUNT_ID }}
-      SPONSOR_MANAGEMENT_PASSWORD: ${{ secrets.SPONSOR_MANAGEMENT_PASSWORD }}
       CRM_SESSION_KEY: ${{ secrets.CRM_SESSION_KEY }}
       YT_API_KEY: ${{ secrets.YT_API_KEY }}      # optional: the Uploads list
       CRM_INGEST_KEY: ${{ secrets.CRM_INGEST_KEY }}  # optional: daily history from the stats Action
       CF_ANALYTICS_TOKEN: ${{ secrets.CF_ANALYTICS_TOKEN }}  # optional: website traffic (Account Analytics: Read only)
-      # Crossword+ (all optional; see docs/crossword-plus.md)
+      # The studio's inbox and Claude (all optional; docs/studio-inbox.md)
+      GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID || vars.GMAIL_CLIENT_ID }}
+      GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # Accounts and supporting the site (all optional; see docs/supporting.md)
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}      # payments (sk_test_… to try it, sk_live_… to sell)
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}            # email sign-in links
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || vars.GOOGLE_CLIENT_ID }}   # Sign in with Google (not secret, but kept with the rest)
@@ -70,8 +75,6 @@ jobs:
             if [ -z "${!name}" ]; then echo "::error::Missing GitHub secret $name"; missing=1; fi
           done
           [ "$missing" = 0 ] || exit 1
-          # The desk's old password: only needed until the owner's first Google sign-in (src/owner.js)
-          if [ -n "$SPONSOR_MANAGEMENT_PASSWORD" ] && [ "${#SPONSOR_MANAGEMENT_PASSWORD}" -lt 16 ]; then echo "::error::SPONSOR_MANAGEMENT_PASSWORD must be at least 16 characters"; exit 1; fi
           if [ "${#CRM_SESSION_KEY}" -lt 32 ]; then echo "::error::CRM_SESSION_KEY must be at least 32 characters"; exit 1; fi
 
       # ubuntu-latest ships Node 20+; wrangler is pinned in package-lock.json
@@ -103,8 +106,25 @@ jobs:
       - name: Apply migrations
         run: npx wrangler d1 migrations apply sponsor-crm --remote
 
+      # Once: the desk's old password goes, so be sure first that the owner's Google account is known.
+      # Prints when it was saved, never the account
+      - name: Check that the owner has signed in with Google
+        run: |
+          since="$(npx wrangler d1 execute sponsor-crm --remote --json --command "SELECT json_extract(value, '$.since') AS since FROM settings WHERE key = 'desk_owner' AND json_extract(value, '$.email') = 'jared@jareddesu.com' AND json_extract(value, '$.sub') <> ''" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s.slice(s.indexOf("[")))[0].results;process.stdout.write(r.length===1?String(r[0].since):"")})')"
+          if [ -z "$since" ]; then echo "::error::No Google sign-in saved yet, so the old password stays and nothing is deployed"; exit 1; fi
+          echo "The owner's Google account was saved $since"
+
       - name: Deploy
         run: npx wrangler deploy
+
+      - name: Take the desk's old password off the server
+        run: |
+          npx wrangler secret list > "$RUNNER_TEMP/names.json"
+          if grep -q '"SPONSOR_MANAGEMENT_PASSWORD"' "$RUNNER_TEMP/names.json"; then npx wrangler secret delete SPONSOR_MANAGEMENT_PASSWORD < /dev/null; fi
+          npx wrangler secret list > "$RUNNER_TEMP/names.json"
+          grep -q '"CRM_SESSION_KEY"' "$RUNNER_TEMP/names.json"      # the list really is the list
+          if grep -q '"SPONSOR_MANAGEMENT_PASSWORD"' "$RUNNER_TEMP/names.json"; then echo "::error::The old password is still on the server"; exit 1; fi
+          echo "The old password is off the server"
 
       # The bot's public key, owner and server, from its token. Prints only those IDs, never the token
       - name: Look up the Discord bot
@@ -113,11 +133,10 @@ jobs:
 
       - name: Push secrets
         run: |
-          if [ -n "$SPONSOR_MANAGEMENT_PASSWORD" ]; then printf '%s' "$SPONSOR_MANAGEMENT_PASSWORD" | npx wrangler secret put SPONSOR_MANAGEMENT_PASSWORD; fi
           printf '%s' "$CRM_SESSION_KEY" | npx wrangler secret put CRM_SESSION_KEY
           if [ -n "$YT_API_KEY" ]; then printf '%s' "$YT_API_KEY" | npx wrangler secret put YT_API_KEY; fi
           if [ -n "$CRM_INGEST_KEY" ]; then printf '%s' "$CRM_INGEST_KEY" | npx wrangler secret put CRM_INGEST_KEY; fi
-          for name in STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY RESEND_API_KEY GOOGLE_CLIENT_ID LOGIN_EMAIL_FROM STRIPE_AUTOMATIC_TAX DISCORD_CROSSWORD_WEBHOOK DISCORD_WORDLE_WEBHOOK DISCORD_CLIENT_SECRET DISCORD_KANA_CROSSWORD_CLIENT_SECRET DISCORD_KANJI_CROSSWORD_CLIENT_SECRET DISCORD_BOT_TOKEN DISCORD_BOT_PUBLIC_KEY DISCORD_BOT_OWNER_ID DISCORD_BOT_GUILD_ID; do
+          for name in GMAIL_CLIENT_ID GMAIL_CLIENT_SECRET ANTHROPIC_API_KEY STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY RESEND_API_KEY GOOGLE_CLIENT_ID LOGIN_EMAIL_FROM STRIPE_AUTOMATIC_TAX DISCORD_CROSSWORD_WEBHOOK DISCORD_WORDLE_WEBHOOK DISCORD_CLIENT_SECRET DISCORD_KANA_CROSSWORD_CLIENT_SECRET DISCORD_KANJI_CROSSWORD_CLIENT_SECRET DISCORD_BOT_TOKEN DISCORD_BOT_PUBLIC_KEY DISCORD_BOT_OWNER_ID DISCORD_BOT_GUILD_ID; do
             if [ -n "${!name}" ]; then printf '%s' "${!name}" | npx wrangler secret put "$name"; fi
           done
           if [ -n "$CF_ANALYTICS_TOKEN" ]; then

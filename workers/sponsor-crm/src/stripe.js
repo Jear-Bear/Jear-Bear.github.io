@@ -1,41 +1,38 @@
-// stripe.js — Crossword+ payments with Stripe: Checkout for the subscription,
-// the Customer Portal for managing it, and webhooks to keep accounts in sync.
+// stripe.js — supporting the site with Stripe: once or every month, any amount from $3. The
+// site is free either way. Checkout takes the payment, the Customer Portal has receipts and
+// stops a monthly one, and webhooks keep accounts in sync.
 //
-// People sign in first (plus.js), so every subscription belongs to an
-// account's email: each account gets one Stripe customer, made with that
-// email, and webhooks set the account's status from its subscription.
+// People sign in first (plus.js), so what they get (no ads, and profile looks while it's
+// monthly) follows them to every device: each account gets one Stripe customer, made with its
+// email, and its payments and subscription belong to that.
 //
-//   POST /public/plus/checkout { plan }       → { url }    Stripe Checkout (month or year), signed in
+//   POST /public/plus/checkout { plan: { kind: 'once' | 'month', amount } }   amount in cents → { url } or
+//                                              { clientSecret } for Stripe's form on the page, signed in
 //   POST /public/plus/sync { session_id }     → { user }   back from Checkout: update right away
-//   POST /public/plus/portal {}               → { url }    manage or cancel (Stripe's page), signed in
+//   POST /public/plus/portal {}               → { url }    receipts, card, stop (Stripe's page), signed in
 //   POST /public/stripe/webhook                            Stripe → here (signed)
 //   POST /api/plus/stripe-setup                            Sponsor desk: "Connect Stripe"
 //   POST /api/plus/stripe-sync { offset }                  Sponsor desk: "Update from Stripe"
+//   POST /api/plus/retire { go }                           Sponsor desk: stop the old Crossword+ renewals
 //
-// The only secret is STRIPE_SECRET_KEY (a GitHub secret, pushed to the Worker
-// on deploy). "Connect Stripe" makes the prices (found by lookup key, so it's
-// safe to run again), the portal settings and the webhook, and keeps the
-// webhook's signing secret in D1 (stripe_config), never in the repo.
+// The only secret is STRIPE_SECRET_KEY (a GitHub secret, pushed to the Worker on deploy).
+// "Connect Stripe" makes the product, the portal settings and the webhook (safe to run again),
+// and keeps the webhook's signing secret in D1 (stripe_config), never in the repo.
 // Card details never touch this Worker: Stripe's own pages take them.
 //
-// Free trial: while the free week is on (plus.js, FREE_WEEK_DAYS), it replaces Stripe's
-// trial and Checkout is a plain purchase: people try Crossword+ without a card first.
-// With FREE_WEEK_DAYS = 0, an account that has never had a subscription gets TRIAL_DAYS
-// free instead (the STRIPE_TRIAL_DAYS variable, 0 turns it off); Stripe takes the card at
-// the start and charges it when that trial ends, unless they cancel first.
+// Crossword+ was a subscription until everything became free. Nobody can start one any more, but
+// one that's still running is still read here, and counts as supporting monthly.
 
 import { HttpError } from './data.js';
 import { text } from './public.js';
-import { sessionUser, publicUser, siteFor, sendWelcome, sendTrialReminder, funnel, freeWeekDays } from './plus.js';
+import { sessionUser, publicUser, siteFor, sendThanks, funnel } from './plus.js';
 
 const API_VERSION = '2024-06-20';                 // pinned: subscription.current_period_end lives on the subscription
-export const PLANS = {
-  month: { amount: 299, interval: 'month', lookup: 'crossword_plus_month', label: '$2.99' },
-  year: { amount: 2499, interval: 'year', lookup: 'crossword_plus_year', label: '$24.99' },
-};
-// trial_will_end: Stripe sends it 3 days before a free trial ends; the Worker emails a reminder
-const EVENTS = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'customer.subscription.trial_will_end'];
-const PRODUCT_TAG = 'crossword_plus';
+export const MIN = 300, MAX = 50000;              // cents
+const EVENTS = ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'charge.refunded', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'];
+const TAG = 'site_support', OLD_TAG = 'crossword_plus';
+const ours = (o) => Boolean(o && o.metadata && [TAG, OLD_TAG].includes(o.metadata.product));
+const LIVE = ['active', 'trialing', 'past_due'];
 const SITE = 'https://www.jareddesu.com';
 
 export const stripeMode = (env) => (/^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY || '') ? 'live' : 'test');
@@ -81,44 +78,26 @@ const saveConfig = (db, mode, value) => db.prepare('INSERT INTO stripe_config (m
 export async function stripeSetup(env, db, workerOrigin) {
   const mode = stripeMode(env);
   const cfg = (await loadConfig(db, mode)) || {};
-  cfg.prices = cfg.prices || {};
-  for (const [plan, p] of Object.entries(PLANS)) {
-    const found = await stripe(env, 'GET', 'prices', { lookup_keys: [p.lookup], active: 'true', limit: 1 });
-    let price = found.data && found.data[0];
-    if (!price) {
-      price = await stripe(env, 'POST', 'prices', {
-        currency: 'usd', unit_amount: p.amount, recurring: { interval: p.interval }, lookup_key: p.lookup, nickname: `Crossword+ (${plan})`,
-        ...(cfg.product ? { product: cfg.product } : { product_data: { name: 'Crossword+', metadata: { product: PRODUCT_TAG } } }),
-        metadata: { product: PRODUCT_TAG },
-      });
-    }
-    cfg.prices[plan] = price.id;
-    cfg.product = typeof price.product === 'string' ? price.product : price.product.id;
+  if (!cfg.support_product) {
+    const made = await stripe(env, 'POST', 'products', { name: 'Support jareddesu.com', description: 'Helps keep the site running. Every tool stays free either way.', metadata: { product: TAG } });
+    cfg.support_product = made.id;
+    await saveConfig(db, mode, cfg);              // so trying again after a failure below doesn't make another
   }
-  // The Customer Portal: cancel (at the end of the period), switch month/year, update the card, invoices
-  const profile = { headline: 'Crossword+ on jareddesu.com', privacy_policy_url: `${SITE}/privacy/`, terms_of_service_url: `${SITE}/terms/` };
-  if (cfg.portal) {
-    // Pressing Connect Stripe again keeps the portal's links current
-    await stripe(env, 'POST', `billing_portal/configurations/${cfg.portal}`, { business_profile: profile });
-  } else {
-    const pc = await stripe(env, 'POST', 'billing_portal/configurations', {
-      business_profile: profile,
-      default_return_url: `${SITE}/tools/crossword/`,
-      features: {
-        invoice_history: { enabled: 'true' },
-        payment_method_update: { enabled: 'true' },
-        subscription_cancel: { enabled: 'true', mode: 'at_period_end' },
-        subscription_update: { enabled: 'true', default_allowed_updates: ['price'], proration_behavior: 'create_prorations', products: [{ product: cfg.product, prices: [cfg.prices.month, cfg.prices.year] }] },
-      },
-    });
-    cfg.portal = pc.id;
-  }
+  // The Customer Portal: stop at the end of the period, update the card, receipts. The amount can't be
+  // changed there; stopping and starting again does that
+  const profile = { headline: 'Supporting jareddesu.com', privacy_policy_url: `${SITE}/privacy/`, terms_of_service_url: `${SITE}/terms/` };
+  const features = {
+    invoice_history: { enabled: 'true' }, payment_method_update: { enabled: 'true' },
+    subscription_cancel: { enabled: 'true', mode: 'at_period_end' }, subscription_update: { enabled: 'false' },
+  };
+  const portal = { business_profile: profile, default_return_url: `${SITE}/account/`, features };
+  cfg.portal = (await stripe(env, 'POST', `billing_portal/configurations${cfg.portal ? `/${cfg.portal}` : ''}`, portal)).id;
   // The webhook (its signing secret is only shown when it's made, so remake it if we don't have it)
   const url = `${workerOrigin}/public/stripe/webhook`;
   if (!cfg.webhook_secret || cfg.webhook_url !== url) {
     const list = await stripe(env, 'GET', 'webhook_endpoints', { limit: 100 });
     for (const w of list.data || []) if (w.url === url) await stripe(env, 'DELETE', `webhook_endpoints/${w.id}`);
-    const w = await stripe(env, 'POST', 'webhook_endpoints', { url, enabled_events: EVENTS, api_version: API_VERSION, description: 'Crossword+ (jareddesu.com sponsor Worker)' });
+    const w = await stripe(env, 'POST', 'webhook_endpoints', { url, enabled_events: EVENTS, api_version: API_VERSION, description: 'Supporting jareddesu.com (sponsor Worker)' });
     cfg.webhook_id = w.id; cfg.webhook_secret = w.secret; cfg.webhook_url = url;
   } else if (cfg.webhook_id) {
     // Pressing Connect Stripe again keeps the webhook's events current (same secret)
@@ -126,58 +105,74 @@ export async function stripeSetup(env, db, workerOrigin) {
   }
   await saveConfig(db, mode, cfg);
   // Going live: test-mode payments were never real, so those accounts start fresh
-  // (free access given in the desk stays). Their test welcome doesn't count either.
+  // (free access given in the desk stays). Their test thank-you doesn't count either.
   let cleared = 0;
   if (mode === 'live') {
-    const r = await db.prepare("UPDATE plus_users SET stripe_customer = NULL, stripe_subscription = NULL, status = NULL, plan = NULL, period_end = NULL, stripe_mode = NULL, welcomed_at = CASE WHEN granted = 1 THEN welcomed_at ELSE NULL END WHERE COALESCE(stripe_mode, 'test') <> 'live' AND (stripe_customer IS NOT NULL OR stripe_subscription IS NOT NULL OR status IS NOT NULL)").run();
+    await db.prepare("DELETE FROM support_payments WHERE mode <> 'live'").run();
+    const r = await db.prepare("UPDATE plus_users SET stripe_customer = NULL, stripe_subscription = NULL, status = NULL, plan = NULL, period_end = NULL, stripe_mode = NULL, sub_kind = NULL, sub_amount = NULL, sub_ends = 0, supporter_since = NULL, thanked_at = CASE WHEN granted = 1 THEN thanked_at ELSE NULL END WHERE COALESCE(stripe_mode, 'test') <> 'live' AND (stripe_customer IS NOT NULL OR stripe_subscription IS NOT NULL OR status IS NOT NULL)").run();
     cleared = (r.meta && r.meta.changes) || 0;
   }
-  return { mode, prices: cfg.prices, product: cfg.product, portal: cfg.portal, webhook: cfg.webhook_url, cleared_test_accounts: cleared };
+  return { mode, product: cfg.support_product, portal: cfg.portal, webhook: cfg.webhook_url, cleared_test_accounts: cleared };
 }
 
 export async function stripeStatus(env, db) {
   if (!env.STRIPE_SECRET_KEY) return { connected: false, key: false };
   const mode = stripeMode(env);
   const cfg = await loadConfig(db, mode);
-  return { connected: Boolean(cfg && cfg.webhook_secret && cfg.prices && cfg.prices.month), key: true, mode };
+  return { connected: Boolean(cfg && cfg.webhook_secret && cfg.support_product), key: true, mode };
 }
 
-// Stripe's card trial: off while the free week is on (that's the try-it-first now)
-export const trialDays = (env) => { if (freeWeekDays(env)) return 0; const n = Number(env.STRIPE_TRIAL_DAYS ?? 7); return Number.isFinite(n) && n > 0 ? Math.min(30, Math.round(n)) : 0; };
-// Only once per account: never for one that has had a subscription
-export const trialOk = (u) => Boolean(u) && !u.stripe_subscription;
-
-// What the page needs to know before showing sign-in and the plans
+// What the page needs to know before showing sign-in and the amounts
 export async function plusInfo(env) {
   const st = await stripeStatus(env, env.DB);
   return {
-    open: st.connected, test: st.connected && st.mode === 'test',
+    open: st.connected, test: st.connected && st.mode === 'test', min: MIN, max: MAX,
     google: env.GOOGLE_CLIENT_ID || null, email: Boolean(env.RESEND_API_KEY), embedded: Boolean(env.STRIPE_PUBLISHABLE_KEY),
-    prices: Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, p.label])),
-    trialDays: trialDays(env),
-    freeWeekDays: freeWeekDays(env),
   };
 }
 
-// --- subscriptions → accounts ------------------------------------------------------------------
+// --- payments → accounts -----------------------------------------------------------------------
 const iso = (unix) => (unix ? new Date(unix * 1000).toISOString() : null);
-const planOf = (sub) => { const it = sub && sub.items && sub.items.data && sub.items.data[0]; return it && it.price && it.price.recurring ? it.price.recurring.interval : null; };
+const idOf = (x) => (typeof x === 'string' ? x : x && x.id) || null;
+const priceOf = (sub) => { const it = sub && sub.items && sub.items.data && sub.items.data[0]; return (it && it.price) || {}; };
 
 async function applySubscription(env, db, sub) {
   if (!sub || typeof sub !== 'object' || !sub.customer) return;
-  const customer = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
-  const u = await db.prepare('SELECT id, stripe_subscription, status FROM plus_users WHERE stripe_customer = ?').bind(customer).first();
+  const u = await db.prepare('SELECT id, stripe_subscription, status FROM plus_users WHERE stripe_customer = ?').bind(idOf(sub.customer)).first();
   if (!u) return;
   // An account has one subscription; a newer live one wins over an ended old one
-  const live = ['active', 'trialing', 'past_due'].includes(sub.status);
-  if (u.stripe_subscription && u.stripe_subscription !== sub.id && !live && ['active', 'trialing', 'past_due'].includes(u.status)) return;
-  await db.prepare('UPDATE plus_users SET stripe_subscription = ?, status = ?, plan = ?, period_end = ? WHERE id = ?')
-    .bind(sub.id, sub.status, planOf(sub), iso(sub.current_period_end), u.id).run();
-  // The funnel: a trial starting, and the first time it's paid (a trial that converts, or paying right away)
-  if (sub.status === 'trialing' && u.status !== 'trialing' && u.stripe_subscription !== sub.id) await funnel(db, 'trial');
-  if (sub.status === 'active' && u.status !== 'active' && u.status !== 'past_due') await funnel(db, 'paid');
-  // A new member: the one welcome email (sendWelcome makes sure it's only once)
-  if (['active', 'trialing'].includes(sub.status)) await sendWelcome(env, db, u.id, sub.status === 'trialing' ? 'trial' : 'paid');
+  const live = LIVE.includes(sub.status), wasLive = LIVE.includes(u.status);
+  if (u.stripe_subscription && u.stripe_subscription !== sub.id && !live && wasLive) return;
+  const price = priceOf(sub), support = sub.metadata && sub.metadata.product === TAG;
+  // Paid for a month: a supporter from then on, also after it stops
+  const since = support && sub.status === 'active' ? new Date().toISOString() : null;
+  await db.prepare('UPDATE plus_users SET stripe_subscription = ?, status = ?, plan = ?, period_end = ?, sub_kind = ?, sub_amount = ?, sub_ends = ?, supporter_since = COALESCE(supporter_since, ?) WHERE id = ?')
+    .bind(sub.id, sub.status, (price.recurring && price.recurring.interval) || null, iso(sub.current_period_end), support ? 'support' : null, price.unit_amount || null, sub.cancel_at_period_end || sub.cancel_at ? 1 : 0, since, u.id).run();
+  if (support && sub.status === 'active' && u.status !== 'active' && u.status !== 'past_due') await funnel(db, 'paid');
+  if (support && sub.status === 'active') await sendThanks(env, db, u.id, 'month');
+}
+
+// A finished Checkout for a one-time amount. The payment's ID is the row, so the page and the
+// webhook can both report it
+async function applyPayment(env, db, s) {
+  const pay = idOf(s.payment_intent), customer = idOf(s.customer);
+  if (s.mode !== 'payment' || s.payment_status !== 'paid' || !pay || !customer) return;
+  const u = await db.prepare('SELECT id FROM plus_users WHERE stripe_customer = ?').bind(customer).first();
+  if (!u) return;
+  const at = new Date().toISOString();
+  const r = await db.prepare('INSERT INTO support_payments (id, user_id, amount, mode, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING').bind(pay, u.id, s.amount_total || 0, stripeMode(env), at).run();
+  if (!(r.meta && r.meta.changes)) return;
+  await db.prepare('UPDATE plus_users SET supporter_since = COALESCE(supporter_since, ?) WHERE id = ?').bind(at, u.id).run();
+  await funnel(db, 'paid');
+  await sendThanks(env, db, u.id, 'once');
+}
+
+// Given back in full: it doesn't count, and with nothing else paid the ads come back too
+async function applyRefund(db, charge) {
+  const pay = idOf(charge.payment_intent);
+  if (!pay || !charge.refunded) return;
+  const r = await db.prepare('UPDATE support_payments SET refunded = 1 WHERE id = ? RETURNING user_id').bind(pay).first();
+  if (r) await db.prepare('UPDATE plus_users SET supporter_since = NULL WHERE id = ? AND stripe_subscription IS NULL AND NOT EXISTS (SELECT 1 FROM support_payments s WHERE s.user_id = plus_users.id AND s.refunded = 0)').bind(r.user_id).run();
 }
 
 // "Update from Stripe" in the desk: read every account's subscription from Stripe again,
@@ -192,21 +187,40 @@ export async function stripeResync(env, db, body) {
   let updated = 0;
   for (const u of batch) {
     const list = await stripe(env, 'GET', 'subscriptions', { customer: u.stripe_customer, status: 'all', limit: 10 });
-    const subs = (list.data || []).filter((x) => x.metadata && x.metadata.product === PRODUCT_TAG);
+    const subs = (list.data || []).filter(ours);
     if (!subs.length) continue;
     // The live one if there is one, else the newest
-    const sub = subs.find((x) => ['active', 'trialing', 'past_due'].includes(x.status)) || subs.sort((a, b) => b.created - a.created)[0];
+    const sub = subs.find((x) => LIVE.includes(x.status)) || subs.sort((a, b) => b.created - a.created)[0];
     await applySubscription(env, db, sub);
     updated++;
   }
   return { ok: true, checked: batch.length, updated, next: results.length > 40 ? offset + 40 : null };
 }
 
+// Stopping Crossword+ now that everything in it is free: each subscription still running ends when
+// what's been paid for runs out, so nobody is charged again, and everyone who ever paid for it
+// sees no ads from now on. Without go: only counts, nothing changes. Refunds are made in Stripe.
+export async function retireOld(env, db, body) {
+  const mode = stripeMode(env), old = "sub_kind IS NULL AND stripe_subscription IS NOT NULL AND COALESCE(stripe_mode, 'test') = ?";
+  const { results } = await db.prepare(`SELECT id, stripe_subscription, status, plan, period_end, sub_ends FROM plus_users WHERE ${old}`).bind(mode).all();
+  const live = results.filter((u) => LIVE.includes(u.status)), renewing = live.filter((u) => !u.sub_ends);
+  const counts = { month: live.filter((u) => u.plan === 'month').length, year: live.filter((u) => u.plan === 'year').length, renewing: renewing.length, before: results.length - live.length, last: live.map((u) => u.period_end).filter(Boolean).sort().pop() || null };
+  if (!body || body.go !== true) return { ...counts, stopped: 0 };
+  let stopped = 0;
+  for (const u of renewing.slice(0, 40)) {
+    await stripe(env, 'POST', `subscriptions/${u.stripe_subscription}`, { cancel_at_period_end: 'true' });
+    await db.prepare('UPDATE plus_users SET sub_ends = 1 WHERE id = ?').bind(u.id).run();
+    stopped++;
+  }
+  await db.prepare(`UPDATE plus_users SET supporter_since = COALESCE(supporter_since, ?) WHERE ${old}`).bind(new Date().toISOString(), mode).run();
+  return { ...counts, stopped, left: renewing.length - stopped };
+}
+
 // One Stripe customer per account and mode: a test-mode customer doesn't exist in live mode
 async function customerFor(env, u) {
   const mode = stripeMode(env);
   if (u.stripe_customer && (u.stripe_mode || 'test') === mode) return u.stripe_customer;
-  const c = await stripe(env, 'POST', 'customers', { email: u.email, name: u.name || undefined, metadata: { product: PRODUCT_TAG, account: u.id } });
+  const c = await stripe(env, 'POST', 'customers', { email: u.email, name: u.name || undefined, metadata: { product: TAG, account: u.id } });
   // Two tabs at once: keep whichever was saved first
   await env.DB.prepare("UPDATE plus_users SET stripe_customer = ?, stripe_mode = ? WHERE id = ? AND (stripe_customer IS NULL OR COALESCE(stripe_mode, 'test') <> ?)")
     .bind(c.id, mode, u.id, mode).run();
@@ -219,38 +233,38 @@ async function readBody(request) {
 
 export async function plusCheckout(request, env, origin) {
   const u = await sessionUser(request, env);
-  if (!u) throw new HttpError(401, 'Sign in first, so Crossword+ is tied to your email');
+  if (!u) throw new HttpError(401, 'Sign in first, so it’s tied to your email');
   const body = await readBody(request);
-  const plan = body.plan === 'year' ? 'year' : 'month';
+  const want = body.plan && typeof body.plan === 'object' ? body.plan : null;
+  if (!want) throw new HttpError(409, 'Everything is free now. Please reload the page.');      // a page from before
+  const monthly = want.kind === 'month', amount = want.amount;
+  if (!Number.isInteger(amount) || amount < MIN || amount > MAX) throw new HttpError(400, `Pick an amount from $${MIN / 100} to $${MAX / 100}`);
   const cfg = await loadConfig(env.DB, stripeMode(env));
-  if (!env.STRIPE_SECRET_KEY || !cfg || !cfg.prices) throw new HttpError(503, 'Crossword+ isn’t open yet');
-  if (['active', 'trialing', 'past_due'].includes(u.status)) throw new HttpError(409, 'You’re already a member. Use “Manage subscription” to change plans.');
+  if (!env.STRIPE_SECRET_KEY || !cfg || !cfg.support_product) throw new HttpError(503, 'Supporting the site isn’t open yet');
+  if (monthly && LIVE.includes(u.status) && !u.sub_ends) throw new HttpError(409, 'You already support the site every month. Thank you! To change the amount, stop that one first, on your account page.');
   const site = siteFor(origin);
   // Embedded Checkout (Stripe's form on our page) needs the publishable key; otherwise Stripe's own page
   const embedded = Boolean(body.embedded && env.STRIPE_PUBLISHABLE_KEY);
-  const back = `${site}/tools/crossword/?plus=success&session_id={CHECKOUT_SESSION_ID}`;
-  const trial = trialOk(u) ? trialDays(env) : 0;
+  const back = `${site}/support/?plus=success&session_id={CHECKOUT_SESSION_ID}`;
   await funnel(env.DB, 'checkout');
-  const policies = `By subscribing you agree to the [Terms](${SITE}/terms/), [Refund policy](${SITE}/refunds/) and [Privacy policy](${SITE}/privacy/).`;
+  const meta = { product: TAG, account: u.id };
+  const policies = `By paying you agree to the [Terms](${SITE}/terms/), [Refund policy](${SITE}/refunds/) and [Privacy policy](${SITE}/privacy/).`;
   const s = await stripe(env, 'POST', 'checkout/sessions', {
-    mode: 'subscription',
-    ...(embedded ? { ui_mode: 'embedded', return_url: back } : { success_url: back, cancel_url: `${site}/tools/crossword/?plus=cancel` }),
+    mode: monthly ? 'subscription' : 'payment',
+    ...(embedded ? { ui_mode: 'embedded', return_url: back } : { success_url: back, cancel_url: `${site}/support/?plus=cancel` }),
     customer: await customerFor(env, u),
     client_reference_id: u.id,
-    line_items: [{ price: cfg.prices[plan], quantity: 1 }],
-    allow_promotion_codes: 'true',
-    metadata: { product: PRODUCT_TAG, account: u.id },
-    subscription_data: { metadata: { product: PRODUCT_TAG, account: u.id }, ...(trial ? { trial_period_days: trial } : {}) },
+    line_items: [{ quantity: 1, price_data: { currency: 'usd', product: cfg.support_product, unit_amount: amount, ...(monthly ? { recurring: { interval: 'month' } } : {}) } }],
+    metadata: meta,
+    ...(monthly ? { subscription_data: { metadata: meta } } : { payment_intent_data: { metadata: meta, description: 'Support jareddesu.com' } }),
     // Under the Pay button (Stripe shows links written like this as links)
-    custom_text: { submit: { message: trial
-      ? `Free for ${trial} days, then it renews automatically until you cancel. Cancel before the trial ends and you won’t be charged. ${policies}`
-      : `Renews automatically until you cancel; cancel anytime. ${policies}` } },
+    custom_text: { submit: { message: `${monthly ? 'Renews every month until you stop it, which you can do anytime from your account page.' : 'One payment. It doesn’t renew.'} ${policies}` } },
     ...(env.STRIPE_AUTOMATIC_TAX === 'true' ? { automatic_tax: { enabled: 'true' }, customer_update: { address: 'auto' } } : {}),
   });
   return embedded ? { clientSecret: s.client_secret, publishableKey: env.STRIPE_PUBLISHABLE_KEY } : { url: s.url };
 }
 
-// Back from Checkout: read the session from Stripe so the account is a member
+// Back from Checkout: read the session from Stripe so it counts
 // right away (the webhook does the same, but can take a few seconds)
 export async function plusSync(request, env) {
   const u = await sessionUser(request, env);
@@ -259,8 +273,7 @@ export async function plusSync(request, env) {
   const id = text(body.session_id, 255);
   if (/^cs_[A-Za-z0-9_]{8,250}$/.test(id)) {
     const s = await stripe(env, 'GET', `checkout/sessions/${id}`, { expand: ['subscription'] });
-    const customer = typeof s.customer === 'string' ? s.customer : s.customer && s.customer.id;
-    if (customer && customer === u.stripe_customer && s.status === 'complete') await applySubscription(env, env.DB, s.subscription);
+    if (u.stripe_customer && idOf(s.customer) === u.stripe_customer && s.status === 'complete' && ours(s)) await (s.mode === 'payment' ? applyPayment(env, env.DB, s) : applySubscription(env, env.DB, s.subscription));
   }
   const fresh = await env.DB.prepare('SELECT * FROM plus_users WHERE id = ?').bind(u.id).first();
   return { user: publicUser(env, fresh) };
@@ -269,9 +282,9 @@ export async function plusSync(request, env) {
 export async function plusPortal(request, env, origin) {
   const u = await sessionUser(request, env);
   if (!u) throw new HttpError(401, 'Please sign in again');
-  if (!u.stripe_customer) throw new HttpError(400, 'There’s no subscription on this account');
+  if (!u.stripe_customer) throw new HttpError(400, 'There are no payments on this account');
   const cfg = await loadConfig(env.DB, stripeMode(env));
-  const s = await stripe(env, 'POST', 'billing_portal/sessions', { customer: u.stripe_customer, return_url: `${siteFor(origin)}/tools/crossword/`, ...(cfg && cfg.portal ? { configuration: cfg.portal } : {}) });
+  const s = await stripe(env, 'POST', 'billing_portal/sessions', { customer: u.stripe_customer, return_url: `${siteFor(origin)}/account/`, ...(cfg && cfg.portal ? { configuration: cfg.portal } : {}) });
   return { url: s.url };
 }
 
@@ -297,17 +310,11 @@ export async function stripeWebhook(request, env) {
   if (!ok) return new Response('Bad signature', { status: 400 });
   const ev = JSON.parse(payload);
   const o = ev.data && ev.data.object;
-  if (o && ev.type && ev.type.startsWith('customer.subscription.') && o.metadata && o.metadata.product === PRODUCT_TAG) {
-    await applySubscription(env, env.DB, o);
-    // A free trial ends in 3 days: a heads-up email, unless they've already cancelled
-    if (ev.type === 'customer.subscription.trial_will_end' && o.status === 'trialing' && !o.cancel_at_period_end && !o.cancel_at) {
-      const customer = typeof o.customer === 'string' ? o.customer : o.customer && o.customer.id;
-      const plan = PLANS[planOf(o)] ? planOf(o) : 'month';
-      await sendTrialReminder(env, env.DB, customer, { ends: iso(o.trial_end || o.current_period_end), plan, price: PLANS[plan].label });
-    }
-  }
-  else if (o && ev.type === 'checkout.session.completed' && o.metadata && o.metadata.product === PRODUCT_TAG && o.subscription) {
-    await applySubscription(env, env.DB, typeof o.subscription === 'string' ? await stripe(env, 'GET', `subscriptions/${o.subscription}`) : o.subscription);
+  if (o && ev.type === 'charge.refunded') await applyRefund(env.DB, o);          // only ones recorded here change anything
+  else if (ours(o)) {
+    if (ev.type.startsWith('customer.subscription.')) await applySubscription(env, env.DB, o);
+    else if (ev.type.startsWith('checkout.session.') && o.mode === 'payment') await applyPayment(env, env.DB, o);
+    else if (ev.type === 'checkout.session.completed' && o.subscription) await applySubscription(env, env.DB, typeof o.subscription === 'string' ? await stripe(env, 'GET', `subscriptions/${o.subscription}`) : o.subscription);
   }
   return new Response(JSON.stringify({ received: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }

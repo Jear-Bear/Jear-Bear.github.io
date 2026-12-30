@@ -17,6 +17,7 @@ DESK_OWNER_EMAIL = "jared@jareddesu.com"
 DESK_SITE = "https://staging.jareddesu.com"
 DISCORD_LIVE_CARD = "off"
 DISCORD_CARDS = "off"
+DESK_PRETEND = "on"          # made-up email and a made-up Claude in the studio (src/pretend.js)
 
 [[rules]]
 type = "Data"

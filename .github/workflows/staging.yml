@@ -3,7 +3,7 @@
 # project "jareddesu-staging"), so changes can be tried before they reach everyone.
 # The newest pull request wins; merging puts it live as usual.
 #
-# The staging site uses the real sponsor Worker (sign-in, Crossword+, Stripe), which
+# The staging site uses the real sponsor Worker (sign-in, saved progress), which
 # accepts staging.jareddesu.com. It isn't indexed by search engines and shows a
 # small STAGING tag. Setup (once): docs/staging.md
 #
@@ -70,6 +70,10 @@ jobs:
           # answers, so linking can be walked from start to end before the Worker has it (docs/staging.md)
           cp .github/staging/link-api.js _site/scripts/link/api.js
           cp .github/staging/pretend.js .github/staging/pretend-state.js _site/scripts/link/
+          # /support/ runs on a made-up account and a made-up payment form, so nothing is ever charged here
+          cp .github/staging/support-api.js _site/scripts/support-api.js
+          sed -i -e "s|'./crossword/account.js?v=12'|'./support-api.js'|" -e "s|'./app/signin-form.js?v=1'|'./support-api.js'|" _site/scripts/support.js
+          grep -c support-api.js _site/scripts/support.js | grep -qx 2
           mkdir -p _site/try
           cp .github/staging/discord.html _site/try/index.html
           node .github/staging/replies.mjs > _site/try/replies.json
@@ -80,6 +84,7 @@ jobs:
           mkdir -p _site/desk/sample
           sed -e 's|\.\./|../../|g' -e 's|<script type="module"|<script src="sample-data.js"></script><script src="sample.js"></script><script type="module"|' _site/desk/index.html > _site/desk/sample/index.html
           cp .github/staging/desk-sample.js _site/desk/sample/sample.js
+          cp workers/sponsor-crm/src/pretend.js _site/desk/sample/pretend.js
           { printf 'window.deskSample = '; node .github/staging/desk-data.mjs json; } > _site/desk/sample/sample-data.js
           # A small tag in the corner of every page. In an Activity it also says what happened to the last
           # profile update (activity.js, stamp)

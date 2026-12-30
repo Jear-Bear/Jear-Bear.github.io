@@ -13,7 +13,8 @@ const { saveVet, askResearch, saveResearch, setStep } = await import('../../work
 
 const w = world(), { env } = w, db = env.DB, SITE = 'https://staging.jareddesu.com';
 Object.assign(env, { ALLOWED_ORIGINS: SITE, CF_ANALYTICS_TOKEN: 'made-up', CF_ACCOUNT_ID: 'made-up' });
-const { token } = await issueToken(env, 1);
+db.raw.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('desk_owner', ?, '')").run(JSON.stringify({ sub: 'sample', email: 'sample@example.com' }));       // only for the calls below
+const { token } = await issueToken(env, 1, 'sample');
 const today = new Date(), iso = (d) => d.toISOString().slice(0, 10);
 const day = (n) => iso(new Date(today.getTime() + n * 86400000));
 const month = (n) => iso(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + n, 1))).slice(0, 7);
@@ -124,22 +125,25 @@ for (let i = 1; i <= span(90, 30); i++) {
   const views = Math.round(420 - i * 2 + rnd() * 160), visits = Math.round(views * 0.6);
   traffic.run(day(-i), 'total', '', views, visits);
   for (const [dim, list] of Object.entries(PARTS)) for (const [key, share] of list) traffic.run(day(-i), dim, key, Math.round(views * share), Math.round(visits * share));
-  for (const [event, n] of [['visit', 90], ['solve', 40], ['offer', 12], ['account', 4], ['week', 2], ['plan', 1]]) db.raw.prepare('INSERT INTO plus_funnel (day, event, n) VALUES (?, ?, ?)').run(day(-i), event, Math.round(n * (0.6 + rnd())));
+  for (const [event, n] of [['visit', 90], ['solve', 40], ['account', 4], ['offer', 6], ['plan', 2], ['checkout', 1]]) db.raw.prepare('INSERT INTO plus_funnel (day, event, n) VALUES (?, ?, ?)').run(day(-i), event, Math.round(n * (0.6 + rnd())));
 }
 for (let i = 0; i < span(60, 15); i++) for (const via of ['tools', 'crossword', 'wordle', 'guide']) db.raw.prepare('INSERT INTO partner_views (slug, via, day, views) VALUES (?, ?, ?, ?)').run('sample-kumo', via, day(-i), Math.round(10 + rnd() * 30));
 
 // --- people with accounts, for the Users tab: made-up names at example.com ---------------------------------
 const FIRST = ['Mika', 'Ken', 'Sofia', 'Daniel', 'Aoi', 'Lucas', 'Emma', 'Ravi', 'Yuna', 'Oskar', 'Priya', 'Tom', 'Nina', 'Leo', 'Hana', 'Marta'];
 const when = (n) => new Date(today.getTime() - n * 86400000).toISOString();
-const person = db.raw.prepare('INSERT INTO plus_users (id, email, name, google_sub, created_at, last_login, granted, grant_note, revoked, stripe_customer, stripe_subscription, stripe_mode, status, plan, period_end, free_week_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+const person = db.raw.prepare('INSERT INTO plus_users (id, email, name, google_sub, created_at, last_login, granted, grant_note, revoked, stripe_customer, stripe_subscription, stripe_mode, status, plan, period_end, supporter_since, sub_kind, sub_amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+const once = db.raw.prepare("INSERT INTO support_payments (id, user_id, amount, mode, at) VALUES (?, ?, ?, 'test', ?)");
 const board = db.raw.prepare("INSERT INTO board_profiles (user_id, nickname, opt_in, updated_at, discord_id, discord_username, site_name, site_games, site_id, profile_on, profile_games) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 const tool = db.raw.prepare("INSERT INTO tool_saves (user_id, game, data, updated_at) VALUES (?, ?, '{}', ?)");
 for (let i = 0; i < span(140, 24); i++) {
   const id = `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, first = FIRST[i % FIRST.length], google = rnd() < 0.7;
   const joined = i < 3 ? i * 0.4 : Math.pow(rnd(), 1.6) * 110, invited = i % 47 === 10, login = joined * rnd() * 0.8;
-  const paying = i % 9 === 4, free = !paying && (invited || i % 23 === 7), off = i === 20;
+  // Every ninth one pays monthly (one of them an old Crossword+ subscription), every seventh paid once
+  const paying = i % 9 === 4, old = i === 13, gave = !paying && !invited && i % 7 === 2, free = !paying && (invited || i % 23 === 7), off = i === 20;
   person.run(id, i === 30 ? 'a.very.long.address.for.somebody.with.many.names@mail.sample-university.example.com' : `${first.toLowerCase()}${i + 1}@example.com`, google ? first : null, google ? `sample-${i}` : null, when(joined), invited ? null : when(login),
-    free ? 1 : 0, free ? 'Tester' : null, off ? 1 : 0, paying ? `sample-c${i}` : null, paying ? `sample-s${i}` : null, 'test', paying ? (i === 22 ? 'canceled' : 'active') : null, paying ? (i % 2 ? 'year' : 'month') : null, paying ? when(-20) : null, invited || paying ? null : when(joined - 7));
+    free ? 1 : 0, free ? 'Tester' : null, off ? 1 : 0, paying ? `sample-c${i}` : null, paying ? `sample-s${i}` : null, 'test', paying ? (i === 22 ? 'canceled' : 'active') : null, paying ? 'month' : null, paying ? when(-20) : null, (paying && !old) || gave ? when(login) : null, paying && !old ? 'support' : null, paying && !old ? [300, 500, 1000][i % 3] : null);
+  if (gave) once.run(`sample-p${i}`, id, [300, 500, 1000, 2500][i % 4], when(login));
   if (!invited && rnd() < 0.6) tool.run(id, 'kana', when(login * rnd()));
   if (!invited && i % 3 === 0) board.run(id, i % 6 ? '' : first, i % 6 ? 0 : 1, when(login), i % 6 ? null : `90000000000000${1000 + i}`, i % 6 ? null : first.toLowerCase(), i % 4 ? null : `${first} ${i + 1}`, i % 4 ? null : 'crossword', i % 4 ? null : `sample${i}`, i % 4 ? 0 : 1, i % 4 ? null : 'crossword');
 }
@@ -149,6 +153,7 @@ if (SQL) {
   // Everything but the sign-in's own rows, which belong to whoever signs in on staging
   const q = (v) => (v == null ? 'NULL' : typeof v === 'number' || typeof v === 'bigint' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
   const tables = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid").all().map((t) => t.name).filter((t) => !['auth_throttle', 'public_hits', 'd1_migrations'].includes(t));
+  db.raw.prepare("DELETE FROM settings WHERE key = 'desk_owner'").run();       // staging keeps whoever signed in there
   const out = ['PRAGMA defer_foreign_keys = true;'];
   for (const t of [...tables].reverse()) out.push(t === 'settings' ? "DELETE FROM settings WHERE key NOT IN ('desk_owner', 'session_epoch');" : `DELETE FROM ${t};`);
   for (const t of tables) for (const r of db.raw.prepare(`SELECT * FROM ${t}`).all()) out.push(`INSERT OR REPLACE INTO ${t} (${Object.keys(r).map((c) => `"${c}"`).join(', ')}) VALUES (${Object.values(r).map(q).join(', ')});`);

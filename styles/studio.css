@@ -112,3 +112,17 @@
 @media (max-width: 719px) { .stu-around { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 4px; } .stu-chip { flex: none; min-height: 40px; } .stu-acts .stu-btn { flex: 1 1 auto; } .stu-purse { gap: 4px 16px; } .stu-purse dd { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .stu-hanko, .stu-float.is-up { animation-duration: 0.01s; } .stu-float.is-up { animation: none; opacity: 0; } .stu-bar i { transition: none; } .stu-btn:active { transform: none; } }
 .stu-sheet.is-full .crm-batch-pick { display: none; }
+
+/* The inbox and Claude (scripts/manage/inbox.js) */
+.stu-words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.stu-say.is-mine { background: var(--page-color-soft); }
+.stu-pretend { padding: 3px 9px; border: 1px dashed var(--rule-strong); font-size: 12px; color: var(--muted); }
+.stu-cost { font-size: 12px; color: var(--muted); }
+.stu-jobs.is-tight { gap: 8px; } .stu-jobs.is-tight .stu-btn { min-height: 36px; padding: 5px 12px; }
+.stu-side :is(input[type="text"], input[type="number"]) { width: 100%; min-height: 40px; margin: 8px 0; padding: 8px 10px; font: inherit; font-size: 16px; color: inherit; background: var(--paper); border: 2px solid var(--line); border-radius: 0; }
+.stu-counter label { display: flex; align-items: center; gap: 4px; font-weight: 500; white-space: nowrap; } .stu-counter input[type="number"] { max-width: 130px; font-variant-numeric: tabular-nums; }
+.stu-tweaks { display: flex; gap: 8px; margin: 10px 0 4px; } .stu-tweaks .stu-btn { flex: 1; min-height: 34px; padding: 4px 8px; font-size: 13px; justify-content: center; }
+.stu-sending .stu-bar { max-width: none; }
+.stu-sending .stu-bar i { transition-timing-function: linear; }
+.stu-talk { margin: 12px 0; padding: 10px 14px; background: var(--paper); border: 2px solid var(--line); }
+@media (min-width: 960px) { .stu-side :is(input[type="text"], input[type="number"]) { font-size: 14px; } }

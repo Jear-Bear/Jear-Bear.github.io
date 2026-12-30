@@ -133,10 +133,17 @@ function validScenarios(list) {
   });
 }
 export { validScenarios };
+function validClaude(v) {
+  const limit = Number(v && v.limit);
+  if (!v || !['best', 'middle', 'cheap'].includes(v.level)) throw new HttpError(400, 'Pick how Claude writes');
+  if (!(limit >= 0 && limit <= 100)) throw new HttpError(400, 'The monthly limit goes from 0 to 100 dollars');
+  return { level: v.level, limit: Math.round(limit * 100) / 100, voice: String(v.voice || '').replace(/\0/g, '').trim().slice(0, 2000) };
+}
+
 const SETTING_VALIDATORS = {
   targets: validTargets, categories: validCategories, capacity: validCapacity, jobHours: validJobHours,
   finance: validFinance, scenarios: validScenarios, invoicing: validInvoicing,
-  avoid: validAvoid, pitchTemplates: validTemplates,
+  avoid: validAvoid, pitchTemplates: validTemplates, claude: validClaude,
 };
 
 export async function putSetting(db, key, value) {

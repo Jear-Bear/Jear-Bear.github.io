@@ -73,3 +73,31 @@ export const api = {
   uploads: () => request('GET', 'uploads'),
   refreshUploads: () => request('POST', 'uploads/refresh'),
 };
+
+// Words as Claude writes them: calls each(text so far) and gives back { text, dollars, cut } (src/claude-api.js)
+export async function stream(path, body, each, signal) {
+  const session = readSession(); let res;
+  try {
+    res = await fetch(`${API_BASE}/api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: `Bearer ${session.token}` } : {}) }, body: JSON.stringify(body), credentials: 'omit', cache: 'no-store', signal });
+  } catch (err) { throw signal && signal.aborted ? err : new ApiError(0, 'Can’t reach the desk. Check your connection.'); }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 401) { clearSession(); onSignedOut(); }
+    throw new ApiError(res.status, (data && data.error) || `Request failed (${res.status})`);
+  }
+  const reader = res.body.getReader(); const dec = new TextDecoder(); let rest = '', text = '', end = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    rest += dec.decode(value || new Uint8Array(), { stream: !done });
+    const lines = rest.split('\n'); rest = lines.pop();
+    for (const l of lines) {
+      if (!l.trim()) continue; const o = JSON.parse(l);
+      if (o.error) throw new ApiError(502, o.error);
+      if (o.again) text = ''; else if (o.t) text += o.t; else if (o.done) end = o;
+      each(text);
+    }
+    if (done) break;
+  }
+  if (!end) throw new ApiError(502, 'Claude stopped halfway. Try again.');
+  return { text: text.trim(), dollars: end.dollars, cut: end.cut };
+}

@@ -1,0 +1,13 @@
+/* Ad slots (scripts/crossword/ads.js): never in the way, labelled, gone for supporters */
+.cw-ad { max-width: 728px; margin: 40px auto; }
+.cw-ad[hidden] { display: none; }
+.cw-ad p { max-width: none; }
+.cw-ad .cw-ad-label { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.cw-ad-space:has(.cw-ad-preview) { min-height: 100px; display: grid; place-items: center; border: 1px dashed var(--rule-strong); }
+/* A fixed box, so an ad can't push the page around or fill a phone screen */
+.cw-ad-unit { width: 100%; height: 250px; }
+.cw-ad:has(ins[data-ad-status="unfilled"]) { display: none; }
+.cw-ad .cw-ad-preview { margin: 0; padding: 12px; font-size: 14px; color: var(--muted); text-align: center; }
+.cw-ad .cw-ad-foot { margin: 6px 0 0; font-size: 14px; }
+.cw-ad-foot a { color: var(--page-ink); text-decoration: underline; text-underline-offset: 3px; }
+html.no-ads .cw-ad { display: none !important; }

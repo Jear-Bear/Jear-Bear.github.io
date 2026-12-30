@@ -47,7 +47,7 @@ three. An Activity works once its app's secret is set (discord.js `apps`).
 - **One Discord per account, and no merging.** A Discord account linked to someone else is
   refused ("Unlink it there first"). Signing in with a Discord that isn't linked yet is also
   refused: the person signs in with Google or email, then links Discord on `/link/`. No
-  account is ever created from Discord, so Crossword+ (and Stripe) stay tied to the
+  account is ever created from Discord, so payments (Stripe) stay tied to the
   email account, unchanged.
 - **Linking** is on `/link/`, which the Activities, both bots' replies (`linkButton`), the games'
   Settings and the account page all point to. Its steps are: sign in (Google, or an email with a
@@ -204,12 +204,12 @@ What happens when it opens:
    each player's local date. Rows are deleted after two days, and "Remove my results from
    this channel" deletes them at once.
 5. **The crossword Activities** play today's and yesterday's puzzles (mini and daily, every
-   level), Kana Crossword in kana and Kanji Crossword in kanji. There's no My deck, no older days and no Crossword+ there:
+   level), Kana Crossword in kana and Kanji Crossword in kanji. There's no deck, no older days and nothing about supporting the site there:
    `scripts/crossword/app.js` checks `window.jdActivity` and leaves all of that out, with the
    ads and the funnel counts.
 6. **Nothing else is inside:**
    - no ads, analytics, web fonts or sponsor cards
-   - no Crossword+ upgrade prompts, checkout links, sign-in popup or invite links
+   - no support or checkout links, sign-in popup or invite links
    - no scripts from anywhere else
    
    The only link out is "Open jareddesu.com", through Discord's `openExternalLink`,
@@ -290,7 +290,7 @@ From Discord's Developer Terms of Service (effective July 8, 2024), and how this
   on the D1 database.
 - The Terms say nothing about ads or payments inside an app. The Activity stays on the safe
   side anyway: no ads, third-party scripts, sponsor cards, checkout links or upgrade prompts.
-  Crossword+ isn't sold or advertised in Discord. That matters more now: since October 7, 2024,
+  Supporting the site isn't sold or advertised in Discord. That matters more now: since October 7, 2024,
   Discord's Developer Policy says an app that offers paid features has to sell them through
   Discord too, at no higher a price. Nothing in the Activities is paid, so keep it that way or
   add Discord's own purchases first.
@@ -305,8 +305,6 @@ Parts of Discord's **Developer Policy** (effective July 8, 2024) were read for t
 Check, in particular:
 - [ ] Showing Discord usernames and avatars in a public webhook post and its picture is OK
       for players who opted in.
-- [ ] An Activity may honor a membership bought off Discord (Crossword+ isn't sold or shown in
-      the Activity, but linked members still sync as themselves).
 - [ ] Anything on data retention beyond the Terms (two days for Activity results, until
       unlink for the link).
 - [ ] Requirements for apps that sign people in with Discord.

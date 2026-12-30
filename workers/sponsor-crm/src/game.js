@@ -33,12 +33,13 @@ export async function getGame(db) {
     db.prepare('SELECT key FROM game_events'),
     db.prepare('SELECT * FROM brand_files ORDER BY updated_at DESC LIMIT 1000'),
     db.prepare('SELECT COUNT(*) AS n FROM plus_users WHERE last_login IS NOT NULL'),
+    db.prepare("SELECT s.answers, s.at, c.name FROM mail_sent s LEFT JOIN companies c ON c.id = s.company_id WHERE s.status = 'sent' AND s.answers IS NOT NULL ORDER BY s.at"),
   ])]);
-  const [uploads, decided, waiting, known, files, people] = rows.map((r) => r.results);
+  const [uploads, decided, waiting, known, files, people, answers] = rows.map((r) => r.results);
   const today = todayIn(state.settings.tz);
   const seen = new Set(known.map((r) => r.key));
 
-  const events = earned({ ...state, uploads, decided });
+  const events = earned({ ...state, uploads, decided, answers: answers.map((a) => ({ ...a, on: todayIn(state.settings.tz, new Date(a.at)) })) });
   if (!waiting[0].n && decided.some((d) => d.decided_at && todayIn(state.settings.tz, new Date(d.decided_at)) === today)) events.push({ key: `clear:${today}`, kind: 'clear', points: POINTS.clear, label: 'Inbox clear', on: today });
   // Old work found late is written down at nothing. On the very first look, so is anything without a sure date
   const fresh = events.filter((e) => !seen.has(e.key)).map((e) => {

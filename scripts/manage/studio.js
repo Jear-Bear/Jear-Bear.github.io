@@ -7,18 +7,20 @@ import { api, request } from './api.js';
 import { store, reload, today, live, company, companyName, deal, dealTitle, dash, video } from './store.js';
 import { WON_STAGES } from './schema.js';
 import { addDays, weekStart, floorFor } from './rules.js';
-import { gmailComposeUrl } from './pitching.js';
 import { ITEMS, CHECKS, PACK, brandKey, autoChecks, suggestVerdict, tonight } from './game.js';
-import { W, H, draw as paint } from './studio-art.js?v=2';
+import { W, H, draw as paint } from './studio-art.js?v=3';
 import { refreshReviewCount, proposalCard } from './review.js?v=2';
 import { openDeal, openCompany, openVideo, openPayment } from './panels.js';
 import { fetchRange, itemsFor } from './cal-view.js';
 import { openCalItem, openRuleItem } from './cal-panel.js';
 import { invalidateInsights } from './insights-view.js';
 import { button, toast, toastError, panelOpen } from './ui.js';
+import { createInbox, waitingMail } from './inbox.js?v=1';
 
 const PLACES = {
-  desk: { name: 'Paper pile', x: 320, pose: 'sit', mark: [366, 88], tab: ['review', 'Review tab'] },
+  mail: { name: 'Inbox', x: 322, pose: 'sit', mark: [342, 82], tab: ['pipeline', 'Pipeline tab'] },
+  ask: { name: 'Ask Claude', x: 296, tab: ['insights', 'Insights tab'] },
+  desk: { name: 'Paper pile', x: 358, mark: [366, 88], tab: ['review', 'Review tab'] },
   phone: { name: 'Phone', x: 189, mark: [189, 105], tab: ['pipeline', 'Pipeline tab'] },
   camera: { name: 'Camera', x: 203, mark: [221, 99], tab: ['videos', 'Videos tab'] },
   research: { name: 'Research corner', x: 156, mark: [156, 41], tab: ['companies', 'Companies tab'] },
@@ -29,6 +31,7 @@ const PLACES = {
 };
 // Where a press on the picture goes, checked in this order
 const HIT = [
+  ['mail', 319, 82, 40, 36], ['ask', 278, 89, 40, 30],
   ['week', 249, 62, 23, 24], ['bank', 309, 60, 22, 27], ['shelf', 198, 16, 122, 34], ['research', 143, 34, 26, 116], ['research', 224, 56, 86, 30],
   ['phone', 172, 100, 34, 58], ['camera', 208, 98, 28, 62], ['desk', 250, 82, 134, 80], ['city', 0, 10, 116, 146],
 ];
@@ -37,11 +40,26 @@ const num = new Intl.NumberFormat('en-US');
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Where you were survives a refresh of the data
-const session = { at: null, brand: null, video: null, pack: null, later: [], x: HOME, said: '', call: null, words: null, draft: null, find: '' };
+const session = { at: null, brand: null, video: null, pack: null, later: [], x: HOME, said: '', call: null, draft: null, find: '', thread: null, gmail: null, ask: '' };
 let game = null; let review = null; let stop = null; let running = null;
 
 export const studioOff = () => { try { return localStorage.getItem('crm.studio') === 'off'; } catch { return false; } };
 export function setStudioOff(off) { try { if (off) localStorage.setItem('crm.studio', 'off'); else localStorage.removeItem('crm.studio'); } catch { /* storage blocked */ } }
+
+// Three small sounds, off until he turns them on
+const soundOn = () => { try { return localStorage.getItem('crm.sound') === 'on'; } catch { return false; } };
+const setSound = (on) => { try { if (on) localStorage.setItem('crm.sound', 'on'); else localStorage.removeItem('crm.sound'); } catch { /* storage blocked */ } };
+let audio = null;
+function chime(kind) {
+  if (!soundOn() || !window.AudioContext) return;
+  try {
+    audio = audio || new AudioContext(); const at = audio.currentTime;
+    ({ coin: [[988, 0], [1319, 0.07]], send: [[523, 0], [659, 0.06], [880, 0.12]], level: [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3]] }[kind] || []).forEach(([hz, wait]) => {
+      const o = audio.createOscillator(); const g = audio.createGain(); o.type = 'square'; o.frequency.value = hz; o.connect(g); g.connect(audio.destination);
+      g.gain.setValueAtTime(0.03, at + wait); g.gain.exponentialRampToValueAtTime(0.0001, at + wait + 0.16); o.start(at + wait); o.stop(at + wait + 0.17);
+    });
+  } catch { /* no sound here */ }
+}
 
 // --- What each place has waiting -------------------------------------------------------------------
 const inbound = (p) => { const d = p.proposed.deal || {}; return d.stage !== 'Researching' || d.quoted != null || d.paid_amount != null; };
@@ -98,6 +116,7 @@ function brands() {
 function jobs() {
   const d = dash() || { toInvoice: [] }; const v = currentVideo(); const left = v && STEPS.find(([id]) => !stepDone(v, id));
   return tonight({
+    mail: waitingMail().map((t) => ({ note: `${t.company_id ? companyName(t.company_id) : t.from.name}: ${t.subject}` })),
     review: waiting().length, turns: turns().map((t) => ({ note: `${companyName(t.d.company_id)}: ${t.note}` })), toInvoice: d.toInvoice,
     video: left ? { title: v.title, step: { script: 'Finish the script', filmed: 'Film your next video', edited: 'Finish the edit' }[left[0]] } : null,
     unvetted: brands().filter((b) => b.rank < 3).length,
@@ -113,6 +132,7 @@ export function studioView(root, params) {
   if (running && running.root === root && !ask && root.contains(running.canvas)) { running.load({ quiet: true }); return running.again; }      // a refresh, not a new visit
   if (stop) stop();
   if (ask && PLACES[ask]) { session.at = ask; session.x = PLACES[ask].x; }
+  session.gmail = (params && params.get('gmail')) || null;
   let alive = true; let raf = 0; let last = 0; let t = 0; let stamp = null; let busyNow = false; let look = null;
   const at0 = PLACES[session.at];
   const me = { x: session.x, pose: (at0 && at0.pose) || 'idle', flip: Boolean(at0 && at0.flip) }; let goal = null;
@@ -124,12 +144,12 @@ export function studioView(root, params) {
   root.replaceChildren(h('div', { class: 'stu' }, h('h1', { class: 'stu-title' }, 'Studio'), hud,
     h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, float), side), around,
     h('p', { class: 'stu-foot crm-muted' }, 'The tabs above hold the same things in full. ',
-      h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }))));
-  const foot = () => { root.querySelector('.stu-foot button').textContent = studioOff() ? 'Open the desk here' : 'Open the desk on the dashboard instead'; };
+      h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }), ' ', h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setSound(!soundOn()); foot(); chime('coin'); } }))));
+  const foot = () => { const [a, b] = root.querySelectorAll('.stu-foot button'); a.textContent = studioOff() ? 'Open the desk here' : 'Open the desk on the dashboard instead'; b.textContent = soundOn() ? 'Turn sounds off' : 'Turn sounds on'; };
   foot();
 
   // The picture
-  let view = W; let cam = 0;
+  let view = W; let cam = 0; let plane = null; let thinking = 0;
   const size = () => { const w = canvas.clientWidth || 700; const hh = canvas.clientHeight || Math.round((w * H) / W); view = Math.max(170, Math.min(W, Math.round((w / hh) * H))); canvas.width = view; canvas.height = H; drawRoom(); };
   function drawRoom() {
     const list = jobs(); const d = dash() || { toInvoice: [] };
@@ -137,6 +157,7 @@ export function studioView(root, params) {
       stage: look ?? (game ? game.room.stage : 0), items: game ? game.items : [], papers: Math.min(12, Math.ceil(waiting().length / 6)), ring: turns().length > 0 && session.at !== 'phone', coin: d.toInvoice.length > 0,
       stamps: game ? game.stamps.filter((s) => s.on || s.month).length : 0, daruma: game ? game.recent.some((e) => e.kind === 'video') : false,
       rec: session.at === 'camera', done: Boolean(game) && !list.length, day: window.deskTheme ? window.deskTheme.now() === 'light' : false,
+      mail: waitingMail().length, think: thinking > 0, plane: plane === null ? null : (t - plane) / 22,
       me, t: calm() ? 0 : t, marks: !game || look !== null ? [] : list.filter((j) => j.id !== session.at).map((j) => ({ x: PLACES[j.id].mark[0], y: PLACES[j.id].mark[1] })),
     });
     cam = Math.max(0, Math.min(W - view, Math.round(me.x - view / 2)));
@@ -145,7 +166,7 @@ export function studioView(root, params) {
   function tick(now) {
     if (!alive) return; raf = requestAnimationFrame(tick);
     if (!document.contains(canvas)) { stop(); return; }
-    if (calm() || document.hidden || now - last < 70) return; last = now; t += 1;
+    if (calm() || document.hidden || now - last < 70) return; last = now; t += 1; if (plane !== null && t - plane > 22) plane = null;
     if (goal !== null) { const gap = goal - me.x; if (Math.abs(gap) <= 9) arrive(); else { me.x += Math.sign(gap) * 9; me.pose = 'walk'; me.flip = gap < 0; } }
     drawRoom();
   }
@@ -155,16 +176,18 @@ export function studioView(root, params) {
     look = null; session.at = id; session.said = ''; if ('brand' in opts) session.brand = opts.brand;
     walk(id ? PLACES[id].x : HOME); render(true);
   }
+  // A paper plane out of the window for every email that goes
+  function fly() { if (!calm()) plane = t; chime('send'); }
   function pop(text) { float.textContent = text; float.classList.remove('is-up'); void float.offsetWidth; float.classList.add('is-up'); }
 
   // --- Reading and writing ---
   async function load({ quiet = false, focus = false } = {}) {
     const before = game;
-    const [g, r] = await Promise.all([request('GET', 'game').catch((err) => { if (!quiet) toastError(err); return null; }), refreshReviewCount()]);
+    const [g, r] = await Promise.all([request('GET', 'game').catch((err) => { if (!quiet) toastError(err); return null; }), refreshReviewCount(), mailbox.load()]);
     if (g) game = g; if (r) review = r;
     if (!alive) return;
     if (before && g && g.total > before.total) {
-      pop(`+${g.total - before.total}`);
+      pop(`+${g.total - before.total}`); chime(g.level > before.level ? 'level' : 'coin');
       if (g.level > before.level) toast(`Level ${g.level}. Pick something for the room.`, { kind: 'ok', ms: 6000 });
     }
     render(focus);
@@ -194,7 +217,7 @@ export function studioView(root, params) {
         h('div', {}, h('dt', {}, 'Points this week'), h('dd', {}, num.format(game.week)))));
   }
   function drawAround() {
-    const count = { desk: waiting().length, phone: turns().length, research: brands().filter((b) => b.rank === 0).length };
+    const count = { mail: waitingMail().length, desk: waiting().length, phone: turns().length, research: brands().filter((b) => b.rank === 0).length };
     around.replaceChildren(...Object.entries(PLACES).map(([id, p]) => h('button', { type: 'button', class: ['stu-chip', session.at === id && 'is-on'], 'aria-pressed': String(session.at === id), onclick: () => go(id) },
       p.name, count[id] ? h('span', { class: 'stu-count' }, count[id] > 99 ? '99+' : count[id]) : null)));
   }
@@ -206,6 +229,11 @@ export function studioView(root, params) {
   const title = (text, sub) => [h('h2', {}, text), sub ? h('p', { class: 'stu-sub' }, sub) : null];
   const said = () => (session.said ? h('p', { class: 'stu-said' }, session.said) : null);
   const rows = (list) => h('ul', { class: 'stu-rows' }, list.map(([a, b, fn]) => h('li', {}, fn ? h('button', { type: 'button', onclick: fn }, h('b', {}, a), h('span', {}, b)) : [h('b', {}, a), h('span', {}, b)])));
+
+  const mailbox = createInbox({
+    press, acts, title, said, rows, session, link, render: (f) => render(f), go: (...a) => go(...a), price: (...a) => price(...a), alive: () => alive, fly,
+    think: (on) => { thinking = Math.max(0, thinking + (on ? 1 : -1)); drawRoom(); }, reload: () => load({ quiet: true }),
+  });
 
   // --- Places ---
   function homeCard() {
@@ -272,36 +300,13 @@ export function studioView(root, params) {
     return [title(list.length === 1 ? 'One brand is waiting on you' : `${list.length} brands are waiting on you`), said(),
       h('div', { class: 'stu-jobs' }, list.slice(0, 6).map((x, i) => press(companyName(x.d.company_id), () => (['Negotiating', 'In conversation'].includes(x.d.stage) ? call(x.d) : openDeal(x.d)), { key: String(i + 1), small: x.note, main: !i })))];
   }
-  function call(d) { session.call = d.id; session.words = null; render(true); mail(d); }
+  function call(d) { const t = mailbox.forDeal(d); if (t) { go('mail'); mailbox.pick(t.id); return; } session.call = d.id; render(true); mail(d); }
   const mails = new Map();
   async function mail(d) {
     if (mails.has(d.id)) return;
     try { const list = await api.activities({ deal_id: d.id }); mails.set(d.id, list.find((a) => a.kind === 'email' && a.direction === 'in') || null); if (alive && session.call === d.id) render(); } catch { mails.set(d.id, null); }
   }
-  function callCard(d) {
-    const who = live(store.state.contacts).find((c) => c.id === d.contact_id) || live(store.state.contacts).find((c) => c.company_id === d.company_id && c.email) || {};
-    const first = who.name ? who.name.split(/\s+/)[0] : 'there'; const pack = live(store.state.rateCard).find((r) => r.package === d.package);
-    const std = pack ? pack.standard : null; const floor = floorFor(d.package, store.state.rateCard); const now = d.quoted; const m = mails.get(d.id);
-    const small = live(store.state.rateCard).filter((r) => r.standard != null && r.package !== d.package && (std == null || r.standard < std)).sort((a, b) => b.standard - a.standard)[0];
-    const what = d.package ? `the ${d.package.toLowerCase()}` : 'the work'; const money = (n) => fmtMoney(n);
-    const lines = [];
-    const good = now != null && std != null && now >= std;        // they already offer his price: take it
-    if (std != null && !good) lines.push(['hold', `Hold at ${money(std)}`, `Thanks for getting back to me. My price for ${what} is ${money(std)}, and that covers everything we talked about.\n\nIf that works for you, I'll hold the date and send over the next steps.`]);
-    if (small && !good) lines.push(['trim', 'Cut the work, not the price', `Thanks for being open about the budget. I'd rather make the work smaller than rush it, so how about ${small.package.toLowerCase()} for ${money(small.standard)} instead?\n\nIt still reaches the same viewers, and we can do the bigger one next time.`]);
-    lines.push(['ask', 'Ask what they need first', 'Thanks for getting back to me. Before we settle the price, what does this need to do for you? A date, a goal, and anything that has to be shown would help me suggest the right thing.']);
-    lines.push(['rights', 'Price the ad rights on their own', 'We can talk about using the clip in your ads. My price covers the video itself, so ad use is separate and depends on where it runs and for how long.\n\nCould you send me both? I\'ll come back with a number.']);
-    if (now != null) lines[good ? 'unshift' : 'push'](['lock', `Lock in ${money(now)}`, `Great, so we're agreed: ${what} for ${money(now)}${d.publish_date ? `, going up on ${fmtDate(d.publish_date, { year: true })}` : ''}.\n\nCould you reply to confirm the price? I'll start as soon as I have that.`]);
-    const pick = session.words && lines.find(([id]) => id === session.words.id);
-    const body = h('textarea', { rows: 9, 'aria-label': 'Your reply', oninput: (e) => { session.words.text = e.target.value; } }, session.words ? session.words.text : '');
-    const subject = m && m.subject ? `Re: ${m.subject.replace(/^(re:\s*)+/i, '')}` : `${companyName(d.company_id)} and まだまだJared`;
-    return [title(companyName(d.company_id), dealTitle(d) === companyName(d.company_id) ? d.stage : dealTitle(d).split(' · ')[1]), said(),
-      m ? h('blockquote', { class: 'stu-say' }, m.snippet || m.subject, h('cite', {}, `${m.email_from || 'Them'}, ${fmtDate(m.occurred_at)}`)) : d.next_action ? h('p', {}, d.next_action) : null,
-      price(now, floor, std),
-      pick ? [body, acts(h('button', { type: 'button', class: 'stu-btn is-main', onclick: () => window.open(gmailComposeUrl({ to: who.email, subject, body: body.value }), '_blank', 'noopener') }, h('span', {}, 'Open in Gmail', h('small', {}, 'You press Send there'))),
-        press('Copy', async () => { try { await navigator.clipboard.writeText(body.value); toast('Copied', { kind: 'ok', ms: 1500 }); } catch { body.select(); } }), press('Another line', () => { session.words = null; render(true); }))]
-        : h('div', { class: 'stu-jobs' }, lines.map(([id, name, text], i) => press(name, () => { session.words = { id, text: `Hi ${first},\n\n${text}\n\nJared` }; render(true); }, { key: String(i + 1), main: !i }))),
-      acts(press('Update the deal', () => openDeal(d)), press('All calls', () => { session.call = null; session.words = null; render(true); }))];
-  }
+  const callCard = (d) => mailbox.dealCard(d, mails.get(d.id));
   function price(now, floor, std) {
     if (std == null && floor == null) return null;
     const top = Math.max(now || 0, std || 0, floor || 0) * 1.15; const spot = (n) => `${Math.round((n / top) * 100)}%`;
@@ -400,7 +405,7 @@ export function studioView(root, params) {
     const typing = side.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
     if (typing && !focus) { drawRoom(); return; }
     const top = side.scrollTop;
-    const p = PLACES[session.at]; const cards = { desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
+    const p = PLACES[session.at]; const cards = { mail: mailbox.listCard, ask: mailbox.askCard, desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
     const body = game.picks > 0 && !session.at && session.noGift !== game.level && ITEMS.some((i) => !game.items.includes(i.id)) ? gift() : p ? cards[session.at]() : homeCard();
     clear(side); side.append(...[p ? h('div', { class: 'stu-back' }, press('Room', () => go(null), { key: 'Esc' }), h('a', { href: `#/${p.tab[0]}` }, p.tab[1])) : null, ...body].flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
     if (focus) { side.scrollTop = 0; side.focus({ preventScroll: true }); } else side.scrollTop = top;
@@ -416,7 +421,7 @@ export function studioView(root, params) {
     if (e.key === 'g') { g = Date.now(); return; }
     if (Date.now() - g < 1200) { g = 0; return; }
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || panelOpen() || busyNow || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    if (e.key === 'Escape' && session.at) { e.preventDefault(); if (session.at === 'research' && session.brand) { session.brand = null; session.draft = null; render(true); } else go(null); return; }
+    if (e.key === 'Escape' && session.at) { e.preventDefault(); if (session.at === 'mail' && session.thread) { session.thread = null; session.said = ''; render(true); } else if (session.at === 'research' && session.brand) { session.brand = null; session.draft = null; render(true); } else go(null); return; }
     const k = e.key.length === 1 ? e.key.toUpperCase() : ''; const b = k && [...side.querySelectorAll('[data-key]')].find((x) => x.dataset.key === k && !x.disabled);
     if (b) { e.preventDefault(); b.click(); }
   };

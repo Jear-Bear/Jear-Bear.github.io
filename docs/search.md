@@ -46,8 +46,9 @@ your video descriptions.
 
 ## Ads on other tools
 
-Ads are only on the crossword (`scripts/crossword/ads.js`, off until AdSense approves
-the site; see docs/crossword-plus.md). The other tools don't get them yet: with
+Ads are on the crossword, Kana Wordle and the end of each guide chapter
+(`scripts/crossword/ads.js`, off until AdSense approves the site; see
+docs/supporting.md). The other tools don't get them: with
 AdSense paying very roughly $1–5 per 1,000 page views on a site like this, a page needs
 about **3,000 views a month** (100 a day) before an ad earns more than a few dollars,
 and below that it mostly costs the page goodwill.
@@ -59,12 +60,11 @@ Numbers for Oct 20 – Nov 18, 2026 (Sponsor desk → Traffic):
 | Crossword | 8,676 | yes (built, off until approved) |
 | Tools | 2,364 | no: it's the doorway to the tools |
 | Kanji Trainer | 712 | not yet |
-| Wordle | 567 | not yet |
+| Wordle | 567 | yes (built, off until approved) |
 | Kana Trainer | 229 | not yet |
 | Nandoku, JIS | under 60 | no |
 
-When a game page (Wordle) passes ~3,000 a month, give it the same treatment as the
-crossword: one labelled slot below the game, never in or over the board, never on the
-result, never for Crossword+ members. Trainers that need focus (Kana, Kanji, Nandoku,
+One labelled slot below the game, never in or over the board, never on the result, never
+for anyone who has supported the site. Trainers that need focus (Kana, Kanji, Nandoku,
 JIS) should stay ad-free longer: an ad next to a timed drill or handwriting practice
 gets in the way more than it earns. Keep AdSense's Auto ads off so nothing places itself.

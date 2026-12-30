@@ -1,6 +1,6 @@
 // users.js — the numbers and filters behind the Users tab (users-view.js), with no page in them so
-// they can be tested. An account (GET /api/plus) is a site user; Crossword+ is something some of
-// them have. Someone given free access who hasn't signed in yet isn't a user, only invited.
+// they can be tested. An account (GET /api/plus) is a site user; some of them support the site, once
+// or every month. Someone made a supporter here who hasn't signed in yet isn't a user, only invited.
 
 const TZ = 'America/Chicago';
 const dayIn = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -10,17 +10,15 @@ export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n *
 export const mondayOf = (day) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
 
 export const ACTIVE_DAYS = 30;
-// What paying gets someone, by name: the only place the Users tab spells it
-export const PLAN = 'Crossword+';
-export const PLANS = [['all', 'Everyone'], ['paying', 'Paying'], ['week', 'Free week'], ['free', 'Free access'], ['none', `No ${PLAN}`], ['invited', 'Invited, not signed in']];
+export const PLANS = [['all', 'Everyone'], ['month', 'Monthly'], ['once', 'One time'], ['given', 'Given by you'], ['old', 'Old Crossword+'], ['none', 'Not supporting'], ['invited', 'Invited, not signed in']];
 
-// How an account has Crossword+ right now, one answer each
+// How an account supports the site right now, one answer each
 export function planOf(u) {
   if (!u.last_login) return 'invited';
-  if (!u.member) return 'none';
-  if (u.paid && ['active', 'past_due'].includes(u.status)) return 'paying';
-  if (u.granted) return 'free';
-  return 'week';                        // the free week, or a card trial
+  if (u.revoked) return 'none';
+  if (u.sub && u.sub.live) return u.sub.old ? 'old' : 'month';
+  if (u.granted) return 'given';
+  return u.supporter ? 'once' : 'none';          // paid once, or used to pay monthly
 }
 
 export function summarizeUsers(all, now = Date.now(), weeks = 12) {
@@ -36,7 +34,10 @@ export function summarizeUsers(all, now = Date.now(), weeks = 12) {
     total: users.length, invited: plans.invited, plans,
     thisWeek: byWeek.get(thisWeek), lastWeek: byWeek.get(addDays(thisWeek, -7)) || 0,
     active: users.filter((u) => u.active_at && Date.parse(u.active_at) >= since).length,
-    member: plans.paying + plans.week + plans.free,
+    supporters: plans.month + plans.once + plans.given,
+    // Money: what the monthly ones add up to, and everything given once (refunds are already out). Cents.
+    monthly: users.reduce((t, u) => t + (planOf(u) === 'month' && !u.sub.ends ? u.sub.amount || 0 : 0), 0),
+    once: all.reduce((t, u) => t + (u.once ? u.once.total : 0), 0), onceN: all.reduce((t, u) => t + (u.once ? u.once.n : 0), 0),
     weeks: [...byWeek].map(([week, n]) => ({ week, n, now: week === thisWeek })),
   };
 }

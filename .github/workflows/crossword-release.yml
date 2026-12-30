@@ -1,0 +1,51 @@
+# The crossword's puzzles are written weeks ahead and sealed (encrypted), so the public repo
+# doesn't give their answers away. Every day this opens the ones that are now 8 days off or
+# closer, through the sponsor Worker, and saves them as ordinary files (docs/crossword.md,
+# "Puzzles made ahead of time"). A missed day changes nothing: there's a week to spare, and
+# the page asks the Worker itself for a day that's still sealed.
+name: Crossword release
+
+on:
+  schedule:
+    - cron: '17 10 * * *'   # daily, 10:17 UTC: just after a new day starts in the earliest time zone
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: crossword-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Open the days that are close now
+        id: open
+        run: node scripts/crossword/cli.mjs release
+        continue-on-error: true
+
+      - name: Check them
+        run: node scripts/crossword/cli.mjs check
+
+      - name: Commit if changed
+        run: |
+          git add data/crossword/puzzles data/crossword/bonus data/crossword/sealed-answers.json
+          if git diff --cached --quiet; then echo "Nothing to open."; else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Crossword: open the days that are close"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Say so if something wouldn't open
+        if: steps.open.outcome == 'failure'
+        run: |
+          echo "::error::Some puzzles wouldn't open. See the first step."
+          exit 1

@@ -1,66 +1,40 @@
-// deck.js — the My deck panel on the crossword page: crosswords from your
-// own Anki deck (1 free per account when signed in, unlimited with Crossword+),
-// bonus puzzles for members, and Crossword+ itself: sign in and plans
-// (account.js; the sponsor Worker's plus.js and stripe.js).
+// deck.js — the More tab on the crossword page: crosswords from your own Anki deck, and the bonus
+// puzzles. Free for everyone, as many as you like, signed in or not.
 //
-// 2. Import: Anki's "Notes in Plain Text" export (or any tab/CSV list, or a
+// 1. Import: Anki's "Notes in Plain Text" export (or any tab/CSV list, or a
 //    paste), or an .apkg deck package. Every deck has different fields, so the player picks which field
 //    is the word, the meaning, and (optionally) the reading.
-// 3. Make a puzzle: built here in a Web Worker (deck-worker.js) from the deck's
-//    words only, then counted by the Worker: an account's first one is its free one
-//    (made as a member or not), after that it's members only.
-// The deck stays in this browser (localStorage); made puzzles also sync to the
-// account (sync.js). The deck's word list itself is never sent anywhere. Everything from the deck is inserted as text.
-//
-// The free week (no card, once per account; the Worker's plus.js): a new account gets it
-// when it first signs in; an older one starts it with "Start my free week" here or "Try it
-// free for a week" anywhere on the page (tryWeek). A short message at the bottom says when
-// it starts, offers it once to older accounts, and says once when it has ended. While it's
-// on, this box shows when it ends and the plans to keep it.
+// 2. Make a puzzle: built here in a Web Worker (deck-worker.js) from the deck's words only.
+// The deck stays in this browser (localStorage): under the account that's signed in, or a key of its
+// own when nobody is, which joins the account at the next sign-in (sync.js). Made puzzles also sync to
+// the account. The deck's word list itself is never sent anywhere. Everything from the deck is inserted as text.
 
 import { lang } from '../games/i18n.js?v=1';
 import { gridKana, toHira } from './kana.js?v=1';
-import { info, refresh, currentUser, onAccount, signedIn, checkout, portal, bonusPuzzle, deckUse, deckKey, accountId, track, startWeek } from './account.js?v=12';
-import { schedulePush } from './sync.js?v=10';
-import { plusPerks, plusPrice, plusBadge, supportLine, nudge, weekOffered } from './plus.js?v=29';
-import { openBrowse } from './browse.js?v=2';
-import { openSignIn as openSharedSignIn, closeSignIn, legalLine as sharedLegalLine } from '../games/signin.js?v=7';
+import { onAccount, signedIn } from './account.js?v=12';
+import { schedulePush, deckStore } from './sync.js?v=11';
+import { bonusPuzzle } from './open.js?v=1';
+import { openBrowse } from './browse.js?v=3';
+import { openSignIn as openSharedSignIn, closeSignIn } from '../games/signin.js?v=7';
 
-const PENDING = 'jareddesu.crossword.pendingPlan';   // a plan picked before signing in ('week': the free week)
-const WEEK_SEEN = 'jareddesu.crossword.week';         // which free-week messages each account has seen here
 const KEEP = 60;                 // puzzles kept to replay (the list shows the newest few; the rest are under "See all")
 const SHOW = 3;
-const FREE_DECK = 1;            // deck puzzles free per account, ever (the Worker's plussync.js counts)
 const MAX_NOTES = 20000;
 
 const T = {
   en: {
-    title: 'Crossword+',
-    intro: 'Turn your own Anki deck into crosswords: your words, with your meanings as the clues.',
-    signInTitle: 'Sign in', getPlus: 'Get Crossword+', close: 'Close',
-    popStep1: 'Sign in, so Crossword+ works on all your devices', popStep2: 'Pay: {price}', popStep2t: 'Start your {days}-day free trial (then {price})',
-    trialLine: 'Try it free for {days} days. Cancel before it ends and you won’t be charged.', trialEnds: 'Free trial until {date}', planTrial: 'Free trial, then {price}',
-    sentPlan: 'Check your inbox for a sign-in link (it works for 20 minutes; check spam too). Open it on this device and you’ll go straight to paying.',
-    toPay: 'You’re signed in. Opening the payment form…',
-    freeTag: 'Free', freeHead: '1 free deck puzzle',
-    freeOut: 'Sign in (it’s free) to make it. Your puzzles then follow you to any device.',
-    freeReady: 'Yours is ready to make.', freeUsed: 'You’ve made your free one. Make as many as you like with Crossword+.',
-    signInBtn: 'Sign in',
-    makeOut: 'Sign in to make your free one', freeLeft: '1 free puzzle to try', freeUsedHint: 'Your free one is made',
-    seeAll: 'See all {n}', seePlans: 'Get Crossword+ ↓',
-    unlimited: 'Unlimited with Crossword+',
-    perMonth: '{price} / month', perYear: '{price} / year', yearNote: 'about 30% off',
-    signInWhy: 'Your free deck puzzle and Crossword+ are tied to your email, so they work on all your devices. The daily puzzles never need an account.',
+    title: 'More puzzles', close: 'Close', signInTitle: 'Sign in',
+    intro: 'Turn your own Anki deck into crosswords: your words, with your meanings as the clues. Make as many as you like.',
+    keepOut: 'These stay in this browser. Sign in (it’s free) to have your puzzles on every device.', signInBtn: 'Sign in',
+    seeAll: 'See all {n}',
+    signInWhy: 'Your streak, progress and deck puzzles follow you to every device. Nothing here needs an account.',
     emailLabel: 'Your email', sendLink: 'Email me a sign-in link', sending: 'Sending…', sent: 'Check your inbox for a sign-in link (it works for 20 minutes). It can take a minute; check spam too.',
     or: 'or', noSignIn: 'Sign-in isn’t set up yet.',
-    signedInAs: 'Signed in as {email}', signOut: 'Sign out', notOpen: 'Crossword+ didn’t load. Please try again in a bit.',
-    agreePay: 'By subscribing you agree to the', agreeSignIn: 'Signing in means you agree to the', lTerms: 'Terms', lPrivacy: 'Privacy policy', lRefunds: 'Refunds',
-    choose: 'Choose a plan', paying: 'Opening Stripe…', test: 'Test mode: no real charges.', secure: 'Payment by Stripe. Cancel anytime from “Manage subscription”.',
-    member: 'Crossword+ member', memberFree: 'Crossword+ (on the house)', renews: 'Renews {date}', ends: 'Ends {date}', pastDue: 'Your last payment didn’t go through; Stripe will try again. Update your card in “Manage subscription”.',
-    manage: 'Manage subscription', welcome: 'Welcome to Crossword+! Thanks for supporting the crossword.', signedInMsg: 'You’re signed in.', cancelled: 'No charge was made.',
-    deckTitle: 'My deck', bonusTitle: 'Bonus puzzles', bonusNone: 'The first bonus puzzles are on their way.', bonusLoad: 'Couldn’t open that puzzle. Please try again.',
+    agreeSignIn: 'Signing in means you agree to the', lTerms: 'Terms', lPrivacy: 'Privacy policy', lRefunds: 'Refunds',
+    signedInMsg: 'You’re signed in.', thanks: 'Thank you so much for supporting the site!', cancelled: 'No charge was made.',
+    deckTitle: 'From your Anki deck', bonusTitle: 'Bonus puzzles', bonusIntro: 'Extra puzzles with a theme, a couple of new ones every week.', bonusNone: 'The first bonus puzzles are on their way.', bonusLoad: 'Couldn’t open that puzzle. Please try again.',
     importTitle: 'Import your deck',
-    step1: 'Import your Anki deck', step2: 'Choose your fields', step3: 'Choose a puzzle', step4: 'Make it', stepDone: 'done', stepAfter: 'Sign in to start →',
+    step1: 'Import your Anki deck', step2: 'Choose your fields', step3: 'Choose a puzzle', step4: 'Make it', stepDone: 'done',
     canKana: '{n} can be kana answers', canKanji: '{n} can be kanji answers',
     howto: 'Pick the .apkg file you exported from Anki (File → Export → Anki Deck Package, or the file you downloaded from AnkiWeb). A plain-text export, a CSV, or a list pasted from a spreadsheet works too.',
     file: 'Choose a file', paste: 'Or paste it', read: 'Read it', empty: 'There’s nothing to read in that.',
@@ -79,47 +53,20 @@ const T = {
     failed: 'Couldn’t reach the server. Please try again in a bit.',
     recent: 'Your deck puzzles', solved: 'solved',
     replace: 'Import a different deck', confirmReplace: 'Replace this deck? Your deck puzzles stay.', words: '{n} words',
-    weekBtn: 'Start my free week', weekBtnOut: 'Sign in to start your free week',
-    weekLine: 'A week of everything in Crossword+, no card needed. No need to cancel, it cancels itself after one week.',
-    weekOr: 'Or subscribe now:',
-    weekPopTitle: 'Start your free week', weekPop1: 'Sign in (it’s free), so it works on all your devices', weekPop2: 'Your free week starts: no card, nothing to cancel',
-    sentWeek: 'Check your inbox for a sign-in link (it works for 20 minutes; check spam too). Open it on this device and your free week starts.',
-    weekOn: 'Your free week of Crossword+ has started! Past puzzles, unlimited deck puzzles and the bonus puzzles are open until {date}. No card, nothing to cancel.',
-    weekOffer: 'New: try Crossword+ free for a week. No card, nothing to cancel.', startShort: 'Start it',
-    weekOver: 'Your free week of Crossword+ ended on {date}. Want to keep it? It’s {price} a month.', seeKeep: 'See the plans',
-    weekHad: 'You’ve already had your free week, but you can still subscribe.',
-    memberWeek: 'Crossword+ · free week', weekUntil: 'Until {date} · no card',
-    keepTitle: 'Keep Crossword+ after {date}?',
-    keepLine: 'Your free week cancels itself and nothing is charged. To keep it, pick a plan (it starts the day you pay).',
-    weekEnded: 'Your free week ended on {date}.',
   },
   ja: {
-    title: 'クロスワード＋',
-    intro: '自分のAnkiデッキがクロスワードに。答えは自分の単語、カギは自分で書いた意味です。',
-    signInTitle: 'ログイン', getPlus: 'クロスワード＋に登録', close: '閉じる',
-    popStep1: 'ログイン（どの端末でも使えるように）', popStep2: 'お支払い：{price}', popStep2t: '{days}日間の無料体験を始める（その後{price}）',
-    trialLine: '{days}日間無料でお試しいただけます。期間内に解約すれば料金はかかりません。', trialEnds: '{date}まで無料体験', planTrial: '無料体験、その後{price}',
-    sentPlan: 'ログインリンクを送りました（20分間有効。迷惑メールも確認してください）。この端末で開くと、そのままお支払いに進みます。',
-    toPay: 'ログインしました。お支払い画面を開いています…',
-    freeTag: '無料', freeHead: '無料のデッキパズル1つ',
-    freeOut: 'ログイン（無料）で作れます。作ったパズルはどの端末でも続きから。',
-    freeReady: '無料の1つはまだ作れます。', freeUsed: '無料の1つは作りました。クロスワード＋なら作り放題です。',
-    signInBtn: 'ログイン',
-    makeOut: 'ログインで無料パズルを1つ', freeLeft: '無料で1つ作れます', freeUsedHint: '無料の1つは作成済み',
-    seeAll: '全部見る（{n}）', seePlans: 'クロスワード＋を見る ↓',
-    unlimited: 'クロスワード＋で作り放題',
-    perMonth: '月{price}', perYear: '年{price}', yearNote: '約30%お得',
-    signInWhy: '無料のデッキパズルもクロスワード＋もメールアドレスにひもづくので、どの端末でも使えます。毎日のパズルにはログイン不要です。',
+    title: 'もっと解く', close: '閉じる', signInTitle: 'ログイン',
+    intro: '自分のAnkiデッキがクロスワードに。答えは自分の単語、カギは自分で書いた意味です。いくつでも作れます。',
+    keepOut: 'パズルはこのブラウザに保存されます。ログイン（無料）すると、どの端末でも続きができます。', signInBtn: 'ログイン',
+    seeAll: '全部見る（{n}）',
+    signInWhy: '連続記録も進み具合もデッキパズルも、どの端末でも続けられます。ログインしなくても全部遊べます。',
     emailLabel: 'メールアドレス', sendLink: 'ログインリンクをメールで送る', sending: '送信中…', sent: 'ログインリンクを送りました（20分間有効）。届くまで少しかかることがあります。迷惑メールも確認してください。',
     or: 'または', noSignIn: 'ログインはまだ準備中です。',
-    signedInAs: '{email} でログイン中', signOut: 'ログアウト', notOpen: 'クロスワード＋を読み込めませんでした。少ししてからもう一度お試しください。',
-    agreePay: 'ご登録により、次に同意したものとみなされます：', agreeSignIn: 'ログインにより、次に同意したものとみなされます：', lTerms: '利用規約', lPrivacy: 'プライバシーポリシー', lRefunds: '返金について',
-    choose: 'プランを選ぶ', paying: 'Stripeを開いています…', test: 'テストモード：実際の請求はありません。', secure: 'お支払いはStripeで。「プランの管理」からいつでも解約できます。',
-    member: 'クロスワード＋メンバー', memberFree: 'クロスワード＋（招待）', renews: '{date}に更新', ends: '{date}に終了', pastDue: '前回のお支払いができませんでした。Stripeが再度試みます。「プランの管理」でカードを更新してください。',
-    manage: 'プランの管理', welcome: 'クロスワード＋へようこそ！応援ありがとうございます。', signedInMsg: 'ログインしました。', cancelled: '請求はされていません。',
-    deckTitle: 'マイデッキ', bonusTitle: 'ボーナスパズル', bonusNone: '最初のボーナスパズルは準備中です。', bonusLoad: 'パズルを開けませんでした。もう一度お試しください。',
+    agreeSignIn: 'ログインにより、次に同意したものとみなされます：', lTerms: '利用規約', lPrivacy: 'プライバシーポリシー', lRefunds: '返金について',
+    signedInMsg: 'ログインしました。', thanks: '応援ありがとうございます！', cancelled: '請求はされていません。',
+    deckTitle: '自分のAnkiデッキから', bonusTitle: 'ボーナスパズル', bonusIntro: 'テーマのある追加パズル。毎週いくつか増えます。', bonusNone: '最初のボーナスパズルは準備中です。', bonusLoad: 'パズルを開けませんでした。もう一度お試しください。',
     importTitle: 'デッキを読み込む',
-    step1: 'Ankiデッキを読み込む', step2: 'フィールドを選ぶ', step3: 'パズルを選ぶ', step4: '作る', stepDone: '完了', stepAfter: 'ログインして始める →',
+    step1: 'Ankiデッキを読み込む', step2: 'フィールドを選ぶ', step3: 'パズルを選ぶ', step4: '作る', stepDone: '完了',
     canKana: 'かなの答え{n}語', canKanji: '漢字の答え{n}語',
     howto: 'Ankiで書き出した .apkg ファイル（「ファイル → 書き出す → Ankiデッキパッケージ」、またはAnkiWebでダウンロードしたもの）を選んでください。プレーンテキストやCSV、表計算ソフトから貼り付けたリストでも大丈夫です。',
     file: 'ファイルを選ぶ', paste: 'または貼り付け', read: '読み込む', empty: '読み込めるものがありませんでした。',
@@ -138,19 +85,6 @@ const T = {
     failed: 'サーバーにつながりませんでした。少し待ってからもう一度どうぞ。',
     recent: 'デッキのパズル', solved: 'クリア',
     replace: '別のデッキを読み込む', confirmReplace: 'デッキを入れ替えますか？作ったパズルは残ります。', words: '{n}語',
-    weekBtn: '無料の1週間を始める', weekBtnOut: 'ログインして無料の1週間を始める',
-    weekLine: 'クロスワード＋の全部を1週間、カード不要で。期間が終わればそのまま終了、解約の手続きもいりません。',
-    weekOr: 'すぐに登録する場合：',
-    weekPopTitle: '無料の1週間を始める', weekPop1: 'ログイン（無料）：どの端末でも使えるように', weekPop2: '無料の1週間がスタート：カード不要、解約も不要',
-    sentWeek: 'ログインリンクを送りました（20分間有効。迷惑メールも確認してください）。この端末で開くと、無料の1週間が始まります。',
-    weekOn: 'クロスワード＋の無料の1週間が始まりました！{date}まで、過去のパズル、デッキパズル作り放題、ボーナスパズルが遊べます。カード不要、解約も不要です。',
-    weekOffer: 'クロスワード＋を1週間無料で試せるようになりました。カード不要、解約も不要です。', startShort: '始める',
-    weekOver: 'クロスワード＋の無料期間は{date}に終わりました。続けたい場合は月{price}です。', seeKeep: 'プランを見る',
-    weekHad: '無料の1週間はすでに使われていますが、プランから登録できます。',
-    memberWeek: 'クロスワード＋（無料期間）', weekUntil: '{date}まで・カード不要',
-    keepTitle: '{date}以降も続けますか？',
-    keepLine: '無料期間はそのまま終わるだけで、請求はありません。続ける場合はプランを選んでください（お支払いの日から始まります）。',
-    weekEnded: '無料期間は{date}に終わりました。',
   },
 };
 const t = (k, vars = {}) => String((T[lang()] || T.en)[k] ?? T.en[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => vars[x] ?? '');
@@ -168,38 +102,15 @@ function h(tag, attrs, ...kids) {
 }
 
 const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-// The deck is kept under the signed-in account (account.js deckKey); signed out, there's none
-function read() { const k = deckKey(); try { return k ? JSON.parse(localStorage.getItem(k) || '{}') : {}; } catch { return {}; } }
-function write(v) {        // throws when full or signed out (callers handle it)
-  const k = deckKey();
-  if (!k) throw new Error('signed out');
-  localStorage.setItem(k, JSON.stringify(v));
-  schedulePush();
-}
-
-// A plan picked while signed out: paying starts right after signing in (even from the email link)
-function setPending(plan) { try { localStorage.setItem(PENDING, JSON.stringify({ plan, at: Date.now() })); } catch { /* private mode */ } }
-function clearPending() { try { localStorage.removeItem(PENDING); } catch { /* private mode */ } }
-function pendingPlan() {
-  try { const p = JSON.parse(localStorage.getItem(PENDING) || 'null'); return p && Date.now() - p.at < 2 * 3600 * 1000 ? p.plan : null; } catch { return null; }
-}
-
-// The free-week messages (started, offered, ended) are each shown once per account in a browser.
-// No storage (private mode): say nothing rather than repeat it on every visit.
-function weekSeen(email) { try { return (JSON.parse(localStorage.getItem(WEEK_SEEN) || '{}')[email]) || {}; } catch { return null; } }
-function markWeek(email, k) {
-  try { const all = JSON.parse(localStorage.getItem(WEEK_SEEN) || '{}'); all[email] = { ...(all[email] || {}), [k]: Date.now() }; localStorage.setItem(WEEK_SEEN, JSON.stringify(all)); } catch { /* private mode */ }
-}
-const fmtLong = (iso) => new Date(iso).toLocaleDateString(lang() === 'ja' ? 'ja-JP' : 'en-US', { month: 'long', day: 'numeric' });
+const read = () => deckStore.read();
+function write(v) { deckStore.write(v); schedulePush(); }        // throws when full (callers handle it)
 
 // A message that floats at the bottom of the screen, wherever the page is scrolled.
-// action: [label, run] for one button in it (pressing it closes the message)
 let noticeTimer = null;
-function notice(text, { error = false, ms = 7000, action = null } = {}) {
+function notice(text, { error = false, ms = 7000 } = {}) {
   document.querySelector('.cw-notice')?.remove();
   const el = h('div', { class: `cw-notice${error ? ' is-error' : ''}`, role: error ? 'alert' : 'status', 'aria-live': 'polite' },
     h('span', {}, text),
-    action ? h('button', { type: 'button', class: 'btn btn-plus cw-notice-act', onclick: () => { el.remove(); action[1](); } }, action[0]) : null,
     h('button', { type: 'button', class: 'cw-notice-x', 'aria-label': t('close'), onclick: () => el.remove() }, '×'));
   document.body.append(el);
   clearTimeout(noticeTimer);
@@ -403,175 +314,23 @@ export function mountDeck({ root, play }) {
   let draft = null;             // an import in progress: { notes, width, names, fields, name }
   let status = { text: '', error: false };
   let busy = false;
-  let cfg = null;               // account.info()
   let bonus = null;             // the bonus puzzle list
   let loaded = false;
 
   const state = () => read();
-  const member = () => Boolean(currentUser() && currentUser().member);
-  // The free trial's length, or 0 when there isn't one or this account has had it
-  const trialDays = () => (cfg && cfg.trialDays && !(currentUser() && currentUser().trialOk === false) ? cfg.trialDays : 0);
-  // One free deck puzzle per account, ever, counted by the Worker (so a private window
-  // or another device doesn't reset it); signing in is free. Members make as many as they
-  // like. who: the account the count is for (signing in as someone else asks again).
-  let free = { who: null, left: null };
-  const freeLeft = () => (free.who && free.who === accountId() && free.left != null ? free.left : null);
-  async function peekFree() {
-    if (!signedIn() || member()) return;
-    const who = accountId();
-    if (free.who === who && (free.left != null || free.asking)) return;
-    free = { who, left: null, asking: true };
-    try { const r = await deckUse(true); free = { who, left: r.unlimited ? Infinity : r.left }; } catch { free = { who, left: FREE_DECK }; }
-    render();
-  }
-  // Sign in, in a popup over the page. plan: they picked a plan first, so it says
-  // "1 Sign in, 2 Pay" and the payment form opens as soon as they're signed in.
-  // plan 'week': "Start your free week": "1 Sign in, 2 Your free week starts".
-  async function openSignIn({ plan = null } = {}) {
-    if (!cfg) cfg = await info();
-    if (plan) setPending(plan); else clearPending();
-    const week = plan === 'week';
-    const price = plan && !week && cfg.prices ? t(plan === 'year' ? 'perYear' : 'perMonth', { price: cfg.prices[plan] }) : '';
-    const days = trialDays();
-    // The popup itself (Google, the email link) is shared with Kana Wordle: scripts/games/signin.js
-    await openSharedSignIn({
-      t,
-      title: t(week ? 'weekPopTitle' : plan ? 'getPlus' : 'signInTitle'),
-      top: [
-        plan ? h('div', {}, plusBadge()) : null,
-        week ? h('ol', { class: 'cw-pop-steps' }, h('li', { class: 'is-now' }, t('weekPop1')), h('li', {}, t('weekPop2')))
-          : plan ? h('ol', { class: 'cw-pop-steps' }, h('li', { class: 'is-now' }, t('popStep1')), h('li', {}, days ? t('popStep2t', { days, price }) : t('popStep2', { price }))) : null,
-      ],
-      sentKey: week ? 'sentWeek' : plan ? 'sentPlan' : 'sent',
-    });
-  }
-  // Pay for a plan: Stripe's form in a popup; closing it without paying says so
-  async function startCheckout(plan) {
-    busy = true; render();
-    try { await checkout(plan, { onClose: () => notice(t('cancelled')) }); } catch (err) { notice(err.message || t('failed'), { error: true }); }
-    busy = false; render();
-  }
+  // Signing in, in a popup over the page, shared with Kana Wordle (scripts/games/signin.js)
+  const openSignIn = () => openSharedSignIn({ t, title: t('signInTitle') });
   const setStatus = (text, error = false) => { status = { text, error }; render(); };
-  const fmtDay = (iso) => (iso ? new Date(iso).toLocaleDateString(lang() === 'ja' ? 'ja-JP' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
-  onAccount(() => {
-    if (signedIn()) {
-      closeSignIn();
-      const plan = pendingPlan();
-      if (plan && currentUser()) {
-        clearPending();
-        if (plan === 'week') afterWeekSignIn();
-        else if (!member()) { notice(t('toPay')); startCheckout(plan); }
-        else accountNotices();             // a brand-new account: its free week started instead
-      } else if (currentUser()) accountNotices();
-    }
-    render();
-  });
-
-  // The free week. tryWeek: "Try it free for a week" / "Start my free week", here or from the
-  // page's other Crossword+ boxes (app.js): signs in first if need be (a new account gets it
-  // at sign-in), then starts it. Returns false when there's nothing to start (they've had it,
-  // or they're a member), so the caller shows the Crossword+ tab instead.
-  async function tryWeek() {
-    if (!cfg) cfg = await info();
-    if (!signedIn()) { openSignIn({ plan: 'week' }); return true; }
-    const u = currentUser() || await refresh();
-    if (!u) { openSignIn({ plan: 'week' }); return true; }
-    if (u.member || !u.freeWeekOk) { if (!u.member) notice(t('weekHad')); return false; }
-    return beginWeek();
-  }
-  async function beginWeek() {
-    busy = true; render();
-    let ok = true;
-    try {
-      const r = await startWeek();             // the account updates, and accountNotices says it's started
-      if (!r.ok) { ok = false; notice(t('weekHad')); }
-    } catch (err) { notice(err.message || t('failed'), { error: true }); }
-    busy = false; render();
-    return ok;
-  }
-  // Signed in from "Start your free week": a new account already has it; an older one starts it now
-  function afterWeekSignIn() {
-    const u = currentUser();
-    if (u.member) accountNotices();
-    else if (u.freeWeekOk) beginWeek();
-    else notice(t('weekHad'), { action: [t('seeKeep'), () => document.dispatchEvent(new CustomEvent('crossword:plus'))], ms: 12000 });
-  }
-  // The free-week messages, once each per account in this browser: it's started; it's
-  // there to try (accounts from before it existed); it's ended (and what keeping it costs)
-  let accountNoticeAt = 0;
-  async function accountNotices() {
-    const u = currentUser();
-    const seen = u && u.email ? weekSeen(u.email) : null;
-    if (!seen) return;
-    const say = (k, text, opts) => { markWeek(u.email, k); accountNoticeAt = Date.now(); notice(text, { ms: 14000, ...opts }); };
-    if (u.freeWeek && !u.paid && !u.granted) {
-      if (!seen.started) say('started', t('weekOn', { date: fmtLong(u.freeWeek) }));
-    } else if (u.freeWeekEnded && !u.member) {
-      if (!seen.ended) {
-        const i = cfg || await info();
-        if (i && i.open) say('ended', t('weekOver', { date: fmtLong(u.freeWeekEnded), price: i.prices.month }), { action: [t('seeKeep'), () => document.dispatchEvent(new CustomEvent('crossword:plus'))] });
-      }
-    } else if (u.freeWeekOk && !seen.offered && !seen.started) {
-      say('offered', t('weekOffer'), { action: [t('startShort'), () => beginWeek()] });
-    }
-  }
+  onAccount(() => { if (signedIn()) closeSignIn(); render(); });
 
   async function load() {
     if (loaded) return;
     loaded = true;
-    cfg = await info();
-    await refresh();
     try { bonus = ((await (await fetch('../../data/crossword/bonus/index.json', { cache: 'no-cache' })).json()).bonus || []); } catch { bonus = []; }
     render();
   }
 
   // --- views
-  function plans() {
-    if (!cfg || !cfg.open) return [h('p', { class: 'cw-deck-muted' }, t('notOpen'))];
-    const go = (plan) => () => { track('plan'); if (signedIn()) startCheckout(plan); else openSignIn({ plan }); };
-    const days = trialDays();
-    const label = (price) => (days ? t('planTrial', { price }) : price);
-    return [
-      days ? h('p', { class: 'cw-trial-line' }, t('trialLine', { days })) : null,
-      h('div', { class: 'cw-deck-row cw-plans' },
-        h('button', { type: 'button', class: weekOffered() ? 'btn' : 'btn btn-plus', disabled: busy, onclick: go('month') }, label(t('perMonth', { price: cfg.prices.month }))),
-        h('button', { type: 'button', class: 'btn', disabled: busy, onclick: go('year') }, label(t('perYear', { price: cfg.prices.year })), h('span', { class: 'cw-seg-sub' }, ` · ${t('yearNote')}`))),
-      h('p', { class: 'cw-deck-muted' }, t('secure'), cfg.test ? ` ${t('test')}` : ''),
-      legalLine('agreePay'),
-    ];
-  }
-
-  // "By subscribing you agree to the Terms…" with the three policy pages
-  const legalLine = (k) => sharedLegalLine(t, k);
-
-  // Members: their status and Manage subscription, top right of the box
-  const onWeek = (u) => Boolean(u && u.freeWeek && !u.paid && !u.granted);
-  function membership(u) {
-    const week = onWeek(u);
-    const when = week ? t('weekUntil', { date: fmtDay(u.freeWeek) })
-      : !(u.granted && !u.paid) && u.renews ? t(u.status === 'trialing' ? 'trialEnds' : u.status === 'canceled' ? 'ends' : 'renews', { date: fmtDay(u.renews) }) : '';
-    return h('div', { class: 'cw-deck-acct' },
-      h('span', { class: 'cw-deck-member' }, '✓ ', t(week ? 'memberWeek' : u.granted && !u.paid ? 'memberFree' : 'member')),
-      h('span', { class: 'cw-deck-muted' }, when,
-        when && u.paid ? ' · ' : '',
-        u.paid ? h('button', { type: 'button', class: 'btn-link', onclick: async () => { try { await portal(); } catch (e) { setStatus(e.message || t('failed'), true); } } }, t('manage')) : null));
-  }
-
-  // Everyone else: what's free (one deck puzzle, signed in), and whether it's been made
-  function freeStrip() {
-    const out = !signedIn();
-    const left = out ? null : freeLeft();
-    if (!out && left == null) peekFree();           // ask the Worker once (it renders again with the answer)
-    const sub = out ? t('freeOut') : left == null ? '…' : left ? t('freeReady') : t('freeUsed');
-    return h('div', { class: 'cw-free' },
-      h('div', { class: 'cw-free-row' },
-        h('span', { class: 'cw-free-tag' }, t('freeTag')),
-        h('p', {}, h('strong', {}, t('freeHead')), ' · ', sub),
-        out ? h('button', { type: 'button', class: 'btn btn-primary', onclick: () => openSignIn() }, t('signInBtn')) : null,
-        !out && left === 0 ? h('button', { type: 'button', class: 'btn-link', onclick: () => nudge(document.getElementById('cw-plusblock')) }, t('seePlans')) : null),
-    );
-  }
-
   function importer() {
     const fileIn = h('input', { type: 'file', accept: '.apkg,.colpkg,.txt,.tsv,.csv,text/plain,text/csv', 'aria-label': t('file') });
     const area = h('textarea', { 'aria-label': t('paste'), placeholder: t('paste') });
@@ -658,19 +417,13 @@ export function mountDeck({ root, play }) {
       type: 'button', role: 'radio', 'aria-checked': String(v === value), disabled,
       onclick: () => { const x = state(); x[name] = v; try { write(x); } catch { /* full */ } render(); },
     }, label)));
-    const isMember = member();
-    const out = !isMember && !signedIn();          // the free puzzle needs a (free) sign-in
-    const left = isMember ? Infinity : out ? 0 : freeLeft();
-    if (!isMember && !out && left == null) peekFree();
     const made = (s.made || []).slice().reverse();
     return {
       choose: h('div', { class: 'cw-deck-row' },
         seg('size', size, [['mini', t('mini')], ['daily', t('daily')]]),
         seg('kind', kind, [['kana', t('kana'), c.kana < MIN_WORDS], ['kanji', t('kanji'), c.kanji < MIN_WORDS]])),
       make: h('div', { class: 'cw-deck-row' },
-        h('button', { type: 'button', class: 'btn cw-make', disabled: busy || (!out && left == null),
-          onclick: () => (out ? openSignIn() : left ? make(s, size, kind) : nudge(document.getElementById('cw-plusblock'))) }, t('make')),
-        h('span', { class: 'cw-deck-muted' }, isMember ? t('unlimited') : out ? t('makeOut') : left == null ? '…' : left ? t('freeLeft') : t('freeUsedHint'))),
+        h('button', { type: 'button', class: 'btn cw-make', disabled: busy, onclick: () => make(s, size, kind) }, t('make'))),
       list: made.length ? h('div', {}, h('h3', { class: 'cw-deck-sub' }, t('recent')),
         h('ul', { class: 'cw-deck-list' }, made.slice(0, SHOW).map((p) => h('li', {}, h('button', { type: 'button', onclick: () => play(p) },
           h('span', {}, deckLabel(p)),
@@ -682,10 +435,8 @@ export function mountDeck({ root, play }) {
     };
   }
 
-  // The deck in four steps: import, fields, puzzle, make. Done steps fold into one line;
-  // signed out, they're only a preview of what's to come.
+  // The deck in four steps: import, fields, puzzle, make. Done steps fold into one line
   function steps(s) {
-    const out = !signedIn();
     const has = Boolean(s.words && s.words.length);
     const step = (n, title, st, { sum, action, body } = {}) => h('li', { class: `cw-step is-${st}` },
       h('div', { class: 'cw-step-head' },
@@ -694,11 +445,6 @@ export function mountDeck({ root, play }) {
         sum ? h('span', { class: 'cw-step-sum' }, sum) : null,
         action || null),
       body ? h('div', { class: 'cw-step-body' }, body) : null);
-    if (out) {
-      return [h('ol', { class: 'cw-steps is-preview' },
-        ['step1', 'step2', 'step3', 'step4'].map((k, i) => step(i + 1, t(k), 'later'))),
-      h('p', {}, h('button', { type: 'button', class: 'btn-link', onclick: () => openSignIn() }, t('stepAfter')))];
-    }
     if (draft) {
       return [h('ol', { class: 'cw-steps' },
         step(1, t('step1'), 'done', { sum: `${draft.name} · ${t('notesN', { n: draft.notes.length })}` }),
@@ -726,11 +472,11 @@ export function mountDeck({ root, play }) {
 
   function bonusView() {
     if (!bonus) return [];
-    if (!member()) return [];                      // the count is in the Crossword+ card
     if (!bonus.length) return [h('h3', { class: 'cw-deck-part' }, t('bonusTitle')), h('p', { class: 'cw-deck-muted' }, t('bonusNone'))];
     const done = solvedIds();
     return [
       h('h3', { class: 'cw-deck-part' }, t('bonusTitle')),
+      h('p', {}, t('bonusIntro')),
       h('ul', { class: 'cw-deck-list' }, bonus.slice().reverse().slice(0, SHOW).map((b) => h('li', {}, h('button', { type: 'button', onclick: () => openBonus(b) },
         h('span', {}, bonusLabel(b)),
         h('span', { class: 'cw-deck-muted' }, done.has(b.id) ? `${t('solved')} ✓` : ''))))),
@@ -744,10 +490,9 @@ export function mountDeck({ root, play }) {
   async function openBonus(b) {
     setStatus('');
     try {
-      const r = await bonusPuzzle(b.id);
-      if (!r.ok) { setStatus(t('bonusLoad'), true); return; }
+      const p = await bonusPuzzle(b.id);
       const n = Number(b.id.replace(/\D/g, ''));
-      play({ ...r.puzzle, deck: { name: `Bonus #${n}`, line: `Crossword+ bonus #${n}${b.theme ? ` · ${b.theme}` : ''}` } });
+      play({ ...p, deck: { name: `Bonus #${n}`, line: `Bonus #${n}${b.theme ? ` · ${b.theme}` : ''}` } });
     } catch { setStatus(t('bonusLoad'), true); }
   }
 
@@ -755,7 +500,7 @@ export function mountDeck({ root, play }) {
     try { const p = JSON.parse(localStorage.getItem('jareddesu.crossword.v1') || '{}').progress || {}; return new Set(Object.keys(p).filter((k) => p[k].done)); } catch { return new Set(); }
   };
 
-  // Build in a Web Worker (the page stays responsive), then count it
+  // Build in a Web Worker (the page stays responsive)
   async function make(s, size, kind) {
     busy = true; setStatus(t('making'));
     const pick = kind === 'kanji' ? kanjiAnswer : kanaAnswer;
@@ -772,13 +517,6 @@ export function mountDeck({ root, play }) {
       });
     } catch { busy = false; setStatus(t('buildFail'), true); return; }
     busy = false;
-    if (!member()) {
-      try {
-        const r = await deckUse();
-        free = { who: accountId(), left: 0 };
-        if (!r.ok && !r.unlimited) { setStatus(''); render(); return; }       // already made (on another device): the strip says so
-      } catch (err) { setStatus(err.message || t('failed'), true); return; }
-    } else deckUse().catch(() => {});          // a member's first one is their free one too (the Worker notes it)
     const p = toPuzzle(draftPuzzle, { kind, size, name: s.name, seed });
     const x = state();
     x.made = [...(x.made || []), p].slice(-KEEP);
@@ -787,60 +525,19 @@ export function mountDeck({ root, play }) {
     play(p);
   }
 
-  // Crossword+ for everyone else, in one card: the three perks, the price, the free week
-  // when it's open to them (then the plans as the other way in), the plans
-  function plusBlock() {
-    track('offer');
-    const u = currentUser();
-    const week = cfg && cfg.open && weekOffered();
-    const ended = u && u.freeWeekEnded;
-    return h('div', { class: 'cw-plusblock', id: 'cw-plusblock' },
-      h('div', { class: 'cw-plusblock-head' }, plusBadge(), cfg && cfg.open ? plusPrice(cfg.prices, cfg.trialDays) : null),
-      plusPerks({ order: ['deck', 'archive', 'bonus'], bonusN: bonus ? bonus.length : 0 }),
-      week ? [
-        h('div', { class: 'cw-deck-row' }, h('button', { type: 'button', class: 'btn btn-plus', disabled: busy, onclick: () => tryWeek() }, t(signedIn() ? 'weekBtn' : 'weekBtnOut'))),
-        h('p', { class: 'cw-trial-line' }, t('weekLine')),
-        h('p', { class: 'cw-deck-muted cw-week-or' }, t('weekOr'))] : null,
-      ended ? h('p', { class: 'cw-trial-line' }, t('weekEnded', { date: fmtLong(ended) })) : null,
-      ...plans(),
-      supportLine());
-  }
-  // On the free week: when it ends, and the plans to keep it
-  function keepBlock(u) {
-    track('offer');
-    return h('div', { class: 'cw-plusblock', id: 'cw-plusblock' },
-      h('div', { class: 'cw-plusblock-head' }, plusBadge(), h('p', { class: 'cw-plus-price' }, h('strong', {}, t('keepTitle', { date: fmtLong(u.freeWeek) })))),
-      h('p', { class: 'cw-deck-muted' }, t('keepLine')),
-      ...plans(),
-      supportLine());
-  }
-  // signIn: from the Sign in button up top
-  function showPlus({ signIn = false } = {}) {
-    if (signIn && !signedIn()) { openSignIn(); return; }      // (app.js opens it without switching tabs too)
-    const el = document.getElementById('cw-plusblock');
-    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }
-
   // Under the deck part, so messages (built, sign-in link sent, Stripe) show near what caused them
   const statusLine = () => h('p', { class: `cw-deck-status${status.error ? ' is-error' : ''}`, role: 'status', 'aria-live': 'polite' }, status.text);
 
   function render() {
     if (!visible) return;
     const s = state();
-    const u = currentUser();
-    const isMember = Boolean(u && u.member);
-    const head = h('div', { class: 'cw-deck-head' }, h('h2', {}, t('title')), loaded && cfg && isMember ? membership(u) : null);
-    let body;
-    if (!loaded || !cfg) body = [h('p', { class: 'cw-deck-muted' }, '…'), statusLine()];
-    else {
-      body = [
-        isMember && u.status === 'past_due' ? h('p', { class: 'cw-deck-status is-error' }, t('pastDue')) : null,
-        h('h3', { class: 'cw-deck-part' }, t('deckTitle')),
-        h('p', {}, t('intro')),
-        isMember ? null : freeStrip()];
-      body.push(...steps(s));
-      body.push(statusLine(), ...(!isMember ? [plusBlock()] : onWeek(u) && cfg.open ? [...bonusView(), keepBlock(u)] : [...bonusView(), supportLine()]));
-    }
+    const head = h('div', { class: 'cw-deck-head' }, h('h2', {}, t('title')));
+    const body = [
+      h('h3', { class: 'cw-deck-part' }, t('deckTitle')),
+      h('p', {}, t('intro')),
+      ...steps(s),
+      s.made && s.made.length && !signedIn() ? h('p', { class: 'cw-deck-muted' }, t('keepOut'), ' ', h('button', { type: 'button', class: 'btn-link', onclick: () => openSignIn() }, t('signInBtn'))) : null,
+      statusLine(), ...bonusView()];
     root.replaceChildren(head, ...body.filter(Boolean));
   }
 
@@ -852,14 +549,10 @@ export function mountDeck({ root, play }) {
       load();
       render();
     },
-    showPlus,
     openSignIn,
-    tryWeek,
-    // Back from Stripe or an email link: a floating message, wherever the page is scrolled
+    // Back from an email link (or, on a page from before /support/, from Stripe): a floating message
     message(kind, text) {
-      if (kind === 'signedIn' && (pendingPlan() || busy)) return;       // straight on to paying instead
-      if (kind === 'signedIn' && Date.now() - accountNoticeAt < 5000) return;   // the free-week message is up
-      notice(kind === 'paid' ? t('welcome') : kind === 'signedIn' ? t('signedInMsg') : kind === 'cancelled' ? t('cancelled') : text || t('failed'), { error: kind === 'error', ms: kind === 'paid' ? 10000 : 7000 });
+      notice(kind === 'paid' ? t('thanks') : kind === 'signedIn' ? t('signedInMsg') : kind === 'cancelled' ? t('cancelled') : text || t('failed'), { error: kind === 'error' });
     },
     current() { return null; },
     relabel() { render(); },

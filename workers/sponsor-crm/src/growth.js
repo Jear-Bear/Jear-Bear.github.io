@@ -8,7 +8,6 @@
 import { HttpError, getSetting, createRecord } from './data.js';
 import { isUuid, isIsoDate } from '../../../scripts/manage/schema.js';
 import { hmacHex, bump } from './public.js';
-import { sessionUser, isMember } from './plus.js';
 
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|discord|slack|whatsapp|telegram|curl|wget|python|headless|monitor|scan/i;
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
@@ -64,9 +63,8 @@ export async function recordClick(request, env, ctx) {
 
 // A sponsor card seen on the site (scripts/partner.js): at least half on screen for a second,
 // once per card per page load. Body (text/plain, like a click):
-//   {"slug":"ohanasi","via":"tools","t":"<session token, if signed in>"}
-// Only stored links and the card places on the site count, and never a Crossword+ member's
-// view (members see no sponsor cards on the games; the token is only checked, never kept).
+//   {"slug":"ohanasi","via":"tools"}
+// Only stored links and the card places on the site count.
 // Counts only: no IPs, cookies or user agents are stored (the IP is hashed for the hourly limit).
 export const CARD_PLACES = new Set(['crossword', 'crossword-solved', 'wordle', 'wordle-solved', 'tools', 'guide', 'guide-card']);
 const VIEWS_PER_HOUR = 200;
@@ -83,10 +81,6 @@ export async function recordView(request, env, ctx) {
   const now = Math.floor(Date.now() / 1000);
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
   if (!(await bump(env.DB, `view:${await hmacHex(env, `${ip}:${Math.floor(now / 3600)}`)}`, VIEWS_PER_HOUR, 3600, now))) return { ok: false };
-  if (typeof body.t === 'string' && body.t.length < 300) {
-    const u = await sessionUser({ headers: new Headers({ Authorization: `Bearer ${body.t}` }) }, env).catch(() => null);
-    if (isMember(u)) return { ok: true, member: true };
-  }
   const day = new Date().toISOString().slice(0, 10);
   ctx.waitUntil(env.DB.prepare('INSERT INTO partner_views (slug, via, day, views) VALUES (?, ?, ?, 1) ON CONFLICT (slug, via, day) DO UPDATE SET views = views + 1').bind(slug, via, day).run().catch(() => {}));
   return { ok: true };

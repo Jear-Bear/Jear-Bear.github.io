@@ -36,7 +36,8 @@
   <link rel="stylesheet" href="../../styles/base.css?v=9">
 
   <link rel="stylesheet" href="../../styles/tool-about.css?v=1">
-  <link rel="stylesheet" href="../../styles/crossword.css?v=29">
+  <link rel="stylesheet" href="../../styles/crossword.css?v=30">
+  <link rel="stylesheet" href="../../styles/ads.css?v=1">
   <link rel="stylesheet" href="../../styles/partner.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "3695702820084def96340374a4acd5dc"}'></script>
@@ -108,7 +109,7 @@
               <li><strong>Kana</strong>: English clues, hiragana answers, small kana written full size (ゃ→や, っ→つ) like in a Japanese newspaper.</li>
               <li><strong>Kanji</strong>: write each word in kanji, one per square, from its meaning (turn on readings in ⚙ for an easier puzzle).</li>
             </ul>
-            <p><strong>Today’s puzzles are always free</strong>, no account needed.</p>
+            <p><strong>Every puzzle is free</strong>, past ones too, no account needed. Under More, make crosswords from your own Anki deck.</p>
             <p><a class="btn cw-howto-btn" href="#howto">How to play ↓</a></p>
           </div>
           <div class="page-intro cw-intro" data-ui-only="ja" lang="ja">
@@ -117,7 +118,7 @@
               <li><strong>かな</strong>：英語のカギにひらがなで答えます。新聞のクロスワードと同じく、小さいかなは大きく書きます（ゃ→や、っ→つ）。</li>
               <li><strong>漢字</strong>：意味から、言葉を漢字で1マスずつ書きます（⚙で読みを表示するとやさしくなります）。</li>
             </ul>
-            <p><strong>今日のパズルはいつでも無料</strong>、登録も不要です。</p>
+            <p><strong>過去のパズルも全部無料</strong>、登録も不要です。「もっと」では、自分のAnkiデッキからクロスワードが作れます。</p>
             <p><a class="btn cw-howto-btn" href="#howto">遊び方 ↓</a></p>
           </div>
         </div>
@@ -128,7 +129,7 @@
       <div class="cw-seg cw-modes" role="radiogroup" aria-label="Mode" data-t-aria="modeGroup" id="mode-seg">
         <button type="button" role="radio" data-mode="kana"><span lang="ja">かな</span> <span class="cw-seg-sub" data-ui-only="en">Kana</span></button>
         <button type="button" role="radio" data-mode="kanji"><span lang="ja">漢字</span> <span class="cw-seg-sub" data-ui-only="en">Kanji</span></button>
-        <button type="button" role="radio" data-mode="deck"><span data-t="mode.deck">Crossword</span><span class="cw-plus-mark">＋</span></button>
+        <button type="button" role="radio" data-mode="deck"><span data-t="mode.deck">More</span></button>
       </div>
       <div class="cw-top-end">
         <div class="cw-account" id="account-bar" hidden></div>
@@ -199,7 +200,7 @@
         <div id="words"></div>
       </section>
 
-      <aside class="cw-section cw-ad" data-ad-slot="between" aria-label="Advertisement" hidden></aside>
+      <aside class="cw-ad" data-ad-slot aria-label="Advertisement" hidden></aside>
 
       <section class="sec cw-section" data-partner="section" data-via="crossword" hidden></section>
 
@@ -219,7 +220,7 @@
           <li><strong>Small kana are full size.</strong> きゃ is written きや, がっこう is がつこう. The long-vowel mark ー gets its own square.</li>
           <li><strong>Tap a square twice</strong> (or press space) to switch between across and down. Tab moves to the next clue.</li>
           <li><strong>Double-boxed squares</strong> (<span lang="ja">二重マス</span>) spell a bonus keyword, read in order A, B, C…. You’ll see it when you solve.</li>
-          <li><strong>Streak</strong> 🔥: solve at least one daily puzzle each day. Like the New York Times crossword, each day’s puzzles count for 48 hours, until midnight (your time) the next day, so yesterday’s puzzle is free to play and can still keep your streak going.</li>
+          <li><strong>Streak</strong> 🔥: solve at least one daily puzzle each day. Like the New York Times crossword, each day’s puzzles count for 48 hours, until midnight (your time) the next day, so yesterday’s puzzle can still keep your streak going. Older puzzles are open too, under the date.</li>
           <li><strong>Settings</strong> (⚙) switch the page to Japanese, add romaji to the keys, hide Check and Reveal, keep the answer list hidden after you solve, or change how typing moves (arrow keys, spacebar, backspace, skipping filled squares).</li>
           <li>Beginner uses JLPT N5–N4 words, intermediate N3–N2, advanced N1 plus slang and idioms. <strong>Mixed</strong> uses words from every level with clues in Japanese, like a newspaper crossword. Each puzzle mixes in food, pop culture and other fun words.</li>
         </ul>
@@ -229,7 +230,7 @@
           <li><strong>小さいかなは大きく書きます。</strong>きゃ は きや、がっこう は がつこう。長音の「ー」も1マスです。</li>
           <li><strong>同じマスを2回タップ</strong>（またはスペース）でヨコとタテを切り替え。Tabで次のカギへ進みます。</li>
           <li><strong>二重マス</strong>の文字をA、B、C…の順に読むと、キーワードになります。解いたときに表示されます。</li>
-          <li><strong>連続記録</strong>🔥：毎日どれか一つのパズルを解くと続きます。ニューヨーク・タイムズのクロスワードと同じく、各日のパズルは配信から48時間（翌日の0時まで）有効なので、昨日のパズルも無料で遊べて、連続記録にも数えられます。</li>
+          <li><strong>連続記録</strong>🔥：毎日どれか一つのパズルを解くと続きます。ニューヨーク・タイムズのクロスワードと同じく、各日のパズルは配信から48時間（翌日の0時まで）有効なので、昨日のパズルも連続記録に数えられます。日付を押すと、それより前のパズルも遊べます。</li>
           <li><strong>設定</strong>（⚙）で、英語表示への切り替え、かなキーのローマ字、チェックと答え表示の非表示、解いた後の単語リストの表示、入力の動き（矢印キー、スペース、バックスペース、入力済みマスの飛ばし）を変えられます。</li>
           <li>初級はJLPT N5–N4、中級はN3–N2、上級はN1の単語にスラングや慣用句も。<strong>一般</strong>は全レベルの単語に日本語のカギで、新聞のクロスワードのように解けます。どのパズルにも食べ物やポップカルチャーなど、楽しい言葉が入っています。</li>
         </ul>
@@ -238,9 +239,7 @@
         <p class="cw-credit" data-ui-only="ja" lang="ja">単語リスト：<a href="https://github.com/jamsinclair/open-anki-jlpt-decks" target="_blank" rel="noopener">open-anki-jlpt-decks</a>（MIT）のJLPT語彙。Jonathan WallerさんのJLPTリスト（CC BY）が元です。ご質問・不具合は <a href="mailto:support@jareddesu.com">support@jareddesu.com</a> へ。</p>
       </section>
 
-      <section class="cw-section" id="plus-sec">
-        <div id="plus-form"></div>
-      </section>
+      <section class="cw-section" id="support-card" hidden></section>
     </div>
   </main>
 
@@ -331,6 +330,7 @@
         <li><a href="https://hakoshop.com" target="_blank" rel="noopener">hako ↗</a></li>
       </ul>
       <ul class="colophon-legal">
+        <li><a href="../../support/">Support the site</a></li>
         <li><a href="../../terms/">Terms</a></li>
         <li><a href="../../privacy/">Privacy</a></li>
         <li><a href="../../refunds/">Refunds</a></li>
@@ -347,8 +347,8 @@
   </footer>
 
   <script src="../../scripts/site.js?v=8"></script>
-  <script type="module" src="../../scripts/crossword/app.js?v=50"></script>
-  <script src="../../scripts/partner.js?v=6"></script>
+  <script type="module" src="../../scripts/crossword/app.js?v=51"></script>
+  <script src="../../scripts/partner.js?v=7"></script>
   <script src="../../scripts/app/shell.js?v=10" defer></script>
 </body>
 </html>
