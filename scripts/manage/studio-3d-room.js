@@ -34,10 +34,10 @@ function noise(seed) {
 }
 const KINDS = {
   wood: { size: 512, bump: 2.2, dark: 0.42, make: (n) => (u, v) => { const warp = n(u, v, 3, 3) * 0.16; const g = n(u * 0.25, v + warp, 28, 3); const ring = 0.5 + 0.5 * Math.sin((v + warp) * Math.PI * 22); const pore = n(u * 0.5, v, 128, 1); return g * 0.55 + ring * 0.28 + (pore > 0.82 ? -0.35 : 0.17); } },
-  plaster: { size: 512, bump: 1.5, dark: 0.12, make: (n) => (u, v) => n(u, v, 6, 5) * 0.5 + n(v, u, 90, 2) * 0.5 },
+  plaster: { size: 256, bump: 0.55, dark: 0.07, make: (n) => (u, v) => n(u, v, 6, 5) * 0.5 + n(v, u, 90, 2) * 0.5 },
   carpet: { size: 512, bump: 5, dark: 0.55, make: (n) => (u, v) => { const loop = Math.abs(Math.sin(u * Math.PI * 64 + n(u, v, 16, 1) * 3) * Math.sin(v * Math.PI * 64 + n(v, u, 16, 1) * 3)); return loop * 0.55 + n(u, v, 128, 1) * 0.45; } },
   cloth: { size: 256, bump: 2, dark: 0.22, make: (n) => (u, v) => 0.5 + 0.25 * (Math.sin(u * Math.PI * 80) * Math.sign(Math.sin(v * Math.PI * 40)) + Math.sin(v * Math.PI * 80) * Math.sign(Math.sin(u * Math.PI * 40))) * 0.8 + (n(u, v, 24, 2) - 0.5) * 0.4 },
-  leather: { size: 256, bump: 3, dark: 0.18, make: (n) => (u, v) => { const a = n(u, v, 22, 2); return Math.abs(a - 0.5) * 1.6 + n(v, u, 40, 1) * 0.2; } },
+  leather: { size: 256, bump: 1.1, dark: 0.18, make: (n) => (u, v) => { const a = n(u, v, 22, 2); return Math.abs(a - 0.5) * 1.6 + n(v, u, 40, 1) * 0.2; } },
   paper: { size: 256, bump: 0.8, dark: 0.1, make: (n) => (u, v) => n(u * 0.4, v, 40, 2) * 0.6 + n(u, v * 0.4, 30, 2) * 0.4 },
   plain: { size: 256, bump: 0.5, dark: 0.07, make: (n) => (u, v) => n(u, v, 48, 3) },
 };
@@ -47,26 +47,26 @@ function skins() {
   Object.entries(KINDS).forEach(([kind, k], seed) => {
     const N = k.size; const h = new Float32Array(N * N); const f = k.make(noise(7919 * (seed + 3))); let lo = Infinity; let hi = -Infinity;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = f(i / N, j / N); h[j * N + i] = q; if (q < lo) lo = q; if (q > hi) hi = q; }
-    const layer = (put) => { const c = document.createElement('canvas'); c.width = N; c.height = N; const x = c.getContext('2d'); const d = x.createImageData(N, N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = (j * N + i) * 4; const [r, g, b] = put(i, j, (h[j * N + i] - lo) / (hi - lo || 1)); d.data[o] = r; d.data[o + 1] = g; d.data[o + 2] = b; d.data[o + 3] = 255; } x.putImageData(d, 0, 0); return c; };
-    const at = (i, j) => (h[((j + N) % N) * N + ((i + N) % N)] - lo) / (hi - lo || 1);
-    const tex = (c, color) => { const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace; return t; };
-    surfaces[kind] = {
-      map: tex(layer((i, j, q) => { const s = 255 * (1 - k.dark * (1 - q)); return [s, s, s]; }), true),
-      normalMap: tex(layer((i, j) => { const dx = (at(i - 1, j) - at(i + 1, j)) * k.bump; const dy = (at(i, j - 1) - at(i, j + 1)) * k.bump; const l = 127.5 / Math.hypot(dx, dy, 1); return [dx * l + 127.5, -dy * l + 127.5, l + 127.5]; })),
-      roughnessMap: tex(layer((i, j, q) => { const s = 255 * (1 - 0.3 * q); return [s, s, s]; })),
-    };
+    const span = hi - lo || 1; for (let i = 0; i < h.length; i++) h[i] = (h[i] - lo) / span;
+    const [color, bumps, rough] = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = N; c.height = N; const x = c.getContext('2d'); return { c, x, d: x.createImageData(N, N) }; }); const m = N - 1;
+    for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o += 4) {
+      const q = h[j * N + i]; const a = color.d.data; const b = bumps.d.data; const r = rough.d.data; a[o] = a[o + 1] = a[o + 2] = 255 * (1 - k.dark * (1 - q)); r[o] = r[o + 1] = r[o + 2] = 255 * (1 - 0.3 * q); a[o + 3] = b[o + 3] = r[o + 3] = 255;
+      const dx = (h[j * N + ((i - 1) & m)] - h[j * N + ((i + 1) & m)]) * k.bump; const dy = (h[((j - 1) & m) * N + i] - h[((j + 1) & m) * N + i]) * k.bump; const l = 127.5 / Math.sqrt(dx * dx + dy * dy + 1); b[o] = dx * l + 127.5; b[o + 1] = -dy * l + 127.5; b[o + 2] = l + 127.5;
+    }
+    const [map, normalMap, roughnessMap] = [color, bumps, rough].map(({ c, x, d }, n) => { x.putImageData(d, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.colorSpace = n ? T.NoColorSpace : T.SRGBColorSpace; return t; });
+    surfaces[kind] = { map, normalMap, roughnessMap };
   });
   return surfaces;
 }
 // name: [surface, how rough, how metallic, how many times it repeats in one unit]
 const FINISH = {
-  wood: ['wood', 0.72, 0, 0.42], lacquer: ['wood', 0.34, 0, 0.3], wall: ['plaster', 0.98, 0, 0.22], carpet: ['carpet', 1, 0, 0.34], cloth: ['cloth', 0.95, 0, 0.9], leather: ['leather', 0.5, 0, 0.8], paper: ['paper', 0.92, 0, 0.6],
+  wood: ['wood', 0.72, 0, 0.42], lacquer: ['wood', 0.46, 0, 0.3], wall: ['plaster', 0.98, 0, 0.3], carpet: ['carpet', 1, 0, 0.34], cloth: ['cloth', 0.95, 0, 0.9], leather: ['leather', 0.62, 0, 0.8], paper: ['paper', 0.92, 0, 0.6],
   matte: ['plain', 0.8, 0, 0.7], plastic: ['plain', 0.42, 0, 0.7], metal: ['plain', 0.34, 0.85, 0.7],
 };
 let finishes = null;
 export function materials() {
   if (finishes) return finishes; const s = skins(); finishes = {};
-  Object.entries(FINISH).forEach(([name, [skin, roughness, metalness]]) => { finishes[name] = new T.MeshStandardMaterial({ ...s[skin], roughness, metalness, vertexColors: true }); });
+  Object.entries(FINISH).forEach(([name, [skin, roughness, metalness]]) => { finishes[name] = new T.MeshStandardMaterial({ ...s[skin], roughness, metalness, vertexColors: true }); if (name === 'lacquer') finishes[name].normalScale.setScalar(0.3); });
   finishes.glow = new T.MeshBasicMaterial({ vertexColors: true });
   return finishes;
 }
@@ -140,15 +140,15 @@ export function person() {
   const arms = [arm(-1), arm(1)];
   const head = part(0, 1.72, 0, (k) => {
     k.box('matte', SKIN, -0.52, 0, -0.44, 1.04, 0.92, 0.92, { round: 0.16 }).box('matte', '#e3ab84', -0.07, 0.3, 0.45, 0.14, 0.12, 0.09, { round: 0.03 });
-    [-1, 1].forEach((s) => { k.box('plastic', '#1c1426', s * 0.24 - 0.065, 0.36, 0.45, 0.13, 0.21, 0.045, { round: 0.02 }).box('glow', '#ffffff', s * 0.24 - 0.01, 0.49, 0.482, 0.045, 0.05, 0.02, { round: 0, glow: 0.9 }).box('matte', HAIR, s * 0.24 - 0.1, 0.63, 0.45, 0.2, 0.05, 0.045, { round: 0, rz: s * -0.08 }).box('matte', '#eb9c82', s * 0.37 - 0.08, 0.21, 0.46, 0.16, 0.08, 0.025, { round: 0 }); });
-    k.box('matte', '#8c4640', -0.1, 0.15, 0.462, 0.2, 0.055, 0.025, { round: 0 });
+    [-1, 1].forEach((s) => { k.box('plastic', '#1c1426', s * 0.24 - 0.065, 0.36, 0.45, 0.13, 0.21, 0.045, { round: 0.02 }).box('glow', '#ffffff', s * 0.24 - 0.01, 0.49, 0.482, 0.045, 0.05, 0.02, { round: 0, glow: 0.9 }).box('matte', HAIR, s * 0.24 - 0.1, 0.63, 0.45, 0.2, 0.05, 0.045, { round: 0, rz: s * 0.07 }).box('matte', '#eb9c82', s * 0.37 - 0.08, 0.21, 0.46, 0.16, 0.08, 0.025, { round: 0 }); });
+    k.box('matte', '#8c4640', -0.1, 0.14, 0.462, 0.2, 0.045, 0.025, { round: 0 }).box('matte', '#8c4640', -0.145, 0.165, 0.462, 0.055, 0.045, 0.025, { round: 0 }).box('matte', '#8c4640', 0.09, 0.165, 0.462, 0.055, 0.045, 0.025, { round: 0 });
     // Shaggy hair, in tufts
     k.box('cloth', HAIR, -0.58, 0.62, -0.53, 1.16, 0.46, 0.94, { round: 0.17 }).box('cloth', HAIR, -0.57, 0.12, -0.54, 1.14, 0.72, 0.42, { round: 0.14 });
     [[-0.5, 0.66, 0.34, 0.26, -0.2], [-0.27, 0.72, 0.38, 0.3, 0.14], [0.0, 0.7, 0.39, 0.28, -0.1], [0.23, 0.67, 0.34, 0.29, 0.2]].forEach(([x, y, z, w, rz]) => k.box('cloth', '#3d2b24', x, y, z, w, 0.27, 0.2, { round: 0.07, rz }));
     [[-0.44, 1, -0.2, 0.3, 0.3, 0.35], [-0.1, 1.03, -0.02, 0.34, 0.24, -0.2], [0.16, 0.99, -0.3, 0.3, 0.26, -0.4], [-0.2, 1.02, -0.42, 0.32, 0.22, 0.1]].forEach(([x, y, z, w, h, rz]) => k.box('cloth', '#463229', x, y, z, w, h * 0.7, 0.34, { round: 0.07, rz, rx: rz * 0.4 }));
     [-1, 1].forEach((s) => k.box('cloth', HAIR, s < 0 ? -0.585 : 0.445, 0.36, -0.2, 0.14, 0.5, 0.5, { round: 0.05 }));
     // Pale blue headphones
-    for (let i = 0; i <= 8; i++) { const a = Math.PI * (i / 8); k.box('plastic', '#d5e4ee', Math.cos(a) * 0.68 - 0.1, 0.48 + Math.sin(a) * 0.76, -0.12, 0.2, 0.1, 0.18, { round: 0.03, rz: a - Math.PI / 2 }); }
+    k.add('plastic', '#cfdfea', new T.TorusGeometry(0.66, 0.075, 12, 40, Math.PI), place(0, 0.48, -0.02, { sy: 1.13, sz: 1.5 }));
     [-1, 1].forEach((s) => k.tube('plastic', '#b9d3e4', s * 0.65, 0.31, -0.02, 0.27, 0.2, { rz: Math.PI / 2 }).tube('leather', '#8fb0c6', s * 0.56, 0.35, -0.02, 0.23, 0.12, { rz: Math.PI / 2 }));
   });
   head.scale.setScalar(0.96);
@@ -185,21 +185,21 @@ export function buildRoom({ stage: st, items, day }) {
   k.tube('matte', '#b9b4a4', 0.02, 3.6, wz0 + 0.24, 0.012, 1.2, { sides: 6 });
 
   // The folding paper screen, lit from behind
-  const PAPER = day ? ['#fff8ea', 1.05] : ['#ffc26a', 1.9]; let edge = 1.35;
+  const PAPER = day ? 1.02 : 1.42; let edge = 1.35;
   [[1.35, 4.85, 0.2], [1.6, 5.15, -0.2], [1.4, 4.75, 0.2]].forEach(([w, h, turn], n) => {
     const p = new T.Group(); const q = new Kit(); p.position.set(0.62, 0, edge + w / 2); p.rotation.y = turn; edge += w * 0.985; const T1 = 0.1;
     q.box('lacquer', RED, -0.06, 0, -w / 2, 0.12, h, T1).box('lacquer', RED, -0.06, 0, w / 2 - T1, 0.12, h, T1).box('lacquer', RED, -0.06, h - T1, -w / 2, 0.12, T1, w).box('lacquer', RED, -0.06, 0.12, -w / 2, 0.12, T1, w).box('lacquer', RED, -0.05, 0.2, -w / 2, 0.1, 0.42, w);
     const cols = 4; for (let i = 1; i <= cols; i++) q.box('lacquer', RED, -0.045, 0.6, -w / 2 + (w * i) / (cols + 1) - 0.018, 0.09, h - 0.65, 0.036, { round: 0 });
     const rowsN = Math.round((h - 0.7) / 0.46); for (let i = 1; i < rowsN; i++) q.box('lacquer', RED, -0.045, 0.62 + ((h - 0.72) * i) / rowsN, -w / 2, 0.09, 0.036, w, { round: 0 });
     q.done(p);
-    const sheet = picture(64, 160, (x) => { const c = x.createRadialGradient(32, 86, 8, 32, 86, 104); (day ? ['#fffdf6', '#f7f0df', '#e6dcc6'] : [['#d8a35c', '#a87842', '#6d4a2c'], ['#ffd58c', '#e2a457', '#8f5f34'], ['#e8b468', '#b9834a', '#744f30']][n]).forEach((s, i) => c.addColorStop(i / 2, s)); x.fillStyle = c; x.fillRect(0, 0, 64, 160); const f = noise(99 + n); for (let i = 0; i < 160; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,0.10)' : 'rgba(110,70,30,0.10)'; x.fillRect(f(i * 0.071, 0.2, 64, 1) * 64, f(0.4, i * 0.093, 64, 1) * 160, 2 + (i % 9), 1); } }, { glow: PAPER[1], crisp: false });
+    const sheet = picture(64, 160, (x) => { const c = x.createRadialGradient(32, 92, 16, 32, 86, 118); (day ? ['#fffdf6', '#f7f0df', '#e6dcc6'] : [['#eab469', '#cc9150', '#8a5c34'], ['#ffd792', '#efb263', '#ab713c'], ['#f2c078', '#d4994f', '#925f36']][n]).forEach((s, i) => c.addColorStop(i / 2, s)); x.fillStyle = c; x.fillRect(0, 0, 64, 160); const f = noise(99 + n); for (let i = 0; i < 160; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,0.10)' : 'rgba(110,70,30,0.10)'; x.fillRect(f(i * 0.071, 0.2, 64, 1) * 64, f(0.4, i * 0.093, 64, 1) * 160, 2 + (i % 9), 1); } }, { glow: PAPER, crisp: false });
     sheet.mat.side = T.DoubleSide; const m = new T.Mesh(new T.PlaneGeometry(w - 0.12, h - 0.7), sheet.mat); m.rotation.y = Math.PI / 2; m.position.set(0, 0.6 + (h - 0.7) / 2, 0); p.add(m); g.add(p);
   });
   block(0, 1.2, 1.1, 5.75);
 
   // The corner shelf, where companies get looked up
   k.box('wood', '#3d2a22', 0.02, 0.7, 0.02, 0.08, 4.5, 1).box('wood', '#3d2a22', 0.02, 0.7, 0.02, 1, 4.5, 0.08); [0.72, 1.62, 2.56, 3.5, 4.42].forEach((y) => k.box('wood', '#6b4a38', 0.02, y, 0.02, 1.06, 0.09, 1.06));
-  const book = (x, y, z, w, h, c, d = 0.62, band = null) => { k.box('paper', c, x, y, z, w * 0.96, h, d, { round: 0.02 }); k.box('paper', '#f4eee0', x + 0.02, y + 0.02, z + 0.03, w * 0.96 - 0.04, h - 0.01, d - 0.02, { round: 0 }); if (band) k.box('paper', band, x - 0.004, y + h * 0.66, z + d - 0.02, w * 0.96 + 0.008, h * 0.13, 0.026, { round: 0 }); };
+  const book = (x, y, z, w, h, c, d = 0.62, band = null) => { k.box('paper', c, x, y, z, w * 0.96, h, d, { round: 0.02 }); k.box('paper', '#f4eee0', x + 0.02, y + 0.02, z + 0.02, w * 0.96 - 0.04, h - 0.012, d - 0.06, { round: 0 }); if (band) k.box('paper', band, x - 0.004, y + h * 0.66, z + d - 0.02, w * 0.96 + 0.008, h * 0.13, 0.026, { round: 0 }); };
   const row = (x, y, z, list, d) => { let a = x; list.forEach(([w, h, c, band]) => { book(a, y, z, w, h, c, d, band); a += w; }); };
   row(0.16, 3.59, 0.18, [[0.2, 0.62, '#2f8f72', '#f2d24a'], [0.18, 0.66, '#d9604e'], [0.16, 0.6, '#e8e2d2', '#7a9a4a'], [0.2, 0.66, '#d8cfba', '#d9483b']]); row(0.55, 2.65, 0.18, [[0.16, 0.62, '#2b55a8'], [0.13, 0.66, '#e8ecf4', '#2b55a8'], [0.14, 0.64, '#24479a']]); row(0.16, 1.71, 0.18, [[0.24, 0.66, '#3fae5a', '#e9f6ea'], [0.13, 0.6, '#f2efe6', '#e8925a'], [0.13, 0.62, '#f2efe6', '#d9483b'], [0.14, 0.6, '#d95a68'], [0.13, 0.62, '#efe9da', '#d95a68']]);
   k.box('plastic', '#e9ebee', 0.24, 4.53, 0.3, 0.66, 0.4, 0.44, { round: 0.12 }).box('plastic', '#26242c', 0.29, 4.62, 0.72, 0.56, 0.24, 0.05).box('plastic', '#cfd3d8', 0.3, 4.9, 0.34, 0.54, 0.09, 0.3);      // headset
@@ -220,7 +220,7 @@ export function buildRoom({ stage: st, items, day }) {
   const T2 = 5.01; const B2 = 3.51; // the tops of the planks
   k.box('paper', '#3f5488', 3.5, T2, 0.32, 0.62, 0.98, 0.07, { rx: -0.1 }).box('paper', '#f0d83a', 3.51, T2 + 0.02, 0.4, 0.6, 0.32, 0.03, { rx: -0.1 }).box('paper', '#c4504a', 3.72, T2 + 0.45, 0.36, 0.36, 0.24, 0.03, { rx: -0.1 }).box('paper', '#f4f1e8', 4.15, T2, 0.3, 0.12, 0.78, 0.5).box('paper', '#a9aca8', 4.32, T2, 0.32, 0.48, 0.8, 0.07, { rx: -0.1 }).box('paper', '#dfe2e0', 4.37, T2 + 0.12, 0.38, 0.38, 0.5, 0.03, { rx: -0.1 }).box('paper', '#e9f2f6', 4.84, T2, 0.3, 0.12, 0.7, 0.5).box('paper', '#4a9ac4', 4.97, T2, 0.3, 0.12, 0.66, 0.5);
   const cert = picture(28, 36, (x) => { x.fillStyle = '#f1ece2'; x.fillRect(0, 0, 28, 36); x.fillStyle = '#a8663c'; x.fillRect(8, 5, 12, 2); x.fillStyle = '#c9bfae'; [11, 15, 19, 23].forEach((y, i) => x.fillRect(5, y, i === 3 ? 10 : 18, 1)); x.fillStyle = '#d99a92'; x.fillRect(18, 27, 5, 5); }); // a frame with no words in it
-  k.box('wood', '#4a2c22', 5.2, T2, 0.14, 0.72, 0.94, 0.07, { rx: -0.06 }); hang(g, cert, 5.56, T2 + 0.49, 0.2, 0.58, 0.78, { rx: -0.06 });
+  k.box('wood', '#4a2c22', 5.2, T2, 0.14, 0.72, 0.94, 0.07, { rx: -0.06 }); hang(g, cert, 5.56, T2 + 0.48, 0.222, 0.58, 0.78, { rx: -0.06 });
   k.ball('plastic', '#c9302a', 6.2, T2 + 0.29, 0.42, 0.31, { sy: 0.95 }).ball('matte', '#fbe6c4', 6.2, T2 + 0.31, 0.545, 0.21, { sz: 0.92 }).box('matte', '#d9a24a', 6.07, T2 + 0.06, 0.68, 0.26, 0.05, 0.03);
   live.eyes = [-1, 1].map((s) => { const q = new Kit(); q.ball('matte', '#fffaf0', 6.2 + s * 0.09, T2 + 0.36, 0.72, 0.06, { sides: 10 }); q.done(g); const e = new Kit().ball('plastic', '#17121c', 6.2 + s * 0.09, T2 + 0.36, 0.765, 0.034, { sides: 8 }).done(); g.add(e); return e; });
   live.cups = Array.from({ length: 5 }, (_, i) => { const c = new Kit().box('wood', '#2a1815', -0.08, 0, -0.08, 0.16, 0.09, 0.16).tube('metal', '#f2b84a', 0, 0.09, 0, 0.03, 0.1, { sides: 10 }).tube('metal', '#ffcf5a', 0, 0.18, 0, 0.05, 0.17, { top: 0.1, sides: 14 }).done(); c.position.set(6.66 + i * 0.17, T2, 0.42 + (i % 2) * 0.16); g.add(c); return c; });
@@ -297,7 +297,7 @@ export function buildRoom({ stage: st, items, day }) {
   }
   if (st >= 4) {
     k.box('matte', '#1c1426', 8.0, 5.25, 0.04, 2.7, 0.85, 0.12).box('cloth', '#c0392f', 8.06, 5.31, 0.1, 2.58, 0.73, 0.08); const sign = picture(76, 18, (x) => { x.fillStyle = '#a93027'; x.fillRect(0, 0, 76, 18); x.fillStyle = '#fff0b8'; x.font = '700 13px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('FULL TIME', 38, 10); }, { crisp: false }); hang(g, sign, 9.35, 5.675, 0.19, 2.5, 0.64);
-    [[0.55, 5.4, 6.0], [2.9, 5.6, 0.55], [0.55, 5.4, 1.2]].forEach(([a, b, c]) => k.ball('glow', '#e0483a', a, b, c, 0.32, { sy: 0.86, glow: day ? 1 : 1.7 }).tube('matte', '#1c1426', a, b + 0.24, c, 0.12, 0.07).tube('matte', '#1c1426', a, b - 0.31, c, 0.12, 0.07).tube('matte', '#1c1426', a, b + 0.3, c, 0.012, Y - b - 0.3, { sides: 6 }));
+    [[0.6, 5.5, 5.95], [3.05, 5.75, 0.6], [0.6, 5.7, 3.2]].forEach(([a, b, c]) => k.ball('glow', '#e0483a', a, b, c, 0.32, { sy: 0.86, glow: day ? 1 : 1.7 }).tube('matte', '#1c1426', a, b + 0.24, c, 0.12, 0.07).tube('matte', '#1c1426', a, b - 0.31, c, 0.12, 0.07).tube('matte', '#1c1426', a, b + 0.3, c, 0.012, Y - b - 0.3, { sides: 6 }));
   }
 
   // Things picked at a level up
