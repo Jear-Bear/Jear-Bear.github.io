@@ -1,4 +1,4 @@
-// discord-cards.js — /leaderboard and /mystats as picture cards (board-cards.js draws them).
+// discord-pictures.js — /leaderboard and /mystats as picture cards (board-cards.js draws them).
 //
 // The text goes out at once, because Discord waits 3 seconds for an answer. The card is drawn
 // after that and put on the same message. If drawing fails, or is stopped for using too much

@@ -7,7 +7,7 @@
 //   /wordle /crossword /kanji-crossword /kana /kanji /nandoku    open that tool straight away
 //   /leaderboard [game] [period] [scope]  the results as text, and a button to the leaderboards inside
 //   /mystats                             your own day as text (only you see it), and the same button
-//                                        Both turn into a picture when DISCORD_CARDS is on (discord-cards.js).
+//                                        Both turn into a picture when DISCORD_CARDS is on (discord-pictures.js).
 //
 // Only an app's own commands can open its Activity, which is why these are here and not on the
 // bot (bot.js). The leaderboard and the stats are the bot's own code, so both say the same.
@@ -23,7 +23,7 @@
 
 import { leaderboard, myStats } from './bot.js';
 import { launched } from './discord-card.js';
-import { addCard, leaderboardPicture, statsPicture } from './discord-cards.js';
+import { addCard, leaderboardPicture, statsPicture } from './discord-pictures.js';
 
 const EPHEMERAL = 64;                    // only the person who ran the command sees the reply
 const FRESH = 5 * 60;                    // seconds: an older signed request is a replay
