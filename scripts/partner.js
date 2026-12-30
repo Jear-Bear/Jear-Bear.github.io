@@ -14,8 +14,8 @@
  *
  * Views, for a click-through rate: a filled card at least half on screen for one
  * second counts once per card per page load (POST /public/view). Never a hidden
- * slot, and never a Crossword+ member's (html.cw-member here; the Worker also checks
- * the session, if there is one, and skips members).
+ * slot. Supporters see these cards too: supporting the site turns off ads
+ * (crossword/ads.js), not sponsors.
  *
  * Keep the copy matched to what the link lands on (now: a free 1-on-1 lesson),
  * so people find what the card promised.
@@ -57,7 +57,6 @@
   };
   var COUNT = 'https://sponsor-crm.jared-65b.workers.dev/public/click';
   var VIEW = 'https://sponsor-crm.jared-65b.workers.dev/public/view';
-  var SESSION = 'jareddesu.crossword.account';     // the games' sign-in (scripts/crossword/account.js)
   var RE_VIA = /^[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?$/;
 
   // --- counting -------------------------------------------------------------------
@@ -75,8 +74,6 @@
   }
 
   // --- views ----------------------------------------------------------------------
-  var member = function () { return document.documentElement.classList.contains('cw-member'); };
-  var session = function () { try { return (JSON.parse(localStorage.getItem(SESSION) || '{}').token) || null; } catch (e) { return null; } };
   var seen = typeof IntersectionObserver === 'function' ? new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {
       var slot = e.target;
@@ -87,14 +84,12 @@
     });
   }, { threshold: [0, 0.5, 1] }) : null;
   function countView(slot) {
-    if (!SPONSOR || slot.dataset.viewed || slot.hidden || member() || !slot.firstChild) return;
+    if (!SPONSOR || slot.dataset.viewed || slot.hidden || !slot.firstChild) return;
     var box = slot.getBoundingClientRect();
     if (!box.width || !box.height || getComputedStyle(slot).visibility === 'hidden') return;
     slot.dataset.viewed = '1';
     seen.unobserve(slot);
     var data = { slug: SPONSOR.slug, via: String(slot.dataset.via || 'site').toLowerCase() };
-    var t = session();
-    if (t) data.t = t;          // so the Worker can leave out a member's view
     beacon(VIEW, data);
   }
   function onClick(e) {

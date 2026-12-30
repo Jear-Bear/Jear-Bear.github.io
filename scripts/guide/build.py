@@ -371,6 +371,7 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
   <link rel="stylesheet" href="{root}styles/base.css?v=9">
   <link rel="stylesheet" href="{root}styles/guide.css?v=7">
   <link rel="stylesheet" href="{root}styles/partner.css?v=4">
+  <link rel="stylesheet" href="{root}styles/ads.css?v=1">
 {fix(beacon)}
 {fix(app_head)}
 </head>
@@ -388,7 +389,8 @@ def page(*, title, description, canonical, root, body, bar, tabs, body_attrs="")
 {tabs}
   <script src="{root}scripts/site.js?v=8"></script>
   <script type="module" src="{root}scripts/guide/guide.js?v=7"></script>
-  <script src="{root}scripts/partner.js?v=6"></script>
+  <script src="{root}scripts/partner.js?v=7"></script>
+  <script type="module" src="{root}scripts/crossword/ads.js?v=11" data-mount></script>
   <script src="{root}scripts/app/shell.js?v=10" defer></script>
 </body>
 </html>
@@ -457,6 +459,7 @@ def chapter_page(chapters, i):
             {nav_card(next_c, 'Next →')}
           </nav>
         </footer>
+        <aside class="cw-ad" data-ad-slot aria-label="Advertisement" hidden></aside>
       </article>
     </div>
   </main>"""

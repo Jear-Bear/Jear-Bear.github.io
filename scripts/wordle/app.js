@@ -10,8 +10,9 @@ import { toHiragana } from '../kanji/romaji.js?v=1';
 import { gridKana, cycleDakuten, romaji } from '../crossword/kana.js?v=1';
 import { translator, setLang } from '../games/i18n.js?v=1';
 import { decodeAnswers, dayNumber, dailyAnswer, listFile, poolFor, validSet } from './daily.js?v=3';
-import { handleReturn, refresh, currentUser, signedIn, onAccount, logout, isMember, info as accountInfo } from '../crossword/account.js?v=12';
+import { handleReturn, refresh, currentUser, signedIn, onAccount, logout, info as accountInfo } from '../crossword/account.js?v=12';
 import { openSignIn, closeSignIn } from '../games/signin.js?v=7';
+import { mountAds } from '../crossword/ads.js?v=11';
 import { mountBoardSettings, boardInvite, sendResult } from '../games/board.js?v=9';
 import { initSync, schedulePush, flush } from './sync.js?v=5';
 
@@ -644,6 +645,7 @@ document.querySelectorAll('[data-lang-seg] button').forEach((b) => b.addEventLis
   setMeta();
   renderAccount();
   if (drawBoard) drawBoard();
+  if (!ACTIVITY) mountAds();
   if (!game) return;
   renderTitle();
   renderHints();
@@ -689,8 +691,7 @@ function renderAccount() {
   fill(bar, email ? h('span', { class: 'wd-acct-email', title: t('acct.as', { email }) }, email) : null,
     h('button', { type: 'button', class: 'btn-link', onclick: async () => { await flush(); await logout(); renderAccount(); } }, t('acct.out')));
 }
-// Crossword+ members see no sponsor cards here either (html.cw-member hides [data-partner])
-onAccount(() => { if (signedIn()) closeSignIn(); document.documentElement.classList.toggle('cw-member', isMember()); renderAccount(); });
+onAccount(() => { if (signedIn()) closeSignIn(); renderAccount(); });
 
 // The dailies and stats follow a signed-in player between devices (sync.js)
 initSync({
@@ -717,6 +718,7 @@ const drawBoard = mountBoardSettings($('board-set'), { head: 'wd-set-head', togg
 t.apply();
 setMeta();
 renderAccount();
+if (!ACTIVITY) mountAds();
 start();
 // Back from an email sign-in link (?login=…), or check the session
 handleReturn().then((back) => { if (back && back.kind === 'signedIn') toast(t('signedInMsg')); else if (back && back.kind === 'error') toast(back.message); else if (!back) refresh(); });

@@ -192,8 +192,6 @@ html[data-ui="ja"] [data-ui-only="en"], html:not([data-ui="ja"]) [data-ui-only="
 .wd-set-board .board-nick-input { font: inherit; font-size: 15px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--paper); color: var(--ink); min-width: 0; }
 .wd-set-board .board-status { min-height: 1.4em; margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 .wd-invite { margin: 4px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--ink-soft); }
-/* Crossword+ members: no sponsor cards (the same promise as the crossword page) */
-html.cw-member [data-partner] { display: none !important; }
 .wd-answer-jlpt { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 
 /* Discord linking in Settings and Discord sign-in (scripts/games/board.js, signin.js, discord.js) */

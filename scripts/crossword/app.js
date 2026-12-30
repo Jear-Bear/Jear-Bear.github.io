@@ -6,9 +6,10 @@
 //          or kana, or use the on-screen kana keys.
 //   漢字   the same files (mode: "kanji"): answers in kanji, one per square,
 //          typed with a Japanese IME or picked from tiles under the grid.
-//   Crossword+  members only (sign in and Stripe: account.js): puzzles made
-//          from the player's own Anki deck, in this browser, and bonus
-//          puzzles (deck.js).
+//   More   puzzles made from the player's own Anki deck, in this browser, and
+//          the bonus puzzles (deck.js).
+// Every day's puzzles are open to everyone. Days written far ahead are sealed in the
+// repo until they're close (open.js asks the Worker for one that still is).
 // Progress, times and streaks are kept in this browser (localStorage), and for a
 // signed-in person also on their account, so they follow them between devices (sync.js).
 // Everything from data is inserted as text.
@@ -16,23 +17,24 @@
 import { toHiragana } from '../kanji/romaji.js?v=1';
 import { gridKana, cycleDakuten, romaji } from './kana.js?v=1';
 import { translator, lang, setLang, dateLocale } from '../games/i18n.js?v=1';
-import { plusEligible, plusNudge, mountPlusSection, plusCta } from './plus.js?v=29';
-import { mountAds } from './ads.js?v=10';
-import { mountDeck } from './deck.js?v=31';
-import { openBrowse } from './browse.js?v=2';
-import { initSync, schedulePush, flush } from './sync.js?v=10';
-import { handleReturn, refresh, isMember, onAccount, archiveDay, currentUser, signedIn, logout, track, info as plusInfo } from './account.js?v=12';
+import { supportNudge, mountSupport } from './plus.js?v=30';
+import { mountAds } from './ads.js?v=11';
+import { mountDeck } from './deck.js?v=32';
+import { openBrowse } from './browse.js?v=3';
+import { initSync, schedulePush, flush } from './sync.js?v=11';
+import { opened } from './open.js?v=1';
+import { handleReturn, refresh, onAccount, currentUser, signedIn, logout, track, info as plusInfo } from './account.js?v=12';
 import { rng } from './construct.mjs?v=1';
 import { dailyStreak, addDays } from './streak.js?v=1';
 import { mountBoardSettings, boardInvite, sendResult } from '../games/board.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 // Set by the Discord Activity's page before it loads this one (scripts/activity/crossword.js):
-// { name, mode, finished(result) }. Inside it, only the daily puzzles in that mode: no Crossword+ (no deck, no
-// past days beyond yesterday, no plans or nudges), no ads, no funnel counts. Null on the website.
+// { name, mode, finished(result) }. Inside it, only the daily puzzles in that mode, today's and past ones: no
+// deck, no mention of supporting the site, no ads, no counts. Null on the website.
 const ACTIVITY = window.jdActivity || null;
-// The Activity has no My deck: this stands in for deck.js's controller
-const NO_DECK = { show() {}, relabel() {}, openSignIn() {}, tryWeek: async () => false, showPlus() {}, message() {}, current: () => null };
+// The Activity has no deck: this stands in for deck.js's controller
+const NO_DECK = { show() {}, relabel() {}, openSignIn() {}, message() {}, current: () => null };
 const trackSite = (e) => { if (!ACTIVITY) track(e); };
 // replaceChildren() would print null/false as text
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter((k) => k != null && k !== false));
@@ -49,9 +51,9 @@ const t = translator({
     'ime.kanji': 'Only kana fit in the squares. Press Enter instead of converting to kanji.',
     'ime.convert': 'Convert to kanji before pressing Enter, or tap a tile.',
     'kanji.type': 'Type with a Japanese keyboard (IME) and convert to kanji, or tap the tiles under the grid.',
-    modeGroup: 'Mode', 'mode.kana': 'Kana', 'mode.kanji': 'Kanji', 'mode.deck': 'Crossword',
+    modeGroup: 'Mode', 'mode.kana': 'Kana', 'mode.kanji': 'Kanji', 'mode.deck': 'More',
     'acct.signIn': 'Sign in', 'acct.as': 'Signed in as {email}', 'acct.out': 'Sign out',
-    locked: '<b>Older puzzles are part of Crossword+</b>, along with unlimited deck crosswords and weekly bonus puzzles. Today’s and yesterday’s puzzles are always free.', plusName: 'Crossword+', toToday: 'Go to today’s puzzle', seePlus: 'See Crossword+',
+    supporter: 'Supporter',
     tiles: 'Kanji tiles', 'empty.deck': '',
     level: 'Level', bar: 'Puzzle options', sizeGroup: 'Size', prev: 'Previous puzzle', next: 'Next puzzle', settings: 'Settings',
     today: 'Today · {date}',
@@ -106,9 +108,9 @@ const t = translator({
     'ime.kanji': 'マスに入るのはかなだけです。漢字に変換せず、そのまま確定してください。',
     'ime.convert': '漢字に変換してから確定するか、タイルをタップしてください。',
     'kanji.type': '日本語入力（IME）で漢字に変換して入力するか、盤面の下のタイルをタップしてください。',
-    modeGroup: 'モード', 'mode.kana': 'かな', 'mode.kanji': '漢字', 'mode.deck': 'クロスワード',
+    modeGroup: 'モード', 'mode.kana': 'かな', 'mode.kanji': '漢字', 'mode.deck': 'もっと',
     'acct.signIn': 'ログイン', 'acct.as': '{email} でログイン中', 'acct.out': 'ログアウト',
-    locked: '<b>それより前のパズルはクロスワード＋の特典です</b>。デッキのクロスワード作り放題、毎週のボーナスパズルも。今日と昨日のパズルはいつでも無料です。', plusName: 'クロスワード＋', toToday: '今日のパズルへ', seePlus: 'クロスワード＋を見る',
+    supporter: 'サポーター',
     tiles: '漢字タイル', 'empty.deck': '',
     level: 'レベル', bar: 'パズルの設定', sizeGroup: 'サイズ', prev: '前のパズル', next: '次のパズル', settings: '設定',
     today: '今日 · {date}',
@@ -250,27 +252,13 @@ async function init() {
       deck.relabel();
     },
   });
-  // Back from an email sign-in link or from Stripe: open the Crossword+ panel and say what happened
+  // Back from an email sign-in link: say so
   const back = await handleReturn();
-  if (back) { settings.mode = 'deck'; save(); } else await refresh();
-  // detail.signIn: the Sign in button up top (open the sign-in box instead of the plans).
-  // detail.week: "Try it free for a week": start it (signing in first if need be) right
-  // here, so a locked past day just opens; deck.tryWeek says if it couldn't (then: the plans)
-  document.addEventListener('crossword:plus', async (e) => {
-    if (ACTIVITY) return;
-    if (e.detail && e.detail.signIn) { deck.openSignIn(); return; }      // a popup, on whatever tab they're on
-    if (e.detail && e.detail.week && await deck.tryWeek()) return;
-    $('done').hidden = true;
-    settings.mode = 'deck';
-    save();
-    openPuzzle();
-    setTimeout(() => deck.showPlus(e.detail || {}), 150);
-  });
-  // Becoming a member (or signing out) while on a past day: show it, or lock it
-  let wasMember = isMember();
+  if (!back) await refresh();
+  // A popup, on whatever tab they're on
+  document.addEventListener('crossword:signin', () => { if (!ACTIVITY) deck.openSignIn(); });
   onAccount(renderAccount);
   renderAccount();
-  onAccount(() => { if (isMember() !== wasMember) { wasMember = isMember(); if (settings.mode !== 'deck' && date && date < localDate()) openDay(); } });
   wireControls();
   wireSettings();
   buildKeys();
@@ -308,35 +296,15 @@ const untilMidnight = () => {
 async function openDay() {
   if (settings.mode === 'deck') { openPuzzle(); return; }
   if (!date) { showEmpty(t('empty.soon')); return; }
-  // Older days are for Crossword+ members. Today's and yesterday's are free: a day's puzzles
-  // count for the streak for 48 hours, until midnight the next day (streak.js)
-  if (date < addDays(localDate(), -1) && (ACTIVITY || !isMember())) { day = null; showLocked(); return; }
   const want = date;
   day = null;
   let d;
   try {
-    d = await getJson(`puzzles/${want}.json`);
-    // Older days are sealed in the repo; the sponsor Worker opens them for members
-    if (d.ct) { const r = await archiveDay(want); if (!r.ok) { if (date === want) showLocked(); return; } d = r.day; }
+    d = await opened(await getJson(`puzzles/${want}.json`), 'day', want);
   } catch { if (date === want) showEmpty(t('empty.fail')); return; }
   if (date !== want) return;                 // they moved to another day meanwhile
   day = d;
   openPuzzle();
-}
-
-// "<b>bold</b> rest" → nodes
-const rich = (s) => String(s).split(/(<b>.*?<\/b>)/).filter(Boolean).map((x) => { const m = x.match(/^<b>(.*)<\/b>$/); return m ? h('strong', {}, m[1]) : x; });
-
-function showLocked() {
-  stopClock();
-  trackSite('offer');
-  renderBar();
-  $('play').hidden = true;
-  $('words-sec').hidden = true;
-  $('empty').hidden = false;
-  fill($('empty'), h('span', { class: 'cw-locked' }, h('span', { class: 'cw-plus-badge' }, '🔒 ', t('plusName')), h('span', { class: 'cw-locked-msg' }, rich(t('locked')))), h('span', { class: 'cw-locked-actions' },
-    h('button', { type: 'button', class: 'btn', onclick: () => { const today = dates.filter((d) => d <= localDate()).pop(); if (today) { date = today; history.replaceState(null, '', location.pathname + (ACTIVITY ? location.search : '')); openDay(); } } }, t('toToday')),
-    ACTIVITY ? null : plusCta()));
 }
 
 function showEmpty(msg) {
@@ -352,8 +320,6 @@ function openPuzzle(deckPuzzle = null) {
   stopClock();
   document.body.dataset.mode = settings.mode;
   deck.show(settings.mode === 'deck');
-  // My deck has its own Crossword+ box, so the page one would just repeat it
-  $('plus-sec').hidden = settings.mode === 'deck';
   let p;
   if (settings.mode === 'deck') {
     p = deckPuzzle || deck.current();
@@ -443,7 +409,7 @@ function renderBar() {
     $('theme-ja').lang = ja ? 'en' : 'ja';
   }
   const i = dates.indexOf(date);
-  $('date-prev').disabled = i <= 0 || (ACTIVITY && dates[i - 1] < addDays(today, -1));     // the Activity: today and yesterday
+  $('date-prev').disabled = i <= 0;
   $('date-next').disabled = i < 0 || i >= dates.length - 1 || dates[i + 1] > today;
 }
 
@@ -460,7 +426,7 @@ function wireControls() {
   const go = (d) => { date = d; if (!ACTIVITY) history.replaceState(null, '', d === localDate() ? location.pathname : `?date=${d}`); openDay(); };
   $('date-prev').addEventListener('click', () => { const i = dates.indexOf(date); if (i > 0) go(dates[i - 1]); });
   $('date-next').addEventListener('click', () => { const i = dates.indexOf(date); if (i < dates.length - 1) go(dates[i + 1]); });
-  $('date-label').addEventListener('click', () => { if (!ACTIVITY) openDates(go); });
+  $('date-label').addEventListener('click', () => openDates(go));
   $('timer').addEventListener('click', () => { if (st && !st.done) pause(); });
   $('resume').addEventListener('click', resume);
   $('clue-prev').addEventListener('click', () => nextEntry(-1));
@@ -554,7 +520,7 @@ function relabel() {
   setMeta();
   renderAccount();
   buildKeys();
-  if (!ACTIVITY) { mountPlusSection(); mountAds(); }
+  if (!ACTIVITY) { mountSupport(); mountAds(); }
   if (drawBoard) drawBoard();
   deck.relabel();
   if (!pz) { if (date) renderBar(); return; }
@@ -576,11 +542,11 @@ function renderAccount() {
   if (!u && !canSignIn) { bar.hidden = true; return; }
   bar.hidden = false;
   if (!u) {
-    fill(bar, h('button', { type: 'button', class: 'btn cw-acct-in', onclick: () => document.dispatchEvent(new CustomEvent('crossword:plus', { detail: { signIn: true } })) }, t('acct.signIn')));
+    fill(bar, h('button', { type: 'button', class: 'btn cw-acct-in', onclick: () => document.dispatchEvent(new CustomEvent('crossword:signin')) }, t('acct.signIn')));
     return;
   }
   fill(bar, h('span', { class: 'cw-acct-email', title: t('acct.as', { email: u.email }) }, u.email),
-    u.member ? h('span', { class: 'cw-plus-badge cw-acct-badge' }, '✓ ', t('plusName')) : null,
+    u.member ? h('span', { class: 'cw-acct-badge' }, h('span', { lang: 'ja', 'aria-hidden': 'true' }, '援'), ' ', t('supporter')) : null,
     h('button', { type: 'button', class: 'btn-link', onclick: async () => { await flush(); await logout(); renderAccount(); } }, t('acct.out')));
 }
 
@@ -607,7 +573,7 @@ function openDates(go) {
     start: date,
     items: dates.filter((d) => d <= today).map((d) => {
       const done = ['mini', 'daily'].filter((s) => (store.progress[`${d}${settings.mode === 'kanji' ? '-kanji' : ''}-${settings.level}-${s}`] || {}).done);
-      return { date: d, label: fmtDate(d), sub: done.map((s) => `${SIZE_NAME(s)} ✓`).join(' · '), done: done.length === 2, some: done.length > 0, locked: d < addDays(today, -1) && !isMember(), current: d === date };
+      return { date: d, label: fmtDate(d), sub: done.map((s) => `${SIZE_NAME(s)} ✓`).join(' · '), done: done.length === 2, some: done.length > 0, current: d === date };
     }),
     onPick: (x) => go(x.date),
   });
@@ -1113,8 +1079,8 @@ function celebrate(assisted) {
     settings.words ? h('p', { class: 'cw-muted' }, t('listed')) : null,
     !pz.deck && date === localDate() ? h('p', { class: 'cw-next', id: 'cw-next' }, t('nextIn', { time: untilMidnight() })) : null,
     !pz.deck && /^\d{4}-\d{2}-\d{2}-/.test(pz.id) ? (() => { const ds = dailyStreak(store.progress); return ds.current ? h('p', { class: 'cw-done-streak' }, ds.current === 1 ? t('doneStreak1') : t('doneStreak', { n: ds.current })) : null; })() : null);
-  // One quiet line offering an account or Crossword+; see plus.js for when it shows
-  fill($('done-plus'), !ACTIVITY && plusEligible() ? plusNudge() : null,
+  // One quiet line about an account or supporting the site; see plus.js for when it shows
+  fill($('done-plus'), ACTIVITY ? null : supportNudge(),
     !pz.deck && /^\d{4}-\d{2}-\d{2}-/.test(pz.id) ? boardInvite({ cls: { line: 'cw-done-nudge', link: 'btn-link cw-nudge-go' } }) : null);
   clearInterval(nextTimer);
   nextTimer = setInterval(() => { const el = $('cw-next'); if (!el || $('done').hidden) { clearInterval(nextTimer); return; } el.textContent = t('nextIn', { time: untilMidnight() }); }, 1000);
@@ -1137,7 +1103,7 @@ function shareText() {
     rows.push(row);
   }
   const ds = !pz.deck && /^\d{4}-\d{2}-\d{2}-/.test(pz.id) ? dailyStreak(store.progress) : null;
-  const head = t('shareHead', { mode: pz.deck ? t('mode.deck') : pz.mode === 'kanji' ? t('mode.kanji') : '', size: SIZE_NAME(pz.size), level: pz.deck ? pz.deck.name : LEVEL_NAME(pz.level), date: fmtDate(pz.deck ? localDate() : date) });
+  const head = t('shareHead', { mode: pz.deck ? '' : pz.mode === 'kanji' ? t('mode.kanji') : '', size: SIZE_NAME(pz.size), level: pz.deck ? pz.deck.name : LEVEL_NAME(pz.level), date: fmtDate(pz.deck ? localDate() : date) });
   const stats = [t('shareTime', { time: fmtTime(st.time) }), ds && ds.current > 1 ? t('shareStreak', { n: ds.current }) : null].filter(Boolean).join('  ');
   return `${head}\n${stats}\n${rows.join('\n')}\nhttps://www.jareddesu.com/tools/crossword/`;
 }
@@ -1178,5 +1144,5 @@ function toast(msg) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
 }
 
-if (!ACTIVITY) { mountPlusSection(); mountAds(); }
+if (!ACTIVITY) { mountSupport(); mountAds(); }
 init();

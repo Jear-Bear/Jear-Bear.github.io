@@ -1,13 +1,13 @@
-// users-view.js — the Users tab: everyone with an account on the site, whether they have Crossword+
-// or not, and what each one has. The numbers come from users.js, the accounts from GET /api/plus
-// (workers/sponsor-crm/src/plus.js). Crossword+ is the second half: money, Stripe, free access and
-// the funnel.
+// users-view.js — the Users tab: everyone with an account on the site, whether they support
+// the site or not, and what each one uses. The numbers come from users.js, the accounts from GET /api/plus
+// (workers/sponsor-crm/src/plus.js). Supporting is the second half: money, Stripe, the old
+// Crossword+ subscriptions, and the funnel.
 
 import { h, fmtDate } from './dom.js';
 import { request } from './api.js';
 import { button, busy, toast, openPanel, closePanel, panelOpen } from './ui.js';
 import { num, compact, section, s, niceMax, tile, barList } from './parts.js?v=1';
-import { PLAN, PLANS, ACTIVE_DAYS, planOf, dayOf, summarizeUsers, filterUsers } from './users.js?v=1';
+import { PLANS, ACTIVE_DAYS, planOf, dayOf, summarizeUsers, filterUsers } from './users.js?v=2';
 
 const PAGE = 50;                      // rows drawn at a time, so a long list stays quick
 const list = { q: '', plan: 'all', shown: PAGE };
@@ -17,6 +17,7 @@ let cache = null;                     // what was last loaded, so coming back to
 
 const part = (title, ...kids) => h('section', { class: 'crm-part' }, h('h3', { class: 'crm-part-title' }, title), ...kids);
 const day = (at) => (at ? fmtDate(dayOf(at), { year: dayOf(at).slice(0, 4) !== dayOf(Date.now()).slice(0, 4) }) : '');
+const usd = (cents) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 const profileUrl = (u) => `https://www.jareddesu.com/tools/profile/?id=${u.profile.id}`;
 
 // --- Sign-ups per week --------------------------------------------------------------------------
@@ -46,17 +47,18 @@ function weekChart(weeks) {
 }
 
 // --- One person -----------------------------------------------------------------------------------
-const planText = { paying: 'Paying', free: 'Free access', week: 'Free week', none: 'No', invited: 'Free access' };
+const planText = { month: 'Monthly', once: 'One time', given: 'Given by you', old: 'Old Crossword+', none: 'No', invited: 'Given by you' };
 // The short answer in the list, and the whole one on their panel
-const plusShort = (u) => (u.revoked ? 'Turned off' : u.paid && u.member && u.status === 'trialing' ? 'Card trial' : planText[planOf(u)]);
-function plusLong(u) {
-  const week = u.free_week_until ? `free week ${u.in_week ? 'until' : 'ended'} ${day(u.free_week_until)}` : '';
-  if (u.revoked) return 'Turned off by you';
-  if (!u.paid && !u.granted && u.in_week) return `Free week, ends ${day(u.free_week_until)}`;
-  if (u.paid && u.status === 'trialing') return `Card trial${u.plan ? `, ${u.plan}ly after` : ''}${u.period_end ? `, ends ${day(u.period_end)}` : ''}`;
-  if (u.paid) return `${u.member ? 'Paying' : 'Not now'} (${u.status})${u.plan ? `, ${u.plan}ly` : ''}${u.period_end ? `, ${u.status === 'canceled' ? 'ended' : 'renews'} ${day(u.period_end)}` : ''}`;
-  if (u.granted) return `Free access from you${u.grant_note ? `: ${u.grant_note}` : ''}`;
-  return `No${week ? `, ${week}` : ''}`;
+const supportShort = (u) => (u.revoked ? 'Turned off' : planOf(u) === 'month' && u.sub.amount ? `${usd(u.sub.amount)} a month` : planText[planOf(u)]);
+function supportLong(u) {
+  const s = u.sub, out = [];
+  if (u.revoked) out.push('Turned off by you');
+  if (s && s.live) out.push(`${s.old ? 'Old Crossword+ subscription' : 'Every month'}${s.amount ? `, ${usd(s.amount)}${s.old && s.plan === 'year' ? ' a year' : ' a month'}` : s.old && s.plan ? `, ${s.plan}ly` : ''}${s.status === 'past_due' ? ', last payment failed' : ''}${s.period_end ? `, ${s.ends ? 'ends' : 'renews'} ${day(s.period_end)}` : ''}`);
+  if (u.once && u.once.n) out.push(`${usd(u.once.total)} one time${u.once.n > 1 ? `, in ${u.once.n} payments` : ''}`);
+  if (u.granted) out.push(`Made a supporter by you${u.grant_note ? `: ${u.grant_note}` : ''}`);
+  if (s && !s.live) out.push(`${s.old ? 'Had Crossword+' : 'Used to support monthly'}${s.period_end ? `, until ${day(s.period_end)}` : ''}`);
+  if (u.supporter && u.since) out.push(`No ads since ${day(u.since)}`);
+  return out.join('. ') || 'No';
 }
 const signsIn = (u) => (u.google ? 'Google' : u.last_login ? 'Email' : '');
 const boards = (u) => [u.board_name ? `Site, as ${u.board_name}` : null, u.discord_board ? 'Discord' : null].filter(Boolean);
@@ -80,14 +82,14 @@ function openUser(u, reload) {
         row('Signs in with', u.last_login ? (u.google ? 'Google' : 'An email link or code') : 'Hasn’t signed in yet'),
         u.last_login ? row('Last sign-in', day(u.last_login)) : null,
         u.active_at ? row('Last active', day(u.active_at)) : null,
-        row(PLAN, plusLong(u)),
+        row('Supporting', supportLong(u)),
         row('Discord', u.discord ? 'Linked' : 'Not linked'),
         row('Leaderboards', on.length ? `${on.join(' and ')}${u.board_hidden ? ' (hidden by you)' : ''}` : 'Not on them'),
         u.profile ? row('Profile', u.profile.on ? h('a', { href: profileUrl(u), target: '_blank', rel: 'noopener' }, `${u.profile.name || 'Open it'}`) : 'Made one, turned off') : null),
       h('h3', { class: 'crm-subhead' }, 'Actions'),
       h('div', { class: 'crm-chip-row' },
-        u.granted && !u.revoked ? act('Remove free access', { granted: false }, 'Free access removed') : null,
-        act(u.revoked ? `Turn ${PLAN} back on` : `Turn ${PLAN} off`, { revoked: !u.revoked }, u.revoked ? 'Turned back on' : 'Turned off'),
+        u.granted && !u.revoked ? act('Stop making them a supporter', { granted: false }, 'Done') : null,
+        act(u.revoked ? 'Turn their perks back on' : 'Turn their perks off', { revoked: !u.revoked }, u.revoked ? 'Turned back on' : 'Turned off'),
         act('Sign out everywhere', { signOut: true }, 'Signed out everywhere'),
         u.board_name || u.profile ? act(u.board_hidden ? 'Show on leaderboard and profile' : 'Hide from leaderboard and profile', { boardHidden: !u.board_hidden }, u.board_hidden ? 'Showing again' : 'Hidden') : null,
         button('Delete', async (ev) => {
@@ -97,7 +99,7 @@ function openUser(u, reload) {
           closePanel();
           reload();
         }, { kind: 'chip' })),
-      h('p', { class: 'crm-method' }, `Turning ${PLAN} off doesn’t cancel their Stripe subscription; cancel or refund that in Stripe. Delete removes the account and its saved progress; one with a live subscription has to be cancelled in Stripe first.`)),
+      h('p', { class: 'crm-method' }, 'Turning perks off brings ads back for them and hides their profile extras. It doesn’t cancel or refund anything; do that in Stripe. Delete removes the account and its saved progress; one with a live subscription has to be cancelled in Stripe first.')),
   });
 }
 
@@ -123,10 +125,10 @@ function everyone(users, sum, reload) {
     const found = filterUsers(users, list);
     const flag = (t) => h('span', { class: 'crm-vstatus' }, t);
     rows.replaceChildren(...(found.length ? [
-      h('div', { class: 'crm-row is-head is-user', 'aria-hidden': 'true' }, ['Person', PLAN, 'Signs in with', 'Last sign-in', 'Joined', ''].map((t) => h('span', {}, t))),
+      h('div', { class: 'crm-row is-head is-user', 'aria-hidden': 'true' }, ['Person', 'Supporting', 'Signs in with', 'Last sign-in', 'Joined', ''].map((t) => h('span', {}, t))),
       ...found.slice(0, list.shown).map((u) => h('button', { type: 'button', class: 'crm-row is-user', onclick: () => openUser(u, reload) },
         h('span', { class: 'crm-row-main' }, h('strong', {}, u.email), u.name || u.board_name ? h('span', { class: 'crm-muted' }, u.name || u.board_name) : null),
-        h('span', { class: 'crm-plan', dataset: { plan: u.revoked ? 'off' : planOf(u) } }, plusShort(u)),
+        h('span', { class: 'crm-plan', dataset: { plan: u.revoked ? 'off' : planOf(u) } }, supportShort(u)),
         h('span', { dataset: { label: 'Signs in with ' } }, signsIn(u)),
         h('span', { dataset: { label: 'Last sign-in ' } }, u.last_login ? day(u.last_login) : 'Not yet'),
         h('span', { dataset: { label: 'Joined ' } }, day(u.created_at)),
@@ -146,61 +148,54 @@ function everyone(users, sum, reload) {
   return section('Everyone', h('div', { class: 'crm-toolbar' }, search), picks, count, rows, more);
 }
 
-// --- Crossword+ ---------------------------------------------------------------------------------------
-// People sign in with Google or an email link; a Stripe subscription, or free access you give here,
-// makes them a member. "Connect Stripe" sets up the prices, the customer portal and the webhook
-// (safe to press again).
-
-// Bonus puzzles sealed for Crossword+ (the nightly task adds a couple a week)
-function bonusTile(b) {
-  if (!b) return null;
-  if (b.error) return tile('Bonus puzzles', '—', `Couldn’t check: ${b.error}`);
-  const levels = ['beginner', 'intermediate', 'advanced', 'mixed'].map((l) => `${b.items.filter((i) => i.level === l).length} ${l}`).join(' · ');
-  const broken = b.count - b.readable;
-  return tile('Bonus puzzles ready', num.format(b.readable), b.count ? `${levels}${broken ? ` · ${broken} won’t open` : ''}` : 'none sealed yet');
-}
-
-// --- The Crossword+ funnel: each step and how many made it from the step it follows.
-// Two paths split after the offer: sign in → free week, and pick a plan → (sign in) →
-// checkout. from: the step each one is compared with (the one before, if not given);
-// short: how that step reads in "x% of …".
+// --- Supporting the site ------------------------------------------------------------------------------
+// People sign in, then pay any amount from $3 on Stripe, once or every month (/support/). "Connect
+// Stripe" sets up the product, the page for receipts and cancelling, and the webhook (safe to press again).
 const FUNNEL_STEPS = {
   visit: ['Visited the crossword', 'browsers a day, summed', null, 'visits'],
   solve: ['Finished a puzzle', '', null, 'visits'],
-  offer: [`Saw a ${PLAN} offer`, `solved screen, ${PLAN} tab, a locked day`, 'solve', 'solves'],
-  account: ['Made an account', 'first sign-in', 'offer', 'offers'],
-  week: ['Started a free week', 'no card; new accounts get it at sign-in', 'account', 'accounts'],
-  plan: ['Picked a plan', 'pressed a plan button, signed in or not', 'offer', 'offers'],
-  checkout: ['Opened checkout', 'the payment form, after signing in', 'plan', 'plans picked'],
-  trial: ['Started a card trial', 'only when the free week is off', 'checkout', 'checkouts'],
-  paid: ['Paid', 'a trial that converted, or paying right away', 'checkout', 'checkouts'],
+  account: ['Made an account', 'first sign-in, anywhere on the site', 'visit', 'visits'],
+  offer: ['Opened the support page', '', 'visit', 'visits'],
+  plan: ['Picked an amount', 'changed the amount, or one time to monthly', 'offer', 'support pages opened'],
+  checkout: ['Opened the payment form', 'after signing in', 'offer', 'support pages opened'],
+  paid: ['Paid', 'one time, or the first month', 'checkout', 'payment forms opened'],
 };
 function funnelSection(f, pick) {
-  if (!f) return part('Funnel', h('p', { class: 'crm-muted' }, 'Loading…'));
-  if (f.error) return part('Funnel', h('p', { class: 'crm-note is-error' }, `Couldn’t load the funnel: ${f.error}`));
+  if (!f) return part('From visit to support', h('p', { class: 'crm-muted' }, 'Loading…'));
+  if (f.error) return part('From visit to support', h('p', { class: 'crm-note is-error' }, `Couldn’t load the counts: ${f.error}`));
   const steps = f.steps || [];
-  const top = steps[0] ? steps[0].n : 0;
   const count = Object.fromEntries(steps.map((s) => [s.event, s.n]));
   const pct = (a, b) => (b ? `${Math.round((a / b) * 1000) / 10}%` : '—');
-  // Compared with its own step (FUNNEL_STEPS[…][2]), else the row above
-  const vs = (s, i) => {
-    if (!i) return '';
-    const from = (FUNNEL_STEPS[s.event] && FUNNEL_STEPS[s.event][2]) || steps[i - 1].event;
-    const name = (FUNNEL_STEPS[s.event] && FUNNEL_STEPS[s.event][3]) || from;
-    return [pct(s.n, count[from] || 0), h('span', { class: 'crm-muted' }, ` of ${name}`)];
-  };
-  return part(`Funnel · last ${f.days} days`, pick,
+  const about = (s) => FUNNEL_STEPS[s.event] || [s.event, '', null, 'visits'];
+  return part(`From visit to support · last ${f.days} days`, pick,
     h('div', { class: 'crm-table-wrap' }, h('table', { class: 'crm-table is-compact crm-funnel' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Step'), h('th', {}, 'Count'), h('th', {}, 'Of the step it follows'), h('th', {}, 'Of visits'))),
+      h('thead', {}, h('tr', {}, h('th', {}, 'Step'), h('th', {}, 'Count'), h('th', {}, 'Of the step it follows'))),
       h('tbody', {}, steps.map((s, i) => h('tr', {},
-        h('td', {}, FUNNEL_STEPS[s.event] ? FUNNEL_STEPS[s.event][0] : s.event, FUNNEL_STEPS[s.event] && FUNNEL_STEPS[s.event][1] ? h('span', { class: 'crm-muted' }, ` · ${FUNNEL_STEPS[s.event][1]}`) : null),
+        h('td', {}, about(s)[0], about(s)[1] ? h('span', { class: 'crm-muted' }, ` · ${about(s)[1]}`) : null),
         h('td', {}, num.format(s.n)),
-        h('td', {}, vs(s, i)),
-        h('td', {}, i ? pct(s.n, top) : '')))))),
-    h('p', { class: 'crm-method' }, 'Counts only, nothing about who: the page sends visit, solve, offer and plan at most once per browser per day; the rest come from sign-ins and Stripe. After the offer it splits: signing in (and the free week), or picking a plan, then signing in, then the payment form. The gap between “Picked a plan” and “Opened checkout” is people lost at sign-in. The biggest drop is the one to work on. Steps added later (free week, picked a plan) count from the day they were added.'));
+        h('td', {}, i ? [pct(s.n, count[about(s)[2] || 'visit'] || 0), h('span', { class: 'crm-muted' }, ` of ${about(s)[3]}`)] : '')))))),
+    h('p', { class: 'crm-method' }, 'Counts only, nothing about who: a browser counts once a day for each step, and the rest come from sign-ins and Stripe. Before the support page existed, “Opened the support page” counted people who saw a Crossword+ offer and “Picked an amount” counted plans.'));
 }
 
-function plusSection(m, bonus, funnel, picker, reload) {
+// Crossword+ was sold as a subscription until everything became free. This looks first, and only
+// changes anything after its numbers have been confirmed
+function oldPlans(m, sum, reload) {
+  const old = (m.users || []).filter((u) => u.sub && u.sub.old && u.sub.live), going = old.filter((u) => !u.sub.ends);
+  if (!old.length) return null;
+  const stop = button('Stop the renewals', async () => {
+    const x = await busy(stop, () => request('POST', 'plus/retire', {}));
+    const people = `${x.renewing} ${x.renewing === 1 ? 'subscription' : 'subscriptions'}`;
+    if (!window.confirm(`Stop ${people} from renewing (${x.month} monthly, ${x.year} yearly are running now)? Nobody is charged again, and each one ends when what they’ve paid for runs out${x.last ? `, the last on ${day(x.last)}` : ''}. Everyone who ever paid for Crossword+ sees no ads from now on. No emails are sent and nothing is refunded.`)) return;
+    const r = await busy(stop, () => request('POST', 'plus/retire', { go: true }));
+    toast(r.left ? `${r.stopped} stopped, ${r.left} left. Press it again.` : `Done. ${r.stopped} won’t renew.`, { kind: 'ok', ms: 5000 });
+    reload();
+  }, { kind: 'chip', disabled: !(m.stripe && m.stripe.key) || !going.length });
+  return part('Old Crossword+ subscriptions',
+    h('p', { class: 'crm-muted' }, going.length ? `${num.format(old.length)} still running, and ${num.format(going.length)} will renew. Everything they pay for is free now.` : `${num.format(old.length)} still running. None will renew.`),
+    h('div', { class: 'crm-row-actions' }, stop));
+}
+
+function supportSection(m, sum, bonus, funnel, picker, reload) {
   const st = m.stripe || {};
   const connect = button(st.connected ? 'Reconnect Stripe' : 'Connect Stripe', async () => {
     const r = await busy(connect, () => request('POST', 'plus/stripe-setup'));
@@ -224,37 +219,25 @@ function plusSection(m, bonus, funnel, picker, reload) {
   }, { kind: 'chip', disabled: !st.connected });
   const email = h('input', { type: 'email', placeholder: 'Email', 'aria-label': 'Email', maxlength: '254' });
   const note = h('input', { type: 'text', placeholder: 'Note (optional)', 'aria-label': 'Note', maxlength: '120' });
-  const give = button('Give free access', async () => {
+  const give = button('Make them a supporter', async () => {
     const r = await busy(give, () => request('POST', 'plus', { email: email.value.trim(), note: note.value.trim() }));
     toast(r.emailed ? 'Done, and they’ve been emailed. It works as soon as they sign in with that email.' : 'Done. It works as soon as they sign in with that email.', { kind: 'ok', ms: 4000 });
     email.value = ''; note.value = '';
     reload();
   }, { kind: 'chip' });
-  const users = m.users || [];
-  const trialing = users.filter((u) => u.member && u.paid && u.status === 'trialing');
-  const paid = users.filter((u) => planOf(u) === 'paying');
-  // The free week (no card): on now, ended, and how many of those who had one went on to pay
-  const inWeek = users.filter((u) => u.in_week && planOf(u) === 'week');
-  const hadWeek = users.filter((u) => u.free_week_until && u.last_login);
-  const ended = hadWeek.filter((u) => !u.in_week).length;
-  const keptIt = hadWeek.filter((u) => u.paid && u.member);
-  const monthly = paid.filter((u) => u.plan === 'month').length;
-  const yearly = paid.filter((u) => u.plan === 'year').length;
-  const free = users.filter((u) => u.granted && !u.revoked);
-  const waiting = free.filter((u) => !u.last_login).length;
-  return section(PLAN,
+  const users = m.users || [], p = sum.plans, broken = bonus && !bonus.error ? bonus.count - bonus.readable : 0;
+  return section('Supporting the site',
     h('div', { class: 'crm-tiles' },
-      tile('Paying members', num.format(paid.length), `${monthly} monthly · ${yearly} yearly`),
-      tile('Monthly revenue', `$${(monthly * 2.99 + yearly * 24.99 / 12).toFixed(2)}`, 'before Stripe’s fees (yearly spread over 12)'),
-      tile('On a free week', num.format(inWeek.length), `no card · ${num.format(ended)} ended · ${num.format(keptIt.length)} of ${num.format(hadWeek.length)} kept it`),
-      trialing.length ? tile('On a card trial', num.format(trialing.length), 'pay when it ends, unless they cancel') : null,
-      tile('Opened checkout, didn’t finish', num.format(users.filter((u) => u.checkout && !u.paid).length), 'Stripe lists them as customers too'),
-      tile('Free access', num.format(free.length), waiting ? `given here · ${num.format(waiting)} not signed in yet` : 'given here'),
-      bonusTile(bonus)),
+      tile('Every month', num.format(p.month), sum.monthly ? `${usd(sum.monthly)} a month, before Stripe’s fees` : 'nobody yet'),
+      tile('One time', num.format(sum.onceN), sum.once ? `payments, ${usd(sum.once)} in all, before fees` : 'payments'),
+      tile('Given by you', num.format(users.filter((u) => u.granted && !u.revoked).length), 'no ads and the profile extras, for free'),
+      tile('Opened the payment form, didn’t pay', num.format(users.filter((u) => u.checkout && !u.sub && !(u.once && u.once.n)).length), 'Stripe lists them as customers too')),
+    broken ? h('p', { class: 'crm-note is-error' }, `${num.format(broken)} bonus ${broken === 1 ? 'puzzle' : 'puzzles'} won’t open on the site.`) : null,
     h('div', { class: 'crm-traffic-bar' },
-      h('span', { class: st.connected ? 'crm-muted' : 'crm-note is-error' }, !st.key ? 'Stripe: add the STRIPE_SECRET_KEY GitHub secret, then run the deploy.' : st.connected ? `Stripe: connected (${st.mode} mode)` : `Stripe: key found (${st.mode} mode), not connected yet`),
+      h('span', { class: st.connected ? 'crm-muted' : 'crm-note is-error' }, !st.key ? 'Stripe: add the STRIPE_SECRET_KEY GitHub secret, then run the deploy.' : st.connected ? `Stripe: connected (${st.mode} mode)` : `Stripe: key found (${st.mode} mode). The support page says “not open yet” until you press Connect Stripe.`),
       h('div', { class: 'crm-row-actions' }, connect, resync)),
-    part('Give someone free access', h('div', { class: 'crm-toolbar crm-give' }, email, note, give)),
+    oldPlans(m, sum, reload),
+    part('Make someone a supporter for free', h('div', { class: 'crm-toolbar crm-give' }, email, note, give)),
     funnelSection(funnel, picker));
 }
 
@@ -297,12 +280,12 @@ export function usersView(root) {
         tile('Users', num.format(sum.total), `have signed in at least once${sum.invited ? ` · ${num.format(sum.invited)} more invited` : ''}`),
         tile('New this week', num.format(sum.thisWeek), `since Monday · ${num.format(sum.lastWeek)} last week`),
         tile(`Active in the last ${ACTIVE_DAYS} days`, num.format(sum.active), 'signed in or saved progress'),
-        tile(`Have ${PLAN}`, num.format(sum.member), `${num.format(p.paying)} paying · ${num.format(p.week)} free week · ${num.format(p.free)} free access`)),
+        tile('Supporters', num.format(sum.supporters), `${num.format(p.month)} monthly · ${num.format(p.once)} one time · ${num.format(p.given)} given by you`)),
       section('New users per week', weekChart(sum.weeks),
         h('p', { class: 'crm-method' }, 'Each week starts on Monday, and the faded bar is this week so far. “Active” is anyone who signed in, or whose progress was saved, in the last 30 days. People stay signed in for up to 90 days, so someone who only looked around isn’t counted.')),
       reportedSection(users, loadUsers),
       everyone(users, sum, loadUsers),
-      plusSection(data.plus, data.bonus, data.funnel, picker, loadUsers),
+      supportSection(data.plus, sum, data.bonus, data.funnel, picker, loadUsers),
     ].filter(Boolean));
     if (at) { const el = root.querySelector('.crm-search[data-search]'); if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(...at); } }
   };

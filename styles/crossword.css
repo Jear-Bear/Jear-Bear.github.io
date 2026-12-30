@@ -179,16 +179,16 @@ html[data-ui="ja"] [data-ui-only="en"], html:not([data-ui="ja"]) [data-ui-only="
 .cw-theme-name { font-weight: 600; font-size: 15px; }
 .cw-theme-ja { color: var(--muted); }
 
-/* Crossword+ mentions (plus.js): quiet, never over the grid */
-.cw-plus { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--border); background: var(--surface); text-align: left; }
-.cw-plus-title { margin: 0 0 4px; font-weight: 600; font-size: 15px; }
-.cw-plus-fine { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+/* The one card about supporting the site (plus.js), at the bottom of the page */
+.cw-support { padding: 20px; border: 1px solid var(--border-strong); background: var(--surface); }
+.cw-support-title { margin: 0 0 4px; font: 600 1.2rem/1.5 var(--font-mincho); color: var(--ink); }
+.cw-support p { font-size: 15px; line-height: 1.75; }
+.cw-support .btn { margin-top: 14px; }
+.cw-acct-badge { font-size: 13px; color: var(--page-ink); }
 
-/* ---------------------------------------------------------------- modes: かな · 漢字 · My deck */
+/* ---------------------------------------------------------------- modes: かな · 漢字 · More */
 .cw-modes { margin: 0 0 12px; }
 .cw-modes button { min-width: 5.5em; }
-.cw-plus-mark { font-size: 12px; color: var(--page-ink); margin-left: 1px; }
-.cw-modes button[aria-checked="true"] .cw-plus-mark { color: inherit; }
 
 /* Freeform grids (kanji and deck puzzles): words cross where they share a
    character, so the empty squares are just paper, not black squares */
@@ -227,89 +227,12 @@ html[data-ui="ja"] [data-ui-only="en"], html:not([data-ui="ja"]) [data-ui-only="
 .cw-deck details { margin: 6px 0; }
 .cw-deck summary { cursor: pointer; font-size: 14px; color: var(--ink-soft); }
 .cw-deck .cw-seg button:disabled { opacity: 0.4; cursor: not-allowed; }
-.cw-deck-member { font-weight: 500; color: var(--ink); }
 .cw-deck-or { margin: 8px 0; font-size: 13px; color: var(--muted); }
 .cw-google { min-height: 44px; margin: 6px 0; }
-.cw-plans .btn { min-height: 46px; }
-.cw-signin { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .cw-deck input[type="email"] { font: 15px var(--font-gothic); padding: 8px 10px; min-height: 42px; border: 1px solid var(--border-strong); background: var(--paper); color: var(--ink); flex: 1 1 220px; min-width: 0; }
-.cw-empty .cw-locked { display: block; margin-bottom: 12px; }
-.cw-locked-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.cw-plusblock { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
-/* The free week: its button, then the plans as the other way in */
-.cw-plusblock .cw-week-or { margin: 14px 0 2px; }
 
-/* ---------------------------------------------------------------- Crossword+: its own colour (紫), so the paid
-   parts read as paid, apart from the free puzzle (群青) and the sponsor ad (orange) */
-:root { --plus: #7a4bb5; --plus-ink: #6a3fa3; --plus-tint: #f5effc; --plus-line: #d9c6f0; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --plus: #b392e8; --plus-ink: #c7adf0; --plus-tint: #231b31; --plus-line: #4a3866; }
-}
-:root[data-theme="dark"] { --plus: #b392e8; --plus-ink: #c7adf0; --plus-tint: #231b31; --plus-line: #4a3866; }
-
-.cw-plus-badge {
-  display: inline-block;
-  margin: 0 0 8px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--plus);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .03em;
-}
-:root[data-theme="dark"] .cw-plus-badge { color: #1a1324; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cw-plus-badge { color: #1a1324; } }
-.cw-perks { margin: 10px 0 12px; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
-.cw-perks li { display: grid; align-content: start; gap: 2px; padding: 10px 12px; border: 1px solid var(--plus-line); border-radius: 6px; background: var(--paper); }
-.cw-perks strong { font-size: 14px; line-height: 1.4; color: var(--ink); }
-.cw-perks strong::before { content: "＋"; margin-right: 4px; color: var(--plus); font-weight: 700; }
-.cw-perks span { font-size: 12.5px; line-height: 1.5; color: var(--muted); }
-.cw-plus-price { margin: 0 0 12px; font-size: 14px; color: var(--ink-soft); }
-.cw-plus-price strong { color: var(--plus-ink); font-size: 15px; }
-.cw-plus-help { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
-/* Links in the Crossword+ boxes (support email, YouTube) should look like links */
-.cw-plus a, .cw-plusblock a, .cw-paywall a {
-  color: var(--plus-ink);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 3px;
-}
-.cw-plus a:hover, .cw-plusblock a:hover, .cw-paywall a:hover { color: var(--plus); }
 .cw-credit a { color: var(--page-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.cw-plus-help { font-size: 13px; color: var(--ink-soft); }
-.btn.btn-plus { background: var(--plus); border-color: var(--plus); color: #fff; font-weight: 600; }
-.btn.btn-plus:hover { background: var(--plus-ink); border-color: var(--plus-ink); color: #fff; }
-:root[data-theme="dark"] .btn.btn-plus, :root[data-theme="dark"] .btn.btn-plus:hover { color: #1a1324; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.btn-plus, :root:not([data-theme="light"]) .btn.btn-plus:hover { color: #1a1324; } }
 
-/* The boxes: page section, solved screen, My deck block, past-day lock */
-.cw-plus.is-section, .cw-plus.is-open, .cw-plusblock {
-  border: 1px solid var(--plus-line);
-  border-left: 4px solid var(--plus);
-  border-radius: 8px;
-  background: var(--plus-tint);
-}
-.cw-plus.is-section { padding: 18px 20px; }
-.cw-plus.is-section .cw-plus-title { font-family: var(--font-mincho); font-size: 1.2rem; margin-bottom: 6px; }
-.cw-plusblock { padding: 14px 16px; }
-.cw-plusblock > p { margin-bottom: 4px; }
-.cw-plusblock-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.cw-plusblock-head .cw-plus-badge { margin: 0; font-size: 13px; padding: 3px 11px; }
-.cw-deck .cw-plusblock-head .cw-plus-price { margin: 0; }
-.cw-modes .cw-plus-mark { display: inline-block; min-width: 1.4em; padding: 0 4px; border-radius: 999px; background: var(--plus); color: #fff; font-weight: 700; line-height: 1.5; }
-.cw-modes button[aria-checked="true"] .cw-plus-mark { color: #fff; }
-.cw-locked { padding: 14px 16px; border: 1px solid var(--plus-line); border-left: 4px solid var(--plus); border-radius: 8px; background: var(--plus-tint); text-align: left; }
-.cw-locked-msg { display: block; line-height: 1.7; }
-
-/* A free player hit a limit (plus.js paywall) */
-.cw-paywall { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--plus-line); border-left: 4px solid var(--plus); border-radius: 8px; background: var(--plus-tint); }
-.cw-deck .cw-paywall .cw-paywall-msg, .cw-paywall-msg { margin: 0 0 6px; font-size: 15px; font-weight: 700; line-height: 1.6; color: var(--ink); }
-.cw-paywall .cw-plus-price { margin-bottom: 10px; }
-.cw-paywall.is-nudge { animation: cw-nudge .7s ease 2; }
-@keyframes cw-nudge { 50% { box-shadow: 0 0 0 4px var(--plus-line); transform: translateX(3px); } }
-@media (prefers-reduced-motion: reduce) { .cw-paywall.is-nudge { animation: none; outline: 3px solid var(--plus); } }
 .cw-see-all { margin-top: 8px; font-size: 14px; }
 
 /* Puzzle history: calendar or list (browse.js) */
@@ -327,9 +250,8 @@ button.cw-cal-day { border: 1px solid var(--border-strong); background: var(--pa
 button.cw-cal-day:hover { border-color: var(--ink); }
 button.cw-cal-day.is-some { background: var(--page-color-soft); }
 button.cw-cal-day.is-done { background: var(--page-color); border-color: var(--page-color); color: #fff; }
-button.cw-cal-day.is-locked { color: var(--muted); background: transparent; border-style: dashed; }
 button.cw-cal-day.is-on { box-shadow: 0 0 0 2px var(--ink); }
-button.cw-cal-day.is-picked { outline: 2px solid var(--plus); outline-offset: 1px; }
+button.cw-cal-day.is-picked { outline: 2px solid var(--page-color); outline-offset: 1px; }
 .cw-cal-n { position: absolute; top: 2px; right: 4px; font-size: 10px; line-height: 1; color: inherit; opacity: .8; }
 .cw-browse-list { max-height: 55vh; overflow-y: auto; }
 .cw-browse-month { margin: 12px 0 2px; font-size: 14px; font-weight: 600; }
@@ -365,22 +287,8 @@ button.cw-cal-day.is-picked { outline: 2px solid var(--plus); outline-offset: 1p
 /* Phones: just the badge and Sign out (the email stays in the tooltip) */
 @media (max-width: 520px) { .cw-acct-email { display: none; } }
 
-/* My deck: title with the member's status on the right; the Free strip for everyone else */
 .cw-deck-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
 .cw-deck .cw-deck-head h2 { margin: 0; }
-.cw-deck-acct { display: grid; justify-items: end; gap: 0; text-align: right; font-size: 13px; }
-.cw-deck-acct .cw-deck-member { color: var(--plus-ink); font-weight: 600; }
-.cw-deck-acct .btn-link { font-size: 13px; }
-@media (max-width: 520px) { .cw-deck-acct { justify-items: start; text-align: left; } }
-.cw-free { margin: 4px 0 14px; padding: 10px 14px; border: 1px solid var(--border); border-left: 4px solid var(--page-color); border-radius: 8px; background: var(--page-color-soft); }
-.cw-free-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.cw-deck .cw-free-row p { flex: 1 1 260px; margin: 0; color: var(--ink-soft); }
-.cw-free-row strong { color: var(--ink); }
-.cw-free-tag { padding: 2px 10px; border-radius: 999px; background: var(--page-color); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .03em; }
-.cw-free .cw-signin { margin-top: 10px; padding-top: 10px; }
-.cw-free .cw-signin > p:first-child { margin-bottom: 6px; }
-.cw-plusblock.is-nudge { animation: cw-nudge .7s ease 2; }
-@media (prefers-reduced-motion: reduce) { .cw-plusblock.is-nudge { animation: none; outline: 3px solid var(--plus); } }
 
 /* My deck's main action stands out from the size/answer toggles */
 .cw-deck .btn.cw-make { background: var(--page-color); border-color: var(--page-color); color: #fff; }
@@ -400,26 +308,20 @@ button.cw-cal-day.is-picked { outline: 2px solid var(--plus); outline-offset: 1p
 @media (max-width: 860px) { .cw-set-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .cw-set-grid { grid-template-columns: 1fr; } .cw-set-top { gap: 8px; } .cw-set-top .cw-sheet-title { font-size: 1.35rem; } .cw-set-top .cw-seg button { padding-left: 10px; padding-right: 10px; } .cw-set-x { width: 34px; flex-shrink: 0; } }
 
-/* Stripe's payment form, in a window on the page */
-.cw-pay { z-index: 300; }
-.cw-pay-sheet { position: relative; width: 100%; max-width: 560px; max-height: calc(100vh - 32px); overflow-y: auto; background: #fff; border-radius: 10px; padding: 44px 8px 8px; }
-.cw-pay-close { position: absolute; top: 6px; right: 8px; width: 36px; height: 36px; border: 0; background: none; font-size: 26px; line-height: 1; color: #333; cursor: pointer; border-radius: 6px; }
-.cw-pay-close:hover { background: #f0f0f0; }
 .cw-set-grid { align-items: start; }
 .cw-set-grid > .cw-set-col { margin: 0; padding: 0; }
-
 
 /* Popups on phones: the popup scrolls, the page behind it doesn't (app.js adds
    .cw-lock to <html> while any popup is open). 100dvh is the visible height on
    phones (100vh includes the space behind the browser bars). */
 html.cw-lock, html.cw-lock body { overflow: hidden; }
 .cw-overlay { overscroll-behavior: contain; touch-action: pan-y; }
-.cw-sheet, .cw-pay-sheet { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.cw-sheet { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .cw-sheet.cw-settings { padding-top: 0; }
 .cw-set-top { position: sticky; top: 0; z-index: 2; background: var(--surface); padding-top: clamp(14px, 3vw, 24px); }
 @media (max-width: 560px) {
   .cw-overlay { padding: 10px; }
-  .cw-sheet, .cw-pay-sheet { max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); }
+  .cw-sheet { max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); }
 }
 
 /* Less empty paper above the puzzle than the other pages: the puzzle is the point */
@@ -450,46 +352,28 @@ html.cw-lock, html.cw-lock body { overflow: hidden; }
 .cw-step-body { padding-left: 34px; }
 .cw-step-body > :first-child { margin-top: 8px; }
 .cw-step-body > :last-child { margin-bottom: 0; }
-.cw-steps.is-preview .cw-step { padding: 6px 0; }
 @media (max-width: 520px) { .cw-step-body { padding-left: 0; } .cw-step-sum { flex-basis: 100%; padding-left: 34px; } .cw-step-act { margin-left: 34px; } }
 
-/* The solved screen has room for the perk tiles on a computer */
 .cw-sheet.cw-done-sheet { max-width: 560px; }
 
-/* Sign in (and "Get Crossword+: 1 sign in, 2 pay") in a popup */
+/* Signing in, in a popup */
 .cw-signin-sheet { max-width: 460px; }
 .cw-signin-sheet .cw-sheet-title { margin: 0; }
-.cw-signin-sheet .cw-plus-badge { margin: 0; }
 .cw-signin-sheet p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--ink-soft); }
 .cw-signin-sheet .cw-deck-muted { font-size: 13px; color: var(--muted); }
 .cw-signin-sheet .cw-deck-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .cw-signin-sheet input[type="email"] { font: 15px var(--font-gothic); padding: 8px 10px; min-height: 42px; border: 1px solid var(--border-strong); background: var(--paper); color: var(--ink); flex: 1 1 200px; min-width: 0; }
-.cw-signin-sheet a { color: var(--plus-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.cw-signin-sheet a { color: var(--page-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .cw-pop-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; background: transparent; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; }
 .cw-pop-x:hover { color: var(--ink); }
-.cw-pop-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
-.cw-pop-steps li { counter-increment: s; display: flex; align-items: center; gap: 10px; }
-.cw-pop-steps li::before { content: counter(s); display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; border: 1.5px solid var(--border-strong); font-size: 12px; font-weight: 700; }
-.cw-pop-steps li.is-now { color: var(--ink); font-weight: 600; }
-.cw-pop-steps li.is-now::before { border-color: var(--plus); background: var(--plus); color: #fff; }
 
-/* A message that floats over the page (welcome, no charge, signed in) */
-.cw-notice { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(520px, calc(100vw - 32px)); padding: 12px 10px 12px 16px; border: 1px solid var(--plus-line); border-left: 4px solid var(--plus); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 14px; line-height: 1.5; box-shadow: 0 8px 28px rgba(0, 0, 0, .18); animation: cw-notice-in .25s ease; }
+/* A message that floats over the page (signed in) */
+.cw-notice { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(520px, calc(100vw - 32px)); padding: 12px 10px 12px 16px; border: 1px solid var(--rule-strong); border-left: 4px solid var(--page-color); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 14px; line-height: 1.5; box-shadow: 0 8px 28px rgba(0, 0, 0, .18); animation: cw-notice-in .25s ease; }
 .cw-notice.is-error { border-color: var(--cw-wrong); border-left-color: var(--cw-wrong); }
 .cw-notice-x { flex: none; width: 30px; height: 30px; border: 0; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
-.cw-notice .cw-notice-act { flex: none; min-height: 36px; padding: 6px 12px; font-size: 14px; white-space: nowrap; }
-/* Phones: the message and × on one line, its button under them */
-@media (max-width: 480px) {
-  .cw-notice:has(.cw-notice-act) { flex-wrap: wrap; }
-  .cw-notice:has(.cw-notice-act) > span { flex: 1 1 calc(100% - 42px); }
-  .cw-notice:has(.cw-notice-act) .cw-notice-x { order: 1; }
-  .cw-notice:has(.cw-notice-act) .cw-notice-act { order: 2; }
-}
 @keyframes cw-notice-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 
-/* The Crossword+ tab: "Crossword" with the purple ＋ */
-.cw-modes .cw-plus-mark { margin-left: 4px; }
-/* Its box: My deck and Bonus puzzles as its two parts */
+/* The More tab: the Anki deck and the bonus puzzles as its two parts */
 .cw-deck .cw-deck-part { margin: 18px 0 4px; font-family: var(--font-mincho); font-size: 1.05rem; font-weight: 600; color: var(--ink); }
 .cw-deck .cw-deck-head + .cw-deck-part, .cw-deck .cw-deck-head + * + .cw-deck-part { margin-top: 6px; }
 
@@ -510,11 +394,8 @@ html.cw-lock, html.cw-lock body { overflow: hidden; }
   .cw-date { flex-basis: 100%; }
 }
 
-/* The page ends with the Crossword+ box; the footer follows closer than on the essay pages */
+/* The page ends with the support card; the footer follows closer than on the essay pages */
 .colophon { margin-top: clamp(40px, 7vh, 72px); }
-
-/* The free trial, above the plan buttons */
-.cw-deck .cw-trial-line { margin: 12px 0 0; font-size: 14px; font-weight: 600; color: var(--plus-ink); }
 
 /* The daily streak (streak.js) above the puzzle */
 .cw-streak { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; font-size: 14px; color: var(--ink-soft); }
@@ -524,22 +405,9 @@ html.cw-lock, html.cw-lock body { overflow: hidden; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cw-streak-risk { color: #f0a85a; } }
 .cw-done-streak { font-weight: 700; color: var(--ink); }
 
-/* Ads (scripts/crossword/ads.js): between puzzles only, labelled, never for Crossword+ members */
-.cw-ad { max-width: 728px; margin-inline: auto; }
-.cw-ad-label { margin: 0 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: var(--muted); }
-.cw-ad-space:has(.cw-ad-preview) { min-height: 100px; display: grid; place-items: center; border: 1px dashed var(--rule-strong); border-radius: 6px; }
-/* At most a medium rectangle (300×250) tall, on phones and computers alike */
-.cw-ad-unit { width: 100%; height: 250px; }
-/* No ad to show (AdSense marks the unit "unfilled"): hide the whole slot, label and link too */
-.cw-ad:has(ins[data-ad-status="unfilled"]) { display: none; }
-.cw-ad-preview { margin: 0; padding: 12px; font-size: 13px; color: var(--muted); text-align: center; }
-.cw-ad-foot { margin: 6px 0 0; text-align: right; }
-.cw-ad-remove { font-size: 12.5px; color: var(--plus-ink); }
-html.cw-member .cw-ad, html.cw-member [data-partner] { display: none !important; }
-
-/* The solved screen's one quiet line (plus.js plusNudge): an account or Crossword+, never a box */
+/* The solved screen's one quiet line (plus.js supportNudge), never a box */
 .cw-done-nudge { margin: 4px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--ink-soft); }
-.cw-done-nudge .cw-nudge-go { color: var(--plus-ink); font-weight: 600; }
+.cw-done-nudge .cw-nudge-go { color: var(--page-ink); font-weight: 600; }
 .cw-done-nudge .cw-nudge-not { font-size: 12.5px; color: var(--muted); }
 
 /* The Discord leaderboard in Settings (scripts/games/board.js) */

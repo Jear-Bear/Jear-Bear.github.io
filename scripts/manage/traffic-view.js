@@ -121,7 +121,7 @@ function sponsorCardSection(c) {
         ...m.places.map((p, i) => h('tr', {}, h('td', {}, i ? '' : monthName(m.month)), h('td', {}, place(p)), h('td', {}, num.format(p.views)), h('td', {}, num.format(p.clicks)), h('td', {}, ctrText(p)))),
         h('tr', { class: 'crm-cards-total' }, h('td', {}, m.places.length ? '' : monthName(m.month)), h('td', {}, h('strong', {}, 'Total')), h('td', {}, h('strong', {}, num.format(m.total.views))), h('td', {}, h('strong', {}, num.format(m.total.clicks))), h('td', {}, h('strong', {}, ctrText(m.total)))),
       ])))) : h('p', { class: 'crm-muted' }, 'No views counted yet. They start once the page change is live.'),
-    h('p', { class: 'crm-method' }, 'A view is a sponsor card at least half on screen for a second, counted once per card per page load (never a Crossword+ member’s). Clicks are clicks on those cards. Click-through = clicks ÷ views. Counts only, nothing about who. Views only count from when they were added (Nov 2026): months before that show clicks with no views, and that first month’s rate runs high.'));
+    h('p', { class: 'crm-method' }, 'A view is a sponsor card at least half on screen for a second, counted once per card per page load. Clicks are clicks on those cards. Click-through = clicks ÷ views. Counts only, nothing about who. Views only count from when they were added (Nov 2026): months before that show clicks with no views, and that first month’s rate runs high.'));
 }
 
 // --- The Traffic tab --------------------------------------------------------------------------
