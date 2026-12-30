@@ -63,5 +63,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --prefix .github/studio-3d --no-save --no-audit --no-fund webgpu@0.6.2 @napi-rs/canvas
-      - env: { IN_LOG: '1' }
-        run: node .github/studio-3d/rays.mjs
+      - run: node .github/studio-3d/rays.mjs
+        env: { IN_LOG: '1' }
+      - run: node .github/studio-3d/rays.mjs
+        env: { PARTS: '1' }

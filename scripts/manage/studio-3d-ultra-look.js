@@ -12,14 +12,14 @@ export function lampsFor({ day, inside, rec, lamp }) {
   const list = []; const at = lamp ? [lamp.x, lamp.y, lamp.z] : [4.75, 2.0, 0.76];
   // Overhead: the ceiling light when he's in the room, a big soft one when the room is seen from outside
   if (inside) list.push({ at: [5.4, 5.72, 4.9], r: 0.24, color: rgb(day ? '#fff6e6' : '#ffdcae', day ? 62 : 78), decay: 2 });
-  else { const p = [7.4, 11.5, 8.6]; list.push({ at: p, r: 0.7, color: rgb(day ? '#fff6e6' : '#ffdcae', day ? 210 : 270), dir: way(p, [4.6, 0.6, 2.8]), outer: Math.cos(0.72), inner: Math.cos(0.72 * 0.45), decay: 2 }); }
+  else { const p = [7.4, 11.5, 8.6]; list.push({ at: p, r: 0.7, color: rgb(day ? '#fff6e6' : '#ffdcae', day ? 240 : 380), dir: way(p, [4.6, 0.6, 2.8]), outer: Math.cos(0.72), inner: Math.cos(0.72 * 0.45), decay: 2 }); }
   if (day) { const p = [-5.2, 9.7, 9.4]; list.push({ at: p, r: 0.16, color: rgb('#fff0d2', 7), dir: way(p, [0, 4, 7.2]), outer: Math.cos(0.3), inner: Math.cos(0.264), decay: 0 }); }
   list.push({ at, r: 0.2, color: rgb('#ffb765', day ? 1.5 : 7), decay: 2, cut: 9 });
   list.push({ at: [0.86, 2.75, 3.55], u: [0, 0, 2.0], v: [0, 1.95, 0], dir: [1, 0, 0], color: rgb(day ? '#fff2d8' : '#ffa850', day ? 3 : 15), decay: 2, cut: 12 });
   list.push({ at: [-0.12, 3.95, 7.25], u: [0, 0, 0.88], v: [0, 1.55, 0], dir: [1, 0, 0], color: rgb(day ? '#dcebf5' : '#8f9dff', day ? 26 : 6), decay: 2, cut: 14 });
   if (rec) list.push({ at: [4, 2.9, 5], r: 0.5, color: rgb('#fff1d0', 26), decay: 2, cut: 9 });
   // What has bounced more than once is only an even glow: inside the walls it has their color, outside it's the sky's
-  const k = (inside ? (day ? 1.1 : 0.95) : day ? 1.35 : 0.75) / Math.PI;
+  const k = (inside ? (day ? 1.1 : 0.95) : day ? 1.6 : 1.15) / Math.PI;
   return {
     lamps: list, up: rgb(inside ? (day ? '#f1ead8' : '#e9cfa6') : day ? '#eaf3fb' : '#9a9cc0', k), down: rgb(inside ? (day ? '#b5a88e' : '#9a7c5c') : day ? '#bba98c' : '#6a5240', k), back: day ? [rgb('#e9e3d4', 1), rgb('#cfc6b2', 1)] : [rgb('#2a2230', 1), rgb('#0f0c14', 1)],
     main: inside ? [5.4, 5.72, 4.9] : [7.4, 11.5, 8.6], fill: 1, exposure: day ? 0.86 : 0.98, glow: day ? 0.05 : 0.2, grain: 1,
