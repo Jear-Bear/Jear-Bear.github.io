@@ -1,0 +1,29 @@
+# Keeps the Discord bot (まだまだたん) showing as online, with a new line each day.
+# Separate from the site's Worker so that deploying the site doesn't drop it.
+# Deployed by .github/workflows/discord-status-deploy.yml. How it works: docs/discord-bot.md
+name = "discord-status"
+main = "src/index.js"
+compatibility_date = "2026-09-01"
+workers_dev = false            # no address of its own: only the timer below reaches it
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "BOT"
+class_name = "BotStatus"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BotStatus"]      # the kind of Durable Object the free plan has
+
+# The site's database: the on/off switch and the lines (discord_bot, key 'status')
+[[d1_databases]]
+binding = "DB"
+database_name = "sponsor-crm"
+database_id = "00000000-0000-0000-0000-000000000000"   # replaced at deploy time
+
+[observability]
+enabled = false
+
+# Starts it, and starts it again if it ever stops
+[triggers]
+crons = ["*/5 * * * *"]

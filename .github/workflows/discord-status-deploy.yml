@@ -1,0 +1,52 @@
+# Deploys the small Worker that keeps the Discord bot showing as online
+# (workers/discord-status). Separate from the site's Worker, so updating the site
+# doesn't drop the bot's connection. How it works: docs/discord-bot.md
+name: Discord status deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'workers/discord-status/**'
+      - '.github/workflows/discord-status-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-status-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLOUDFARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFARE_ACCOUNT_ID }}
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Check secrets
+        run: |
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID DISCORD_BOT_TOKEN; do
+            if [ -z "${!name}" ]; then echo "::error::Missing GitHub secret $name"; exit 1; fi
+          done
+
+      # The same wrangler as the site's Worker, pinned in its package-lock.json
+      - name: Install
+        working-directory: workers/sponsor-crm
+        run: npm ci --no-audit --no-fund
+
+      - name: Deploy
+        working-directory: workers/discord-status
+        run: |
+          wrangler=../sponsor-crm/node_modules/.bin/wrangler
+          id="$($wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const db=JSON.parse(s).find(d=>d.name==="sponsor-crm");process.stdout.write(db?db.uuid:"")})')"
+          if [ -z "$id" ]; then echo "::error::Couldn't find the sponsor-crm D1 database"; exit 1; fi
+          sed -i "s/00000000-0000-0000-0000-000000000000/$id/" wrangler.toml
+          $wrangler deploy
+          printf '%s' "$DISCORD_BOT_TOKEN" | $wrangler secret put DISCORD_BOT_TOKEN
