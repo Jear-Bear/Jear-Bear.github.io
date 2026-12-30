@@ -49,7 +49,7 @@ accepts the session: every `/api/bot` route answers 401 without one.
   this week, last week or this month, the server's member count. Only players on the Discord
   leaderboard are named. If something isn't there at that moment, the message is skipped, never
   posted with a gap, and its row says why.
-- **Online status:** on/off, and the lines.
+- **Online status:** on/off, the lines, the special dates, and what's coming in the next 14 days.
 
 `/bot setup` still works and changes the same settings; it puts the crossword and the results in
 one channel. The timer that sends everything runs every 5 minutes.
@@ -61,17 +61,23 @@ a second, very small Worker, `workers/discord-status`. Updating the site doesn't
 Discord for no events, so it can't see messages or members, and it posts nothing. Discord only
 shows it to people who share a server with the bot, so it can't be seen in a DM before then.
 
-- **The line** changes at midnight in Chicago. The list and a few special dates (New Year, the
-  JLPT and so on) are in `src/lines.js`; every line is shown once before any repeats.
+- **The line** changes at midnight in Chicago. The list and the special dates (New Year, the JLPT
+  and so on) it starts with are in `src/lines.js`; edit them on the dashboard, not there. Each day
+  it's picked at random from the eighth of the list that has waited longest, lines never shown
+  first. With 64 lines, the same one is back after 57 days at the earliest, 66 on average.
+- **After an edit** nothing shown lately comes back: saving stores when each line was last shown
+  and carries on from there. A line that's only reworded keeps its place. Special dates work with
+  any list, and each can be reworded or turned off.
 - **Cost: $0.** It's one Durable Object that's always on: about 11,060 of the free plan's 13,000
   GB-s a day, an allowance nothing else here uses. Over it, Cloudflare stops the object until
   00:00 UTC and the bot shows as offline, while commands and posts carry on. Workers Paid ($5 a
   month) covers it with room to spare.
 - **If the connection drops** it picks up the same session, waiting longer after each failure. It
   starts at most 60 new sessions a day, because Discord resets a bot's token at 1000.
-- **Off switch and lines:** the dashboard, which writes the row `status` in `discord_bot`
-  (`{"on": true, "lines": ["…"]}`). It takes up to 5 minutes. The row `status-now` is what it's
-  doing. Removing it for good: `wrangler delete` in `workers/discord-status`.
+- **Off switch and lines:** the dashboard, which writes the row `status` in `discord_bot`:
+  `on`, his own `lines` and `dates` if he changed them, and `start` and `seen` (when each line was
+  last shown). It takes up to 5 minutes. The row `status-now` is what it's doing. Removing it for
+  good: `wrangler delete` in `workers/discord-status`.
 - **Deploying:** `.github/workflows/discord-status-deploy.yml`, on a change to that folder.
   It uses the same `DISCORD_BOT_TOKEN` secret. The bot is online within 5 minutes.
 

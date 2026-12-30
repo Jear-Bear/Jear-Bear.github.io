@@ -6,7 +6,7 @@
 //   PUT    /api/bot/settings         any of: live, channel, crosswordChannel, wordleChannel, role,
 //                                    resultsRole, wordleRole, resultsOn, wordleOn, crosswordOn,
 //                                    resultsAt, crosswordAt
-//   PUT    /api/bot/status           { on, lines }: the online status (workers/discord-status)
+//   PUT    /api/bot/status           { on, lines, dates }: the online status (workers/discord-status)
 //   POST   /api/bot/messages         a scheduled message; PATCH and DELETE /api/bot/messages/ID
 //   POST   /api/bot/try              a message as it would go out right now, live data and all
 //
@@ -17,12 +17,12 @@
 import { HttpError } from './data.js';
 import { GAMES, buildPost, chicagoDate } from './board.js';
 import { addDays } from '../../../scripts/crossword/streak.js';
-import { LINES, cleanLines, lineFor } from '../../discord-status/src/lines.js';
+import { LINES, DATES, change, cleanDates, cleanLines, linesFrom, soonest, validDate } from '../../discord-status/src/lines.js';
 import { CARDS, INSERTS, fill, unknownInserts } from './bot-data.js';
 import { TIME, botApi, botSettings, saveSettings, putBot, lastError, noteError, buildAnnouncement } from './bot-daily.js';
 
 const TEXT_MAX = 2000;                               // Discord's limit
-const MESSAGES_MAX = 50, LINES_MAX = 400;
+const MESSAGES_MAX = 50, LINES_MAX = 400, DATES_MAX = 60;
 const LATE = 2 * 3600000;                            // older than this, a message is skipped, not sent
 const REPEATS = ['once', 'daily', 'weekly'];
 const bad = (message) => { throw new HttpError(400, message); };
@@ -138,8 +138,10 @@ const known = async (env) => {
 async function statusOf(env) {
   const { results } = await env.DB.prepare("SELECT key, value, updated_at FROM discord_bot WHERE key IN ('status', 'status-now')").all();
   const row = (k) => { const r = results.find((x) => x.key === k); try { return r ? { ...JSON.parse(r.value), at: r.updated_at } : null; } catch { return null; } };
-  const set = row('status') || {}, own = cleanLines(set.lines);
-  return { on: set.on !== false, own: own.length > 0, lines: own.length ? own : LINES, today: lineFor(chicagoDate(), own), now: row('status-now') };
+  const set = row('status') || {}, own = cleanLines(set.lines), lines = own.length ? own : LINES;
+  const [today, ...next] = linesFrom(chicagoDate(), 15, set);
+  const dates = (Array.isArray(set.dates) ? cleanDates(set.dates) : DATES).map((x) => ({ when: x.when, text: x.text, on: x.on !== false, builtIn: DATES.some((d) => d.when === x.when) }));
+  return { on: set.on !== false, own: own.length > 0, lines, dates, today: today.text, next, soonest: soonest(lines.length), now: row('status-now') };
 }
 
 async function overview(env) {
@@ -179,13 +181,22 @@ async function putSettings(env, body) {
 }
 
 async function putStatus(env, body) {
-  const was = await statusOf(env);
-  const lines = body.lines === undefined ? (was.own ? was.lines : []) : cleanLines(body.lines);
-  if (Array.isArray(body.lines) && body.lines.some((l) => typeof l === 'string' && [...l.trim()].length > 128)) bad('Each line can be up to 128 characters');
-  if (lines.length > LINES_MAX) bad(`Up to ${LINES_MAX} lines`);
-  // The built-in list, unchanged, stays the built-in list, special dates and all
-  const own = lines.join('\n') === LINES.join('\n') ? [] : lines;
-  await putBot(env, 'status', { on: typeof body.on === 'boolean' ? body.on : was.on, ...(own.length ? { lines: own } : {}) });
+  const r = await env.DB.prepare("SELECT value FROM discord_bot WHERE key = 'status'").first();
+  let was = {}; try { was = (r && JSON.parse(r.value)) || {}; } catch { /* start over */ }
+  const long = (l) => typeof l === 'string' && [...l.trim()].length > 128;
+  const { lines, dates } = body;
+  if (lines !== undefined && !Array.isArray(lines)) bad('Lines have to be a list');
+  if (dates !== undefined && !Array.isArray(dates)) bad('Dates have to be a list');
+  if (lines?.some(long) || dates?.some((x) => long(x?.text))) bad('Each line can be up to 128 characters');
+  if (lines && cleanLines(lines).length > LINES_MAX) bad(`Up to ${LINES_MAX} lines`);
+  if (dates) {
+    if (dates.length > DATES_MAX) bad(`Up to ${DATES_MAX} special dates`);
+    if (dates.some((x) => !validDate(String(x?.when)))) bad('One of the dates doesn’t exist');
+    if (dates.some((x) => !cleanLines([x.text]).length)) bad('Every special date needs a line. To stop showing one, turn it off');
+    if (new Set(dates.map((x) => x.when)).size < dates.length) bad('Two special dates are on the same day');
+  }
+  const on = typeof body.on === 'boolean' ? body.on : was.on !== false;
+  await putBot(env, 'status', { ...(lines || dates ? change(was, { lines, dates }, chicagoDate()) : was), on });
   return overview(env);
 }
 
