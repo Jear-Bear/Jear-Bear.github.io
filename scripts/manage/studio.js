@@ -199,8 +199,8 @@ export function studioView(root, params) {
     if (!on) { keepIt(false); const near = session.at || deep.near(); deep.stop(); deep = null; canvas.hidden = false; me.x = near ? PLACES[near].x : HOME; me.y = Math.max(FRONT, floorAt(me.x)); goal = me.x; arrive(); size(); drawMode(); return; }
     opening = true; drawMode();
     try {
-      const room = await import('./studio-3d.js?v=12'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
-      deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (id || spot || session.at) go(id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, thud, back: (names) => toast(names.length > 1 ? `${names.length} things went out of reach, so they’re back in their places.` : `${names[0]}: out of reach, so it’s back in its place.`), lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
+      const room = await import('./studio-3d.js?v=13'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
+      deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (id || spot || session.at) go(id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, thud, news: (text) => toast(text), back: (names) => toast(names.length > 1 ? `${names.length} things went out of reach, so they’re back in their places.` : `${names[0]}: out of reach, so it’s back in its place.`), lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
       canvas.hidden = true; keepIt(true); drawRoom();
     } catch (err) {
       if (deep) { deep.stop(); deep = null; } canvas.hidden = false; if (!alive) return; console.warn(err); solid.title = `It didn’t open: ${err.message}`;
@@ -222,10 +222,12 @@ export function studioView(root, params) {
     rows: (redraw) => {
       const then = (p) => Promise.resolve(p).then(redraw); const level = (() => { try { return localStorage.getItem('crm.3d.level'); } catch { return null; } })(); const setLevel = (x) => { try { if (x === null) localStorage.removeItem('crm.3d.level'); else localStorage.setItem('crm.3d.level', x); } catch { /* storage blocked */ } return again3d(); };
       const pace = h('input', { type: 'range', min: '0.2', max: '3', step: '0.05', value: String(mouseSpeed()), 'aria-label': 'Mouse speed', oninput: (e) => setMouseSpeed(Number(e.target.value)) }); const shown = h('output', {}, `${Math.round(viewWidth())}°`); const width = h('input', { type: 'range', min: '60', max: '120', step: '1', value: String(viewWidth()), 'aria-label': 'Field of view', oninput: (e) => { setViewWidth(Number(e.target.value)); shown.textContent = `${Math.round(viewWidth())}°`; if (deep) deep.dirty(); } });
+      const quietRate = () => { try { return localStorage.getItem('crm.3d.fps') === 'off'; } catch { return false; } }; const setRate = (x) => { try { localStorage.setItem('crm.3d.fps', x); } catch { /* storage blocked */ } if (deep) deep.dirty(); };
       const paced = h('output', {}, `${Math.round(mouseSpeed() * 100)}%`); pace.addEventListener('input', () => { paced.textContent = `${Math.round(mouseSpeed() * 100)}%`; }); const now = window.deskTheme ? window.deskTheme.now() : 'dark';
       return [
         ['Room', [seg('2D', !deep, () => then(setDeep(false))), seg('3D', deep && !deep.inside(), () => then(setDeep(true))), seg('First person', deep && deep.inside(), () => then(setDeep(true, { eyes: true })))]],
-        ['Mouse speed', h('span', { class: 'pau-slide' }, pace, paced)], ['Field of view', h('span', { class: 'pau-slide' }, width, shown)], ['3D picture', [seg('Automatic', level === null, () => then(setLevel(null))), seg('Best', level === '2', () => then(setLevel('2'))), seg('Light', level === '0', () => then(setLevel('0')))]],
+        ['Mouse speed', h('span', { class: 'pau-slide' }, pace, paced)], ['Field of view', h('span', { class: 'pau-slide' }, width, shown)], ['3D picture', [seg('Automatic', level === null, () => then(setLevel(null))), seg('Best', level === '2', () => then(setLevel('2'))), seg('Light', level === '0', () => then(setLevel('0'))), seg('Ultra', level === 'ultra', () => { if (!navigator.gpu) { toast('This browser can’t show Ultra. The studio app for Mac or Windows can.'); return; } then(setLevel('ultra')); })]],
+        ...(level === 'ultra' ? [['Frame rate', [seg('Show', !quietRate(), () => { setRate('on'); redraw(); }), seg('Hide', quietRate(), () => { setRate('off'); redraw(); })]]] : []),
         ['Sounds', [seg('On', soundOn(), () => { setSound(true); foot(); chime('coin'); redraw(); }), seg('Off', !soundOn(), () => { setSound(false); foot(); redraw(); })]],
         ['Time of day', [seg('Night', now === 'dark', () => { if (now !== 'dark') window.deskTheme.set('dark'); redraw(); }), seg('Day', now === 'light', () => { if (now !== 'light') window.deskTheme.set('light'); redraw(); })]],
       ];
@@ -500,7 +502,7 @@ export function studioView(root, params) {
   let studio2 = null;
   const album = createAlbum({
     press, acts, title, date: (d) => fmtDate(d, { year: true }), again: () => render(true),
-    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=12'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
+    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=13'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
     take: async () => { let shot = null; await act(async () => { shot = await request('POST', 'game/selfie'); }, { state: false }); if (shot) chime('coin'); return shot; },
     drop: (shot) => act(() => request('POST', 'game/selfie-drop', { key: shot.key }), { state: false }),
   });

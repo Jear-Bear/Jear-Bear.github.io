@@ -14,7 +14,9 @@ const server = http.createServer((q, s) => {
   s.writeHead(200, { 'Content-Type': TYPES[p.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store' }); s.end(own ? own() : fs.readFileSync(file));
 });
 app.commandLine.appendSwitch('ignore-gpu-blocklist'); if (process.env.CALM) app.commandLine.appendSwitch('force-prefers-reduced-motion');      // no idle movement: far fewer pictures to draw without a graphics card
-const t0 = Date.now(); app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('use-angle', 'swiftshader');
+const t0 = Date.now(); if (process.env.ULTRA !== 'card') { app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('use-angle', 'swiftshader'); }
+// Ultra (scripts/manage/studio-3d-ultra.js) needs WebGPU: here a program stands in for the graphics card, so it's slow but the same picture
+if (process.env.ULTRA === '1') { app.commandLine.appendSwitch('enable-unsafe-webgpu'); app.commandLine.appendSwitch('use-webgpu-adapter', 'swiftshader'); }
 app.whenReady().then(async () => {
   try {
     await new Promise((r) => server.listen(8123, '127.0.0.1', r)); const win = new BrowserWindow({ width: 1200, height: 760, show: true, useContentSize: true });
@@ -25,6 +27,18 @@ app.whenReady().then(async () => {
     const hold = async (key, ms) => { win.webContents.sendInputEvent({ type: 'keyDown', keyCode: key }); await wait(ms); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: key }); };
     const open = async (theme) => { await js(`localStorage.setItem('crm.3d', 'off'); ${process.env.AUTO ? "localStorage.removeItem('crm.3d.level')" : "localStorage.setItem('crm.3d.level', '2')"}`).catch(() => {}); await win.loadURL(`http://127.0.0.1:8123/desk/sample/?${Date.now()}#/studio`); await until("document.querySelector('.stu-plate b')", 'the studio'); if (theme) await js(`if (window.deskTheme.now() !== '${theme}') document.querySelector('.crm-top button').click()`); await press('Later'); await js("if (!document.querySelector('.stu-3d')) [...document.querySelectorAll('.stu-mode button')][1].click()"); const from = Date.now(); await until("document.querySelector('.stu-3d')", '3D', 60); console.log(`3D: ready in ${Date.now() - from} ms`); console.log('3D:', await js("document.querySelectorAll('.stu-mode button')[1].title || 'open'")); await wait(5000); };
     const all = !process.env.QUICK;
+    const card = process.env.ULTRA === 'card';      // a computer with a graphics card: it has to find how finely it can draw by itself, and stay on
+    if (process.env.ULTRA) {
+      const meter = () => js("(document.querySelector('.stu-meter') || {}).textContent || 'none'"); const level = () => js("(document.querySelector('.stu-3d') || { dataset: {} }).dataset.level || 'none'");
+      const go = async (theme) => { await win.loadURL(`http://127.0.0.1:8123/desk/sample/?${Date.now()}#/studio`); await until("document.querySelector('.stu-plate b')", 'the studio'); await js(`if (window.deskTheme) window.deskTheme.set('${theme}')`); await until("document.querySelector('.stu-3d')?.dataset.level === 'ultra'", 'Ultra', 160); await wait(card ? 9000 : 30000); };
+      await win.loadURL('http://127.0.0.1:8123/desk/sample/'); await js(`localStorage.setItem('crm.3d.level', 'ultra'); ${card ? '' : "localStorage.setItem('crm.3d.step', '4');"} localStorage.setItem('crm.3d', 'on')`);
+      await go('dark'); console.log(`ultra: ${await level()}, ${await meter()}`); await shot('u1-night'); await press('First person'); await wait(card ? 9000 : 45000); await shot('u2-eyes'); console.log(`ultra: ${await meter()}`); await press('Inbox', '.stu-chip'); await wait(40000); await shot('u3-desk'); await hold('Escape', 60); await wait(20000); await shot('u4-up');
+      await go('light'); await shot('u5-day');
+      if (card) { await go('dark'); await press('First person'); await wait(3000); await hold('A', 1500); await shot('u7-walking'); await wait(3000); console.log(`ultra: ${await level()}, ${await meter()}`); if (await level() !== 'ultra') problems.push('it didn’t stay on'); console.log(problems.length ? `LOOK FAILED: ${problems.join('; ')}` : 'LOOK OK'); app.exit(problems.length ? 1 : 0); return; }
+      // With the steps left to it: a computer without a card has to end up with the usual picture by itself
+      await js("localStorage.removeItem('crm.3d.step')"); await win.loadURL(`http://127.0.0.1:8123/desk/sample/?${Date.now()}#/studio`); await until("document.querySelector('.stu-3d') && document.querySelector('.stu-3d').dataset.level !== 'ultra' && !document.querySelector('.stu-meter')", 'falling back', 240); console.log(`left to itself: ${await level()}`); await shot('u6-back');
+      console.log(problems.length ? `LOOK FAILED: ${problems.join('; ')}` : 'LOOK OK'); app.exit(problems.length ? 1 : 0); return;
+    }
     await win.loadURL('http://127.0.0.1:8123/desk/sample/'); await open('dark'); await shot('1-night');
     await hold('D', 1500); await wait(1500); await shot('2-walked'); await hold('W', 1200); await wait(1200); await shot('3-walked-up'); await hold('E', 60); await wait(2500); await shot('4-opened');
     if (all) { await hold('Escape', 60); await press('Inbox', '.stu-chip'); await wait(6000); await shot('5-inbox'); await press('Camera', '.stu-chip'); await wait(7000); await shot('6-camera'); await hold('Escape', 60); }

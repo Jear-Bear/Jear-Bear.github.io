@@ -2,11 +2,12 @@
 // same places as the flat room in studio.js, which loads this only when he switches to 3D. Light: one warm lamp
 // overhead with soft shadows, the paper screen, the desk lamp and the screens at night; by day the sun comes in
 // through the window. What glows has a soft bloom. When a device can't keep up, the extras go first.
+// The Ultra picture is another way to draw the same room (studio-3d-ultra.js): this file then only draws what lies over it.
 
 import * as T from '../../vendor/three/three.min.js?v=190';
 import { steady, mouseSpeed, setMouseSpeed, viewWidth } from './studio-look.js?v=2';
 import { createThings, REACH } from './studio-3d-things.js?v=2';
-import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=12';
+import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=13';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
@@ -21,9 +22,9 @@ export function canShow() {
 }
 
 // at: the place that's open, or null. eyes: through his own eyes. pick(id or null, a spot on the floor, whether he stays put) is called on a press, lost() when the device drops the picture
-export function openRoom(host, { at = null, near = null, eyes: start = false, calm, pick, esc = () => {}, thud = () => {}, back = () => {}, lost }) {
+export function openRoom(host, { at = null, near = null, eyes: start = false, calm, pick, esc = () => {}, thud = () => {}, back = () => {}, news = () => {}, lost }) {
   const el = document.createElement('canvas'); el.className = 'stu-3d'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Your studio in 3D. The buttons under it open each place.'); host.prepend(el);
-  const gl = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' });
+  const asked = (() => { try { return localStorage.getItem('crm.3d.level') === 'ultra'; } catch { return false; } })(); const gl = new T.WebGLRenderer({ canvas: el, antialias: true, alpha: asked, powerPreference: 'high-performance' });
   gl.toneMapping = T.ACESFilmicToneMapping; gl.shadowMap.enabled = learned >= 0; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false;
   const scene = new T.Scene(); const cam = new T.PerspectiveCamera(26, 1.9, 0.5, 80);
   const env = new T.PMREMGenerator(gl); const studio = new T.RoomEnvironment(); scene.environment = env.fromScene(studio, 0.04).texture; env.dispose();
@@ -42,10 +43,11 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   }
 
   // The finish: smooth edges and a soft glow around what's bright. level 2 is everything, 0 is the plain picture
-  const fixed = (() => { try { const x = localStorage.getItem('crm.3d.level'); return x === null ? null : Number(x); } catch { return null; } })();      // for tests: no stepping down
-  let level = fixed ?? learned; let finish = null; let shine = null; let wide = 0; let high = 0;
+  const fixed = (() => { try { const x = localStorage.getItem('crm.3d.level'); return x === null || x === 'ultra' ? null : Number(x); } catch { return null; } })();      // for tests: no stepping down
+  let level = fixed ?? learned; let finish = null; let shine = null; let wide = 0; let high = 0; let rays = null;
   function polish() {
     if (finish) { finish.passes.forEach((p) => p.dispose && p.dispose()); finish.dispose(); finish = null; }
+    if (rays) { gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); gl.setSize(wide, high, false); el.dataset.level = 'ultra'; dirty = true; return; }
     const dpr = Math.min(window.devicePixelRatio || 1, [1, 1.25, 2][Math.max(0, level)]); gl.setPixelRatio(level < 0 ? 0.75 : dpr); gl.setSize(wide, high, false);
     if (level > 0) { finish = new T.EffectComposer(gl, new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: level > 1 ? 4 : 2 })); finish.setPixelRatio(gl.getPixelRatio()); finish.setSize(wide, high); finish.addPass(new T.RenderPass(scene, cam)); finish.addPass(shine = new T.UnrealBloomPass(new T.Vector2(wide / 2, high / 2), v && v.day ? 0.05 : 0.2, 0.5, 1.35)); finish.addPass(new T.OutputPass()); }
     el.dataset.level = level; dirty = true;
@@ -70,7 +72,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   // Signs over the places that need something
   const plate = (() => { const c = document.createElement('canvas'); c.width = 22; c.height = 26; const x = c.getContext('2d'); [['#1c1426', 0, 0, 22, 24], ['#ffe9b8', 2, 2, 18, 20], ['#1c1426', 8, 24, 6, 2], ['#d9483b', 10, 5, 2, 9], ['#d9483b', 10, 16, 2, 2]].forEach(([s, ...q]) => { x.fillStyle = s; x.fillRect(...q); }); const m = new T.CanvasTexture(c); m.colorSpace = T.SRGBColorSpace; m.magFilter = T.NearestFilter; return m; })();
   const marks = new Map(); const over = (id) => { const [x, y, z, w, h, d] = SPOTS[id].box; return [x + w / 2, y + h + 0.42, z + d / 2]; };
-  function signs(ids) { marks.forEach((s, id) => { if (!ids.includes(id)) { scene.remove(s); s.material.dispose(); marks.delete(id); } }); ids.forEach((id) => { if (marks.has(id) || !SPOTS[id]) return; const s = new T.Sprite(new T.SpriteMaterial({ map: plate, depthTest: false, transparent: true })); s.scale.set(...(inside ? [0.26, 0.31, 1] : [0.5, 0.59, 1])); s.position.set(...over(id)); s.renderOrder = 10; scene.add(s); marks.set(id, s); }); }
+  function signs(ids) { marks.forEach((s, id) => { if (!ids.includes(id)) { scene.remove(s); s.material.dispose(); marks.delete(id); } }); ids.forEach((id) => { if (marks.has(id) || !SPOTS[id]) return; const s = new T.Sprite(new T.SpriteMaterial({ map: plate, depthTest: false, transparent: true })); s.layers.enable(1); s.scale.set(...(inside ? [0.26, 0.31, 1] : [0.5, 0.59, 1])); s.position.set(...over(id)); s.renderOrder = 10; scene.add(s); marks.set(id, s); }); }
 
   // What he can open lights up along its own edges, as if it caught the light: the thing itself is drawn white on a
   // small hidden picture (with the room in front of it, so only what's visible counts), and the edge of that is drawn
@@ -242,14 +244,43 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     if (things.busy()) { things.step(dt, { eye: cam.position, dir: way(), x: me.x, z: me.z, inside: inside && !sitting }, level < 1); dirty = true; if (level > 0 || (odd = !odd)) { relit = true; moved = true; } }
     if (room.live.lamp) lamp.position.set(room.live.lamp.position.x + 0.2, room.live.lamp.position.y + 0.3, room.live.lamp.position.z + 0.7);
     const thing1 = inside ? hint() : (cue(null), null); const want1 = hover || lit || thing1; const to = want1 && !path.length ? 1 : 0; if (want1 && want1 !== shining) { shining = want1; power = still ? 1 : 0.25; dirty = true; } const p1 = still ? to : ease(power, to, 14, dt); if (Math.abs(p1 - power) > 0.004) dirty = true; power = p1;
-    const lively = !still && now - drew > 40; if (!dirty && !lively) return; drew = now;
+    const lively = !still && now - drew > 40; if (!dirty && !lively && !(rays && rays.still() < 90)) { count(0); return; } drew = now;
     pose(still); alive(still, dt);
+    if (rays) { trace(); if (shining && power > 0.01) outline.draw(shining); moved = false; relit = false; dirty = false; count(gapMs); return; }
     if (moved) { if (!inside || relit) gl.shadowMap.needsUpdate = true; moved = false; relit = false; }
     if (finish) finish.render(); else gl.render(scene, cam); if (shining && power > 0.01) outline.draw(shining); const was = dirty; dirty = false;
     // Too slow: take the extras off, one step at a time. A device that needs a quarter of a second for a picture loses them at once
     if (fixed !== null || level < 0) return; const less = (to) => { level = to; learned = to; if (level < 0) gl.shadowMap.enabled = false; polish(); counted = 0; slow = 0; };
     crawl = busyFor && gapMs > 250 && gapMs < 6000 ? crawl + 1 : 0; busyFor = was; if (crawl >= 4) { crawl = 0; less(level > 0 ? 0 : -1); return; }
     if (walking && was && gapMs < 400) { counted += 1; slow += gapMs; if (counted >= 45) { if (slow / counted > 25) less(level - 1); counted = 0; slow = 0; } }
+  }
+
+  // --- Ultra: real rays, for a strong graphics card. The room is drawn on a picture of its own under this one, which keeps the signs and
+  // the light around what he looks at. How finely it's drawn follows what the card can do, and when even the coarsest is too slow, the usual picture is back
+  const STEPS = [[1, 1], [1, 0.72], [1, 0.5], [1, 0.38], [0.75, 0.5], [0.66, 0.38], [0.5, 0.38]]; const kept = (() => { try { const x = localStorage.getItem('crm.3d.step'); return x === null ? null : Number(x); } catch { return null; } })();      // for tests: no stepping
+  const sheet1 = document.createElement('canvas'); sheet1.className = 'stu-rays'; sheet1.setAttribute('aria-hidden', 'true'); const meter = document.createElement('p'); meter.className = 'stu-meter'; meter.hidden = true;
+  let kit = null; let traced = ''; let shine1 = null; let mood = ''; let step1 = kept ?? STEPS.length - 1; let ceiling = 0; let shut = false; const run = { n: 0, ms: 0, told: 0, bad: 0, wait: 0 };
+  function usual(why) { if (rays) { rays.stop(); rays = null; } sheet1.remove(); meter.remove(); if (shut) return; polish(); relit = true; moved = true; dirty = true; if (why) news(why); }
+  async function ultra() {
+    host.append(meter); meter.hidden = !counting(); meter.textContent = 'Ultra is getting ready…';
+    try {
+      const [U, look1] = await Promise.all([import('./studio-3d-ultra.js?v=1'), import('./studio-3d-ultra-look.js?v=1')]); const adapter = await U.card(kept !== null); if (shut) return; if (!adapter) { usual('Ultra needs a graphics card this computer or browser doesn’t offer, so this is the usual picture.'); return; }
+      const r = await U.openUltra({ canvas: sheet1, adapter, copy: kept !== null, gone: () => { if (rays) usual('The graphics card stopped Ultra, so this is the usual picture.'); } }); if (shut) { r.stop(); return; }
+      if (r.timed && kept === null) step1 = STEPS.length - 1; else if (kept === null) step1 = 3; kit = look1; rays = r; el.before(sheet1); polish();
+    } catch (err) { console.warn(err); usual('Ultra didn’t start here, so this is the usual picture.'); }
+  }
+  function trace() {
+    scene.updateMatrixWorld(); const key = `${made}|${Boolean(rest)}`; if (traced !== key) { traced = key; rays.take([room.group, him.group, dart, ...(rest ? [rest] : [])], kit.movers(room, him, [dart, ...(rest ? [rest] : [])])); shine1 = kit.polish(room); }
+    const [res, share] = STEPS[step1]; const dpr = Math.min(window.devicePixelRatio || 1, 2) * res; rays.resize(Math.max(16, Math.round(wide * dpr)), Math.max(16, Math.round(high * dpr)), share); const l = kit.lampsFor({ day: v.day, inside, rec: v.rec, lamp: room.live.lamp && room.live.lamp.position }); l.polish = shine1; const m1 = `${v.day}${inside}${v.rec}`; if (m1 !== mood) { mood = m1; rays.restart(); } rays.frame(cam, l);
+    const back1 = scene.background; scene.background = null; cam.layers.set(1); gl.setRenderTarget(null); gl.setClearColor(0, 0); gl.clear(); if (marks.size) gl.render(scene, cam); cam.layers.set(0); scene.background = back1;
+  }
+  const counting = () => { try { return localStorage.getItem('crm.3d.fps') !== 'off'; } catch { return true; } };
+  // How fast it goes, for the readout and for choosing how finely to draw. gap: since the last picture, 0 when nothing was drawn
+  function count(gap) {
+    if (!rays) return; if (!gap || gap > 1500) { run.n = 0; run.ms = 0; return; } run.n += 1; run.ms += gap; const mean = run.ms / run.n; const card = rays.cost(); const t = performance.now();
+    if (t - run.told > 400 && run.n > 4) { run.told = t; meter.hidden = !counting(); const { w, h } = rays.size(); meter.textContent = `Ultra  ${Math.round(1000 / mean)} fps${card ? `  ${card.toFixed(1)} ms` : ''}  ${w} × ${h}, light ${Math.round(STEPS[step1][1] * 100)}%`; }
+    if (kept !== null || run.n < 12) return; const slow1 = card ? card > 13 && mean > 12 : mean > 24; const easy = card && card < 5.5 && step1 > ceiling;
+    if (easy) { step1 -= 1; run.n = 0; run.ms = 0; rays.forget(); dirty = true; } else if (slow1) { run.bad += 1; if (run.bad < 2 && card < 60 && mean < 90) { run.n = 0; run.ms = 0; return; } run.bad = 0; ceiling = Math.min(STEPS.length - 1, step1 + 1); step1 += 1; run.n = 0; run.ms = 0; rays.forget(); if (step1 >= STEPS.length) { step1 = STEPS.length - 1; if (mean > 34) { usual('Ultra ran too slowly here, so this is the usual picture.'); return; } } dirty = true; } else { run.bad = 0; if (run.n > 90) { run.n = 0; run.ms = 0; } }
   }
   let swing = 0;
   function pose(still) {
@@ -266,7 +297,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     if (plane !== null) { plane += dt / 1.7; if (plane >= 1) { plane = null; dart.visible = false; } else { const at1 = (q) => new T.Vector3(8.6 + (-1.2 - 8.6) * q, 2.8 + Math.sin(q * Math.PI) * 1.9 + q * 1.2, 1.2 + (7.2 - 1.2) * q); dart.position.copy(at1(plane)); dart.lookAt(at1(Math.min(1, plane + 0.02))); dirty = true; } }
   }
   const head = new T.Vector3(); const label = () => { if (inside) return [50, 64]; head.set(sitting ? CHAIR[0] : me.x, 3.05, sitting ? CHAIR[1] : me.z).project(cam); return [clamp((head.x * 0.5 + 0.5) * 100, 9, 91), clamp((0.5 - head.y * 0.5) * 100, 9, 96)]; };
-  const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(host); size(); if (start) eyes(true);
+  const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(host); size(); if (start) eyes(true); if (asked) ultra();
   return {
     el, show, frame, go, beside, point, label, fly, busy: () => path.length > 0, near: () => closest(() => true), eyes, letGo: release, grip, stand: (on) => things.upright(on), holding: () => Boolean(things.held()), untidy: () => things.untidy(), tidy() { things.tidy(calm()); dirty = true; }, aside: (px) => { asideTo = px; dirty = true; }, phone: (on) => { gadget = on; moved = true; dirty = true; told(); },
     // While the title shows, the room turns slowly
@@ -282,7 +313,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
       [him1.visible, , him1.rotation.y, rest.visible, bulb.visible] = [keep[0], 0, keep[2], keep[3], keep[4]]; him1.position.copy(keep[1]); closeUp(eyes0); if (main[1] !== made) { scene.remove(room.group); [room, made] = main; scene.add(room.group); } show(now); polish(); him.arms.forEach((a) => a.rotation.set(0, 0, 0)); moved = true; relit = true; dirty = true; return out;
     },
     // Take the mouse again after the menu: a browser wants a moment after Esc
-    hold() { if (!inside || open) return; grab(); setTimeout(() => { if (inside && !locked() && !open && !gadget) grab(); }, 1400); }, inside: () => inside, level: () => level, dirty: () => { dirty = true; },
-    stop() { release(); document.removeEventListener('pointerlockchange', caught); outline.stop(); things.stop(); tag.remove(); dot.remove(); say.remove(); if (ro) ro.disconnect(); el.removeEventListener('webglcontextlost', gone); scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); if (finish) finish.dispose(); gl.dispose(); gl.forceContextLoss(); el.remove(); },
+    hold() { if (!inside || open) return; grab(); setTimeout(() => { if (inside && !locked() && !open && !gadget) grab(); }, 1400); }, inside: () => inside, level: () => (rays ? 'ultra' : level), dirty: () => { dirty = true; },
+    stop() { shut = true; usual(); release(); document.removeEventListener('pointerlockchange', caught); outline.stop(); things.stop(); tag.remove(); dot.remove(); say.remove(); if (ro) ro.disconnect(); el.removeEventListener('webglcontextlost', gone); scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); if (finish) finish.dispose(); gl.dispose(); gl.forceContextLoss(); el.remove(); },
   };
 }
