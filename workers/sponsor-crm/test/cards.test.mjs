@@ -124,3 +124,11 @@ test('off the leaderboard: a level, and no place on it', async () => {
   assert.doesNotMatch(w.cards[0].card.alt, /rank/);
   assert.deepEqual((await press(w, 'board:leave')).data.attachments, []);        // the picture goes with it
 });
+
+test('twelve players: ten rows, and the two that don’t fit are counted', async () => {
+  const w = start();
+  for (let i = 0; i < 12; i++) solve(w.env, player(w.env, { name: `p${i}`, discord: String(700000000000000001n + BigInt(i)), member: 1 }), `${day}-beginner-mini`, { points: 40 - i });
+  await run(w, 'leaderboard');
+  const { rows, right, more } = w.cards[0].card;
+  assert.deepEqual([rows.length, right[0], more], [10, '12 players', 2]);
+});
