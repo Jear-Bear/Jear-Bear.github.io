@@ -7,7 +7,7 @@
 //   /wordle /crossword /kanji-crossword /kana /kanji /nandoku    open that tool straight away
 //   /leaderboard [game] [period] [scope]  the results as text, Show me here, and a button to the leaderboards inside
 //   /mystats                             your own day as text (only you see it)
-//                                        Both turn into a picture when DISCORD_CARDS is on (discord-pictures.js).
+//                                        Both answer with a picture when it can be drawn (discord-pictures.js).
 //
 // Only an app's own commands can open its Activity, which is why these are here and not on the
 // bot (bot.js). The leaderboard and the stats are the bot's own code, so both say the same.
@@ -24,7 +24,7 @@
 import { leaderboard, myStats, boardPress } from './bot.js';
 import { markMember } from './bot-daily.js';
 import { launched } from './discord-card.js';
-import { addCard, leaderboardPicture, statsPicture } from './discord-pictures.js';
+import { answerWithCard, leaderboardPicture, statsPicture } from './discord-pictures.js';
 
 const EPHEMERAL = 64;                    // only the person who ran the command sees the reply
 const FRESH = 5 * 60;                    // seconds: an older signed request is a replay
@@ -59,6 +59,7 @@ const mine = (r, away) => {
   if (/\/crossword\//.test(b.url || '')) return { ...r, components: [{ type: 1, components: [opens(b.label, 'crossword', 1)] }] };
   return away && b.custom_id ? { ...r, components: [] } : r;
 };
+const later = (hidden) => send({ type: 5, data: hidden ? { flags: EPHEMERAL } : {} });       // the card is on its way
 const say = (data, hidden) => send({ type: 4, data: { ...data, ...(hidden ? { flags: EPHEMERAL } : {}), allowed_mentions: { parse: [] } } });
 
 // Opens the Activity, on `tool` or on the menu (which also forgets a tool picked a moment ago)
@@ -88,11 +89,13 @@ export async function toolsInteractions(request, env, ctx) {
   const data = msg.data || {};
   const home = String(env.DISCORD_BOT_GUILD_ID || '');
   const atHome = Boolean(home) && String(msg.guild_id || '') === home;
+  const stats = async () => { const text = mine(await myStats(env, user), !atHome); return answerWithCard(env, ctx, msg, () => statsPicture(env, user), text) ? later(true) : say(text, true); };
   try {
     if (msg.type === 3) {                                                                // a button
+      if (data.custom_id === 'board:mine') return await stats();
       if (/^board:(join|leave)$/.test(String(data.custom_id || ''))) {
         if (!atHome) return say({ content: 'The leaderboard is only in Jared’s server.' }, true);
-        const r = await boardPress(env, data.custom_id, user);
+        const r = await boardPress(env, data.custom_id, user, msg.member);
         return r.type === 7 ? send({ type: 7, data: { ...r.data, allowed_mentions: { parse: [] } } }) : say(r.data, true);
       }
       const id = /^open:(\w+)$/.exec(String(data.custom_id || ''));
@@ -103,18 +106,14 @@ export async function toolsInteractions(request, env, ctx) {
     if (msg.type === 2 && data.type === 4) return await launch(env, msg, user, null);        // the App Launcher's own button (Entry Point)
     if (name === 'leaderboard') {
       if (!atHome) return say({ content: 'This leaderboard is only in Jared’s server. The ones on the site are open to everyone.', components: inside }, true);
-      if (SNOWFLAKE.test(user)) await markMember(env, user);
+      if (SNOWFLAKE.test(user)) await markMember(env, user, msg.member);
       const o = Object.fromEntries((data.options || []).map((x) => [x.name, x.value]));
       const ask = { game: pick(GAME, o.game, 'crossword'), period: pick(PERIOD, o.period, 'today'), scope: pick(SCOPE, o.scope, 'server') };
       const text = await leaderboard(env, ask);
-      if (text.embeds) addCard(env, ctx, msg, () => leaderboardPicture(env, ask), ask.period === 'today' ? text.embeds : []);
-      return say({ ...text, components: text.embeds ? beside(text.components) : text.components });
+      const full = { ...text, components: text.embeds ? beside(text.components) : text.components };
+      return answerWithCard(env, ctx, msg, () => leaderboardPicture(env, ask), full) ? later(false) : say(full);
     }
-    if (name === 'mystats') {
-      const text = await myStats(env, user);
-      if (text.embeds) addCard(env, ctx, msg, () => statsPicture(env, user), []);
-      return say(mine(text, !atHome), true);
-    }
+    if (name === 'mystats') return await stats();
     return say({ content: 'Unknown command' }, true);
   } catch (err) {
     console.error('Discord tools command', data.name, err && err.message);

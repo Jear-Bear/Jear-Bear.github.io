@@ -12,6 +12,7 @@ const POSTED = { daily: 'Results', 'daily-wordle': 'Kana Wordle results', 'bot-c
 const clock = (t) => { const [hh, mm] = t.split(':').map(Number); return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`; };
 const day = (d, opts = { weekday: 'short', month: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' });
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
+const skipText = (v) => { const [n, min] = v.split('/').map(Number); return `skipped: ${n ? `only ${n} ${n === 1 ? 'person' : 'people'} played` : 'nobody played'}, and the minimum was ${min}`; };
 export function whenText(m) {
   if (m.repeat === 'once') return `${day(m.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} at ${clock(m.time)}`;
   if (m.repeat === 'daily' || m.days.length === 7) return `Every day at ${clock(m.time)}`;
@@ -79,7 +80,7 @@ export function botView(root) {
   async function preview(post, title, btn) {
     const r = await busy(btn, () => request('GET', `bot/preview?post=${post}`)).catch(() => null);
     if (!r) return;
-    openPanel({ label: 'Preview · nothing is sent', title, body: r.message ? [asPost(r.message, null, r.image), r.picture ? h('p', { class: 'crm-note is-muted' }, 'The picture of these results isn’t drawn yet. If it’s ready when they’re posted, it takes the place of the lists.') : null] : h('p', { class: 'crm-note' }, r.none) });
+    openPanel({ label: 'Preview · nothing is sent', title, body: r.message ? [r.few ? h('p', { class: 'crm-note is-warn' }, r.few) : null, asPost(r.message, null, r.image), r.picture ? h('p', { class: 'crm-note is-muted' }, 'The picture of these results isn’t drawn yet. If it’s ready when they’re posted, it takes the place of the lists.') : null] : h('p', { class: 'crm-note' }, r.none) });
   }
 
   // --- the daily posts ---
@@ -94,6 +95,7 @@ export function botView(root) {
     const pick = (key, label, empty, said) => channelSelect(s[key], { label, empty, onchange: (e) => save('settings', { [key]: e.target.value || null }, said) });
     const at = (key, label) => timeInput(s[key], label, { onchange: (e) => { if (e.target.value) save('settings', { [key]: e.target.value }, 'Time saved'); } });
     const ping = (key, where, label) => field('Ping', roleSelect(s[key], where, { 'aria-label': `Role to ping for ${label}`, onchange: (e) => save('settings', { [key]: e.target.value || null }, 'Ping saved') }));
+    const least = h('input', { type: 'number', min: 1, max: 50, step: 1, value: s.minPlayers, 'aria-describedby': 'bot-least', onchange: () => save('settings', { minPlayers: Number(least.value) }, 'Minimum saved') });
     const crossword = s.crosswordChannel || s.channel, apart = s.wordleChannel && s.wordleChannel !== s.channel;
     return h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Daily posts'),
       h('ul', { class: 'crm-bot-list' },
@@ -102,7 +104,9 @@ export function botView(root) {
         dailyPost({ title: 'Crossword results', what: 'Yesterday’s results and streaks. Last week’s points on Mondays, season winners on the 1st.', on: s.resultsOn, key: 'resultsOn', post: 'results', stop: blocked(s.channel, s.resultsRole),
           controls: [field('Channel', pick('channel', 'Channel for the results', 'Pick a channel', 'Channel saved')), field('Time', at('resultsAt', 'Time for the results')), ping('resultsRole', s.channel, 'the results')] }),
         dailyPost({ title: 'Kana Wordle results', what: 'Goes out at the same time as the crossword results.', on: s.wordleOn, key: 'wordleOn', post: 'wordle', stop: apart ? blocked(s.wordleChannel, s.wordleRole) : null,
-          controls: [field('Channel', pick('wordleChannel', 'Channel for the Kana Wordle results', 'In the crossword results post', 'Channel saved')), apart ? ping('wordleRole', s.wordleChannel, 'the Kana Wordle results') : null] })));
+          controls: [field('Channel', pick('wordleChannel', 'Channel for the Kana Wordle results', 'In the crossword results post', 'Channel saved')), apart ? ping('wordleRole', s.wordleChannel, 'the Kana Wordle results') : null] })),
+      h('div', { class: 'crm-bot-least' }, h('label', {}, 'Post results only if at least ', least, s.minPlayers === 1 ? ' person played' : ' people played'),
+        h('p', { class: 'crm-note is-muted', id: 'bot-least' }, `${s.live ? '' : 'This counts in test mode too, for the results post going out the old way. '}It covers both results posts, with the weekly points and season winners in them, and scheduled messages with results or points. Each one counts the people it would show. Today’s crossword always goes out.`)));
   }
 
   // --- scheduled messages ---
@@ -268,7 +272,7 @@ export function botView(root) {
       h('div', { class: 'crm-view-head' }, h('h1', { class: 'crm-view-title' }, 'Bot', h('span', { class: 'crm-view-ja', lang: 'ja' }, 'まだまだたん'))),
       ...(data ? [top(), dailySection(), messagesSection(), statusSection(),
         data.posts.length ? h('section', { class: 'crm-section' }, h('h2', { class: 'crm-section-title' }, 'Recent daily posts'),
-          h('ul', { class: 'crm-mini-list crm-bot-posts' }, data.posts.map((p) => h('li', {}, `${POSTED[p.kind]} for ${day(p.day)}`, h('span', { class: 'crm-muted' }, ` · sent ${fmtDateTime(p.posted_at)}`))))) : null,
+          h('ul', { class: 'crm-mini-list crm-bot-posts' }, data.posts.map((p) => h('li', {}, `${POSTED[p.kind]} for ${day(p.day)}`, h('span', { class: 'crm-muted' }, p.skipped ? ` · ${skipText(p.skipped)}` : ` · sent ${fmtDateTime(p.posted_at)}`))))) : null,
         h('p', { class: 'crm-note is-muted' }, 'Times are Chicago time, in steps of 5 minutes.')].filter(Boolean)
         : [h('p', { class: 'crm-note is-muted' }, 'Loading…')]));
   }

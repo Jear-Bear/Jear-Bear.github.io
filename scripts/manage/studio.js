@@ -345,7 +345,7 @@ export function studioView(root, params) {
     rows(game.stamps.map((s) => [s.label, s.month || s.on ? fmtDate(s.on || `${s.month}-28`, { year: true }) : 'Still to come'])),
     h('h3', {}, 'What the room looks like next'), acts(['Now', '25%', '50%', '75%', 'Full-time'].map((n, i) => press(n, () => { look = i === game.room.stage ? null : i; render(); }, { on: (look ?? game.room.stage) === i })))];
   const cityCard = () => [title('The city is your audience', 'More windows light up as the channel earns more. None go dark.'),
-    rows([[game.channel ? num.format(game.channel.subscribers) : 'Not yet', 'subscribers'], [num.format(game.views30), 'views in the last 30 days'], [num.format(game.people), 'people with an account on your site']]), acts(press('Website traffic', () => { location.hash = '#/traffic'; }))];
+    rows([[game.channel ? num.format(game.channel.subscribers) : 'Not yet', 'subscribers'], [num.format(game.views30), 'views in the last 30 days'], [num.format(game.people), 'people with an account on your site']]), acts(press('People on your site', () => { location.hash = '#/users'; }), press('Website traffic', () => { location.hash = '#/traffic'; }))];
 
   // --- The research corner ---
   const label = (b) => { const f = b.file || {}; return f.waiting ? 'Claude is looking into it' : f.verdict ? { keep: 'Good fit', maybe: 'Maybe', pass: 'Turned down' }[f.verdict] : f.research ? 'Research is ready' : b.fit ? `First guess: ${b.fit.toLowerCase()} fit` : 'Not checked yet'; };
