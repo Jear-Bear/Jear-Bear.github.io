@@ -105,7 +105,7 @@ export function createInbox(ui) {
     return out;
   }
   const state = (x) => { if (!drafts.has(x.key)) drafts.set(x.key, { text: '', move: null, busy: false, more: false, tell: '', id: null }); return drafts.get(x.key); };
-  const claude = () => Boolean(box.claude && box.claude.on);
+  const claude = () => Boolean(box.claude && box.claude.on && !net.off);
 
   function composer(x, { risky = false } = {}) {
     const s = state(x); const list = moves(x).filter((m) => claude() || m.text).sort((a, b) => (risky ? (b.id === 'pass') - (a.id === 'pass') : 0));
@@ -213,7 +213,7 @@ export function createInbox(ui) {
   function askCard() {
     const c = box.claude;
     if (!c) return [title('Ask Claude'), h('p', { class: 'crm-muted' }, 'Loading…')];
-    if (c.away) return [title('Claude needs a connection', 'You’re offline right now.'), h('p', {}, 'Starting lines and everything else still work. Claude is back when you are.')];
+    if (c.away || net.off) return [title('Claude needs a connection', 'You’re offline right now.'), h('p', {}, 'Starting lines and everything else still work. Claude is back when you are.')];
     if (!c.on) return [title('Claude can sit at this desk', 'Drafts in seconds, plans for a deal, and answers about your numbers.'), h('p', {}, 'It isn’t switched on yet. It needs an API key, which is billed by use and apart from your Claude plan.'), h('p', { class: 'crm-muted' }, 'Until then, “Write it in the Claude app” on any deal uses your own plan.')];
     const busy = talk.length && talk[talk.length - 1].busy;
     const ask = async (q) => {
