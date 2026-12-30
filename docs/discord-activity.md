@@ -134,8 +134,10 @@ Activity. They work anywhere commands do: text channels, voice channels' chats a
   person (`activity_opens`, a few minutes at most), and their Activity gets it as it signs in.
 - **Names:** players agreed to be shown in Jared's Discord. In any other server `/leaderboard`
   shows no names and points to the site's own leaderboards.
-- **Two apps, one server:** the bot (まだまだたん) has `/crossword`, `/leaderboard` and `/mystats` too. Take
-  them off the bot when these go live there, so each shows once. The bot keeps `/bot` and the posts.
+- **Two apps, one server:** the bot (まだまだたん) has `/leaderboard` and `/mystats`, so this app's own are
+  built but not registered (`RESULTS` in `scripts/discord-tools.mjs`). To move them here, add `RESULTS`
+  to `COMMANDS` and take them out of the bot's list. `/crossword` is in both: the bot posts the day's
+  theme, this one opens the puzzle.
 
 To turn them on, once this is deployed:
 
