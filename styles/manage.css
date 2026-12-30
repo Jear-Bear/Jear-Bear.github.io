@@ -263,12 +263,12 @@ button.crm-row:hover { background: var(--paper-light); }
 .crm-field.is-wide { grid-column: 1 / -1; }
 .crm-field label { font-size: 12px; color: var(--ink-soft); }
 .crm-req { color: var(--page-ink); }
-.crm-field input, .crm-field select, .crm-field textarea, .crm-composer select, .crm-composer input, .crm-composer textarea, .crm-settings textarea, .crm-section > textarea {
+.crm-field input, .crm-field select, .crm-field textarea, .crm-bot-least input, .crm-composer select, .crm-composer input, .crm-composer textarea, .crm-settings textarea, .crm-section > textarea {
   font: inherit; font-size: 16px; width: 100%; min-height: 38px; padding: 6px 9px;
   border: 1px solid var(--rule-strong); border-radius: 0; background: var(--paper-light); color: var(--ink);
 }
 @media (min-width: 900px) {
-  .crm-field input, .crm-field select, .crm-field textarea, .crm-composer select, .crm-composer input, .crm-composer textarea, .crm-section > textarea { font-size: 14px; }
+  .crm-field input, .crm-field select, .crm-field textarea, .crm-bot-least input, .crm-composer select, .crm-composer input, .crm-composer textarea, .crm-section > textarea { font-size: 14px; }
 }
 .crm-field textarea, .crm-composer textarea, .crm-section > textarea { resize: vertical; line-height: 1.6; }
 .crm-field [aria-invalid="true"] { border-color: var(--bad); }
@@ -712,8 +712,8 @@ body.is-dragging-upload .crm-videos-planned .crm-row.is-video:not(.is-head) { ou
 .crm-bot-row.is-off .crm-bot-main > * { opacity: .62; }
 .crm-bot-row.is-off .crm-bot-main > .is-error, .crm-bot-row.is-off .crm-bot-controls:focus-within { opacity: 1; }
 .crm-bot-least { padding: 14px 0; border-bottom: 1px solid var(--rule); }
-.crm-bot-least label { font-size: 14px; font-weight: 700; line-height: 2; }
-.crm-bot-least input { width: 64px; margin: 0 4px; }
+.crm-bot-least label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; font-weight: 700; }
+.crm-bot-least input { width: 64px; }
 .crm-bot-least .crm-note { margin: 4px 0 0; max-width: 68ch; }
 .crm-bot-controls { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; }
 .crm-bot-controls .crm-field { flex: 0 1 200px; }
