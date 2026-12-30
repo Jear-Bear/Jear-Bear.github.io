@@ -4,13 +4,15 @@
 // through the window. What glows has a soft bloom. When a device can't keep up, the extras go first.
 
 import * as T from '../../vendor/three/three.min.js?v=188';
-import { ROOM, CHAIR, SPOTS, buildRoom, person, drawScreens } from './studio-3d-room.js?v=2';
+import { ROOM, CHAIR, SPOTS, buildRoom, person, drawScreens } from './studio-3d-room.js?v=3';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
 const VIEW = { az: 0.62, el: 0.43, far: 21.5 }; const MIDDLE = [5.2, 1.75, 3.1];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)); const ease = (from, to, s, dt) => from + (to - from) * (1 - Math.exp(-s * dt));
 const turnTo = (from, to, s, dt) => { let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return from + d * (1 - Math.exp(-s * dt)); };
+
+let learned = 2;                                                         // how much this device can carry, kept while the page is open
 
 export function canShow() {
   try { const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return false; const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); return true; } catch { return false; }
@@ -20,7 +22,7 @@ export function canShow() {
 export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
   const el = document.createElement('canvas'); el.className = 'stu-3d'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Your studio in 3D. The buttons under it open each place.'); host.prepend(el);
   const gl = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' });
-  gl.toneMapping = T.ACESFilmicToneMapping; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false;
+  gl.toneMapping = T.ACESFilmicToneMapping; gl.shadowMap.enabled = learned >= 0; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false;
   const scene = new T.Scene(); const cam = new T.PerspectiveCamera(26, 1.9, 0.5, 80);
   const env = new T.PMREMGenerator(gl); const studio = new T.RoomEnvironment(); scene.environment = env.fromScene(studio, 0.04).texture; env.dispose();
 
@@ -38,7 +40,7 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
 
   // The finish: smooth edges and a soft glow around what's bright. level 2 is everything, 0 is the plain picture
   const fixed = (() => { try { const x = localStorage.getItem('crm.3d.level'); return x === null ? null : Number(x); } catch { return null; } })();      // for tests: no stepping down
-  let level = fixed ?? 2; let finish = null; let shine = null; let wide = 0; let high = 0;
+  let level = fixed ?? learned; let finish = null; let shine = null; let wide = 0; let high = 0;
   function polish() {
     if (finish) { finish.passes.forEach((p) => p.dispose && p.dispose()); finish.dispose(); finish = null; }
     const dpr = Math.min(window.devicePixelRatio || 1, [1, 1.25, 2][Math.max(0, level)]); gl.setPixelRatio(level < 0 ? 0.75 : dpr); gl.setSize(wide, high, false);
@@ -146,7 +148,7 @@ export function openRoom(host, { at = null, near = null, calm, pick, lost }) {
     if (moved) { gl.shadowMap.needsUpdate = true; moved = false; }
     if (finish) finish.render(); else gl.render(scene, cam); const was = dirty; dirty = false;
     // Too slow: take the extras off, one step at a time. A device that needs a quarter of a second for a picture loses them at once
-    if (fixed !== null || level < 0) return; const less = (to) => { level = to; if (level < 0) gl.shadowMap.enabled = false; polish(); counted = 0; slow = 0; };
+    if (fixed !== null || level < 0) return; const less = (to) => { level = to; learned = to; if (level < 0) gl.shadowMap.enabled = false; polish(); counted = 0; slow = 0; };
     crawl = busyFor && gapMs > 250 && gapMs < 6000 ? crawl + 1 : 0; busyFor = was; if (crawl >= 4) { crawl = 0; less(level > 0 ? 0 : -1); return; }
     if (walking && was && gapMs < 400) { counted += 1; slow += gapMs; if (counted >= 45) { if (slow / counted > 25) less(level - 1); counted = 0; slow = 0; } }
   }

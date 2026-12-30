@@ -29,7 +29,7 @@ app.whenReady().then(async () => {
     await hold('D', 1500); await wait(1500); await shot('2-walked'); await hold('W', 1200); await wait(1200); await shot('3-walked-up'); await hold('E', 60); await wait(2500); await shot('4-opened');
     if (all) { await hold('Escape', 60); await press('Inbox', '.stu-chip'); await wait(6000); await shot('5-inbox'); await press('Camera', '.stu-chip'); await wait(7000); await shot('6-camera'); await hold('Escape', 60); }
     if (process.env.AUTO && Number(await js("document.querySelector('.stu-3d').dataset.level")) > 0) problems.push('it didn’t get lighter on a slow computer');
-    await open('light'); await shot('7-day');
+    await open('light'); await shot('7-day'); if (process.env.AUTO && !(Number(await js("document.querySelector('.stu-3d').dataset.level")) <= 2)) problems.push('no level');
     if (all) { grown = true; await open('dark'); await shot('8-grown-night'); await open('light'); await shot('9-grown-day'); grown = false; win.setContentSize(430, 860); await open('dark'); await shot('10-phone'); }
     console.log(problems.length ? `PROBLEMS: ${problems.join(' | ')}` : 'LOOK OK'); app.exit(problems.length ? 1 : 0);
   } catch (err) { console.log(`FAILED: ${err.stack}`); app.exit(1); }

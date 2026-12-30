@@ -22,6 +22,22 @@ The arrow keys or WASD walk him around the room, and around the furniture (`grou
 next to lights up: **E** or **Enter** opens it, **Esc** steps away. While a card or panel is open, or someone is
 typing, the keys belong to that, so A, S and P still work the review stack. Pressing on the picture works as before.
 
+## The room in 3D
+
+**2D / 3D** at the top right of the room switches it; 2D is the start, and what a device without WebGL 2 keeps.
+The same places, keys and game: `studio-3d-room.js` is the model, `studio-3d.js` the light, the camera and the
+walking (the furniture blocks him, and a press finds a way around it). Dragging turns the room, a press on the
+floor walks there. Nothing of it is loaded until it's switched on; then the desk keeps it for offline play too.
+
+- Everything is boxes and round shapes with surfaces drawn on a canvas when it opens: no image files, nothing
+  copied, and the window is only a plain sky.
+- One library file, `vendor/three/three.min.js` (three.js, MIT), about 150 KB on the way.
+- Light: a lamp overhead with soft shadows, the paper screen, desk lamp and screens; by day the sun through the
+  window. A soft glow on what's bright, and smoothed edges. A device that can't keep up loses the fine edges,
+  then the glow, then the shadows, by itself.
+- `.github/workflows/studio-3d.yml` opens it with made-up data after each change, walks, opens things and prints
+  its pictures into the log as `PIC name base64…` lines (JPEG).
+
 ## Getting it
 
 GitHub → Actions → **Studio app** → the newest run → Artifacts. Runs start when `desktop/` changes, and each

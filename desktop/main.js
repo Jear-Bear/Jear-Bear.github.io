@@ -164,7 +164,7 @@ else {
 async function check() {
   saved = { desk: 'test' }; const out = process.env.SMOKE_OUT || '.'; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const fail = (why) => { console.error(`SMOKE FAILED: ${why}`); app.exit(1); };
-  const late = setTimeout(() => fail('took too long'), 120000);
+  const late = setTimeout(() => fail('took too long'), 240000);
   try {
     process.on('uncaughtException', (err) => fail(err.stack)); create();
     const js = (code) => win.webContents.executeJavaScript(code);
@@ -195,9 +195,14 @@ async function check() {
     if (!(await js("(() => { const a = window.studioApp.offlineKey(); return typeof a === 'string' && a === window.studioApp.offlineKey(); })()"))) throw new Error('no key for the offline copy');
     // Staying signed in goes through the same door
     if (!(await js("(() => { const s = { token: 'smoke', expiresAt: Date.now() + 60000 }; window.studioApp.keep(s); const got = window.studioApp.session(); window.studioApp.keep(null); return Boolean(got && got.token === 'smoke' && window.studioApp.session() === null); })()"))) throw new Error('a session isn’t kept');
+    // Walking with the keys, then the 3D room, which has to open again from what was kept
+    await js(click('Later')); const says = "document.querySelector('.stu-tip:not([hidden])')?.textContent || ''"; const was = await js(says); win.focus(); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'D' }); await wait(700); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'D' }); await wait(300); const near = await js(says); console.log(`walked from ${was} to ${near}`); if (near === was) throw new Error('the keys don’t walk');
+    const solid = async () => { for (let i = 0; i < 40; i++) { const got = await js("document.querySelector('.stu-3d') ? '3D' : /3D/.test([...document.querySelectorAll('.crm-toast')].map((x) => x.textContent).join()) ? 'stays 2D here' : ''"); if (got) return got; await wait(500); } throw new Error('the 3D room didn’t answer'); };
+    await js("[...document.querySelectorAll('.stu-mode button')][1].click()"); const deep = await solid(); console.log(`3D: ${deep}`); await wait(7000); if (deep === '3D') fs.writeFileSync(path.join(out, `${process.platform}-3d.png`), (await win.webContents.capturePage()).toPNG());
     await js(click('Pretend the connection')); await wait(500); session.defaultSession.enableNetworkEmulation({ offline: true });
     await js(click('Camera')); await until(click('Film'), 'no Film step'); await until("/1 saved/.test(document.querySelector('.crm-sync').textContent)", 'the press wasn’t saved');
     win.reload(); await wait(2500); console.log(`offline: ${await until("/1 saved/.test(document.querySelector('.crm-sync')?.textContent) && document.querySelector('.stu-line p')?.textContent", 'it didn’t open offline')}`);
+    if (deep === '3D') { console.log(`3D offline: ${await solid()}`); await js("[...document.querySelectorAll('.stu-mode button')][0].click()"); await wait(1500); }
     const drawn = await js(look); if (drawn.colors < 30) throw new Error('the room is empty offline');
     fs.writeFileSync(path.join(out, `${process.platform}-offline.png`), (await win.webContents.capturePage()).toPNG());
     session.defaultSession.disableNetworkEmulation(); await js(click('Bring the connection')); console.log(`back: ${await until("[...document.querySelectorAll('.crm-toast')].map((t) => t.textContent).find((t) => /1 thing is done/.test(t))", 'the press wasn’t done')}`);
