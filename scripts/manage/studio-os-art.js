@@ -53,7 +53,9 @@ export function wallpaper(c, kind, w = 256, h = 152) {
   // The sky in bands, with a checkered edge between two of them
   const sky = (list, to) => { const n = list.length - 1; const B = 14; R(0, 0, w, h, list[n]); for (let i = 0; i < B; i++) { const k = (i / (B - 1)) * n; const a = Math.min(n - 1, Math.floor(k)); const color = mix(list[a], list[a + 1], k - a); const y = Math.round((i / B) * to); const y2 = Math.round(((i + 1) / B) * to); R(0, y, w, y2 - y, color); if (i) for (let q = 0; q < w; q += 4) R(q + (i % 2) * 2, y - 2, 2, 2, color); } };
   const hill = (base, tall, wide, off, color, edge) => { for (let i = 0; i < w; i++) { const y = Math.round(base - Math.sin((i + off) / wide) * tall - Math.sin((i + off) / (wide * 0.37)) * tall * 0.24); R(i, y, 1, h - y, color); if (edge) R(i, y, 1, 2, edge); } };
-  const peak = (cx, top, base, color, snow) => { for (let y = top; y < base; y++) { const k = (y - top) / (base - top); const half = Math.round(7 + k * 24 + k ** 2.4 * 48); R(cx - half, y, half * 2, 1, color); if (y < top + (base - top) * 0.34) { const edge = Math.round(Math.sin(y * 1.9) * 3); R(cx - half + 1, y, Math.max(2, half * 2 - 2 - (k > 0.22 ? Math.round(k * 34) + edge : 0)), 1, snow); } } };
+  const peak = (cx, top, base, color, snow) => {
+    const tall = base - top; for (let y = top; y < h; y++) { const k = (y - top) / tall; const half = Math.round(7 + k * 24 + k ** 2.4 * 48); R(cx - half, y, half * 2, 1, color); const deep = (d) => top + tall * 0.26 + [0, 3, 7, 4, 9, 5, 1, 6][Math.abs(d + 40) >> 2 & 7]; for (let d = -half + 1; d < half - 1; d++) if (y < deep(d)) R(cx + d, y, 1, 1, snow); }
+  };
   if (kind === 'yoru') {
     sky(['#1b1740', '#3a2a6b', '#7a4a8e', '#e08a8f'], h * 0.74); for (let i = 0; i < 70; i++) { const a = Math.floor(chance(i) * w); const b = Math.floor(chance(i + 200) * h * 0.5); R(a, b, i % 9 ? 1 : 2, i % 9 ? 1 : 2, i % 4 ? '#cfc4ff' : '#fff1cf'); }
     x.fillStyle = '#fff1cf'; for (let j = -11; j <= 11; j++) { const q = Math.round(Math.sqrt(121 - j * j)); R(196 - q, 34 + j, q * 2, 1, '#fff1cf'); } [[190, 30, 5], [200, 38, 4], [193, 40, 3]].forEach(([a, b, s]) => R(a, b, s, s - 1, '#f0dcb4'));

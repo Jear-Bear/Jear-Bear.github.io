@@ -5,8 +5,8 @@
 // x runs along the right wall, z along the left one, y is up. One unit is about a step.
 
 import * as T from '../../vendor/three/three.min.js?v=191';
-import { FROG, LITTLE } from './studio-art.js?v=6';
-import { tinyDesktop } from './studio-os-art.js?v=1';
+import { FROG, LITTLE } from './studio-art.js?v=7';
+import { tinyDesktop } from './studio-os-art.js?v=2';
 
 export const ROOM = { x: 10.8, z: 8.6, y: 6.6 };
 export const CHAIR = [8, 3.35];

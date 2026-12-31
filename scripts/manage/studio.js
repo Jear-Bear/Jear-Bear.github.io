@@ -9,9 +9,9 @@ import { WON_STAGES } from './schema.js';
 import { addDays, weekStart, floorFor } from './rules.js';
 import { ITEMS, CHECKS, PACK, brandKey, autoChecks, suggestVerdict, POINTS } from './game.js';
 import { quests } from './studio-quests.js?v=1';
-import { createComputer, THEMES, theme as osTheme, setTheme, worn } from './studio-os.js?v=1';
-import { icon, arrowSheet } from './studio-os-art.js?v=1';
-import { W, H, draw as paint, ground, FRONT, EDGE } from './studio-art.js?v=6';
+import { createComputer, THEMES, theme as osTheme, setTheme, worn } from './studio-os.js?v=2';
+import { icon, arrowSheet } from './studio-os-art.js?v=2';
+import { W, H, draw as paint, ground, FRONT, EDGE } from './studio-art.js?v=7';
 import { refreshReviewCount, proposalCard } from './review.js?v=2';
 import { openDeal, openCompany, openVideo, openPayment } from './panels.js';
 import { fetchRange, itemsFor } from './cal-view.js';
@@ -223,7 +223,7 @@ export function studioView(root, params) {
     if (!on) { keepIt(false); const near = pc ? 'pc' : session.at || deep.near(); deep.stop(); deep = null; canvas.hidden = false; me.x = near && PLACES[near] ? PLACES[near].x : HOME; me.y = Math.max(FRONT, floorAt(me.x)); goal = me.x; arrive(); size(); drawMode(); return; }
     opening = true; drawMode();
     try {
-      const room = await import('./studio-3d.js?v=19'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
+      const room = await import('./studio-3d.js?v=20'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
       deep = room.openRoom(root.querySelector('.stu-screen'), { at: pc ? 'mail' : session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (pc) return; if (id || spot || session.at) go(id === 'mail' ? 'pc' : id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, thud, news: (text) => { dropped = text; toast(text); menu.again(); }, back: (names) => toast(names.length > 1 ? `${names.length} things went out of reach, so they’re back in their places.` : `${names[0]}: out of reach, so it’s back in its place.`), lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
       canvas.hidden = true; keepIt(true); if (pc) { if (os.glass.offsetParent) os.close(); pc = 'walk'; want = session.at; } drawRoom();
     } catch (err) {
@@ -573,7 +573,7 @@ export function studioView(root, params) {
   let studio2 = null;
   const album = createAlbum({
     press, acts, title, date: (d) => fmtDate(d, { year: true }), again: () => render(true),
-    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=19'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
+    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=20'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
     take: async () => { let shot = null; await act(async () => { shot = await request('POST', 'game/selfie'); }, { state: false }); if (shot) chime('coin'); return shot; },
     drop: (shot) => act(() => request('POST', 'game/selfie-drop', { key: shot.key }), { state: false }),
   });

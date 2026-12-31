@@ -4,7 +4,7 @@
 // the real one; the ones behind it are still pictures of what they showed, and come alive when he presses them.
 
 import { h } from './dom.js';
-import { icon, wallpaper, daruma, arrowSheet } from './studio-os-art.js?v=1';
+import { icon, wallpaper, daruma, arrowSheet } from './studio-os-art.js?v=2';
 
 // The programs, in the order they stand on the desktop
 export const PROGRAMS = [

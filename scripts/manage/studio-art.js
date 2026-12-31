@@ -3,7 +3,7 @@
 // videos: the folding screen, the corner shelf, the frog print, the two wall shelves and the red-brown
 // desk. Book covers are invented, papers hold no words, and the window shows only sky.
 
-import { arrow, tinyDesktop } from './studio-os-art.js?v=1';
+import { arrow, tinyDesktop } from './studio-os-art.js?v=2';
 
 export const W = 384;
 export const H = 200;
