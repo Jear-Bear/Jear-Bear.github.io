@@ -226,8 +226,9 @@ export function buildRoom({ stage: st, items, day }) {
     const f = x.createLinearGradient(0, 0, 0, 128); (day ? ['#8fc4e2', '#bfe0ec', '#e2f0ee'] : ['#0f0e26', '#1d1b40', '#3f3568']).forEach((c, i) => f.addColorStop(i / 2, c)); x.fillStyle = f; x.fillRect(0, 0, 72, 128);
     const n = noise(4241); if (day) { x.fillStyle = '#ffffff'; [[12, 62, 26, 7], [18, 57, 14, 7], [42, 88, 22, 6], [46, 84, 11, 5], [38, 34, 20, 5]].forEach((q) => x.fillRect(...q)); } else { for (let i = 0; i < 18 + st * 16; i++) { x.fillStyle = i % 4 ? '#f4ecff' : '#9a8bc4'; x.fillRect(Math.floor(n(i * 0.137, 0.3, 32, 1) * 72), Math.floor(n(0.7, i * 0.173, 32, 1) * 118), 1, i % 7 ? 1 : 2); } x.fillStyle = '#fff3d0'; x.beginPath(); x.arc(47, 40, 8, 0, 7); x.fill(); }
   }, { glow: day ? 1.5 : 0.95 });
-  live.sky = { x: sky.x, map: sky.map, drip: null, dry: Object.assign(document.createElement('canvas'), { width: 72, height: 128 }) }; live.sky.dry.getContext('2d').drawImage(sky.c, 0, 0);      // rain is drawn over it (studio-art.js)
-  hang(g, sky, -0.24, (wy0 + wy1) / 2, (wz0 + wz1) / 2, wz1 - wz0, wy1 - wy0, { ry: Math.PI / 2 });
+  // Rain is drawn over it (studio-art.js), on a finer picture, since he can stand right in front of it
+  const pane = picture(144, 256, (x) => { x.imageSmoothingEnabled = false; x.drawImage(sky.c, 0, 0, 144, 256); }, { glow: day ? 1.5 : 0.95 }); live.sky = { x: pane.x, map: pane.map, drip: null, dry: sky.c };
+  hang(g, pane, -0.24, (wy0 + wy1) / 2, (wz0 + wz1) / 2, wz1 - wz0, wy1 - wy0, { ry: Math.PI / 2 });
   const FRAME = '#efe8d8'; k.box('matte', FRAME, -0.2, wy0 - 0.12, wz0 - 0.14, 0.3, 0.14, wz1 - wz0 + 0.28).box('matte', FRAME, -0.2, wy1, wz0 - 0.14, 0.27, 0.14, wz1 - wz0 + 0.28).box('matte', FRAME, -0.2, wy0, wz0 - 0.14, 0.27, wy1 - wy0, 0.14).box('matte', FRAME, -0.2, wy0, wz1, 0.27, wy1 - wy0, 0.14).box('matte', BLACK, -0.18, (wy0 + wy1) / 2 - 0.03, wz0, 0.08, 0.07, wz1 - wz0);
   for (let i = 0; i < 9; i++) k.box('matte', '#e6e2d6', -0.07, wy1 - 0.12 - i * 0.1, wz0 + 0.04, 0.1, 0.02, wz1 - wz0 - 0.08, { rz: 0.5, round: 0 });
   k.tube('matte', '#b9b4a4', 0.02, 3.6, wz0 + 0.24, 0.012, 1.2, { sides: 6 });

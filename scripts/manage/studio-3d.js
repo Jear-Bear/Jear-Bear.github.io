@@ -11,7 +11,7 @@ import { values as gfx } from './studio-gfx.js?v=1';
 import { lensPass } from './studio-3d-lens.js?v=2';
 import { arrowSheet } from './studio-os-art.js?v=2';
 import { rainOn } from './studio-art.js?v=8';
-import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=20';
+import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=21';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
@@ -254,7 +254,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   const twirl = document.createElement('button'); twirl.type = 'button'; twirl.className = 'stu-turn'; twirl.hidden = true; twirl.textContent = 'Turn it'; twirl.setAttribute('aria-pressed', 'false'); twirl.addEventListener('click', (e) => { e.stopPropagation(); if (turning) { since = -1e9; inspect(false); } else inspect(true); }); host.append(twirl); let fingers = false;
   const tag = document.createElement('p'); tag.className = 'stu-walk stu-grip'; tag.hidden = true; host.append(tag); let tagged = '';
   const cue = (list) => { const key1 = JSON.stringify(list); if (key1 === tagged) return; tagged = key1; tag.hidden = !list; tag.replaceChildren(...(list || []).flatMap(([k, text]) => { const b = document.createElement('kbd'); b.textContent = k; const s = document.createElement('span'); s.textContent = text; return [b, s]; })); };
-  function hint() { const name = idle() && things.held(); if (turning && !name) { turning = false; told(); } const shows = Boolean(name) && fingers; if (twirl.hidden === shows) twirl.hidden = !shows; if ((twirl.getAttribute('aria-pressed') === 'true') !== turning) { twirl.setAttribute('aria-pressed', String(turning)); twirl.textContent = turning ? 'Look around' : 'Turn it'; } tag.classList.toggle('is-low', turning); const { id } = idle() && !name ? glance() : {}; cue(turning ? [['Mouse', 'Turn it'], ['Wheel', 'Nearer'], ['R', 'Let go to look around']] : name ? [['F', 'Put down'], ['Click', 'Throw'], ['Hold R', 'Look it over'], ['Tap R', 'Stand it up'], ['Wheel', 'Nearer']] : isThing(id) ? [['F', `Pick up: ${things.label(id.slice(6))}`]] : null); return !name && isThing(id) ? id : null; }
+  function hint() { const name = idle() && things.held(); if (turning && !name) { turning = false; told(); } const shows = Boolean(name) && fingers; if (twirl.hidden === shows) twirl.hidden = !shows; if ((twirl.getAttribute('aria-pressed') === 'true') !== turning) { twirl.setAttribute('aria-pressed', String(turning)); twirl.textContent = turning ? 'Look around' : 'Turn it'; } tag.classList.toggle('is-under', turning); const { id } = idle() && !name ? glance() : {}; cue(turning ? [['Mouse', 'Turn it'], ['Wheel', 'Near or far'], ['R', 'Let go to look around']] : name ? [['F', 'Put down'], ['Click', 'Throw'], ['Hold R', 'Look it over'], ['Tap R', 'Stand it up'], ['Wheel', 'Near or far']] : isThing(id) ? [['F', `Pick up: ${things.label(id.slice(6))}`]] : null); return !name && isThing(id) ? id : null; }
   const wheel = (e) => { if (!inside || !things.held()) return; e.preventDefault(); things.nearer(-Math.sign(e.deltaY) * (turning ? 0.1 : 0.18)); dirty = true; };
 
   // Dragging turns the room, a press opens what's under it, a press on the floor walks him there
@@ -338,7 +338,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   }
   function alive(still, dt) {
     const L = room.live; const t = still ? 0 : clock; const beat = Math.floor(t * 4); if (beat !== screensAt) { screensAt = beat; drawScreens(L, v, t); }
-    const drip = v.rain ? Math.floor(t * 12) : null; if (L.sky.drip !== drip) { L.sky.drip = drip; L.sky.x.drawImage(L.sky.dry, 0, 0); if (v.rain) rainOn(L.sky.x, 0, 0, 72, 128, t, v.day); L.sky.map.needsUpdate = true; }
+    const drip = v.rain ? Math.floor(t * 12) : null; if (L.sky.drip !== drip) { L.sky.drip = drip; L.sky.x.drawImage(L.sky.dry, 0, 0, 144, 256); if (v.rain) rainOn(L.sky.x, 0, 0, 144, 256, t, v.day); L.sky.map.needsUpdate = true; }
     const ring = v.ring && !still && Math.sin(t * 5) > 0; L.horn.rotation.z = ring ? Math.sin(t * 60) * 0.05 : 0; L.horn.position.y = ring ? 1.76 : 1.72; L.rings.visible = Boolean(v.ring) && (ring || still); L.paw.rotation.z = -0.25; L.paw.rotation.x = v.coin && !still ? Math.sin(t * 5) * 0.4 : 0;
     L.fans.forEach((f, i) => f.material.color.set('#ff3040').multiplyScalar(2 + Math.sin(t * 3 + i) * 0.6)); if (L.disc) L.disc.rotation.y = -t * 3.4; if (L.tail) L.tail.rotation.y = Math.sin(t * 1.7) * 0.35; if (L.fish) { const a = t * 0.9; L.fish.position.set(10.11 + Math.cos(a) * 0.17, 1.15 + Math.sin(t * 1.3) * 0.05, 4.31 + Math.sin(a) * 0.17); L.fish.rotation.y = -a - Math.PI / 2; L.water.position.y = 1.36 + Math.sin(t * 2) * 0.004; }
     if (L.led) L.led.visible = Boolean(v.rec) && Math.sin(t * 6) > -0.3; marks.forEach((s, id) => { s.visible = !near1; s.position.y = over(id)[1] + (still ? 0 : Math.abs(Math.sin(t * 2.6)) * 0.12); });
