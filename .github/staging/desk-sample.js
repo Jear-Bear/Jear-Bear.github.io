@@ -83,7 +83,7 @@
 
   // The switch, for trying it without pulling a cable
   addEventListener('DOMContentLoaded', () => {
-    const box = document.createElement('div'); Object.assign(box.style, { position: 'fixed', left: '92px', bottom: '6px', zIndex: 9999, display: 'flex', gap: '6px' });
+    const box = document.createElement('div'); Object.assign(box.style, { position: 'fixed', left: '92px', bottom: '6px', zIndex: 9999, display: 'flex', gap: '6px' }); new MutationObserver(() => { box.style.display = document.body.classList.contains('has-os') ? 'none' : 'flex'; }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     const make = (fn) => { const b = document.createElement('button'); b.type = 'button'; Object.assign(b.style, { padding: '3px 9px', font: '600 11px/1.4 system-ui,sans-serif', color: '#fff', background: '#1f1c18', border: '1px solid #fff', borderRadius: '4px', cursor: 'pointer' }); b.onclick = fn; box.append(b); return b; };
     const flip = make(async () => {
       server.gone = !server.gone; if (server.gone) server.away = Date.now(); save(); name();

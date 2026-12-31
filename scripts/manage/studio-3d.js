@@ -200,7 +200,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   }
   // The way to something he can't see from here: a spot at the edge of the picture and how far to turn the arrow. Null when it's in view
   const spot1 = new T.Vector3(); function edge(id) {
-    if (!inside || !SPOTS[id]) return null; spot1.set(...over(id)).project(cam); const back = spot1.set(...over(id)).applyMatrix4(cam.matrixWorldInverse).z > 0; spot1.set(...over(id)).project(cam); let { x, y } = spot1; if (!back && Math.abs(x) < 0.94 && y < 0.92 && y > -0.96) return null; if (back) { x = -x; y = -Math.abs(y) * 0.2; }
+    if (!inside || !SPOTS[id]) return null; spot1.set(...over(id)).project(cam); const back = spot1.set(...over(id)).applyMatrix4(cam.matrixWorldInverse).z > 0; spot1.set(...over(id)).project(cam); let { x, y } = spot1; if (!back && Math.abs(x) < 0.94 && y < 1.04 && y > -0.96) return null; if (back) { x = -x; y = -Math.abs(y) * 0.2; }
     const l = Math.hypot(x, y) || 1; const dx = x / l; const dy = -y / l; const k = Math.min(0.9 / Math.max(0.001, Math.abs(dx)), 0.78 / Math.max(0.001, Math.abs(dy))); return { x: 50 + dx * k * 50, y: 50 + dy * k * 50, turn: (Math.atan2(-dx, dy) * 180) / Math.PI };
   }
   let inside = false; let rest = null; let relit = true; let auto = null; let been = false; let gadget = false; let tilt = 0; let aside = 0; let asideTo = 0; const eye = { az: 0, el: 0.05, x: 0, y: 2.35, z: 0, fov: 60 };

@@ -51,7 +51,7 @@
 }
 @media (min-width: 960px) { .stu.is-left .stu-row > .stu-side { right: auto; left: 14px; } }
 .stu:not(.is-open) .stu-row > .stu-side { display: none; } .is-game .stu:not(.is-open) .stu-row > .stu-side { display: block; }
-.stu.is-pc :is(.stu-mode, .stu-hud, .stu-keysbar, .stu-walk, .stu-tip, .stu-top) { display: none; } body.has-os { overflow: hidden; }
+.stu.is-pc :is(.stu-mode, .stu-keysbar, .stu-walk, .stu-tip), .is-game .stu.is-pc :is(.stu-hud, .stu-top) { display: none; } body.has-os { overflow: hidden; }
 /* The arrow at the edge of the picture: which way to the main quest */
 .stu-edge { position: absolute; z-index: 2; display: grid; justify-items: center; gap: 5px; margin: 0; transform: translate(-50%, -50%); pointer-events: none; } .stu-edge[hidden] { display: none; } .stu-edge canvas { width: 34px; height: 40px; image-rendering: pixelated; animation: stu-nudge .9s ease-in-out infinite alternate; } .stu-edge span { padding: 0 7px; font-size: 12.5px; font-weight: 500; white-space: nowrap; color: #1c1426; background: #ffd76a; }
 @keyframes stu-nudge { to { margin-top: 5px; } } @media (prefers-reduced-motion: reduce) { .stu-edge canvas { animation: none; } }

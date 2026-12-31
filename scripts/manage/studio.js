@@ -318,7 +318,7 @@ export function studioView(root, params) {
     if (document.hidden) return; let moved = false;
     if (held.size && !free()) letGo();
     if (menu.on()) { point(null); if (deep && menu.live()) deep.frame(now); return; } if (pc) lean();
-    if (deep) { const arrow = (k) => (held.has(k) ? 1 : 0); deep.frame(now, ...ways(deep.inside()), arrow('ArrowRight') - arrow('ArrowLeft')); const near = beside(); deep.point(near === 'pc' ? 'mail' : near); tell(near, ...(near ? deep.label() : [0, 0])); const q = deep.inside() && !session.at && !pc && !held1 && look === null && game ? mains()[0] : null; const e = q && deep.edge(AT_PC.has(q.id) ? 'mail' : q.id); point(e ? { ...e, id: q.id } : null); return; }
+    if (deep) { const arrow = (k) => (held.has(k) ? 1 : 0); deep.frame(now, ...ways(deep.inside()), arrow('ArrowRight') - arrow('ArrowLeft')); const near = beside(); deep.point(near === 'pc' ? 'mail' : near); tell(near, ...(near ? deep.label() : [0, 0])); const q = deep.inside() && !session.at && !pc && !held1 && look === null && game ? mains()[0] : null; const e = q && near !== (AT_PC.has(q.id) ? 'pc' : q.id) && deep.edge(AT_PC.has(q.id) ? 'mail' : q.id); point(e ? { ...e, id: q.id } : null); return; }
     if (held.size && now - walkedAt >= 28) { stride(Math.min(0.07, (now - walkedAt) / 1000)); walkedAt = now; moved = true; }
     if (!calm() && now - last >= 70) { last = now; t += 1; moved = true; if (plane !== null && t - plane > 22) plane = null; if (goal !== null) toGoal(); }
     if (moved) drawRoom();

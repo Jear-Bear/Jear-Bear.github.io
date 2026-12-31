@@ -24,7 +24,7 @@ export function createComputer(ui) {
   const open = h('div', { class: 'os-open' }); const clock = h('time', { class: 'os-clock' }); const lv = h('b', {}); const fill = h('i'); const xp = h('span', { class: 'os-xp', role: 'img' }, fill);
   const face = h('canvas', { 'aria-hidden': 'true' }); const line = h('span', { class: 'os-says' }); const pal = h('button', { type: 'button', class: 'os-pal' }, line, face);
   const list = h('div', { class: 'os-menu', role: 'menu', hidden: true }); const start = h('button', { type: 'button', class: 'os-start', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => menu(list.hidden) }, (() => { const c = h('canvas', { 'aria-hidden': 'true' }); daruma(c); return c; })(), h('span', { lang: 'ja' }, 'まだまだ'));
-  const bar = h('div', { class: 'os-bar' }, start, open, h('span', { class: 'os-tray' }, lv, xp, clock, h('button', { type: 'button', class: 'os-off', title: 'Stand up', 'aria-label': 'Stand up from the desk', onclick: () => leave() }, '⏻')));
+  const bar = h('div', { class: 'os-bar' }, start, open, h('span', { class: 'os-tray' }, lv, xp, clock, h('button', { type: 'button', class: 'os-off', title: 'Stand up', 'aria-label': 'Stand up from the desk', onclick: () => leave() }, h('i', { class: 'os-power', 'aria-hidden': 'true' }))));
   const desk = h('div', { class: 'os-desk' }, wall, icons, pal, space, list, bar); const boot = h('div', { class: 'os-boot', hidden: true }, (() => { const c = h('canvas', { 'aria-hidden': 'true' }); daruma(c, { mood: 'happy' }); return c; })(), h('strong', { lang: 'ja' }, 'まだまだOS'), h('span', { class: 'os-load', 'aria-hidden': 'true' }, Array.from({ length: 10 }, () => h('i'))), h('small', {}, 'Warming up the monitor'));
   const glass = h('div', { class: 'os-glass', tabindex: '-1' }, desk, boot, h('i', { class: 'os-lines', 'aria-hidden': 'true' })); const el = h('div', { class: 'os', role: 'region', 'aria-label': 'The computer', hidden: true }, glass);
   const wins = new Map(); let at = null; let k = 1; let small = false; let top = 1; let made = 0; let booted = false; let look = ''; let what = null; let tick = 0; let pet = 0; let said = '';
@@ -33,7 +33,7 @@ export function createComputer(ui) {
   const buttons = new Map(PROGRAMS.map(([id, name]) => { const count = h('b', { class: 'os-count', hidden: true }); const mark = arrowSheet(); mark.className = 'os-arrow'; mark.hidden = true; mark.setAttribute('aria-hidden', 'true'); const b = h('button', { type: 'button', class: 'os-icon', onclick: () => { menu(false); go(id); } }, icon(id), h('span', {}, name), count, mark); return [id, { b, count, mark, name }]; }));
   icons.append(...[...buttons.values()].map((x) => x.b));
   function menu(on) {
-    if (on) list.replaceChildren(h('p', { lang: 'ja' }, 'まだまだOS'), ...PROGRAMS.filter(([id]) => !buttons.get(id).b.hidden).map(([id, name]) => h('button', { type: 'button', role: 'menuitem', onclick: () => { menu(false); go(id); } }, icon(id), name)), h('button', { type: 'button', role: 'menuitem', class: 'is-off', onclick: () => { menu(false); leave(); } }, h('i', { 'aria-hidden': 'true' }, '⏻'), 'Stand up'));
+    if (on) list.replaceChildren(h('p', { lang: 'ja' }, 'まだまだOS'), ...PROGRAMS.filter(([id]) => !buttons.get(id).b.hidden).map(([id, name]) => h('button', { type: 'button', role: 'menuitem', onclick: () => { menu(false); go(id); } }, icon(id), name)), h('button', { type: 'button', role: 'menuitem', class: 'is-off', onclick: () => { menu(false); leave(); } }, h('i', { class: 'os-power', 'aria-hidden': 'true' }), 'Stand up'));
     list.hidden = !on; start.setAttribute('aria-expanded', String(on)); if (on) { sound('tap'); list.querySelector('button').focus(); }
   }
   desk.addEventListener('pointerdown', (e) => { if (!list.hidden && !list.contains(e.target) && !start.contains(e.target)) menu(false); });
@@ -74,7 +74,7 @@ export function createComputer(ui) {
 
   // now: { level, into, need, counts, mains [program ids], next { id, say } or null, gift, out, day, tabs }
   function draw(now = what) {
-    if (!now) return; what = now; const wear = worn(now.day); if (look !== wear) { look = wear; glass.className = `os-glass is-${wear}`; wallpaper(wall, wear); }
+    if (!now) return; what = now; const wear = worn(now.day); if (look !== wear) { glass.classList.remove(`is-${look}`); look = wear; glass.classList.add(`is-${wear}`); wallpaper(wall, wear); }
     buttons.forEach((x, id) => { const n = now.counts[id] || 0; x.count.hidden = !n; x.count.textContent = n > 99 ? '99+' : String(n); x.b.hidden = HIDDEN.has(id) && !(id === 'out' ? now.out : now.gift); x.mark.hidden = !(now.mains.includes(id) || (id === 'gift' && now.gift)) || at === id; x.b.setAttribute('aria-label', `${x.name}${n ? `, ${n} waiting` : ''}${now.mains.includes(id) ? ', a main quest' : ''}`); });
     lv.textContent = `Lv ${now.level}`; fill.style.width = `${Math.round((now.into / now.need) * 100)}%`; xp.setAttribute('aria-label', `${now.into} of ${now.need} points to level ${now.level + 1}`); time(); paint();
     open.replaceChildren(...[...wins.values()].map((w) => h('button', { type: 'button', class: [w.id === at && 'is-on'], 'aria-pressed': String(w.id === at), title: NAME.get(w.id), onclick: () => { if (w.id === at) { w.gone = true; go(over()); } else go(w.id); } }, icon(w.id), h('span', {}, NAME.get(w.id)))));
