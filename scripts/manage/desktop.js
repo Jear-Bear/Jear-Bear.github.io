@@ -4,7 +4,7 @@
 import { store, subscribe, companyName } from './store.js';
 import { toast } from './ui.js';
 import { h } from './dom.js';
-import { turns } from './studio.js?v=34';
+import { turns } from './studio.js?v=35';
 import { waitingMail } from './inbox.js?v=4';
 import { net, whenNet } from './offline.js';
 import { summed } from './outbox.js?v=1';

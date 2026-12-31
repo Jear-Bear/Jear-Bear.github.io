@@ -11,7 +11,7 @@ import { values as gfx } from './studio-gfx.js?v=1';
 import { lensPass } from './studio-3d-lens.js?v=2';
 import { arrowSheet } from './studio-os-art.js?v=2';
 import { rainOn } from './studio-art.js?v=8';
-import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=22';
+import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=23';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
@@ -245,7 +245,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   // A short press of R stands it up. None of that ever opens a place
   const way = () => { const c = Math.cos(eye.el); return { x: -Math.sin(eye.az) * c, y: -Math.sin(eye.el), z: -Math.cos(eye.az) * c }; }; const idle = () => inside && !open && !gadget && !sitting;
   function lift(id = glance().id, hit = found.hit) { if (!idle() || !isThing(id) || !hit) return false; found.at = -1e9; const got = things.take(id.slice(6), hit.at, hit.far); dirty = true; return got; }
-  function grip() { if (!idle()) return false; if (things.held()) { things.drop(); found.at = -1e9; dirty = true; return true; } return lift(); }
+  function grip() { fingers = false; if (!idle()) return false; if (things.held()) { things.drop(); found.at = -1e9; dirty = true; return true; } return lift(); }
   function fling() { if (!things.held()) return false; things.toss(way()); found.at = -1e9; dirty = true; return true; }
   function inspect(on) {
     if (on === turning) return; if (on) { if (!idle() || !things.held()) return; hand.take(1); turned = 0; since = performance.now(); } turning = on; things.look(on, eye.az); if (!on && things.held() && turned < 0.02 && performance.now() - since < 280) things.right(eye.az); dirty = true; told();
