@@ -9,7 +9,8 @@ import { steady, mouseSpeed, setMouseSpeed, viewWidth } from './studio-look.js?v
 import { createThings, REACH } from './studio-3d-things.js?v=3';
 import { values as gfx } from './studio-gfx.js?v=1';
 import { lensPass } from './studio-3d-lens.js?v=2';
-import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=16';
+import { arrowSheet } from './studio-os-art.js?v=1';
+import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=17';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
@@ -87,10 +88,10 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   }
   const toss = (g) => g.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material && !m.material.vertexColors) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } });
 
-  // Signs over the places that need something
-  const plate = (() => { const c = document.createElement('canvas'); c.width = 22; c.height = 26; const x = c.getContext('2d'); [['#1c1426', 0, 0, 22, 24], ['#ffe9b8', 2, 2, 18, 20], ['#1c1426', 8, 24, 6, 2], ['#d9483b', 10, 5, 2, 9], ['#d9483b', 10, 16, 2, 2]].forEach(([s, ...q]) => { x.fillStyle = s; x.fillRect(...q); }); const m = new T.CanvasTexture(c); m.colorSpace = T.SRGBColorSpace; m.magFilter = T.NearestFilter; return m; })();
+  // Arrows over what the main quests need next
+  const plate = (() => { const m = new T.CanvasTexture(arrowSheet()); m.colorSpace = T.SRGBColorSpace; m.magFilter = T.NearestFilter; m.generateMipmaps = false; m.minFilter = T.LinearFilter; return m; })(); const SMALL = [0.34, 0.4, 1]; const BIG = [0.61, 0.72, 1];
   const marks = new Map(); const over = (id) => { const [x, y, z, w, h, d] = SPOTS[id].box; return [x + w / 2, y + h + 0.42, z + d / 2]; };
-  function signs(ids) { marks.forEach((s, id) => { if (!ids.includes(id)) { scene.remove(s); s.material.dispose(); marks.delete(id); } }); ids.forEach((id) => { if (marks.has(id) || !SPOTS[id]) return; const s = new T.Sprite(new T.SpriteMaterial({ map: plate, depthTest: false, transparent: true })); s.layers.enable(1); s.scale.set(...(inside ? [0.26, 0.31, 1] : [0.5, 0.59, 1])); s.position.set(...over(id)); s.renderOrder = 10; scene.add(s); marks.set(id, s); }); }
+  function signs(ids) { marks.forEach((s, id) => { if (!ids.includes(id)) { scene.remove(s); s.material.dispose(); marks.delete(id); } }); ids.forEach((id) => { if (marks.has(id) || !SPOTS[id]) return; const s = new T.Sprite(new T.SpriteMaterial({ map: plate, depthTest: false, transparent: true })); s.layers.enable(1); s.scale.set(...(inside ? SMALL : BIG)); s.position.set(...over(id)); s.renderOrder = 10; scene.add(s); marks.set(id, s); }); }
 
   // What he can open lights up along its own edges, as if it caught the light: the thing itself is drawn white on a
   // small hidden picture (with the room in front of it, so only what's visible counts), and the edge of that is drawn
@@ -184,6 +185,24 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
 
   // Through his own eyes: the mouse looks once he has pressed the room (Esc gives it back), a drag looks everywhere
   // else, and the keys walk where he looks. What's open turns his head to it until he looks away himself
+  // Leaning in to the computer: from wherever the camera is to straight in front of the right monitor, until its glass
+  // fills the picture. near1: how far along, 0 to 1. The system itself is drawn over the glass by the page (studio-os.js)
+  let leaning = false; let near1 = 0; const from = [new T.Vector3(), new T.Quaternion()]; const goal1 = [new T.Vector3(), new T.Quaternion()]; const glassAt = () => room.live.right.mesh; const SCREEN = [2.23, 1.33];
+  function lean(dt) {
+    const to = leaning ? 1 : 0; if (near1 === to && !to) return; const old = near1; near1 = calm() ? to : clamp(near1 + (to ? dt : -dt) / 0.7, 0, 1); if (old !== near1) { dirty = true; moved = true; relit = true; } him.group.visible = !inside && near1 < 0.3; const k = near1 * near1 * (3 - 2 * near1);
+    const m = glassAt(); m.updateWorldMatrix(true, false); const fov = 40; const half = Math.tan((fov * Math.PI) / 360); const far = Math.max(SCREEN[1] / 0.93 / 2 / half, SCREEN[0] / 0.93 / 2 / (half * cam.aspect)); m.getWorldPosition(goal1[0]); m.getWorldQuaternion(goal1[1]); goal1[0].add(new T.Vector3(0, 0, far).applyQuaternion(goal1[1]));
+    from[0].copy(cam.position); from[1].copy(cam.quaternion); cam.position.lerpVectors(from[0], goal1[0], k); cam.quaternion.slerpQuaternions(from[1], goal1[1], k); const f0 = inside ? eye.fov : 26; const f1 = f0 + (fov - f0) * k; if (Math.abs(cam.fov - f1) > 0.001) { cam.fov = f1; cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
+  }
+  // Where the glass is on the picture, in pixels, once he's there
+  function screen() {
+    if (!leaning || near1 < 1 || aside !== asideTo) return null; const m = glassAt(); const at = (x, y) => { const p = new T.Vector3((x * SCREEN[0]) / 2, (y * SCREEN[1]) / 2, 0).applyMatrix4(m.matrixWorld).project(cam); return [(p.x * 0.5 + 0.5) * wide, (0.5 - p.y * 0.5) * high]; };
+    const [x, y] = at(-1, 1); const [x1, y1] = at(1, -1); return { x, y, w: x1 - x, h: y1 - y };
+  }
+  // The way to something he can't see from here: a spot at the edge of the picture and how far to turn the arrow. Null when it's in view
+  const spot1 = new T.Vector3(); function edge(id) {
+    if (!inside || !SPOTS[id]) return null; spot1.set(...over(id)).project(cam); const back = spot1.set(...over(id)).applyMatrix4(cam.matrixWorldInverse).z > 0; spot1.set(...over(id)).project(cam); let { x, y } = spot1; if (!back && Math.abs(x) < 0.94 && y < 0.92 && y > -0.96) return null; if (back) { x = -x; y = -Math.abs(y) * 0.2; }
+    const l = Math.hypot(x, y) || 1; const dx = x / l; const dy = -y / l; const k = Math.min(0.9 / Math.max(0.001, Math.abs(dx)), 0.78 / Math.max(0.001, Math.abs(dy))); return { x: 50 + dx * k * 50, y: 50 + dy * k * 50, turn: (Math.atan2(-dx, dy) * 180) / Math.PI };
+  }
   let inside = false; let rest = null; let relit = true; let auto = null; let been = false; let gadget = false; let tilt = 0; let aside = 0; let asideTo = 0; const eye = { az: 0, el: 0.05, x: 0, y: 2.35, z: 0, fov: 60 };
   const dot = document.createElement('i'); dot.className = 'stu-dot'; dot.hidden = true; const say = document.createElement('p'); say.className = 'stu-walk stu-look'; say.hidden = true; say.textContent = 'Click the room to look with the mouse. WASD walks, E opens, Esc pauses.'; host.append(dot, say);
   const pull = document.createElement('input'); Object.assign(pull, { type: 'range', min: '0.2', max: '3', step: '0.05', value: String(mouseSpeed()) }); pull.addEventListener('input', () => setMouseSpeed(Number(pull.value))); pull.addEventListener('change', () => pull.blur()); const named = document.createElement('label'); named.append('Mouse speed', pull); say.append(named); const hand = steady();
@@ -193,10 +212,10 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   const caught = () => { if (locked()) { had = true; hand.start(performance.now()); } else if (had) { had = false; const own = mineToEnd; mineToEnd = false; if (!own) esc(); } told(); };
   const moving = (e) => { if (locked()) { hand.move(e.movementX, e.movementY, e.timeStamp || performance.now()); dirty = true; } };
   function eyes(on) {
-    if (on === inside) return; things.drop(); inside = on; if (on && !rest) { rest = buildRest(); scene.add(rest); } if (rest) rest.visible = on; bulb.visible = on; him.group.visible = !on; el.classList.toggle('is-eyes', on); if (!on) release();
+    if (on === inside) return; things.drop(); inside = on; if (on && !rest) { rest = buildRest(); scene.add(rest); } if (rest) rest.visible = on; bulb.visible = on; him.group.visible = !on && near1 < 0.3; el.classList.toggle('is-eyes', on); if (!on) release();
     cam.near = on ? 0.06 : 0.5; cam.far = on ? 40 : 80; if (!on) cam.fov = 26; cam.updateProjectionMatrix(); closeUp(on); hover = null; seat(); if (!sitting && room) free(); glass.intensity = v && v.day ? 1.5 : on ? 2.2 : 5;
     if (on && !been && !open) { been = true; path = []; stand(); [me.x, me.z] = open1(5.6, 6.6); me.rot = Math.atan2(7.1 - me.x, 0.8 - me.z); me.aim = me.rot; }                      // the first look is across the room at the desk
-    eye.az = me.rot + Math.PI; eye.el = 0.05; auto = open; set = false; relit = true; moved = true; dirty = true; marks.forEach((s) => s.scale.set(...(on ? [0.26, 0.31, 1] : [0.5, 0.59, 1]))); told();
+    eye.az = me.rot + Math.PI; eye.el = 0.05; auto = open; set = false; relit = true; moved = true; dirty = true; marks.forEach((s) => s.scale.set(...(on ? SMALL : BIG))); told();
   }
   function told() { dot.hidden = !inside || Boolean(open) || gadget; say.hidden = !inside || Boolean(open) || gadget || locked(); }
   const turn = (dx, dy) => { eye.az -= dx; eye.el = clamp(eye.el + dy, -1.25, 1.25); auto = null; dirty = true; };
@@ -258,11 +277,11 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     const sat = ease(me.sit, sitting ? 1 : 0, still ? 1e6 : 11, dt); if (Math.abs(sat - me.sit) > 0.001) { moved = true; dirty = true; } me.sit = sat;
     if (me.aim !== undefined) { const r = turnTo(me.rot, me.aim, still ? 1e6 : 13, dt); if (Math.abs(r - me.rot) > 0.002) { moved = true; dirty = true; } me.rot = r; }
     const a1 = still ? asideTo : ease(aside, asideTo, 9, dt); if (a1 !== aside) dirty = true; aside = Math.abs(a1 - asideTo) < 0.5 ? asideTo : a1; if (aside) cam.setViewOffset(wide, high, aside / 2, 0, wide, high); else if (cam.view) cam.clearViewOffset();
-    if (inside ? see(dt) : look(dt)) dirty = true;
+    if (inside ? see(dt) : look(dt)) dirty = true; lean(dt);
     if (things.busy()) { things.step(dt, { eye: cam.position, dir: way(), x: me.x, z: me.z, inside: inside && !sitting }, level < 1); dirty = true; if (level > 0 || (odd = !odd)) { relit = true; moved = true; } }
     if (room.live.lamp) lamp.position.set(room.live.lamp.position.x + 0.2, room.live.lamp.position.y + 0.3, room.live.lamp.position.z + 0.7);
     const thing1 = inside ? hint() : (cue(null), null); const want1 = hover || lit || thing1; const to = want1 && !path.length ? 1 : 0; if (want1 && want1 !== shining) { shining = want1; power = still ? 1 : 0.25; dirty = true; } const p1 = still ? to : ease(power, to, 14, dt); if (Math.abs(p1 - power) > 0.004) dirty = true; power = p1;
-    const lively = !still && now - drew > 40; if (!dirty && !lively && !(rays && rays.still() < 90) && !(counting() && !rays)) { count(0); return; } drew = now; const eyed = G.dof || G.motion || G.grain ? focus(dt, now) : null;
+    const lively = !still && near1 < 1 && now - drew > 40; if (!dirty && !lively && !(rays && rays.still() < 90) && !(counting() && !rays)) { count(0); return; } drew = now; const eyed = G.dof || G.motion || G.grain ? focus(dt, now) : null;
     pose(still); alive(still, dt);
     if (rays) { trace(eyed); if (shining && power > 0.01) outline.draw(shining); moved = false; relit = false; dirty = false; count(gapMs); return; }
     if (moved) { if (!inside || relit) gl.shadowMap.needsUpdate = true; moved = false; relit = false; }
@@ -313,13 +332,13 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
     const L = room.live; const t = still ? 0 : clock; const beat = Math.floor(t * 4); if (beat !== screensAt) { screensAt = beat; drawScreens(L, v, t); }
     const ring = v.ring && !still && Math.sin(t * 5) > 0; L.horn.rotation.z = ring ? Math.sin(t * 60) * 0.05 : 0; L.horn.position.y = ring ? 1.76 : 1.72; L.rings.visible = Boolean(v.ring) && (ring || still); L.paw.rotation.z = -0.25; L.paw.rotation.x = v.coin && !still ? Math.sin(t * 5) * 0.4 : 0;
     L.fans.forEach((f, i) => f.material.color.set('#ff3040').multiplyScalar(2 + Math.sin(t * 3 + i) * 0.6)); if (L.disc) L.disc.rotation.y = -t * 3.4; if (L.tail) L.tail.rotation.y = Math.sin(t * 1.7) * 0.35; if (L.fish) { const a = t * 0.9; L.fish.position.set(10.11 + Math.cos(a) * 0.17, 1.15 + Math.sin(t * 1.3) * 0.05, 4.31 + Math.sin(a) * 0.17); L.fish.rotation.y = -a - Math.PI / 2; L.water.position.y = 1.36 + Math.sin(t * 2) * 0.004; }
-    if (L.led) L.led.visible = Boolean(v.rec) && Math.sin(t * 6) > -0.3; marks.forEach((s, id) => { s.visible = id !== lit; s.position.y = over(id)[1] + (still ? 0 : Math.abs(Math.sin(t * 2.6)) * 0.12); });
+    if (L.led) L.led.visible = Boolean(v.rec) && Math.sin(t * 6) > -0.3; marks.forEach((s, id) => { s.visible = !near1; s.position.y = over(id)[1] + (still ? 0 : Math.abs(Math.sin(t * 2.6)) * 0.12); });
     if (plane !== null) { plane += dt / 1.7; if (plane >= 1) { plane = null; dart.visible = false; } else { const at1 = (q) => new T.Vector3(8.6 + (-1.2 - 8.6) * q, 2.8 + Math.sin(q * Math.PI) * 1.9 + q * 1.2, 1.2 + (7.2 - 1.2) * q); dart.position.copy(at1(plane)); dart.lookAt(at1(Math.min(1, plane + 0.02))); dirty = true; } }
   }
   const head = new T.Vector3(); const label = () => { if (inside) return [50, 64]; head.set(sitting ? CHAIR[0] : me.x, 3.05, sitting ? CHAIR[1] : me.z).project(cam); return [clamp((head.x * 0.5 + 0.5) * 100, 9, 91), clamp((0.5 - head.y * 0.5) * 100, 9, 96)]; };
   const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(host); size(); if (start) eyes(true); if (asked) ultra();
   return {
-    el, show, frame, go, beside, point, label, fly, busy: () => path.length > 0, near: () => closest(() => true), eyes, letGo: release, grip, stand: (on) => things.upright(on), holding: () => Boolean(things.held()), untidy: () => things.untidy(), tidy() { things.tidy(calm()); dirty = true; }, aside: (px) => { asideTo = px; dirty = true; }, phone: (on) => { gadget = on; moved = true; dirty = true; told(); },
+    el, show, frame, go, beside, edge, screen, desk(on) { leaning = on; dirty = true; }, seated: () => sitting && me.sit > 0.85 && !path.length, point, label, fly, busy: () => path.length > 0, near: () => closest(() => true), eyes, letGo: release, grip, stand: (on) => things.upright(on), holding: () => Boolean(things.held()), untidy: () => things.untidy(), tidy() { things.tidy(calm()); dirty = true; }, aside: (px) => { asideTo = px; dirty = true; }, phone: (on) => { gadget = on; moved = true; dirty = true; told(); },
     // While the title shows, the room turns slowly
     show3: (on) => { drift = on; dirty = true; if (!on) want.az = VIEW.az; },
     // A picture of him at arm's length with the room behind, as a canvas. shot: { key, stage, items, on, at }
