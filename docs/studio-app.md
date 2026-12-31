@@ -129,6 +129,27 @@ monitor fills the picture, and まだまだOS starts on it (`studio-os.js`, draw
   sat down (`crm.os.seen`, kept on the device). A present for a new level waits there too.
 - Esc closes the front window, and on the empty desktop he gets up. Its colors follow the room, or `crm.os.theme`.
 
+## Sound
+
+`studio-sound.js` plays everything, from numbers: there is no recording in the repository and none is loaded, so
+nobody else holds a right to any of it and it can go on a stream.
+
+- **Rain** is shaped noise and drops. In first person it comes from the window: louder and clearer close by, and from
+  the side the window is on. From outside the room it is a plain quiet mix. The window shows it (`rainOn` in
+  `studio-art.js`) whenever Rain is on.
+- **Music** is a small sequencer: eight bars at a time over fixed chords with a new tune each round, from the two
+  speakers on the desk, also when he has carried them off.
+- **Effects** are the small beeps and the knock when something lands.
+- Each has a switch and a volume (`crm.sounds`), in the pause menu and in the computer's Settings. **M** turns it all
+  off and on. A browser lets nothing play before the first press, a hidden page is silent, and so is the pause menu,
+  except on its Settings, where he has to hear what he sets.
+
+## In his hands
+
+In first person **F** takes a thing, **F** puts it down, a click throws it and the wheel moves it nearer or farther.
+Holding **R** looks it over: the mouse turns the thing and the view stays still. A short press of **R** stands it up.
+On a touch screen a button does the same and a finger turns it.
+
 ## Played like a game
 
 - **Full screen** (`body.is-game`, `crm.play`): "Play full screen" lets the room fill the window and tucks the tabs and
@@ -137,7 +158,7 @@ monitor fills the picture, and まだまだOS starts on it (`studio-os.js`, draw
   person, whichever was played last (`crm.3d`). The app's window opens full screen unless he left it that way, and F11
   still switches it.
 - **Esc** closes what's open, then the phone, then pauses. The pause menu's Settings hold the room (2D, 3D, first
-  person), mouse speed, field of view, 3D picture, sounds and time of day, each remembered on the device.
+  person), mouse speed, field of view, 3D picture, rain, music, effects and time of day, each remembered on the device.
 - **The phone** (Q): the side panel moves into its screen, so every app uses the desk's own cards and buttons, and
   sending still takes his press.
 - **The album**: a selfie for each milestone and anniversary, from days the desk holds (`milestones()` in
