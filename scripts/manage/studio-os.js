@@ -29,6 +29,7 @@ export function createComputer(ui) {
   const glass = h('div', { class: 'os-glass', tabindex: '-1' }, desk, boot, h('i', { class: 'os-lines', 'aria-hidden': 'true' })); const el = h('div', { class: 'os', role: 'region', 'aria-label': 'The computer', hidden: true }, glass);
   const wins = new Map(); let at = null; let k = 1; let small = false; let top = 1; let made = 0; let booted = false; let look = ''; let what = null; let tick = 0; let pet = 0; let said = '';
 
+  if (document.fonts && document.fonts.load) document.fonts.load('38px DotGothic16', 'まだまだOS').catch(() => {});      // there before he sits down
   // --- Icons ---
   const buttons = new Map(PROGRAMS.map(([id, name]) => { const count = h('b', { class: 'os-count', hidden: true }); const mark = arrowSheet(); mark.className = 'os-arrow'; mark.hidden = true; mark.setAttribute('aria-hidden', 'true'); const b = h('button', { type: 'button', class: 'os-icon', onclick: () => { menu(false); go(id); } }, icon(id), h('span', {}, name), count, mark); return [id, { b, count, mark, name }]; }));
   icons.append(...[...buttons.values()].map((x) => x.b));

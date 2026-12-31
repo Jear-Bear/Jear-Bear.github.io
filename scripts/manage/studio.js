@@ -293,7 +293,7 @@ export function studioView(root, params) {
   // Every picture while he's on his way: is he there yet, and where on the picture is the monitor?
   function lean() {
     if (pc === 'walk' && game && (deep ? deep.seated() : goal === null && !opening)) { if (!deep) me.pose = 'sit'; pc = 'lean'; if (deep) deep.desk(true); }
-    if (pc === 'lean' && (!deep || deep.screen())) { pc = 'on'; const news1 = news() > 0; const first = os.first(); fit(); const id = want || (news1 || first ? 'quests' : os.top()); want = null; nothingNew(); os.open(() => { if (pc !== 'on') return; session.at = id; render(true); }); fit(); render(); }
+    if (pc === 'lean' && (!deep || deep.screen())) { pc = 'on'; const news1 = news() > 0; const first = os.first(); fit(); const id = want || (news1 || first ? 'quests' : os.top()); want = null; nothingNew(); const box = root.querySelector('.stu-screen'); if (!full && box.getBoundingClientRect().bottom > window.innerHeight) box.scrollIntoView({ block: 'end', behavior: calm() ? 'auto' : 'smooth' }); os.open(() => { if (pc !== 'on') return; session.at = id; render(true); }); fit(); render(); }
     if (pc === 'on') fit();
   }
   let fitted = ''; function fit() {
