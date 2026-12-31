@@ -1211,14 +1211,14 @@ function nextQuiz() {
   const s = session;
   const q = s.quiz.next();
   if (!q) { finish(); return; }
+  s.extra = Boolean(s.quiz.length && s.quiz.asked >= s.quiz.length);      // only misses are still coming back
   updateHud();
   clearCard();
   ask({ key: kKey(q.char), type: q.type, ask: q });
 }
 function quizHud() {
   const r = session.quiz;
-  const over = r.length && r.asked >= r.length;          // only the missed ones are still coming back
-  $('hud-count').textContent = over ? 'Your misses again' : r.length ? `${fmt.format(r.length - r.asked)} left` : `${fmt.format(r.asked)} answered`;
+  $('hud-count').textContent = session.extra ? 'Your misses again' : r.length ? `${fmt.format(r.length - r.asked)} left` : `${fmt.format(r.asked)} answered`;
   $('hud-acc').textContent = r.asked ? `${Math.round((r.right / r.asked) * 100)}%` : '— %';
   $('session-bar').style.width = r.length ? `${(r.asked / r.length) * 100}%` : '0';
 }
