@@ -110,6 +110,25 @@ microphone, location and the rest are refused.
 
 **Studio → Use the test desk** switches to staging's desk and its made-up data, with its own sign-in.
 
+## The computer on the desk
+
+Sitting down at the desk (a press on the right monitor, **E** next to it, or the Computer button) leans in until the
+monitor fills the picture, and まだまだOS starts on it (`studio-os.js`, drawn by `studio-os-art.js`, styled by
+`styles/studio-os.css`).
+
+- It holds nothing of its own. Its windows show the same cards as the phone and the room (`studio.js` puts the one side
+  panel into the front window; the ones behind it are still pictures), so everything agrees and sending still takes his
+  press. A window's foot, and the Desk tabs program, lead to the same in full.
+- In 2D, or when the monitor would be too small to read, it comes up with a monitor of its own around it, and on a phone
+  it fills the screen, one window at a time.
+- **Quests** (`studio-quests.js`): main ones are where somebody waits or money is due, plus the next video's step. Sorting
+  and vetting can always wait, so they're side quests. Points stay as they were.
+- **Arrows** in the room point to what the main quests need, and go when that's done. In first person the first one also
+  shows at the edge of the picture when it's out of view (`edge()` in studio-3d.js).
+- The monitor shows the system small, with an envelope over it when a main quest or a present has come up since he last
+  sat down (`crm.os.seen`, kept on the device). A present for a new level waits there too.
+- Esc closes the front window, and on the empty desktop he gets up. Its colors follow the room, or `crm.os.theme`.
+
 ## Played like a game
 
 - **Full screen** (`body.is-game`, `crm.play`): "Play full screen" lets the room fill the window and tucks the tabs and

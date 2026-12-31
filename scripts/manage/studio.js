@@ -7,8 +7,11 @@ import { api, request } from './api.js';
 import { store, reload, today, live, company, companyName, deal, dealTitle, dash, video } from './store.js';
 import { WON_STAGES } from './schema.js';
 import { addDays, weekStart, floorFor } from './rules.js';
-import { ITEMS, CHECKS, PACK, brandKey, autoChecks, suggestVerdict, tonight } from './game.js';
-import { W, H, draw as paint, ground, FRONT, EDGE } from './studio-art.js?v=5';
+import { ITEMS, CHECKS, PACK, brandKey, autoChecks, suggestVerdict, POINTS } from './game.js';
+import { quests } from './studio-quests.js?v=1';
+import { createComputer, THEMES, theme as osTheme, setTheme, worn } from './studio-os.js?v=1';
+import { icon, arrowSheet } from './studio-os-art.js?v=1';
+import { W, H, draw as paint, ground, FRONT, EDGE } from './studio-art.js?v=6';
 import { refreshReviewCount, proposalCard } from './review.js?v=2';
 import { openDeal, openCompany, openVideo, openPayment } from './panels.js';
 import { fetchRange, itemsFor } from './cal-view.js';
@@ -34,11 +37,18 @@ const PLACES = {
   week: { name: 'Calendar', x: 262, by: 259, box: [249, 66, 23, 20], mark: [260, 66], tab: ['calendar', 'Calendar tab'] },
   shelf: { name: 'Trophies', x: 286, by: 282, box: [274, 31, 43, 16], tab: ['dashboard', 'Dashboard'] },
   city: { name: 'Window', x: 48, by: 27, box: [6, 20, 42, 88], reach: 34, tab: ['insights', 'Insights tab'] },
+  pc: { name: 'Computer', x: 322, by: 342, box: [318, 87, 48, 30], pose: 'sit', mark: [342, 82], tab: ['pipeline', 'Pipeline tab'] },
   out: { name: 'Outbox', x: 322, by: 354, box: [318, 87, 48, 30], pose: 'sit', mark: [342, 82], tab: ['settings', 'Settings tab'] },      // only there after playing offline
 };
+// What only the computer has (the phone has them too, but in the room there's nothing to walk to), and the tabs with the same in full
+const ON_PC = new Set(['mail', 'ask', 'out', 'quests', 'stats', 'album', 'tabs', 'look', 'gift']); const AT_PC = new Set(['mail', 'ask', 'out']);
+const MORE = { quests: ['dashboard', 'Dashboard'], stats: ['insights', 'Insights tab'], album: ['dashboard', 'Dashboard'] };
+const TABS = [['dashboard', 'Dashboard'], ['review', 'Review'], ['pipeline', 'Pipeline'], ['companies', 'Companies'], ['videos', 'Videos'], ['calendar', 'Calendar'], ['payments', 'Payments'], ['rates', 'Rate card'], ['insights', 'Insights'], ['traffic', 'Traffic'], ['users', 'Users'], ['bot', 'Bot'], ['settings', 'Settings']];
+// What he has seen on the computer, so its screen only blinks for something new
+const SEEN = 'crm.os.seen'; const seen = () => { try { return new Set(JSON.parse(localStorage.getItem(SEEN) || '[]')); } catch { return new Set(); } };
 // Where a press on the picture goes, checked in this order
 const HIT = [
-  ['mail', 319, 82, 40, 36], ['ask', 278, 89, 40, 30],
+  ['pc', 319, 82, 40, 36], ['ask', 278, 89, 40, 30],
   ['week', 249, 62, 23, 24], ['bank', 309, 60, 22, 27], ['shelf', 198, 16, 122, 34], ['research', 143, 34, 26, 116], ['research', 224, 56, 86, 30],
   ['phone', 172, 100, 34, 58], ['camera', 208, 98, 28, 62], ['desk', 250, 82, 134, 80], ['city', 0, 10, 116, 146],
 ];
@@ -129,16 +139,25 @@ function brands() {
   return [...out.values()].map((b) => ({ ...b, rank: rank(b) })).sort((a, b) => a.rank - b.rank || String(a.name).localeCompare(String(b.name)));
 }
 
-function jobs() {
+// The quests: main ones first come first, then what can wait
+function allQuests() {
   const d = dash() || { toInvoice: [] }; const v = currentVideo(); const left = v && STEPS.find(([id]) => !stepDone(v, id));
-  const stuck = heldItems(); const first = stuck.length ? [{ id: 'out', name: 'See what changed', note: `${stuck.length === 1 ? 'One thing' : `${stuck.length} things`} you did offline ${stuck.length === 1 ? 'waits' : 'wait'} for you` }] : [];
-  return [...first, ...tonight({
+  const stuck = heldItems(); const first = stuck.length ? [{ id: 'out', main: true, points: 0, name: 'See what changed', note: `${stuck.length === 1 ? 'One thing' : `${stuck.length} things`} you did offline ${stuck.length === 1 ? 'waits' : 'wait'} for you`, say: 'Something changed while you were offline.' }] : [];
+  return [...first, ...quests({
     mail: waitingMail().map((t) => ({ note: `${t.company_id ? companyName(t.company_id) : t.from.name}: ${t.subject}` })),
     review: waiting().length, turns: turns().map((t) => ({ note: `${companyName(t.d.company_id)}: ${t.note}` })), toInvoice: d.toInvoice,
-    video: left ? { title: v.title, step: { script: 'Finish the script', filmed: 'Film your next video', edited: 'Finish the edit' }[left[0]] } : null,
+    video: left ? { title: v.title, points: POINTS[left[0]], step: { script: 'Finish the script', filmed: 'Film your next video', edited: 'Finish the edit' }[left[0]] } : null,
     unvetted: brands().filter((b) => b.rank < 3).length,
-  })].slice(0, 3);
+  })];
 }
+const mains = () => allQuests().filter((q) => q.main); const jobs = () => { const all = allQuests(); return [...all.filter((q) => q.main), ...all.filter((q) => !q.main)].slice(0, 3); };
+// One key for everything a main quest is about: a new email, a new deal to answer, the next step of the video
+function fresh() {
+  const d = dash() || { toInvoice: [] }; const v = currentVideo(); const left = v && STEPS.find(([id]) => !stepDone(v, id));
+  return [...waitingMail().map((t) => `m:${t.id}:${t.last}`), ...turns().map((t) => `d:${t.d.id}:${t.note}`), ...d.toInvoice.map((id) => `i:${id}`), ...(left ? [`v:${v.id}:${left[0]}`] : []), ...heldItems().map((i) => `o:${i.key}`), ...(game && game.picks > 0 ? [`g:${game.level}`] : [])];
+}
+const news = () => { if (!game) return 0; const old = seen(); return fresh().filter((k) => !old.has(k)).length; };
+const nothingNew = () => { try { localStorage.setItem(SEEN, JSON.stringify(fresh().slice(0, 300))); } catch { /* storage blocked */ } };
 
 const safe = (url) => { try { const u = new URL(url); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null; } catch { return null; } };
 const link = (url, text) => (safe(url) ? h('a', { href: safe(url), target: '_blank', rel: 'noopener noreferrer' }, text) : null);
@@ -148,10 +167,10 @@ export function studioView(root, params) {
   const ask = params && params.get('at');
   if (running && running.root === root && !ask && root.contains(running.canvas)) { running.load({ quiet: true }); return running.again; }      // a refresh, not a new visit
   if (stop) stop();
-  if (ask && PLACES[ask]) { session.at = ask; session.x = PLACES[ask].x; session.y = FRONT; }
+  const first = ask || session.at; const atPc = first === 'pc' || ON_PC.has(first); if (atPc) { session.at = null; session.x = PLACES.pc.x; session.y = FRONT; } else if (ask && PLACES[ask]) { session.at = ask; session.x = PLACES[ask].x; session.y = FRONT; }
   session.gmail = (params && params.get('gmail')) || null;
   let alive = true; let raf = 0; let last = 0; let t = 0; let stamp = null; let busyNow = false; let look = null;
-  const at0 = PLACES[session.at];
+  const at0 = PLACES[atPc ? 'pc' : session.at];
   const me = { x: session.x, y: session.y, pose: (at0 && at0.pose) || 'idle', flip: Boolean(at0 && at0.flip) }; let goal = null;
 
   const canvas = h('canvas', { role: 'img', 'aria-label': 'Your studio. The buttons under it open each place.' });
@@ -160,10 +179,11 @@ export function studioView(root, params) {
   const tip = h('p', { class: 'stu-tip', 'aria-hidden': 'true', hidden: true }); const hint = h('p', { class: 'stu-walk', hidden: true }, h('kbd', {}, 'W'), h('kbd', {}, 'A'), h('kbd', {}, 'S'), h('kbd', {}, 'D'), ' or arrow keys to walk');
   const flat = h('button', { type: 'button', onclick: () => setDeep(false) }, '2D'); const solid = h('button', { type: 'button', onclick: () => setDeep(true) }, '3D'); const own = h('button', { type: 'button', onclick: () => setDeep(true, { eyes: true }) }, 'First person'); const big = h('button', { type: 'button', class: 'stu-big', onclick: () => play(true) }, 'Play full screen'); const mode = h('div', { class: 'stu-mode', role: 'group', 'aria-label': 'How the room looks' }, flat, solid, own, big);
   const float = h('p', { class: 'stu-float', 'aria-live': 'polite' });
-  const phone = createPhone(); let held1 = false; const quests = h('ol', { class: 'stu-quests', 'aria-hidden': 'true' }); const ways1 = h('p', { class: 'stu-keysbar' }, h('button', { type: 'button', onclick: () => pull(true) }, h('kbd', {}, 'Q'), 'Phone'), h('button', { type: 'button', onclick: () => pause(true) }, h('kbd', {}, 'Esc'), 'Pause'));
+  const phone = createPhone(); let held1 = false; const edge = h('p', { class: 'stu-edge', 'aria-hidden': 'true', hidden: true }, arrowSheet(), h('span')); let pc = null; let want = null;      // pc: walking to the computer, leaning in, or on
+  const ways1 = h('p', { class: 'stu-keysbar' }, h('button', { type: 'button', onclick: () => pull(true) }, h('kbd', {}, 'Q'), 'Phone'), h('button', { type: 'button', onclick: () => pause(true) }, h('kbd', {}, 'Esc'), 'Pause'));
   root.replaceChildren(h('div', { class: 'stu' }, h('h1', { class: 'stu-title' }, 'Studio'), above, hud,
-    h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, tip, hint, float, quests, ways1, mode), side), phone.el, around,
-    h('p', { class: 'stu-foot crm-muted' }, h('span', { class: 'stu-keys' }, 'Walk with the arrow keys or WASD, press E to open what you’re next to, and Esc to step away. '), 'The tabs above hold the same things in full. ',
+    h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, tip, hint, float, edge, ways1, mode), side), phone.el, around,
+    h('p', { class: 'stu-foot crm-muted' }, h('span', { class: 'stu-keys' }, 'Walk with the arrow keys or WASD, press E to open what you’re next to, and Esc to step away. Your quests are on the computer. '), 'The tabs above hold the same things in full. ',
       h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }), ' ', h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setSound(!soundOn()); foot(); chime('coin'); } }), window.studioApp ? null : ' ', window.studioApp ? null : h('a', { class: 'crm-link-btn', href: '#/settings' }, 'Get the app for Mac or Windows 11'))));
   const foot = () => { const [a, b] = root.querySelectorAll('.stu-foot button'); a.textContent = studioOff() ? 'Open the desk here' : 'Open the desk on the dashboard instead'; b.textContent = soundOn() ? 'Turn sounds off' : 'Turn sounds on'; };
   foot();
@@ -172,21 +192,24 @@ export function studioView(root, params) {
   let view = W; let cam = 0; let plane = null; let thinking = 0; let deep = null; let opening = false;      // deep: the 3D room (studio-3d.js), when that's on
   const size = () => { const w = canvas.clientWidth || 700; const hh = canvas.clientHeight || Math.round((w * H) / W); view = Math.max(170, Math.min(W, Math.round((w / hh) * H))); canvas.width = view; canvas.height = H; drawRoom(); };
   function drawRoom() {
-    const list = jobs(); const d = dash() || { toInvoice: [] }; const near = beside();
+    const list = allQuests(); const d = dash() || { toInvoice: [] }; const near = beside(); const here = pc ? 'pc' : session.at; const goals = !game || look !== null || pc ? [] : mains().map((q) => q.id).filter((id) => id !== here);
     const now = {
-      stage: look ?? (game ? game.room.stage : 0), items: game ? game.items : [], papers: Math.min(12, Math.ceil(waiting().length / 6)), ring: turns().length > 0 && session.at !== 'phone', coin: d.toInvoice.length > 0,
+      stage: look ?? (game ? game.room.stage : 0), items: game ? game.items : [], papers: Math.min(12, Math.ceil(waiting().length / 6)), ring: turns().length > 0 && here !== 'phone', coin: d.toInvoice.length > 0,
       stamps: game ? game.stamps.filter((s) => s.on || s.month).length : 0, daruma: game ? game.recent.some((e) => e.kind === 'video') : false,
-      rec: session.at === 'camera', done: Boolean(game) && !list.length, day: window.deskTheme ? window.deskTheme.now() === 'light' : false,
-      mail: waitingMail().length, think: thinking > 0, plane: plane === null ? null : (t - plane) / 22,
-      me, near: near ? PLACES[near].box : null, t: calm() ? 0 : t, marks: !game || look !== null ? [] : list.filter((j) => j.id !== session.at).map((j) => ({ x: PLACES[j.id].mark[0], y: PLACES[j.id].mark[1] })), places: !game || look !== null ? [] : list.filter((j) => j.id !== session.at).map((j) => j.id),
+      rec: here === 'camera', done: Boolean(game) && !list.slice(0, 3).length, day: window.deskTheme ? window.deskTheme.now() === 'light' : false,
+      mail: pc ? 0 : news(), wear: worn(window.deskTheme ? window.deskTheme.now() === 'light' : false), think: thinking > 0, plane: plane === null ? null : (t - plane) / 22,
+      me, near: near ? PLACES[near].box : null, t: calm() ? 0 : t, marks: goals.map((id) => ({ x: PLACES[id].mark[0], y: PLACES[id].mark[1] })), places: goals.map((id) => (id === 'pc' || AT_PC.has(id) ? 'mail' : id)),
     };
-    hint.hidden = Boolean(session.at) || !game || walked() || Boolean(deep && deep.inside());
+    hint.hidden = Boolean(session.at) || Boolean(pc) || !game || walked() || Boolean(deep && deep.inside());
     if (deep) { deep.show(now); return; }
     paint(bx, now);
     cam = Math.max(0, Math.min(W - view, Math.round(me.x - view / 2)));
     ctx.imageSmoothingEnabled = false; ctx.drawImage(buffer, -cam, 0);
+    { const q = goals[0]; const x = q ? ((PLACES[q].mark[0] - cam) / view) * 100 : 50; point(!q || (x > 1 && x < 99) ? null : { x: x < 50 ? 7 : 93, y: (PLACES[q].mark[1] / H) * 100, turn: x < 50 ? 90 : -90, id: q }); }
     tell(near, Math.max(14, Math.min(86, ((me.x - cam) / view) * 100)), ((me.y - 56) / H) * 100);
   }
+  // The arrow at the edge: which way to the first main quest when it's out of sight
+  function point(e) { edge.hidden = !e; if (!e) return; edge.style.left = `${e.x}%`; edge.style.top = `${e.y}%`; edge.firstChild.style.transform = `rotate(${e.turn}deg)`; const name = PLACES[AT_PC.has(e.id) ? 'pc' : e.id].name; if (edge.lastChild.textContent !== name) edge.lastChild.textContent = name; }
   // The name over his head of what E would open
   function tell(near, left, top) {
     tip.hidden = !near; if (!near) return;
@@ -197,12 +220,12 @@ export function studioView(root, params) {
   async function setDeep(on, { quiet = false, eyes = false, keep = true } = {}) {
     if (opening || (!on && !deep)) return; const keepIt = (x) => { if (keep) try { localStorage.setItem('crm.3d', x ? (eyes ? 'eyes' : 'on') : 'off'); } catch { /* storage blocked */ } };
     letGo(); goal = null; if (on && deep) { deep.eyes(eyes); keepIt(true); drawMode(); drawRoom(); return; }
-    if (!on) { keepIt(false); const near = session.at || deep.near(); deep.stop(); deep = null; canvas.hidden = false; me.x = near ? PLACES[near].x : HOME; me.y = Math.max(FRONT, floorAt(me.x)); goal = me.x; arrive(); size(); drawMode(); return; }
+    if (!on) { keepIt(false); const near = pc ? 'pc' : session.at || deep.near(); deep.stop(); deep = null; canvas.hidden = false; me.x = near && PLACES[near] ? PLACES[near].x : HOME; me.y = Math.max(FRONT, floorAt(me.x)); goal = me.x; arrive(); size(); drawMode(); return; }
     opening = true; drawMode();
     try {
-      const room = await import('./studio-3d.js?v=17'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
-      deep = room.openRoom(root.querySelector('.stu-screen'), { at: session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (id || spot || session.at) go(id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, thud, news: (text) => { dropped = text; toast(text); menu.again(); }, back: (names) => toast(names.length > 1 ? `${names.length} things went out of reach, so they’re back in their places.` : `${names[0]}: out of reach, so it’s back in its place.`), lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
-      canvas.hidden = true; keepIt(true); drawRoom();
+      const room = await import('./studio-3d.js?v=18'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
+      deep = room.openRoom(root.querySelector('.stu-screen'), { at: pc ? 'mail' : session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (pc) return; if (id || spot || session.at) go(id === 'mail' ? 'pc' : id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, thud, news: (text) => { dropped = text; toast(text); menu.again(); }, back: (names) => toast(names.length > 1 ? `${names.length} things went out of reach, so they’re back in their places.` : `${names[0]}: out of reach, so it’s back in its place.`), lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
+      canvas.hidden = true; keepIt(true); if (pc) { if (os.glass.offsetParent) os.close(); pc = 'walk'; want = session.at; } drawRoom();
     } catch (err) {
       if (deep) { deep.stop(); deep = null; } canvas.hidden = false; if (!alive) return; console.warn(err); solid.title = `It didn’t open: ${err.message}`;
       if (!quiet) toast(net.off ? 'The 3D room needs a connection the first time you open it.' : 'This device can’t show the room in 3D, so it stays 2D.', { kind: 'error' });
@@ -257,17 +280,36 @@ export function studioView(root, params) {
   async function begin() { menu.open(false); root.querySelector('.stu').classList.remove('is-title'); if (deep) deep.aside(0); render(true); chime('level'); if (deep) { deep.show3(false); if (after === 'eyes') await setDeep(true, { eyes: true }); else if (after === 'on') await setDeep(true); } root.querySelector('.stu').focus({ preventScroll: true }); if (deep && deep.inside()) deep.hold(); }
   // The phone: the side panel moves into its screen, and what he opens there leaves him where he stands
   function pull(on) {
-    if (on === held1 || (on && (!game || busyNow || menu.on()))) return; if (on && session.at) go(null, { stay: true }); letGo(); held1 = on; if (deep) { deep.letGo(); deep.phone(on); }
+    if (on === held1 || (on && (!game || busyNow || pc || menu.on()))) return; if (on && session.at) go(null, { stay: true }); letGo(); held1 = on; if (deep) { deep.letGo(); deep.phone(on); }
     if (!on) { session.at = null; session.said = ''; root.querySelector('.stu-row').append(side); } else phone.screen.append(side);
     phone.open(on); chime('tap'); render(true); if (!on) root.querySelector('.stu').focus({ preventScroll: true });
+  }
+  // --- The computer (studio-os.js): he walks to the chair, sits down and leans in, and then it's his. Esc closes a window, and with none open he gets up ---
+  const os = createComputer({ side, go: (id) => go(id), leave: () => rise(), press: (...a) => press(...a), sound: chime, calm }); root.querySelector('.stu-screen').append(os.el);
+  function sit(app = null, quick = false) {
+    if (!game && !quick) return; letGo(); look = null; session.at = null; session.said = ''; want = app; pc = 'walk'; if (deep) { if (!quick) deep.go('mail'); } else if (!quick) { walk(PLACES.pc.x); session.x = PLACES.pc.x; }
+    render(true);
+  }
+  // Every picture while he's on his way: is he there yet, and where on the picture is the monitor?
+  function lean() {
+    if (pc === 'walk' && game && (deep ? deep.seated() : goal === null && !opening)) { if (!deep) me.pose = 'sit'; pc = 'lean'; if (deep) deep.desk(true); }
+    if (pc === 'lean' && (!deep || deep.screen())) { pc = 'on'; const news1 = news() > 0; const first = os.first(); fit(); const id = want || (news1 || first ? 'quests' : os.top()); want = null; nothingNew(); const box = root.querySelector('.stu-screen'); if (!full && box.getBoundingClientRect().bottom > window.innerHeight) box.scrollIntoView({ block: 'end', behavior: calm() ? 'auto' : 'smooth' }); os.open(() => { if (pc !== 'on') return; session.at = id; render(true); }); fit(); render(); }
+    if (pc === 'on') fit();
+  }
+  let fitted = ''; function fit() {
+    const box = root.querySelector('.stu-screen'); const W1 = box.clientWidth; const H1 = box.clientHeight; const r = deep && deep.screen(); const roomy = W1 >= 760 && H1 >= 430; const inIt = r && roomy && r.w >= 640 && r.h >= 380 ? r : null; const key = `${W1}|${H1}|${inIt ? [inIt.x, inIt.y, inIt.w, inIt.h].map(Math.round) : ''}|${roomy}|${full}|${window.innerWidth}|${window.innerHeight}`; if (key === fitted && !os.el.hidden) return; fitted = key; os.place(inIt, !roomy); document.body.classList.toggle('has-os', !roomy);
+  }
+  function rise() {
+    if (!pc) return; const on = pc === 'on'; pc = null; want = null; os.show(null); os.close(); fitted = ''; document.body.classList.remove('has-os'); session.at = null; session.said = ''; root.querySelector('.stu-row').append(side); if (deep) { deep.desk(false); deep.go(null); } else { goal = null; me.pose = 'idle'; session.x = me.x; session.y = me.y; }
+    if (on) chime('tap'); render(true); root.querySelector('.stu').focus({ preventScroll: true }); if (deep && deep.inside() && full) deep.hold();
   }
   function drawMode() { flat.setAttribute('aria-pressed', String(!deep)); const mine = Boolean(deep) && deep.inside(); solid.setAttribute('aria-pressed', String(Boolean(deep) && !mine)); own.setAttribute('aria-pressed', String(mine)); own.disabled = opening; solid.textContent = opening ? 'Opening…' : '3D'; solid.disabled = opening; }
   // What he's next to while nothing is open, or null
   function beside() {
-    if (session.at || !game || goal !== null || look !== null) return null;
-    if (deep) return deep.beside((id) => id !== 'out' || outboxOpen());
+    if (session.at || pc || !game || goal !== null || look !== null) return null;
+    if (deep) { const id = deep.beside((q) => q !== 'out' || outboxOpen()); return id === 'mail' ? 'pc' : id; }
     let best = null; let gap = Infinity;
-    Object.entries(PLACES).forEach(([id, p]) => { if (id === 'out' && !outboxOpen()) return; const d = Math.abs(me.x - p.by); if (d < gap && d <= (p.reach || 15)) { best = id; gap = d; } });
+    Object.entries(PLACES).forEach(([id, p]) => { if (id === 'mail' || (id === 'out' && !outboxOpen())) return; const d = Math.abs(me.x - p.by); if (d < gap && d <= (p.reach || 15)) { best = id; gap = d; } });
     return best;
   }
   function tick(now) {
@@ -275,8 +317,8 @@ export function studioView(root, params) {
     if (!document.contains(canvas)) { stop(); return; }
     if (document.hidden) return; let moved = false;
     if (held.size && !free()) letGo();
-    if (menu.on()) { if (deep && menu.live()) deep.frame(now); return; }
-    if (deep) { const arrow = (k) => (held.has(k) ? 1 : 0); deep.frame(now, ...ways(deep.inside()), arrow('ArrowRight') - arrow('ArrowLeft')); const near = beside(); deep.point(near); tell(near, ...(near ? deep.label() : [0, 0])); return; }
+    if (menu.on()) { point(null); if (deep && menu.live()) deep.frame(now); return; } if (pc) lean();
+    if (deep) { const arrow = (k) => (held.has(k) ? 1 : 0); deep.frame(now, ...ways(deep.inside()), arrow('ArrowRight') - arrow('ArrowLeft')); const near = beside(); deep.point(near === 'pc' ? 'mail' : near); tell(near, ...(near ? deep.label() : [0, 0])); const q = deep.inside() && !session.at && !pc && !held1 && look === null && game ? mains()[0] : null; const e = q && near !== (AT_PC.has(q.id) ? 'pc' : q.id) && deep.edge(AT_PC.has(q.id) ? 'mail' : q.id); point(e ? { ...e, id: q.id } : null); return; }
     if (held.size && now - walkedAt >= 28) { stride(Math.min(0.07, (now - walkedAt) / 1000)); walkedAt = now; moved = true; }
     if (!calm() && now - last >= 70) { last = now; t += 1; moved = true; if (plane !== null && t - plane > 22) plane = null; if (goal !== null) toGoal(); }
     if (moved) drawRoom();
@@ -288,14 +330,14 @@ export function studioView(root, params) {
     if (need > me.y) me.y = Math.min(need, me.y + 6); else { me.x = x; const lane = Math.max(FRONT, need); me.y += Math.max(-5, Math.min(5, lane - me.y)); if (x === goal && me.y === lane) { arrive(); return; } }
     me.pose = 'walk'; if (gap) me.flip = gap < 0;
   }
-  function arrive() { if (goal !== null) { me.x = goal; me.y = Math.max(FRONT, floorAt(goal)); } goal = null; session.x = me.x; session.y = me.y; const p = PLACES[session.at]; me.pose = (p && p.pose) || 'idle'; me.flip = Boolean(p && p.flip); }
+  function arrive() { if (goal !== null) { me.x = goal; me.y = Math.max(FRONT, floorAt(goal)); } goal = null; session.x = me.x; session.y = me.y; const p = PLACES[pc ? 'pc' : session.at]; me.pose = (p && p.pose) || 'idle'; me.flip = Boolean(p && p.flip); }
   function walk(x) { goal = x; session.x = x; session.y = FRONT; letGo(); if (calm()) { arrive(); drawRoom(); } }
 
   // The arrow keys and WASD: only while nothing is open and nobody is typing, so an open card keeps its letters
   const held = new Map(); let walkedAt = 0;
   const WAY = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0], ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowRight: [1, 0] };
   const letter = (e) => (/^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code[3].toLowerCase() : e.key);      // a Japanese keyboard mode sends kana
-  const free = () => Boolean(game) && !session.at && !held1 && !menu.on() && !busyNow && !panelOpen();
+  const free = () => Boolean(game) && !session.at && !pc && !held1 && !menu.on() && !busyNow && !panelOpen();
   const inSight = () => { const r = (deep ? deep.el : canvas).getBoundingClientRect(); return r.bottom > 90 && r.top < window.innerHeight - 90; };
   const walked = () => { try { return localStorage.getItem('crm.walked') === '1'; } catch { return true; } };
   function letGo() { if (!held.size) return; held.clear(); if (me.pose === 'walk' && goal === null) me.pose = 'idle'; session.x = me.x; session.y = me.y; }
@@ -326,12 +368,15 @@ export function studioView(root, params) {
   const keyUp = (e) => { if (deep && letter(e) === 'r') deep.stand(false); const k = e.code || letter(e); if (!held.has(k)) return; held.delete(k); if (!held.size) { me.pose = 'idle'; session.x = me.x; session.y = me.y; if (!deep) drawRoom(); } };
 
   function go(id, opts = {}) {
+    if (pc === 'on') { look = null; const to = id === 'pc' ? 'quests' : id; if (to) { session.at = to; os.show(to); } else { const next = session.at ? os.shut(session.at) : null; session.at = next; } session.said = ''; if ('brand' in opts) session.brand = opts.brand; render(true); return; }
+    if (!held1 && (id === 'pc' || ON_PC.has(id))) { if ('brand' in opts) session.brand = opts.brand; sit(id === 'pc' ? null : id); return; }
+    if (pc) { pc = null; if (deep) deep.desk(false); }
     look = null; session.at = id; session.said = ''; if ('brand' in opts) session.brand = opts.brand; if (held1) { render(true); return; }
     if (deep) { deep.go(id, Boolean(opts.stay), opts.spot || null); session.x = id ? PLACES[id].x : HOME; session.y = FRONT; } else if (opts.stay && !(id && PLACES[id].pose)) { goal = null; me.pose = 'idle'; session.x = me.x; session.y = me.y; } else walk(id ? PLACES[id].x : HOME);
     render(true);
   }
   // A paper plane out of the window for every email that goes
-  function fly() { if (!calm()) { if (deep) deep.fly(); else plane = t; } chime('send'); }
+  function fly() { if (pc === 'on') { os.fly(); chime('send'); return; } if (!calm()) { if (deep) deep.fly(); else plane = t; } chime('send'); }
   function pop(text) { float.textContent = text; float.classList.remove('is-up'); void float.offsetWidth; float.classList.add('is-up'); }
 
   // --- Reading and writing ---
@@ -345,7 +390,7 @@ export function studioView(root, params) {
     }
     const had = before && new Set((before.shots || []).map((x) => x.key)); const shot = had && g && (g.shots || []).find((x) => !had.has(x.key) && !x.key.startsWith('me:')); if (shot) toast(`New selfie in your album: ${shot.label}.`, { kind: 'ok', ms: 7000 });
     if (before && g && g.total > before.total) {
-      if (g.level > before.level) toast(`Level ${g.level}. Pick something for the room.`, { kind: 'ok', ms: 6000 });
+      if (g.level > before.level) toast(`Level ${g.level}. A present is waiting on your computer.`, { kind: 'ok', ms: 6000 });
     }
     render(focus); menu.again();
   }
@@ -373,10 +418,10 @@ export function studioView(root, params) {
         h('div', {}, h('dt', {}, 'Agreed, not paid yet'), h('dd', {}, fmtMoney(game.money.agreed))),
         h('div', {}, h('dt', {}, 'Points this week'), h('dd', {}, num.format(game.week)))));
   }
-  const counts = () => ({ out: outboxCount(), mail: waitingMail().length, desk: waiting().length, phone: turns().length, research: brands().filter((b) => b.rank === 0).length });
+  const counts = () => ({ quests: mains().length, pc: news(), out: outboxCount(), mail: waitingMail().length, desk: waiting().length, phone: turns().length, research: brands().filter((b) => b.rank === 0).length });
   function drawAround() {
     const count = counts();
-    around.replaceChildren(...Object.entries(PLACES).filter(([id]) => id !== 'out' || outboxOpen() || session.at === 'out').map(([id, p]) => h('button', { type: 'button', class: ['stu-chip', session.at === id && 'is-on'], 'aria-pressed': String(session.at === id), onclick: () => go(id) },
+    around.replaceChildren(...[['pc', PLACES.pc], ...Object.entries(PLACES).filter(([id]) => id !== 'pc')].filter(([id]) => id !== 'out' || outboxOpen() || session.at === 'out').map(([id, p]) => h('button', { type: 'button', class: ['stu-chip', (session.at === id || (id === 'pc' && pc)) && 'is-on'], 'aria-pressed': String(session.at === id || (id === 'pc' && Boolean(pc))), onclick: () => go(id) },
       p.name, count[id] ? h('span', { class: 'stu-count' }, count[id] > 99 ? '99+' : count[id]) : null)));
   }
 
@@ -399,20 +444,30 @@ export function studioView(root, params) {
   });
 
   // --- Places ---
-  function homeCard() {
-    const list = jobs();
-    const grow = game.room.goal ? h('p', { class: 'crm-muted' }, game.room.next
-      ? `The room grows at ${fmtMoney(game.room.next)} a month. Your last three months average ${fmtMoney(game.room.average)}.` : 'The room is as big as it gets. You did that.')
-      : h('p', { class: 'crm-muted' }, 'The room grows with your income once you set your monthly goal in ', h('a', { href: '#/insights' }, 'Insights'), '.');
-    if (!list.length) return [title('That’s everything for tonight', 'Nobody is waiting on you.'), grow, recent()];
-    return [title('Tonight', list.length === 1 ? 'One thing, then you’re done.' : `${list.length === 3 ? 'Three' : 'Two'} things, then you’re done.`),
-      h('div', { class: 'stu-jobs' }, list.map((j, i) => press(j.name, () => go(j.id), { key: String(i + 1), small: j.note, main: !i }))), grow, recent()];
+  // The quest log, on the computer
+  function questCard() {
+    const all = allQuests(); const main = all.filter((q) => q.main); const side1 = all.filter((q) => !q.main); const fill = h('i'); fill.style.width = `${Math.round((game.into / game.need) * 100)}%`; const done = game.recent.filter((e) => String(e.on_day).slice(0, 10) === today()).slice(0, 5); let n = 0;
+    const row = (q) => { n += 1; return h('li', { class: q.main ? 'is-main' : '' }, icon(q.id), h('div', {}, h('b', {}, q.name), h('small', {}, q.note, q.points ? [' ', h('em', {}, `+${q.points}`)] : null)), press('Go', () => go(q.id), { key: String(n), main: q.main && n === 1 })); };
+    const grow = game.room.goal ? game.room.next ? `The room grows at ${fmtMoney(game.room.next)} a month. Your last three months average ${fmtMoney(game.room.average)}.` : 'The room is as big as it gets. You did that.' : null;
+    return [title(main.length ? 'Main quests' : 'All main quests done', main.length ? 'Somebody is waiting, or it’s your next video. The arrows in the room point to these.' : 'Nobody is waiting on you.'), main.length ? h('ul', { class: 'osq' }, main.map(row)) : null,
+      game.picks > 0 && ITEMS.some((i) => !game.items.includes(i.id)) ? h('ul', { class: 'osq' }, h('li', { class: 'is-main' }, icon('gift'), h('div', {}, h('b', {}, `A present for level ${game.level}`), h('small', {}, 'Pick something for the room')), press('Open', () => go('gift'), { key: 'O' }))) : null,
+      side1.length ? [h('h3', {}, 'Side quests'), h('p', { class: 'stu-sub' }, 'These can always wait.'), h('ul', { class: 'osq' }, side1.map(row))] : null,
+      done.length ? [h('h3', {}, 'Done today'), h('ul', { class: 'osq' }, done.map((e) => h('li', { class: 'is-done' }, h('i', { 'aria-hidden': 'true' }, '✓'), h('b', {}, e.label || e.kind), h('em', {}, `+${e.points}`))))] : null,
+      h('h3', {}, `Level ${game.level}, ${game.rank}`), h('span', { class: 'stu-bar', role: 'img', 'aria-label': `${game.into} of ${game.need} points` }, fill), h('p', { class: 'stu-sub' }, `${game.need - game.into} points to level ${game.level + 1}.`), grow ? h('p', { class: 'crm-muted' }, grow) : h('p', { class: 'crm-muted' }, 'The room grows with your income once you set your monthly goal in ', h('a', { href: '#/insights' }, 'Insights'), '.'), recent()];
+  }
+  const tabsCard = () => [title('Desk tabs', 'The same things in full, as on the normal desk.'), h('div', { class: 'ost' }, TABS.map(([id, name]) => h('a', { href: `#/${id}` }, h('i', { 'aria-hidden': 'true' }), name)))];
+  function lookCard() {
+    const now = window.deskTheme ? window.deskTheme.now() : 'dark'; const pick = (list) => h('div', { class: 'stu-tweaks' }, list.map(([name, on, fn]) => press(name, fn, { on, main: on })));
+    return [title('Settings'), h('h3', {}, 'Colors'), pick(THEMES.map(([id, name]) => [name, osTheme() === id, () => { setTheme(id); chime('tap'); render(); }])),
+      h('h3', {}, 'Sounds'), pick([['On', soundOn(), () => { setSound(true); foot(); chime('coin'); render(); }], ['Off', !soundOn(), () => { setSound(false); foot(); render(); }]]),
+      window.deskTheme ? [h('h3', {}, 'Outside it’s'), pick([['Night', now === 'dark', () => { window.deskTheme.set('dark'); render(); }], ['Day', now === 'light', () => { window.deskTheme.set('light'); render(); }]])] : null,
+      h('p', { class: 'crm-muted' }, 'The mouse, the 3D picture and the rest are in the pause menu: stand up and press Esc.')];
   }
   const recent = () => (game.recent.length ? h('details', { class: 'stu-recent' }, h('summary', {}, 'Where your points came from'),
     rows(game.recent.slice(0, 8).map((e) => [e.label || e.kind, `+${e.points}, ${fmtDate(e.on_day)}`]))) : null);
-  const gift = () => [title(`Level ${game.level}`, 'Pick something for the room.'),
+  const gift = () => (!(game.picks > 0) || !ITEMS.some((i) => !game.items.includes(i.id)) ? [title('It’s in the room', 'Stand up and have a look.'), acts(press('Close', () => go(null), { main: true, key: '1' }))] : [title(`Level ${game.level}`, 'Pick something for the room.'),
     h('div', { class: 'stu-jobs' }, ITEMS.filter((i) => !game.items.includes(i.id)).slice(0, 3).map((i, n) => press(i.name, () => act(() => request('POST', 'game/item', { id: i.id }), { state: false }), { key: String(n + 1), small: i.why, main: !n }))),
-    acts(press('Later', () => { session.noGift = game.level; render(true); }))];
+    acts(press('Later', () => go(null)))]);
 
   function deskCard() {
     const list = waiting(); if (!list.length) return [title('Inbox clear', 'New mail gets sorted for you on weekday mornings.'), said()];
@@ -420,7 +475,7 @@ export function studioView(root, params) {
     if (next.type === 'brand') {
       if (!session.pack || session.pack.day !== today()) session.pack = { day: today(), done: 0, size: PACK };
       if (session.pack.done >= session.pack.size) {
-        return [title('That’s the pack', `${brandsLeft} more for another night.`), said(), acts(press('Back to the room', () => go(null), { main: true, key: '1' }), press('Open another ten', () => { session.pack.size += PACK; render(true); }, { key: '2' }))];
+        return [title('That’s the pack', `${brandsLeft} more for another night.`), said(), acts(press(pc ? 'Close' : 'Back to the room', () => go(null), { main: true, key: '1' }), press('Open another ten', () => { session.pack.size += PACK; render(true); }, { key: '2' }))];
       }
       return brandCard(next, brandsLeft);
     }
@@ -518,7 +573,7 @@ export function studioView(root, params) {
   let studio2 = null;
   const album = createAlbum({
     press, acts, title, date: (d) => fmtDate(d, { year: true }), again: () => render(true),
-    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=17'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
+    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=18'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
     take: async () => { let shot = null; await act(async () => { shot = await request('POST', 'game/selfie'); }, { state: false }); if (shot) chime('coin'); return shot; },
     drop: (shot) => act(() => request('POST', 'game/selfie-drop', { key: shot.key }), { state: false }),
   });
@@ -581,16 +636,19 @@ export function studioView(root, params) {
     const typing = side.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
     if (typing && !focus) { drawRoom(); return; }
     const top = side.scrollTop;
-    const p = PLACES[session.at] || (held1 && session.at === 'stats' ? { tab: ['insights', 'Insights tab'] } : held1 && session.at === 'album' ? { tab: ['dashboard', 'Dashboard'] } : null); const cards = { stats: statsCard, album: () => album.card(game.shots || []), out: outbox.card, mail: mailbox.listCard, ask: mailbox.askCard, desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
-    const gifting = !held1 && game.picks > 0 && !session.at && session.noGift !== game.level && ITEMS.some((i) => !game.items.includes(i.id)); const body = gifting ? gift() : p ? cards[session.at]() : held1 ? phone.home({ game, jobs: jobs(), press, go, count: counts() }) : homeCard();
-    root.querySelector('.stu').classList.toggle('is-open', Boolean(p || gifting) && !held1); if (deep) deep.aside(menu.title() ? (window.innerWidth > 900 ? -340 : 0) : full && Boolean(p || gifting) && !held1 && !menu.on() && window.innerWidth > 719 ? 452 : 0); if (full) quests.replaceChildren(...jobs().map((j) => h('li', { class: session.at === j.id ? 'is-on' : '' }, h('b', {}, j.name), h('span', {}, j.note))));
-    clear(side); side.append(...[p ? h('div', { class: 'stu-back' }, press(held1 ? 'Home' : 'Room', () => go(null), { key: 'Esc' }), h('a', { href: `#/${p.tab[0]}` }, p.tab[1])) : null, ...body].flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
+    const on = pc === 'on'; if (on) os.show(session.at);
+    const p = PLACES[session.at] || (session.at ? { tab: MORE[session.at] || null } : null); const cards = { quests: questCard, gift, tabs: tabsCard, look: lookCard, stats: statsCard, album: () => album.card(game.shots || []), out: outbox.card, mail: mailbox.listCard, ask: mailbox.askCard, desk: deskCard, phone: phoneCard, camera: cameraCard, week: weekCard, bank: bankCard, shelf: shelfCard, city: cityCard, research: researchCard };
+    const body = p ? cards[session.at]() : held1 ? phone.home({ game, jobs: [...(game.picks > 0 ? [{ id: 'gift', name: `A present for level ${game.level}`, note: 'Pick something for the room' }] : []), ...jobs()], press, go, count: counts() }) : [];
+    const beside1 = Boolean(p) && !held1 && !pc; const stu = root.querySelector('.stu'); stu.classList.toggle('is-open', beside1); stu.classList.toggle('is-pc', Boolean(pc)); stu.classList.toggle('is-left', beside1 && !deep && PLACES[session.at].x > 210);
+    const wideOne = window.innerWidth >= 960; if (deep) deep.aside(menu.title() ? (window.innerWidth > 900 ? -340 : 0) : beside1 && !menu.on() && (full ? window.innerWidth > 719 : wideOne) ? (full ? 452 : 388) : 0);
+    clear(side); side.append(...[p && !on ? h('div', { class: 'stu-back' }, press(held1 ? 'Home' : 'Room', () => go(null), { key: 'Esc' }), p.tab ? h('a', { href: `#/${p.tab[0]}` }, p.tab[1]) : null) : null, ...body].flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
+    if (on) { const list = mains(); os.draw({ level: game.level, into: game.into, need: game.need, counts: counts(), mains: list.map((q) => q.id), next: list[0] || null, gift: game.picks > 0 && ITEMS.some((i) => !game.items.includes(i.id)), out: outboxOpen() || session.at === 'out', day: window.deskTheme ? window.deskTheme.now() === 'light' : false, tabs: { ...Object.fromEntries(Object.entries(PLACES).map(([id, q]) => [id, q.tab])), ...MORE } }); if (!session.at) { if (focus) os.glass.focus({ preventScroll: true }); drawRoom(); return; } }
     if (focus) {
       side.scrollTop = 0; side.focus({ preventScroll: true });
       const here = side.querySelector('.stu-here'); // a draft or a plan sits under the email it answers: bring it up
       if (here && side.scrollHeight > side.clientHeight + 4) side.scrollTop = here.getBoundingClientRect().top - side.getBoundingClientRect().top - 12;
       else if (here && here.scrollIntoView) here.scrollIntoView({ block: 'start' });
-      else if (!here) requestAnimationFrame(() => requestAnimationFrame(() => { if (alive && side.getBoundingClientRect().top < 96 && side.scrollHeight <= side.clientHeight + 4 && side.scrollIntoView) side.scrollIntoView({ block: 'start' }); })); // on a phone, the next one opens from its top
+      else if (!here && !on && p) requestAnimationFrame(() => requestAnimationFrame(() => { if (alive && side.getBoundingClientRect().top < 96 && side.scrollHeight <= side.clientHeight + 4 && side.scrollIntoView) side.scrollIntoView({ block: 'start' }); })); // on a phone, the next one opens from its top
     } else side.scrollTop = top;
     drawRoom();
   }
@@ -606,7 +664,9 @@ export function studioView(root, params) {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented && !e.repeat && !panelOpen() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { const send = side.querySelector('[data-send]'); if (send && !send.disabled) { e.preventDefault(); send.click(); } return; }
     if (!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && roomKey(e)) return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || panelOpen() || busyNow || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (pc && pc !== 'on') { if (e.key === 'Escape') { e.preventDefault(); rise(); } return; }
     if (e.key === 'Escape' && session.at) { e.preventDefault(); if (session.at === 'album' && album.back()) render(true); else if (session.at === 'mail' && session.thread) { session.thread = null; session.said = ''; render(true); } else if (session.at === 'research' && session.brand) { session.brand = null; session.draft = null; render(true); } else go(null, { stay: true }); return; }
+    if (pc && e.key === 'Escape') { e.preventDefault(); rise(); return; }
     if (held1 && (e.key === 'Escape' || (letter(e) === 'q' && !session.at))) { e.preventDefault(); pull(false); return; }
     if (e.key === 'Escape' && (full || (deep && deep.inside())) && free()) { e.preventDefault(); pause(true); return; }
     const k = e.key.length === 1 ? e.key.toUpperCase() : ''; const b = k && [...side.querySelectorAll('[data-key]')].find((x) => x.dataset.key === k && !x.disabled);
@@ -615,9 +675,9 @@ export function studioView(root, params) {
   const theme = () => drawRoom();
   document.addEventListener('keydown', keys); document.addEventListener('keyup', keyUp); window.addEventListener('blur', letGo); window.addEventListener('desk-theme', theme);
   const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(canvas);
-  stop = () => { alive = false; document.body.classList.remove('is-game'); if (studio2) studio2.stop(); cancelAnimationFrame(raf); if (deep) { deep.stop(); deep = null; } unhook(); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); window.removeEventListener('blur', letGo); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
+  stop = () => { alive = false; document.body.classList.remove('is-game', 'has-os'); os.stop(); if (studio2) studio2.stop(); cancelAnimationFrame(raf); if (deep) { deep.stop(); deep = null; } unhook(); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); window.removeEventListener('blur', letGo); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
   const unhook = whenNet((what) => { if (alive && what !== 'keep') render(what === 'done' && session.at === 'out'); });
-  const greet1 = Boolean(window.studioApp) && playing() && !greeted && !ask; if (playing()) play(true, { save: false }); if (greet1) greet(); drawMode(); size(); render(); load(); raf = requestAnimationFrame(tick);
+  const greet1 = Boolean(window.studioApp) && playing() && !greeted && !ask; if (playing()) play(true, { save: false }); if (greet1) greet(); if (atPc) sit(first === 'pc' ? null : first, true); drawMode(); size(); render(); load(); raf = requestAnimationFrame(tick);
   if (!greet1) try { const was = localStorage.getItem('crm.3d'); if (was === 'on' || was === 'eyes') setDeep(true, { quiet: true, eyes: was === 'eyes' }); } catch { /* storage blocked */ }
   const again = () => { if (alive && !busyNow) render(); };
   running = { root, canvas, load, again };

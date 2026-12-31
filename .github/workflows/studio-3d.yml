@@ -36,6 +36,19 @@ jobs:
           path: ${{ runner.temp }}/pictures
           retention-days: 7
 
+  # The computer on the desk: its programs, in every view and at phone size
+  computer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/look" --no-audit --no-fund electron@45.8.3
+      - env: { PC: '1', CALM: '1', IN_LOG: '1' }
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' "$RUNNER_TEMP/look/node_modules/.bin/electron" --no-sandbox .github/studio-3d/look.js "$RUNNER_TEMP/pictures"
+
   # The Ultra picture, inside the page
   ultra:
     runs-on: ubuntu-latest
