@@ -32,7 +32,6 @@
 
 /* ---------------------------------------------------------------- quiz (quiz.js) */
 .kj-quiz-card { margin-top: 14px; }
-.kj-quiz-card > div:first-child { flex: 1 1 280px; }
 .kj .kj-btn-quiet { background: none; color: var(--ink); }
 .kj .kj-btn-quiet:hover:not(:disabled) { background: none; color: var(--page-color); border-color: var(--page-color); }
 .kj-quiz-note { margin: 0; }
