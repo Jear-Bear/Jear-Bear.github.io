@@ -4,7 +4,7 @@
 // remembered on this device, until he cleans up the room. Nothing is worked out while everything lies still.
 
 import * as C from '../../vendor/cannon/cannon.min.js?v=1';
-import * as T from '../../vendor/three/three.min.js?v=190';
+import * as T from '../../vendor/three/three.min.js?v=191';
 
 const G = 24.5;                                      // a unit is about 40 cm, so this is the real thing
 const HARD = 1; const LOOSE = 2; const FOOT = 4; const HELD = 8;

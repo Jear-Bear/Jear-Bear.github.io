@@ -4,8 +4,9 @@
 // carpet, cloth) is drawn on a canvas when it opens, so there are no image files and nothing is copied.
 // x runs along the right wall, z along the left one, y is up. One unit is about a step.
 
-import * as T from '../../vendor/three/three.min.js?v=190';
-import { FROG, LITTLE } from './studio-art.js?v=5';
+import * as T from '../../vendor/three/three.min.js?v=191';
+import { FROG, LITTLE } from './studio-art.js?v=7';
+import { tinyDesktop } from './studio-os-art.js?v=2';
 
 export const ROOM = { x: 10.8, z: 8.6, y: 6.6 };
 export const CHAIR = [8, 3.35];
@@ -319,7 +320,7 @@ export function buildRoom({ stage: st, items, day }) {
   k.box('plastic', '#131217', 9.45, 0.06, 0.75, 0.8, 1.16, 1.45, { round: 0.04 }).box('plastic', '#201e26', 9.49, 0.1, 2.19, 0.72, 1.08, 0.03); live.fans = [0, 1, 2].map((i) => { const f = new T.Mesh(new T.TorusGeometry(0.13, 0.022, 8, 28), new T.MeshBasicMaterial({ color: new T.Color('#ff3040').multiplyScalar(2.4) })); f.position.set(9.85, 0.3 + i * 0.34, 2.235); g.add(f); return f; });
   // Screens
   const monitor = (x, w, h, turn) => { const m = new T.Group(); m.position.set(x, D, 0.72); m.rotation.y = turn; new Kit().tube('metal', '#1d1b22', 0, 0, -0.02, 0.42, 0.045, { sides: 6, sz: 0.68, top: 0.39 }).box('metal', '#1d1b22', -0.08, 0.03, -0.17, 0.16, 0.5, 0.09, { round: 0.02 }).box('plastic', '#17151b', -w / 2, 0.2, -0.05, w, h, 0.11, { round: 0.025 }).box('plastic', '#211f27', -w / 2 + 0.12, 0.34, -0.12, w - 0.24, h - 0.32, 0.09, { round: 0.03 }).ball('glow', '#9fd4ff', w / 2 - 0.09, 0.231, 0.062, 0.009, { sides: 6, glow: 1.4 }).done(m); g.add(m); return m; };
-  const screen = (m, w, h, name) => { const s = picture(name === 'left' ? 72 : 96, name === 'left' ? 48 : 58, () => {}, { glow: 1.25 }); const p = hang(m, s, 0, 0.2 + h / 2, 0.062, w - 0.12, h - 0.12); p.receiveShadow = false; live[name] = s; };
+  const screen = (m, w, h, name) => { const s = picture(name === 'left' ? 72 : 96, name === 'left' ? 48 : 58, () => {}, { glow: 1.25 }); const p = hang(m, s, 0, 0.2 + h / 2, 0.062, w - 0.12, h - 0.12); p.receiveShadow = false; live[name] = s; s.mesh = p; };
   mine('ask'); screen(monitor(6.45, 1.8, 1.24, 0.14), 1.8, 1.24, 'left'); mine('mail'); screen(monitor(8.65, 2.35, 1.45, -0.1), 2.35, 1.45, 'right');
   k.box('plastic', '#f2f0ea', 8.45, 3.25, 0.6, 0.4, 0.2, 0.22, { round: 0.07 }).tube('plastic', '#17151b', 8.65, 3.29, 0.83, 0.06, 0.04, { rx: Math.PI / 2 });
   mine(null);
@@ -410,8 +411,7 @@ function air(x, on) { x.fillStyle = on ? '#ff4a3a' : '#5a2226'; x.fillRect(0, 0,
 export function drawScreens(live, v, t) {
   const beat = Math.floor(t * 2); const R = (x, a, b, w, h, c) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
   { const { x, map } = live.left; R(x, 0, 0, 72, 48, '#0d1822'); R(x, 0, 0, 72, 5, '#20465a'); if (v.think) for (let i = 0; i < 6; i++) R(x, 6, 10 + i * 6, i < Math.floor(t * 5) % 7 ? 58 - ((i * 13) % 26) : 0, 3, '#f2a968'); else { for (let i = 0; i < 9; i++) { const h = 6 + ((i * 7 + 4) % 24); R(x, 6 + i * 7, 42 - h, 5, h, i % 2 ? '#2f9ac0' : '#5ad8f0'); } R(x, 5, 43, 62, 1, '#3c5a6a'); } map.needsUpdate = true; }
-  { const { x, map } = live.right; R(x, 0, 0, 96, 58, '#132a38'); R(x, 0, 0, 96, 6, '#2a5f78'); [[34, '#8fd0e0'], [46, '#5a93b0'], [40, '#5a93b0'], [22, '#f2a968'], [42, '#5a93b0']].forEach(([w, c], i) => R(x, 6, 13 + i * 8, w - (beat % 5 === i ? 4 : 0), 3, c));
-    if (v.mail) { R(x, 58, 16, 30, 21, '#fff4dc'); for (let i = 0; i < 15; i++) { R(x, 58 + i, 16 + Math.round(i * 0.75), 1, 1, '#b79a76'); R(x, 87 - i, 16 + Math.round(i * 0.75), 1, 1, '#b79a76'); } R(x, 81, 10, 12, 12, '#e8483a'); R(x, 86, 12, 2, 5, '#fff4dc'); R(x, 86, 18, 2, 2, '#fff4dc'); } else { R(x, 62, 14, 22, 28, '#d9483b'); R(x, 66, 20, 14, 12, '#fff4dc'); } map.needsUpdate = true; }
+  { const { x, map } = live.right; tinyDesktop(x, { kind: v.wear || 'yoru', news: v.mail, beat: Math.floor(t * 3), open: !v.mail }); map.needsUpdate = true; }        // the retro system (studio-os.js), small
   { const { x, map } = live.grid; R(x, 0, 0, 32, 24, '#060c14'); for (let j = 0; j < 5; j++) for (let i = 0; i < 7; i++) R(x, 2 + i * 4, 2 + j * 4, 3, 3, j === 0 ? '#5d6a70' : v.rest && j === 2 && i === 5 ? '#6fd08a' : j === 2 && i === 3 ? '#ffb05a' : ['#0f3a50', '#1c6a88', '#2f9ac0', '#0b2230'][(i * 3 + j * 5) % 4]); map.needsUpdate = true; }
   if (live.cut) { const { x, map } = live.cut; R(x, 0, 0, 44, 30, '#1c1730'); R(x, 4, 3, 36, 14, '#3a3060'); for (let i = 0; i < 9; i++) R(x, 4 + i * 4, 19 + (i % 2) * 4, 3, 3, ['#f2a968', '#8fe0d0', '#d9483b'][i % 3]); R(x, 4 + (beat % 36), 18, 1, 10, '#fff4dc'); map.needsUpdate = true; }
   if (live.play) { const { x, map } = live.play; R(x, 0, 0, 18, 16, '#0a1018'); for (let i = 0; i < 4; i++) R(x, 1 + ((i * 5 + beat) % 15), 2 + i * 3, 2, 2, ['#8fe0d0', '#f2d24a', '#ff8fc0', '#7fc3ff'][i]); map.needsUpdate = true; }

@@ -66,6 +66,16 @@ pixel and picture, then added up over time and smoothed along surfaces. The lamp
 - Checks (`studio-3d.yml`): the shaders on Windows, a Mac and Linux, and the page itself on a Mac with its own graphics.
   Nobody has tried it on a strong card yet.
 
+### Picture options
+
+Pause menu, Settings, More picture options (`studio-gfx.js`, kept on the device). A preset sets everything; a change on top of
+it is kept in `crm.3d.custom` and shows as Custom, and picking a preset clears it. Changing something from Automatic starts
+from Best, because Automatic takes things off by itself.
+
+- Resolution, shadows, depth of field, motion blur, glow, vignette, film grain and brightness work with every preset.
+- Reflections and bounced light need Ultra. Edge smoothing is for the others, since Ultra smooths by itself.
+- The usual picture's camera effects are `studio-3d-lens.js`; Ultra's are the LENS shader in `studio-3d-rays.js`.
+
 ## Getting it
 
 On the desk: **Settings → Desktop app**. The files sit in the repository's release `studio-app` (they hold no data and
@@ -99,6 +109,25 @@ the desk's own pages. The window can't leave `/desk/`; every other link opens in
 microphone, location and the rest are refused.
 
 **Studio → Use the test desk** switches to staging's desk and its made-up data, with its own sign-in.
+
+## The computer on the desk
+
+Sitting down at the desk (a press on the right monitor, **E** next to it, or the Computer button) leans in until the
+monitor fills the picture, and まだまだOS starts on it (`studio-os.js`, drawn by `studio-os-art.js`, styled by
+`styles/studio-os.css`).
+
+- It holds nothing of its own. Its windows show the same cards as the phone and the room (`studio.js` puts the one side
+  panel into the front window; the ones behind it are still pictures), so everything agrees and sending still takes his
+  press. A window's foot, and the Desk tabs program, lead to the same in full.
+- In 2D, or when the monitor would be too small to read, it comes up with a monitor of its own around it, and on a phone
+  it fills the screen, one window at a time.
+- **Quests** (`studio-quests.js`): main ones are where somebody waits or money is due, plus the next video's step. Sorting
+  and vetting can always wait, so they're side quests. Points stay as they were.
+- **Arrows** in the room point to what the main quests need, and go when that's done. In first person the first one also
+  shows at the edge of the picture when it's out of view (`edge()` in studio-3d.js).
+- The monitor shows the system small, with an envelope over it when a main quest or a present has come up since he last
+  sat down (`crm.os.seen`, kept on the device). A present for a new level waits there too.
+- Esc closes the front window, and on the empty desktop he gets up. Its colors follow the room, or `crm.os.theme`.
 
 ## Played like a game
 

@@ -11,6 +11,7 @@ struct Frame {
   size: vec4f, light: vec4f,                                          // the picture's size, then the light's
   jit: vec4f, up: vec4f, down: vec4f, back0: vec4f, back1: vec4f,      // up.w: how many frames to keep, down.w: how strong the surface detail is
   main: vec4f, cfg: vec4f,                                            // cfg: angle of a pixel, lights, things, exposure
+  how: vec4f, lens: vec4f, more: vec4f,                               // how: shadow rays (0 is none), bounces, how rough a surface still reflects, rays for that. lens: depth of field, what's sharp, motion, grain. more.x: how big the lamps are
 }
 struct Node { lo: vec3f, a: u32, hi: vec3f, n: u32 }
 struct Inst { inv: mat4x4f, cur: mat4x4f, prev: mat4x4f, root: u32, base: u32, p0: u32, p1: u32 }
@@ -155,8 +156,8 @@ export const LIGHT = SCENE + CHANCE + /* wgsl */`
 struct Ray { d: vec3f, far: f32, e: vec3f }
 fn lampRay(i: u32, p: vec3f) -> Ray {
   let l = lamps[i]; var at = l.pos; var gain = 1.0;
-  if (l.kind > 0.5) { at += l.u * (rnd() * 2.0 - 1.0) + l.v * (rnd() * 2.0 - 1.0); }
-  else { let z = rnd() * 2.0 - 1.0; let a = rnd() * 2.0 * PI; let r = sqrt(1.0 - z * z); at += vec3f(r * cos(a), r * sin(a), z) * l.r; }
+  if (l.kind > 0.5) { at += (l.u * (rnd() * 2.0 - 1.0) + l.v * (rnd() * 2.0 - 1.0)) * F.more.x; }
+  else { let z = rnd() * 2.0 - 1.0; let a = rnd() * 2.0 * PI; let r = sqrt(1.0 - z * z); at += vec3f(r * cos(a), r * sin(a), z) * l.r * F.more.x; }
   let w = at - p; let far = length(w); let d = w / far;
   if (l.kind > 0.5) { gain = max(0.0, -dot(d, l.dir)); } else if (l.outer > -1.0) { gain = smoothstep(l.outer, l.inner, dot(-d, l.dir)); }
   let q = select(1.0 / pow(max(far, 0.12), l.decay), 1.0, l.decay == 0.0); if (l.cut > 0.0) { let c = clamp(1.0 - pow(far / l.cut, 4.0), 0.0, 1.0); gain *= c * c; }
@@ -168,7 +169,7 @@ fn lamp(p: vec3f, n: vec3f, face: vec3f) -> Pick {
   var sum = 0.0; var best = Ray(vec3f(0.0), 0.0, vec3f(0.0)); var mine = 0.0;
   for (var i = 0u; i < u32(F.cfg.y); i++) { let r = lampRay(i, p); let w = lum(r.e) * max(0.0, dot(n, r.d)) * select(0.0, 1.0, dot(face, r.d) > 0.0); if (w <= 0.0) { continue; } sum += w; if (rnd() * sum < w) { best = r; mine = w; } }
   if (mine <= 0.0) { return Pick(vec3f(0.0, 1.0, 0.0), vec3f(0.0)); }
-  let h = walk(p + face * 0.003, best.d, best.far - 0.006, 3u, true); if (h.t < best.far - 0.006) { return Pick(best.d, vec3f(0.0)); }
+  if (F.how.x > 0.5) { let h = walk(p + face * 0.003, best.d, best.far - 0.006, 3u, true); if (h.t < best.far - 0.006) { return Pick(best.d, vec3f(0.0)); } }
   return Pick(best.d, best.e * (sum / mine));
 }
 fn beyond(d: vec3f) -> vec3f { return mix(F.down.rgb, F.up.rgb, d.y * 0.5 + 0.5); }
@@ -176,6 +177,11 @@ fn beyond(d: vec3f) -> vec3f { return mix(F.down.rgb, F.up.rgb, d.y * 0.5 + 0.5)
 fn arrives(h: Hit, o: vec3f, d: vec3f, angle: f32, glow: bool) -> vec3f {
   if (h.t >= FAR) { return beyond(d); } let s = look(h, o, d, angle, false); if (s.kind == 3u) { return s.col; } if (s.kind == 1u) { return select(vec3f(0.0), s.col, glow); }
   let l = lamp(s.p, s.n, s.face); return s.col * (l.e * max(0.0, dot(s.n, l.d)) / PI + beyond(s.n) * F.main.w);
+}
+// The same, with one more bounce behind it
+fn arrives2(h: Hit, o: vec3f, d: vec3f, angle: f32, glow: bool) -> vec3f {
+  if (F.how.y < 1.5 || h.t >= FAR) { return arrives(h, o, d, angle, glow); } let s = look(h, o, d, angle, false); if (s.kind == 3u) { return s.col; } if (s.kind == 1u) { return select(vec3f(0.0), s.col, glow); }
+  let l = lamp(s.p, s.n, s.face); let w = cosine(s.n); let p = s.p + s.face * 0.004; return s.col * (l.e * max(0.0, dot(s.n, l.d)) / PI + min(arrives(walk(p, w, FAR, 2u, false), p, w, 0.3, false), vec3f(6.0)));
 }
 fn blend(rough: f32, nv: f32, f0: vec3f) -> vec3f { let r = rough * vec4f(-1.0, -0.0275, -0.572, 0.022) + vec4f(1.0, 0.0425, 1.04, -0.04); let a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y; let ab = vec2f(-1.04, 1.04) * a + r.zw; return f0 * ab.x + ab.y; }
 
@@ -186,15 +192,17 @@ fn blend(rough: f32, nv: f32, f0: vec3f) -> vec3f { let r = rough * vec4f(-1.0, 
   let n = unoct(gn.xy); textureStore(lpos, id.xy, g); textureStore(lnor, id.xy, vec4f(gn.xy, c.a, f32(kind)));
   if (kind == 0u || (kind == 3u && c.a > 0.3)) { textureStore(soft, id.xy, vec4f(0.0)); textureStore(shiny, id.xy, vec4f(0.0)); return; }
   let v = normalize(F.eye.xyz - g.xyz); let p = g.xyz; let b = unoct(gn.zw); let start = p + n * 0.004;
-  let l = lamp(p, n, n); var even = vec3f(0.0);
-  if (kind != 3u) { let d = cosine(n); let h = walk(start, d, FAR, 2u, false); even = l.e * max(0.0, dot(n, l.d)) / PI + min(arrives(h, start, d, 0.12, false), vec3f(6.0)); }
+  let l = lamp(p, n, n); var even = vec3f(0.0); var direct = l.e * max(0.0, dot(n, l.d)); for (var i = 1.0; i < F.how.x; i += 1.0) { let k = lamp(p, n, n); direct += k.e * max(0.0, dot(n, k.d)); } direct /= max(1.0, F.how.x);
+  if (kind != 3u) { even = direct / PI; if (F.how.y < 0.5) { even += beyond(n) * F.main.w; } else { let d = cosine(n); let h = walk(start, d, FAR, 2u, false); even += min(arrives2(h, start, d, 0.12, false), vec3f(6.0)); } }
   var s = vec4f(even, 0.0); let rough = c.a;
-  if (rough < 0.62) {
+  if (rough < max(0.62, F.how.z)) {
     // A reflection: which way this surface throws light depends on how rough it is
     let a = max(0.002, rough * rough); let m = basis(b); let ve = v * m; let vh = normalize(vec3f(a * ve.x, a * ve.y, max(ve.z, 0.01))); let len = vh.x * vh.x + vh.y * vh.y;
-    let t1 = select(vec3f(1.0, 0.0, 0.0), vec3f(-vh.y, vh.x, 0.0) / sqrt(len), len > 1e-9); let t2 = cross(vh, t1); let r = sqrt(rnd()); let f = rnd() * 2.0 * PI; let x = r * cos(f); let k = 0.5 * (1.0 + vh.z); let y = mix(sqrt(max(0.0, 1.0 - x * x)), r * sin(f), k);
+    let t1 = select(vec3f(1.0, 0.0, 0.0), vec3f(-vh.y, vh.x, 0.0) / sqrt(len), len > 1e-9); let t2 = cross(vh, t1); var sum = vec3f(0.0); var away = 60.0; let rays = max(1.0, F.how.w);
+    for (var i = 0.0; i < rays; i += 1.0) { let r = sqrt(rnd()); let f = rnd() * 2.0 * PI; let x = r * cos(f); let k = 0.5 * (1.0 + vh.z); let y = mix(sqrt(max(0.0, 1.0 - x * x)), r * sin(f), k);
     let nh = x * t1 + y * t2 + sqrt(max(0.0, 1.0 - x * x - y * y)) * vh; let hv = normalize(m * vec3f(a * nh.x, a * nh.y, max(1e-6, nh.z))); var w = reflect(-v, hv); if (dot(w, n) < 0.01) { w = normalize(w + n * (0.02 - dot(w, n))); }
-    let hit = walk(start, w, FAR, 2u, false); let nl = max(0.001, dot(b, w)); let g1 = 2.0 * nl / (nl + sqrt(a * a + (1.0 - a * a) * nl * nl)); s = vec4f(min(arrives(hit, start, w, 0.02 + a, true), vec3f(12.0)) * g1, min(hit.t, 60.0));
+    let nl = max(0.001, dot(b, w)); let g1 = 2.0 * nl / (nl + sqrt(a * a + (1.0 - a * a) * nl * nl)); if (rough >= F.how.z) { sum += beyond(w) * g1 * 0.6; continue; } let hit = walk(start, w, FAR, 2u, false); sum += min(arrives2(hit, start, w, 0.02 + a, true), vec3f(12.0)) * g1; away = min(hit.t, 60.0); }
+    s = vec4f(sum / rays, away);
     // and the lamp's own shine on it
     let half = normalize(v + l.d); let nh1 = max(0.0, dot(b, half)); let a1 = max(a, 0.03); let q = nh1 * nh1 * (a1 * a1 - 1.0) + 1.0; let nv = max(0.05, dot(b, v)); let nld = max(0.0, dot(b, l.d));
     s = vec4f(s.rgb + min(l.e * (a1 * a1 / (PI * q * q)) * nld / (4.0 * mix(nv * nld * 4.0, 1.0, 0.5) + 0.02), vec3f(12.0)), s.a);
@@ -339,10 +347,34 @@ export const SHOW = /* wgsl */`
 @group(0) @binding(1) var glow: texture_2d<f32>;
 @group(0) @binding(2) var smp: sampler;
 @group(0) @binding(3) var<uniform> how: vec4f;
+@group(0) @binding(4) var<uniform> film: vec4f;              // grain, and which frame
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32((i << 1u) & 2u) * 2.0 - 1.0, f32(i & 2u) * 2.0 - 1.0, 0.0, 1.0); }
 @fragment fn fs(@builtin(position) at: vec4f) -> @location(0) vec4f {
-  let uv = at.xy / how.zw; var c = textureSampleLevel(pic, smp, uv, 0.0).rgb + textureSampleLevel(glow, smp, uv, 0.0).rgb * how.y; c *= how.x / 0.6;
+  let uv = at.xy / how.zw; var c = textureSampleLevel(pic, smp, uv, 0.0).rgb + textureSampleLevel(glow, smp, uv, 0.0).rgb * how.y; if (film.x > 0.0) { c *= 1.0 + (fract(sin(dot(at.xy + film.y, vec2f(12.9898, 78.233))) * 43758.5453) - 0.5) * film.x * 0.55; } c *= how.x / 0.6;
   c = mat3x3f(0.59719, 0.076, 0.0284, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * c; c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.432951) + 0.238081);
   c = clamp(mat3x3f(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * c, vec3f(0.0), vec3f(1.0)); c = select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308));
   let grain = fract(52.9829189 * fract(dot(at.xy, vec2f(0.06711056, 0.00583715)))) - 0.5; return vec4f(c + grain / 255.0, 1.0);
+}`;
+
+// The camera's own touches: depth of field and motion blur, over the finished light
+export const LENS = FRAME + /* wgsl */`
+@group(1) @binding(0) var gpos: texture_2d<f32>;
+@group(1) @binding(1) var src: texture_2d<f32>;
+@group(1) @binding(2) var out: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(3) var smp: sampler;
+fn blur(d: f32) -> f32 { return min(F.size.y * 0.016, F.size.y * 0.022 * F.lens.x * max(0.0, abs(d - F.lens.y) / max(d, 0.1) - 0.05)); }
+fn dice(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))); }
+@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(F.size.xy))) { return; } let at = (vec2f(id.xy) + 0.5) / F.size.xy; var c = min(textureLoad(src, id.xy, 0).rgb, vec3f(40.0)); let g = textureLoad(gpos, id.xy, 0); let d0 = distance(g.xyz, F.eye.xyz); let r0 = blur(d0); var went = vec2f(0.0);
+  if (F.lens.z > 0.0 && F.was.w < 0.5) { let a = F.vp * vec4f(g.xyz, 1.0); let q = F.pvp * vec4f(before(g.xyz, u32(g.w)), 1.0); if (q.w > 0.0) { went = (a.xy / a.w - q.xy / q.w) * vec2f(0.5, -0.5) * F.lens.z; let l = length(went); if (l > 0.045) { went *= 0.045 / l; } if (l * F.size.y < 0.75) { went = vec2f(0.0); } } }
+  let most = select(0.0, F.size.y * 0.016, F.lens.x > 0.0);
+  if (most > 0.0 || dot(went, went) > 0.0) {
+    let turn = (dice(vec2f(id.xy)) - 0.5) * 0.35; var sum = c; var n = 1.0; let slip = dice(vec2f(id.xy) + 31.7);
+    for (var i = 0; i < 48; i++) {
+      let f = (f32(i) + 0.5) / 48.0; let r = sqrt(f) * most; let a = f32(i) * 2.3999632 + turn; let uv = at + vec2f(cos(a), sin(a)) * r / F.size.xy + went * (fract(f32(i) * 0.618034 + slip) - 0.5); if (any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0))) { continue; }
+      let s = min(textureSampleLevel(src, smp, uv, 0.0).rgb, vec3f(12.0)); var w = 1.0; if (most > 0.0) { let d = distance(textureLoad(gpos, vec2i(uv * F.size.xy), 0).xyz, F.eye.xyz); var b = blur(d); if (d > d0) { b = min(b, r0 * 2.0); } w = smoothstep(r - 1.0, r + 1.0, b + 0.5); } sum += mix(sum / n, s, w); n += 1.0;
+    }
+    c = sum / n;
+  }
+  textureStore(out, id.xy, vec4f(c, 1.0));
 }`;

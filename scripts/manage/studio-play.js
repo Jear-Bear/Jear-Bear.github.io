@@ -61,24 +61,28 @@ export function createAlbum({ draw, press, acts, title, date, take, drop, again 
   };
 }
 
-// The pause menu, and the title the app opens with. rows(): the settings as [name, [[label, is it on, press]…]], or [name, a slider]
-export function createPause({ where = () => '', resume, rows, leave, full, quit, tidy = () => null }) {
+// The pause menu, and the title the app opens with. rows(): the settings as [name, [[label, is it on, press]…]], or [name, a slider],
+// or [name, why it does nothing now], or a line of text, or { head }. picture(): the same, for the page with everything about the picture
+export function createPause({ where = () => '', resume, rows, picture = null, leave, full, quit, tidy = () => null }) {
   const box = h('div', { class: 'pau-box' }); const el = h('div', { class: 'pau', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Paused', hidden: true }, box); let page = 'menu'; let since = 0; let first = false;
   const item = (label, fn) => h('button', { type: 'button', class: 'pau-item', onclick: fn }, label);
   function draw(focus = true) {
-    el.classList.toggle('is-live', page === 'settings');
+    el.classList.toggle('is-live', page !== 'menu'); el.classList.toggle('is-long', page === 'picture'); const top = box.scrollTop;
     const at = box.contains(document.activeElement) ? [...box.querySelectorAll('button, input')].indexOf(document.activeElement) : -1;
     clear(box); el.classList.toggle('is-title', first && page === 'menu'); if (page === 'menu' && first) box.append(h('p', { class: 'pau-sign', lang: 'ja', 'aria-hidden': 'true' }, 'まだまだ'), h('h2', { class: 'pau-name' }, 'jareddesu', h('br'), 'Studio'), h('p', { class: 'pau-at' }, where()), item('Continue', resume), item('Settings', () => { page = 'settings'; draw(); }), ...(quit ? [item('Quit', quit)] : []));
     else if (page === 'menu') box.append(h('p', { class: 'pau-sign', lang: 'ja', 'aria-hidden': 'true' }, '一時停止'), h('h2', {}, 'Paused'), item('Resume', resume), item('Settings', () => { page = 'settings'; draw(); }), ...(tidy() ? [item('Clean up the room', tidy())] : []), item(full() ? 'Back to the normal desk' : 'Play full screen', leave), ...(quit ? [item('Quit', quit)] : []));
-    else box.append(h('h2', {}, 'Settings'), ...rows(() => draw(false)).map(([name, what]) => h('div', { class: 'pau-row' }, h('span', {}, name), Array.isArray(what) ? h('div', { class: 'pau-pick', role: 'group', 'aria-label': name }, what.map(([label, on, fn]) => h('button', { type: 'button', 'aria-pressed': String(Boolean(on)), onclick: fn }, label))) : what)), item('Back', () => { page = 'menu'; draw(); }));
-    const all = [...box.querySelectorAll('button, input')]; const to = focus ? box.querySelector('.pau-pick [aria-pressed="true"]') || all[0] : all[at]; if (to) to.focus();
+    else {
+      const row = (x) => { if (typeof x === 'string') return h('p', { class: 'pau-note' }, x); if (x.head) return h('h3', { class: 'pau-head' }, x.head); const [name, what] = x; return h('div', { class: ['pau-row', typeof what === 'string' && 'is-out'] }, h('span', {}, name), Array.isArray(what) ? h('div', { class: 'pau-pick', role: 'group', 'aria-label': name }, what.map(([label, on, fn]) => h('button', { type: 'button', 'aria-pressed': String(Boolean(on)), onclick: fn }, label))) : typeof what === 'string' ? h('small', {}, what) : what); };
+      const back = page === 'picture' ? 'settings' : 'menu'; box.append(h('h2', {}, page === 'picture' ? 'Picture' : 'Settings'), ...(page === 'picture' ? picture : rows)(() => draw(false)).filter(Boolean).map(row), ...(page === 'settings' && picture ? [item('More picture options', () => { page = 'picture'; draw(); })] : []), item('Back', () => { page = back; draw(); }));
+    }
+    const all = [...box.querySelectorAll('button, input')]; const to = focus ? box.querySelector('.pau-pick [aria-pressed="true"]') || all[0] : all[at]; if (to) to.focus({ preventScroll: !focus }); if (!focus) box.scrollTop = top;
   }
   el.addEventListener('keydown', (e) => {
     const all = [...box.querySelectorAll('.pau-item, .pau-pick, input')]; const step = { ArrowDown: 1, s: 1, ArrowUp: -1, w: -1 }[e.key];
     if (step && !/^INPUT$/.test(e.target.tagName) || (step && /^Arrow(Up|Down)$/.test(e.key))) { e.preventDefault(); const i = all.findIndex((x) => x.contains(document.activeElement)); const to = all[(i + step + all.length) % all.length]; (to.matches('.pau-pick') ? to.querySelector('[aria-pressed="true"]') || to.querySelector('button') : to).focus(); }
     else if (/^Arrow(Left|Right)$/.test(e.key) && e.target.closest('.pau-pick')) { e.preventDefault(); const to = e.key === 'ArrowRight' ? e.target.nextElementSibling : e.target.previousElementSibling; if (to) to.focus(); }
-    else if (e.key === 'Escape') { e.preventDefault(); if (performance.now() - since < 350) { e.stopPropagation(); return; } if (page === 'settings') { page = 'menu'; draw(); } else if (!first) resume(); }
+    else if (e.key === 'Escape') { e.preventDefault(); if (performance.now() - since < 350) { e.stopPropagation(); return; } if (page !== 'menu') { page = page === 'picture' ? 'settings' : 'menu'; draw(); } else if (!first) resume(); }
     e.stopPropagation();
   });
-  return { el, on: () => !el.hidden, title: () => !el.hidden && first, again: () => { if (!el.hidden) draw(false); }, live: () => !el.hidden && (first || page === 'settings'), open(on, asTitle = false) { if (on === !el.hidden) return; first = on && asTitle; el.hidden = !on; if (on) { since = performance.now(); page = 'menu'; draw(); } } };
+  return { el, on: () => !el.hidden, title: () => !el.hidden && first, again: () => { if (!el.hidden) draw(false); }, live: () => !el.hidden && (first || page !== 'menu'), open(on, asTitle = false) { if (on === !el.hidden) return; first = on && asTitle; el.hidden = !on; if (on) { since = performance.now(); page = 'menu'; draw(); } } };
 }
