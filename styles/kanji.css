@@ -34,6 +34,7 @@
 .kj-quiz-card { margin-top: 14px; }
 .kj .kj-btn-quiet { background: none; color: var(--ink); }
 .kj .kj-btn-quiet:hover:not(:disabled) { background: none; color: var(--page-color); border-color: var(--page-color); }
+#quiz-overlay .kj-checks { grid-template-columns: 1fr 1fr; }      /* Start stays in view on a phone */
 .kj-quiz-note { margin: 0; }
 .kj-quiz-score { margin: 0; font-size: 1rem; color: var(--ink-soft); }
 .kj-quiz-score strong { font: 500 2.6rem/1.1 var(--font-mincho); color: var(--ink); }
