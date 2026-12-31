@@ -369,7 +369,7 @@ fn dice(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.067110
   if (F.lens.z > 0.0 && F.was.w < 0.5) { let a = F.vp * vec4f(g.xyz, 1.0); let q = F.pvp * vec4f(before(g.xyz, u32(g.w)), 1.0); if (q.w > 0.0) { went = (a.xy / a.w - q.xy / q.w) * vec2f(0.5, -0.5) * F.lens.z; let l = length(went); if (l > 0.045) { went *= 0.045 / l; } if (l * F.size.y < 0.75) { went = vec2f(0.0); } } }
   let most = select(0.0, F.size.y * 0.016, F.lens.x > 0.0);
   if (most > 0.0 || dot(went, went) > 0.0) {
-    let turn = dice(vec2f(id.xy)) * 6.2831853; var sum = c; var n = 1.0; let slip = dice(vec2f(id.xy) + 31.7);
+    let turn = (dice(vec2f(id.xy)) - 0.5) * 0.35; var sum = c; var n = 1.0; let slip = dice(vec2f(id.xy) + 31.7);
     for (var i = 0; i < 48; i++) {
       let f = (f32(i) + 0.5) / 48.0; let r = sqrt(f) * most; let a = f32(i) * 2.3999632 + turn; let uv = at + vec2f(cos(a), sin(a)) * r / F.size.xy + went * (fract(f32(i) * 0.618034 + slip) - 0.5); if (any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0))) { continue; }
       let s = min(textureSampleLevel(src, smp, uv, 0.0).rgb, vec3f(12.0)); var w = 1.0; if (most > 0.0) { let d = distance(textureLoad(gpos, vec2i(uv * F.size.xy), 0).xyz, F.eye.xyz); var b = blur(d); if (d > d0) { b = min(b, r0 * 2.0); } w = smoothstep(r - 1.0, r + 1.0, b + 0.5); } sum += mix(sum / n, s, w); n += 1.0;
