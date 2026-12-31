@@ -11,7 +11,7 @@ import { values as gfx } from './studio-gfx.js?v=1';
 import { lensPass } from './studio-3d-lens.js?v=2';
 import { arrowSheet } from './studio-os-art.js?v=2';
 import { rainOn } from './studio-art.js?v=8';
-import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=21';
+import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=22';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
@@ -254,7 +254,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   const twirl = document.createElement('button'); twirl.type = 'button'; twirl.className = 'stu-turn'; twirl.hidden = true; twirl.textContent = 'Turn it'; twirl.setAttribute('aria-pressed', 'false'); twirl.addEventListener('click', (e) => { e.stopPropagation(); if (turning) { since = -1e9; inspect(false); } else inspect(true); }); host.append(twirl); let fingers = false;
   const tag = document.createElement('p'); tag.className = 'stu-walk stu-grip'; tag.hidden = true; host.append(tag); let tagged = '';
   const cue = (list) => { const key1 = JSON.stringify(list); if (key1 === tagged) return; tagged = key1; tag.hidden = !list; tag.replaceChildren(...(list || []).flatMap(([k, text]) => { const b = document.createElement('kbd'); b.textContent = k; const s = document.createElement('span'); s.textContent = text; return [b, s]; })); };
-  function hint() { const name = idle() && things.held(); if (turning && !name) { turning = false; told(); } const shows = Boolean(name) && fingers; if (twirl.hidden === shows) twirl.hidden = !shows; if ((twirl.getAttribute('aria-pressed') === 'true') !== turning) { twirl.setAttribute('aria-pressed', String(turning)); twirl.textContent = turning ? 'Look around' : 'Turn it'; } tag.classList.toggle('is-under', turning); const { id } = idle() && !name ? glance() : {}; cue(turning ? [['Mouse', 'Turn it'], ['Wheel', 'Near or far'], ['R', 'Let go to look around']] : name ? [['F', 'Put down'], ['Click', 'Throw'], ['Hold R', 'Look it over'], ['Tap R', 'Stand it up'], ['Wheel', 'Near or far']] : isThing(id) ? [['F', `Pick up: ${things.label(id.slice(6))}`]] : null); return !name && isThing(id) ? id : null; }
+  function hint() { const name = idle() && things.held(); if (turning && !name) { turning = false; told(); } const shows = Boolean(name) && fingers; if (twirl.hidden === shows) twirl.hidden = !shows; if ((twirl.getAttribute('aria-pressed') === 'true') !== turning) { twirl.setAttribute('aria-pressed', String(turning)); twirl.textContent = turning ? 'Look around' : 'Turn it'; } tag.classList.toggle('is-under', turning); const { id } = idle() && !name ? glance() : {}; cue(name && fingers ? null : turning ? [['Mouse', 'Turn it'], ['Wheel', 'Near or far'], ['R', 'Let go to look around']] : name ? [['F', 'Put down'], ['Click', 'Throw'], ['Hold R', 'Look it over'], ['Tap R', 'Stand it up'], ['Wheel', 'Near or far']] : isThing(id) ? [['F', `Pick up: ${things.label(id.slice(6))}`]] : null); return !name && isThing(id) ? id : null; }
   const wheel = (e) => { if (!inside || !things.held()) return; e.preventDefault(); things.nearer(-Math.sign(e.deltaY) * (turning ? 0.1 : 0.18)); dirty = true; };
 
   // Dragging turns the room, a press opens what's under it, a press on the floor walks him there
