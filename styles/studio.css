@@ -50,6 +50,7 @@
   .stu-row > .stu-side { position: absolute; top: 14px; right: 14px; bottom: 14px; z-index: 4; width: 374px; background: var(--paper-light); border: 2px solid var(--line); box-shadow: 0 10px 30px rgb(0 0 0 / .4); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 }
 @media (min-width: 960px) { .stu.is-left .stu-row > .stu-side { right: auto; left: 14px; } }
+.is-game .stu.is-left :is(.stu-hud, .stu-keysbar) { visibility: hidden; }
 .stu:not(.is-open) .stu-row > .stu-side { display: none; } .is-game .stu:not(.is-open) .stu-row > .stu-side { display: block; }
 .stu.is-pc :is(.stu-mode, .stu-keysbar, .stu-walk, .stu-tip), .is-game .stu.is-pc :is(.stu-hud, .stu-top) { display: none; } body.has-os { overflow: hidden; }
 /* The arrow at the edge of the picture: which way to the main quest */

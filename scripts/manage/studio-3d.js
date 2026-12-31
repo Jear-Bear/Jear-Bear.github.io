@@ -10,7 +10,7 @@ import { createThings, REACH } from './studio-3d-things.js?v=3';
 import { values as gfx } from './studio-gfx.js?v=1';
 import { lensPass } from './studio-3d-lens.js?v=2';
 import { arrowSheet } from './studio-os-art.js?v=1';
-import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=17';
+import { ROOM, CHAIR, SPOTS, buildRoom, buildRest, closeUp, person, drawScreens } from './studio-3d-room.js?v=18';
 
 const R = 0.42;                                                          // how much room he needs around him
 const SPEED = 5.4; const GLIDE = 7;
