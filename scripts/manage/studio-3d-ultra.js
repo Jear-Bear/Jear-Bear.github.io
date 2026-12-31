@@ -4,7 +4,7 @@
 // desk is in here: it only gets the model, the lamps and where he looks from.
 
 import * as T from '../../vendor/three/three.min.js?v=191';
-import { EYE, LIGHT, KEEP, SMOOTH, JOIN, STEADY, LENS, GLOW, SHOW } from './studio-3d-rays.js?v=2';
+import { EYE, LIGHT, KEEP, SMOOTH, JOIN, STEADY, LENS, GLOW, SHOW } from './studio-3d-rays.js?v=3';
 
 const HALTON = Array.from({ length: 32 }, (_, i) => [2, 3].map((b) => { let f = 1; let r = 0; for (let n = i + 1; n > 0; n = Math.floor(n / b)) { f /= b; r += f * (n % b); } return r; }));
 const ROUNDS = 5;                                                        // how often the light is smoothed, each time wider

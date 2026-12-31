@@ -13,7 +13,7 @@ void main() {
   if (how.z > 0.0) { vec4 p = back * vec4(at * 2.0 - 1.0, texture2D(deep, at).r * 2.0 - 1.0, 1.0); vec4 q = was * vec4(p.xyz / p.w, 1.0); if (q.w > 0.0) { went = (at - (q.xy / q.w * 0.5 + 0.5)) * how.z; float l = length(went); if (l > 0.045) went *= 0.045 / l; if (l * size.y < 0.75) went = vec2(0.0); } }
   float most = how.x > 0.0 ? size.y * 0.016 : 0.0;
   if (most > 0.0 || dot(went, went) > 0.0) {
-    float turn = dice(gl_FragCoord.xy) * 6.2831853; vec3 sum = c; float n = 1.0; float slip = dice(gl_FragCoord.xy + 31.7);
+    float turn = (dice(gl_FragCoord.xy) - 0.5) * 0.35; vec3 sum = c; float n = 1.0; float slip = dice(gl_FragCoord.xy + 31.7);
     for (int i = 0; i < 44; i++) {
       float f = (float(i) + 0.5) / 44.0; float r = sqrt(f) * most; float a = float(i) * 2.3999632 + turn; vec2 uv = at + vec2(cos(a), sin(a)) * r / size + went * (fract(float(i) * 0.618034 + slip) - 0.5); if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;
       vec3 s = min(texture2D(map, uv).rgb, vec3(12.0)); float w = 1.0; if (most > 0.0) { float d = far(uv); float b = blur(d); if (d > d0) b = min(b, r0 * 2.0); w = smoothstep(r - 1.0, r + 1.0, b + 0.5); } sum += mix(sum / n, s, w); n += 1.0;
