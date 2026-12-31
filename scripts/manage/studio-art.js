@@ -90,6 +90,15 @@ const FONT = {
   N: ['101', '111', '111', '111', '101'], A: ['010', '101', '111', '101', '101'], R: ['110', '101', '110', '101', '101'], ' ': ['0', '0', '0', '0', '0'],
 };
 
+// Rain outside a window of w by h at a, b: thin cloud over the sky, streaks behind the glass, and drops that sit on it until they run. t: seconds
+export function rainOn(x, a, b, w, h, t, day) {
+  const r = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }; const R = (i, j, c, d, col) => { const y0 = Math.max(0, j); const y1 = Math.min(h, j + d); if (i >= 0 && i + c <= w && y1 > y0) { x.fillStyle = col; x.fillRect(a + i, b + y0, c, y1 - y0); } };
+  R(0, 0, w, h, day ? 'rgba(142,160,176,.62)' : 'rgba(26,28,50,.5)'); const many = Math.round((w * h) / 150);
+  for (let i = 0; i < many; i++) { const fast = 95 + r(i) * 70; const run = h + 24; const y = Math.floor((r(i + 0.31) * run + t * fast) % run) - 12; const turn = Math.floor((r(i + 0.31) * run + t * fast) / run); const c = Math.floor(r(i * 1.7 + turn * 0.37) * w); const long = 4 + Math.floor(r(i + 0.73) * 6); R(c, y, 1, long, day ? 'rgba(236,244,250,.55)' : 'rgba(168,184,226,.42)'); }
+  const drops = Math.round((w * h) / 210);
+  for (let i = 0; i < drops; i++) { const c = Math.floor(r(i * 2.3 + 5) * (w - 1)); const wait = 5 + r(i + 40) * 16; const at = t + r(i + 90) * wait; const k = (at % wait) / wait; const lap = Math.floor(at / wait); const top = Math.floor(r(i * 3.1 + lap * 0.61) * h * 0.86); const slides = i % 3 === 0; const fell = slides && k > 0.72 ? Math.floor(((k - 0.72) / 0.28) ** 1.6 * h * 0.8) : 0; const y = top + fell; if (fell > 2) R(c, Math.max(top, y - 14), 1, Math.min(14, fell), day ? 'rgba(255,255,255,.22)' : 'rgba(190,204,240,.2)'); const big = i % 4 === 0 ? 2 : 1; R(c, y, big, big, day ? 'rgba(255,255,255,.85)' : 'rgba(214,224,250,.8)'); R(c, y + big, big, 1, day ? 'rgba(70,92,112,.5)' : 'rgba(10,10,28,.55)'); }
+}
+
 // v: { stage 0 to 4, items [], papers, ring, coin, rec, done, rest, day, daruma, me { x, y, pose, flip }, t, marks [{ x, y }], near [x, y, w, h] }
 export function draw(x, v) {
   const R = (a, b, w, h, c) => { x.fillStyle = c; x.fillRect(Math.round(a), Math.round(b), w, h); };
@@ -117,6 +126,7 @@ export function draw(x, v) {
   const sky = [[7, 22], [29, 30], [16, 38], [33, 52], [5, 50], [22, 60], [11, 68], [30, 74], [18, 25], [26, 44], [4, 36], [13, 54], [35, 65], [20, 76], [8, 78], [31, 22], [24, 34], [3, 61], [27, 56], [15, 46], [34, 40], [10, 30], [21, 70], [6, 72]].slice(0, 6 + st * 5);
   if (day) { R(wx + 5, wy + 30, 14, 4, '#fff'); R(wx + 9, wy + 27, 8, 4, '#fff'); R(wx + 20, wy + 58, 14, 3, '#f4fafc'); sky.filter((q, i) => i % 2).forEach(([a, b], i) => { const f = (i + blink) % 2; R(wx + a - 1, wy + b - f, 1, 1, '#4d5f70'); R(wx + a, wy + b, 1, 1, '#4d5f70'); R(wx + a + 1, wy + b - f, 1, 1, '#4d5f70'); }); }
   else { disc(wx + 27, wy + 27, 5, '#fff3d0'); sky.forEach(([a, b], i) => { R(wx + a, wy + b, 1, 1, (i + blink) % 4 ? '#f4ecff' : '#9a8bc4'); if (i % 5 === 0) { R(wx + a - 1, wy + b, 3, 1, '#b9aee0'); R(wx + a, wy + b - 1, 1, 3, '#f4ecff'); } }); }
+  if (v.rain) rainOn(x, wx, wy, ww, wh, t * 0.07, day);
   R(wx, wy + 48, ww, 2, '#17151b'); slats(wx, wy, ww, 15); R(wx + 32, wy + 15, 1, 22, day ? '#cfc9ba' : '#8d8a80');
   R(67, 19, 46, 40, day ? '#efe8d8' : '#5d5544'); slats(70, 22, 40, 36);          // the second one stays shut behind the screen
 
