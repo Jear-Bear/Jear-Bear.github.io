@@ -66,6 +66,16 @@ pixel and picture, then added up over time and smoothed along surfaces. The lamp
 - Checks (`studio-3d.yml`): the shaders on Windows, a Mac and Linux, and the page itself on a Mac with its own graphics.
   Nobody has tried it on a strong card yet.
 
+### Picture options
+
+Pause menu, Settings, More picture options (`studio-gfx.js`, kept on the device). A preset sets everything; a change on top of
+it is kept in `crm.3d.custom` and shows as Custom, and picking a preset clears it. Changing something from Automatic starts
+from Best, because Automatic takes things off by itself.
+
+- Resolution, shadows, depth of field, motion blur, glow, vignette, film grain and brightness work with every preset.
+- Reflections and bounced light need Ultra. Edge smoothing is for the others, since Ultra smooths by itself.
+- The usual picture's camera effects are `studio-3d-lens.js`; Ultra's are the LENS shader in `studio-3d-rays.js`.
+
 ## Getting it
 
 On the desk: **Settings → Desktop app**. The files sit in the repository's release `studio-app` (they hold no data and

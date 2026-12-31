@@ -1,8 +1,8 @@
 // studio-3d-ultra-look.js: the lamps of the studio for the Ultra picture (studio-3d-ultra.js). In the other picture
 // settings a lamp is a point; here each one is as big as it is in the room, which is what makes a shadow soft.
 
-import * as T from '../../vendor/three/three.min.js?v=190';
-import { materials } from './studio-3d-room.js?v=13';
+import * as T from '../../vendor/three/three.min.js?v=191';
+import { materials } from './studio-3d-room.js?v=15';
 
 const C = new T.Color(); const rgb = (hex, k) => { C.set(hex); return [C.r * k, C.g * k, C.b * k]; };
 const way = (a, b) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const l = Math.hypot(...d); return d.map((x) => x / l); };
