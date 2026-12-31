@@ -19,6 +19,7 @@ test('says the tool, the level and how far along', () => {
   assert.equal(state('kana', { busy: true, mode: 'Smart review', count: '12 left' }), 'Daily review · 12 left');
   assert.equal(state('kana', { waiting: '20' }), '20 left today');
   assert.equal(state('kanji', { busy: true, mode: 'Review', count: '1,204 left', selection: ['jlpt:5'] }), 'JLPT N5 · Daily review · 1,204 left');
+  assert.equal(state('kanji', { busy: true, mode: 'Quiz', count: '34 answered', selection: ['jlpt:5'] }), 'JLPT N5 · Quiz · 34 answered');
   assert.equal(state('kanji', { waiting: '20', selection: ['jlpt:5'] }), 'JLPT N5 · 20 left today');
   assert.equal(state('nandoku', { busy: true, mode: 'Challenge', count: 'Score 14', levels: ['06', '05', '07'] }), 'Levels 5–7 · Challenge run · Score 14');
   assert.equal(kanjiSets(['joyo', 'jlpt:1', 'jlpt:2', 'kanken:2']), 'Jōyō, JLPT N1 +2');

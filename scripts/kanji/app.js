@@ -3,7 +3,7 @@
 //
 // Dashboard (sets, practice options, progress grid, stats, backups) and the
 // review screen (multiple choice, typed readings, handwriting, new-item
-// intros). All text from data or user lists is inserted as text, never HTML.
+// intros, quizzes). All text from data or user lists is inserted as text, never HTML.
 // =====================================================================
 
 import * as D from './data.js?v=2';
@@ -19,6 +19,7 @@ import * as F from '../fsrs.js?v=1';
 import { finish as finishCard, dayBar, markSessionEnd } from '../study-finish.js?v=2';
 import { renderStats as drawStats, retentionNote, cleanRetention } from '../study-stats.js?v=2';
 import * as L from '../study-placement.js?v=1';
+import * as Q from './quiz.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const store = S.load();
@@ -150,7 +151,7 @@ function deleteList(id) {
 }
 
 function renderOptions() {
-  document.querySelectorAll('.kj-seg').forEach((seg) => {
+  document.querySelectorAll('.kj-seg[data-setting]').forEach((seg) => {
     const key = seg.dataset.setting;
     seg.querySelectorAll('button').forEach((b) => {
       b.setAttribute('aria-checked', String(settings[key] === b.dataset.value));
@@ -223,6 +224,7 @@ function renderContinue() {
   const has = selChars.length > 0;
   $('btn-start').disabled = !has;
   $('btn-practice').disabled = !has || !seenKeys().length;
+  renderQuizCard();
   if (!has) {
     line.textContent = 'Choose what to study below.';
     sub.textContent = '';
@@ -469,7 +471,7 @@ if (navigator.storage && navigator.storage.persisted) {
 }
 
 // ---------------------------------------------------------------- options wiring
-document.querySelectorAll('.kj-seg').forEach((seg) => {
+document.querySelectorAll('.kj-seg[data-setting]').forEach((seg) => {
   seg.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -601,6 +603,7 @@ async function startSession(mode, keysOverride) {
     startedAt: Date.now(), keysOverride,
     smart: mode === 'smart' && !keysOverride, base: F.clearedToday(store.global), xp: xpNow(), earned: store.global.earned || 0,
   };
+  $('btn-end').textContent = '← Save and close';
   $('hud-mode').textContent = keysOverride ? 'Drill' : (mode === 'smart' ? 'Review' : 'Practice');
   show('view-review');
   next();
@@ -608,6 +611,7 @@ async function startSession(mode, keysOverride) {
 
 function updateHud() {
   const s = session;
+  if (s.quiz) { quizHud(); return; }
   $('hud-count').textContent = `${fmt.format(s.queue.length - s.i)} left`;
   $('hud-acc').textContent = s.answered ? `${Math.round((s.right / s.answered) * 100)}%` : '— %';
   const base = s.smart ? s.base : 0;     // carries on from earlier today
@@ -632,6 +636,7 @@ function clearCard() {
 async function next() {
   const s = session;
   if (!s) return;
+  if (s.quiz) { nextQuiz(); return; }
   if (s.i >= s.queue.length) { finish(); return; }
   updateHud();
   clearCard();
@@ -715,7 +720,8 @@ function similarChars(c, n) {
   const seen = new Set([c]);
   const push = (x) => { if (!seen.has(x) && D.info(x) && out.length < n) { seen.add(x); out.push(x); } };
   D.lookalikes(c).forEach(push);
-  const pool = selChars.length >= 12 ? selChars : D.selectionChars(['joyo']);
+  const mine = session && session.quiz ? session.quiz.chars : selChars;
+  const pool = mine.length >= 12 ? mine : D.selectionChars(['joyo']);
   const near = shuffle(pool.filter((x) => Math.abs(D.info(x).strokes - inf.strokes) <= 3));
   near.forEach(push);
   shuffle([...pool]).forEach(push);
@@ -756,7 +762,7 @@ function charsFor(key) {
 
 async function ask(q) {
   const isWord = q.key.startsWith('w:');
-  const types = questionTypes(q.skill);
+  const types = q.type ? [q.type] : questionTypes(q.skill);
   const type = types[Math.floor(Math.random() * types.length)];
   current = { q, type, answered: false };
   if (isWord) await askWord(q, type);
@@ -801,7 +807,8 @@ async function askKanji(q, type) {
     $('q-label').textContent = 'Which kanji means…';
     prompt.textContent = shortMeaning(inf.meaning);
     prompt.classList.add('is-text');
-    choices(c, similarChars(c, 3), (x) => h('span', { lang: 'ja', class: 'kj-choice-kanji' }, x));
+    const same = shortMeaning(inf.meaning);
+    choices(c, similarChars(c, 12).filter((x) => shortMeaning(D.info(x).meaning) !== same).slice(0, 3), (x) => h('span', { lang: 'ja', class: 'kj-choice-kanji' }, x));
   } else if (type === 'typed') {
     $('q-label').textContent = 'Type a reading (on or kun)';
     prompt.textContent = c;
@@ -867,6 +874,7 @@ async function askWord(q, type) {
 
 // Question can't be asked (missing data): move on without grading
 function skip() {
+  if (session.quiz) { next(); return; }
   session.queue.splice(session.i, 1);
   next();
 }
@@ -975,8 +983,9 @@ function writing(chars, strokeSets, info) {
 function settle(result, extra = {}) {
   const s = session;
   const q = current.q;
-  R.grade(store, q.key, q.skill, result);
   s.answered++;
+  if (s.quiz) { s.quiz.answer(q.ask, result !== 'again'); updateHud(); showResult(q, result, extra); return; }
+  R.grade(store, q.key, q.skill, result);
   if (result === 'again') {
     s.wrong++;
     s.missed.add(q.key);
@@ -993,6 +1002,10 @@ function settle(result, extra = {}) {
   }
   S.save(store);
   updateHud();
+  showResult(q, result, extra);
+}
+
+function showResult(q, result, extra) {
   if (extra.quiet) return;             // graded by hand, with the answer already on screen
 
   const f = $('feedback');
@@ -1052,6 +1065,7 @@ function finish() {
   s.finished = true;
   if (current && current.stop) current.stop();      // no swiping behind the summary
   if (current) clearTimeout(current.autoTimer);
+  if (s.quiz) { finishQuiz(); return; }
   const ms = Date.now() - s.startedAt;
   store.global.studyTimeMs += Math.min(ms, 2 * 3600000);
   const d = R.today();
@@ -1080,6 +1094,16 @@ function finish() {
 }
 
 function endSession() {
+  if (session && session.quiz) {       // nothing of a quiz is kept in the store
+    if (current && current.stop) current.stop();
+    if (current) clearTimeout(current.autoTimer);
+    session = null;
+    current = null;
+    $('summary-overlay').hidden = true;
+    show('view-dashboard');
+    renderQuizCard();
+    return;
+  }
   if (session && session.answered && !session.finished) {
     store.global.studyTimeMs += Math.min(Date.now() - session.startedAt, 2 * 3600000);
     const d = R.today();
@@ -1098,6 +1122,7 @@ function endSession() {
 $('btn-end').addEventListener('click', () => (session && session.answered ? finish() : endSession()));
 $('summary-done').addEventListener('click', endSession);
 $('summary-again').addEventListener('click', () => {
+  if (session && session.quiz) { startQuiz(); return; }
   const keys = session && session.keysOverride;
   const mode = session && session.smart && session.left ? 'smart' : 'practice';
   $('summary-overlay').hidden = true;
@@ -1106,6 +1131,114 @@ $('summary-again').addEventListener('click', () => {
 });
 $('btn-start').addEventListener('click', () => startSession('smart'));
 $('btn-practice').addEventListener('click', () => startSession('practice'));
+
+// ---------------------------------------------------------------- quiz
+// Rounds you can start whenever you like (quiz.js). They ask through the same cards as a
+// review, but nothing here writes to the store, so the schedule, XP and rank stay as they are.
+const quiz = Q.load();
+
+const troubleChars = () => Object.entries(store.misses).filter(([k, n]) => n > 0 && k.startsWith('k:')).sort((a, b) => b[1] - a[1]).map(([k]) => k.slice(2));
+function quizSources() {
+  const met = selChars.filter((c) => !R.isNew(store, kKey(c)));
+  const list = (id, name) => ({ id, name, n: [...D.setChars(id, store.custom)].length });
+  return [
+    { title: 'Your study', items: [
+      { id: 'lists', name: 'Everything in your lists', n: selChars.length },
+      { id: 'met', name: 'Only kanji you’ve started', n: met.length },
+      { id: 'trouble', name: 'What you miss most', n: troubleChars().length }] },
+    { title: 'JLPT', items: [5, 4, 3, 2, 1].map((n) => list(`jlpt:${n}`, `JLPT N${n}`)) },
+    { title: 'Official lists', items: [list('joyo', 'Jōyō'), list('jinmeiyo', 'Jinmeiyō')] },
+    { title: 'Kanken', items: D.KANKEN_LEVELS.map(([id, label]) => list(`kanken:${id}`, `Kanken ${label}`)) },
+    ...(store.custom.length ? [{ title: 'Your lists', items: store.custom.map((l) => list(`custom:${l.id}`, l.name)) }] : []),
+  ];
+}
+const quizSource = () => { const all = quizSources().flatMap((g) => g.items).filter((x) => x.n); return all.find((x) => x.id === quiz.options.from) || all[0]; };
+async function quizPool(id) {
+  const raw = id === 'lists' ? selChars : id === 'met' ? selChars.filter((c) => !R.isNew(store, kKey(c))) : id === 'trouble' ? troubleChars() : [...D.setChars(id, store.custom)];
+  await D.ensureChars(raw);
+  return raw.filter(D.known);
+}
+function quizCan(c, type) {
+  const inf = D.info(c);
+  if (type === 'reading' || type === 'typed') return inf.on.length + inf.kun.length > 0;
+  if (type === 'writing' && !onPaper() && !inf.hasStrokes) return false;
+  return Boolean(inf.meaning);
+}
+
+function renderQuizCard() {
+  $('btn-quiz').disabled = false;
+  $('quiz-sub').textContent = `Test yourself whenever you like, as many rounds as you want. It won’t change your reviews.${quiz.best > 1 ? ` Best run: ${quiz.best} in a row.` : ''}`;
+}
+function renderQuizSheet() {
+  const from = quizSource();
+  $('quiz-from').replaceChildren(...quizSources().map((g) => h('optgroup', { label: g.title },
+    g.items.map((x) => h('option', { value: x.id, disabled: !x.n, selected: x === from || (from && x.id === from.id) }, `${x.name} (${fmt.format(x.n)})`)))));
+  document.querySelectorAll('[data-quiz-type]').forEach((c) => { c.checked = quiz.options.types.includes(c.dataset.quizType); });
+  $('quiz-length').querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.value) === quiz.options.length)));
+}
+$('btn-quiz').addEventListener('click', () => { renderQuizSheet(); $('quiz-overlay').hidden = false; $('quiz-start').focus({ preventScroll: true }); });
+$('quiz-close').addEventListener('click', () => closeOverlay('quiz-overlay'));
+$('quiz-overlay').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeOverlay('quiz-overlay'); });
+$('quiz-from').addEventListener('change', (e) => { quiz.options.from = e.target.value; Q.save(quiz); });
+$('quiz-length').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; quiz.options.length = Number(b.dataset.value); Q.save(quiz); renderQuizSheet(); });
+document.querySelectorAll('[data-quiz-type]').forEach((c) => c.addEventListener('change', () => {
+  const on = Q.TYPES.filter((t) => document.querySelector(`[data-quiz-type="${t}"]`).checked);
+  if (!on.length) { c.checked = true; toast('Keep at least one question type on.'); return; }
+  quiz.options.types = on;
+  Q.save(quiz);
+}));
+$('quiz-start').addEventListener('click', () => startQuiz());
+
+// only: just these kanji, each once (the ones missed last round)
+async function startQuiz(only) {
+  const btns = [$('quiz-start'), $('summary-again')];
+  btns.forEach((b) => { b.disabled = true; });
+  try {
+    const { types, length } = quiz.options, from = quizSource();
+    const pool = only || (from ? await quizPool(from.id) : []);
+    const r = Q.round({ pool, types, can: quizCan, length: only ? only.length : length });
+    if (!r.chars.length) { toast('None of these kanji can be asked that way. Try another question type.'); return; }
+    session = { mode: 'quiz', quiz: r, i: 0, queue: [], answered: 0, startedAt: Date.now(), before: quiz.best };
+  } catch { toast('Couldn’t load the kanji data. Try again.', 'error'); return; } finally { btns.forEach((b) => { b.disabled = false; }); }
+  $('quiz-overlay').hidden = true;
+  $('summary-overlay').hidden = true;
+  $('hud-mode').textContent = 'Quiz';
+  $('btn-end').textContent = '← End quiz';
+  show('view-review');
+  next();
+}
+function nextQuiz() {
+  const s = session;
+  const q = s.quiz.next();
+  if (!q) { finish(); return; }
+  updateHud();
+  clearCard();
+  ask({ key: kKey(q.char), type: q.type, ask: q });
+}
+function quizHud() {
+  const r = session.quiz;
+  const over = r.length && r.asked >= r.length;          // only the missed ones are still coming back
+  $('hud-count').textContent = over ? 'Your misses again' : r.length ? `${fmt.format(r.length - r.asked)} left` : `${fmt.format(r.asked)} answered`;
+  $('hud-acc').textContent = r.asked ? `${Math.round((r.right / r.asked) * 100)}%` : '— %';
+  $('session-bar').style.width = r.length ? `${(r.asked / r.length) * 100}%` : '0';
+}
+function finishQuiz() {
+  const r = session.quiz;
+  const acc = r.asked ? r.right / r.asked : 0;
+  if (r.best > quiz.best) { quiz.best = r.best; Q.save(quiz); }
+  const missed = [...r.missed];
+  $('summary-title').textContent = acc === 1 ? 'Perfect.' : acc >= 0.9 ? 'Excellent.' : acc >= 0.7 ? 'Nice work.' : 'Good practice.';
+  $('summary-body').replaceChildren(
+    h('p', { class: 'kj-quiz-score' }, h('strong', null, fmt.format(r.right)), ` of ${fmt.format(r.asked)} right`),
+    h('p', { class: 'kj-help' }, `Longest run: ${r.best} in a row${session.before && r.best > session.before ? ', your best yet' : ''}. Your reviews, XP and rank stay as they were.`),
+    ...(missed.length ? [h('div', null, h('p', { class: 'kj-help' }, 'Missed this time:'),
+      h('ul', { class: 'kj-quiz-missed' }, missed.slice(0, 24).map((c) => h('li', null, h('span', { class: 'kj-mini-char', lang: 'ja' }, c), ` ${shortMeaning(D.info(c).meaning)}`))),
+      missed.length > 24 ? h('p', { class: 'kj-help' }, `And ${missed.length - 24} more.`) : null,
+      h('button', { class: 'btn-link', type: 'button', onclick: () => startQuiz(missed) }, 'Quiz just these ', h('span', { class: 'arrow' }, '→')))] : []));
+  $('summary-again').textContent = 'New round';
+  $('summary-overlay').hidden = false;
+  $('summary-again').focus({ preventScroll: true });
+}
 
 // ---------------------------------------------------------------- views + viewport
 const COMPACT_BELOW = 560;
@@ -1135,8 +1268,8 @@ function show(view) {
 
 // ---------------------------------------------------------------- keyboard
 document.addEventListener('keydown', (e) => {
-  if (!$('detail-overlay').hidden || !$('import-overlay').hidden) {
-    if (e.key === 'Escape') { closeOverlay('detail-overlay'); closeOverlay('import-overlay'); }
+  if (!$('detail-overlay').hidden || !$('import-overlay').hidden || !$('quiz-overlay').hidden) {
+    if (e.key === 'Escape') { closeOverlay('detail-overlay'); closeOverlay('import-overlay'); closeOverlay('quiz-overlay'); }
     return;
   }
   if (!session || $('view-review').hidden) return;
@@ -1321,6 +1454,8 @@ $('import-file').addEventListener('change', async (e) => {
 $('btn-reset').addEventListener('click', async () => {
   if (!confirm('Reset all Kanji Trainer progress and lists? This can\'t be undone (export first if unsure).')) return;
   const fresh = S.reset();
+  Q.forget();
+  Object.assign(quiz, Q.load());
   Object.keys(store).forEach((k) => delete store[k]);
   Object.assign(store, fresh);
   Object.keys(settings).forEach((k) => delete settings[k]);

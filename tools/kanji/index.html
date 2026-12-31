@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="../../styles/base.css?v=9">
 
   <link rel="stylesheet" href="../../styles/tool-about.css?v=1">
-  <link rel="stylesheet" href="../../styles/kanji.css?v=6">
+  <link rel="stylesheet" href="../../styles/kanji.css?v=7">
   <link rel="stylesheet" href="../../styles/writing.css?v=1">
   <link rel="stylesheet" href="../../styles/study-progress.css?v=4">
   <!-- Cloudflare Web Analytics (cookieless) -->
@@ -112,6 +112,15 @@
           <div class="kj-continue-actions">
             <button class="btn btn-primary" id="btn-start" disabled>Start review</button>
             <button class="btn-link" id="btn-practice" disabled>Extra practice <span class="arrow">→</span></button>
+          </div>
+        </div>
+        <div data-pane="study" class="kj-continue kj-quiz-card">
+          <div>
+            <p class="kj-continue-line">Quiz yourself.</p>
+            <p class="kj-continue-sub" id="quiz-sub">Test yourself whenever you like, as many rounds as you want. It won’t change your reviews.</p>
+          </div>
+          <div class="kj-continue-actions">
+            <button class="btn kj-btn-quiet" id="btn-quiz" disabled>Start a quiz</button>
           </div>
         </div>
         <div class="sync-line" data-sync data-pane="study"><a class="inline-link" href="../../account/">Sign in</a> to sync your progress between devices.</div>
@@ -268,6 +277,7 @@
           <div class="prose">
             <p>Pick one or more lists. You can combine them, for example N3 plus the kanji from a show you’re watching. Paste text or upload a CSV or Excel file to make your own list. Practice single kanji or whole words (jukugo), and choose how you’re quizzed: meaning, reading, typing the reading, or writing the kanji stroke by stroke with trace, guided or from-memory help.</p>
             <p>The writing mode checks your strokes against real stroke-order data, with lenient, standard or strict grading. Tap any kanji for its readings, example words and stroke order.</p>
+            <p>When you just want to drill, quiz mode runs as many rounds as you like on any list, without touching your reviews.</p>
           </div>
         </section>
 
@@ -343,6 +353,40 @@
     </div>
   </div>
 
+  <!-- Quiz -->
+  <div class="kj-overlay" id="quiz-overlay" hidden>
+    <div class="kj-sheet" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
+      <button class="kj-close" id="quiz-close" aria-label="Close">×</button>
+      <h2 class="kj-sheet-title" id="quiz-title">Start a quiz.</h2>
+      <label class="kj-field"><span class="kj-opt-label">Kanji from</span>
+        <select id="quiz-from" class="kj-select"></select>
+      </label>
+      <div>
+        <p class="kj-opt-label" id="lbl-quiz-q">Questions</p>
+        <div class="kj-checks" role="group" aria-labelledby="lbl-quiz-q">
+          <label class="kj-check"><input type="checkbox" data-quiz-type="meaning"><span>Meaning</span></label>
+          <label class="kj-check"><input type="checkbox" data-quiz-type="reading"><span>Reading</span></label>
+          <label class="kj-check"><input type="checkbox" data-quiz-type="reverse"><span>Meaning → kanji</span></label>
+          <label class="kj-check"><input type="checkbox" data-quiz-type="typed"><span>Type the reading</span></label>
+          <label class="kj-check"><input type="checkbox" data-quiz-type="writing"><span>Writing</span></label>
+        </div>
+      </div>
+      <div>
+        <p class="kj-opt-label" id="lbl-quiz-n">How many</p>
+        <div class="kj-seg" id="quiz-length" role="radiogroup" aria-labelledby="lbl-quiz-n">
+          <button type="button" role="radio" data-value="10">10</button>
+          <button type="button" role="radio" data-value="25">25</button>
+          <button type="button" role="radio" data-value="50">50</button>
+          <button type="button" role="radio" data-value="0">Endless</button>
+        </div>
+      </div>
+      <p class="kj-help kj-quiz-note">Quizzes don’t change your reviews, XP or rank.</p>
+      <div class="kj-sheet-actions">
+        <button class="btn btn-primary" id="quiz-start">Start</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Session summary -->
   <div class="kj-overlay" id="summary-overlay" hidden>
     <div class="kj-sheet kj-summary" role="dialog" aria-modal="true" aria-labelledby="summary-title">
@@ -391,7 +435,7 @@
   </footer>
 
   <script src="../../scripts/site.js?v=8"></script>
-  <script type="module" src="../../scripts/kanji/app.js?v=12"></script>
+  <script type="module" src="../../scripts/kanji/app.js?v=13"></script>
   <nav class="app-tabs" aria-label="Trainer">
     <button type="button" data-tab="study" aria-current="true"><span lang="ja" aria-hidden="true">学</span>Study</button>
     <button type="button" data-tab="progress"><span lang="ja" aria-hidden="true">録</span>Progress</button>

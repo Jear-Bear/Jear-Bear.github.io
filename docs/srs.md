@@ -33,3 +33,11 @@ answers are kept in `store.log`, enough to tune the FSRS weights to a person lat
   `paper` or unset (ask the first time). On paper you grade yourself: pass counts as good, again as again.
 - Kana writing is its own Custom study mode. It keeps its own records in `store.write` (same shape as `store.kana`),
   so it never moves a kana's reading schedule, mastery or stage unlocks.
+
+## Quizzes (Kanji Trainer)
+
+`scripts/kanji/quiz.js` runs a round (which kanji, what to ask, the score) with no page code in it; `scripts/kanji/app.js`
+asks the questions with the same cards as a review. A quiz writes nothing to the trainer's store: no due dates, memory
+strength, trouble spots, answer counts, streak, XP or rank, so nobody can grind their level or upset their schedule.
+Only the last options and the best run are kept, in `jareddesu.kanji.quiz.v1`, in this browser. Any list can be
+quizzed, started or not. Only first tries count; a miss comes back a few questions later, up to twice.

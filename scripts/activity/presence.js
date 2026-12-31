@@ -25,11 +25,11 @@ const KANA_MODE = {
   'Weak kana': 'Drilling weak kana', 'Recently missed': 'Going over misses', Confusables: 'Telling lookalikes apart', Speed: 'Speed round',
   Random: 'Random kana', 'Placement test': 'Taking the placement test',
 };
-const STUDY_MODE = { Review: 'Daily review', Practice: 'Extra practice', Drill: 'Drill', Challenge: 'Challenge run' };
+const STUDY_MODE = { Review: 'Daily review', Practice: 'Extra practice', Drill: 'Drill', Challenge: 'Challenge run', Quiz: 'Quiz' };
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const join = (...parts) => parts.filter(Boolean).join(' · ') || null;
-const left = (text) => (/^(?!0 )[\d,]+ (left|reviewed)$/.test(text || '') ? text : null);
+const left = (text) => (/^(?!0 )[\d,]+ (left|reviewed|answered)$/.test(text || '') ? text : null);
 const MAX = 128;               // Discord's limit for each line
 const seconds = (text) => (/^\d+(:\d\d){1,2}$/.test(text || '') ? text.split(':').reduce((n, x) => n * 60 + Number(x), 0) : null);
 
