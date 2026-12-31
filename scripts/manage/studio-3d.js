@@ -309,7 +309,7 @@ export function openRoom(host, { at = null, near = null, eyes: start = false, ca
   async function ultra() {
     host.append(meter); meter.hidden = !counting(); meter.textContent = 'Ultra is getting ready…';
     try {
-      const [U, look1] = await Promise.all([import('./studio-3d-ultra.js?v=3'), import('./studio-3d-ultra-look.js?v=2')]); const adapter = await U.card(kept !== null); if (shut) return; if (!adapter) { usual('Ultra needs a graphics card this computer or browser doesn’t offer, so this is the usual picture.'); return; }
+      const [U, look1] = await Promise.all([import('./studio-3d-ultra.js?v=3'), import('./studio-3d-ultra-look.js?v=3')]); const adapter = await U.card(kept !== null); if (shut) return; if (!adapter) { usual('Ultra needs a graphics card this computer or browser doesn’t offer, so this is the usual picture.'); return; }
       const r = await U.openUltra({ canvas: sheet1, adapter, copy: kept !== null, gone: () => { if (rays) usual('The graphics card stopped Ultra, so this is the usual picture.'); } }); if (shut) { r.stop(); return; }
       if (r.timed && kept === null) step1 = steps().length - 1; else if (kept === null) step1 = 3; kit = look1; rays = r; el.before(sheet1); polish();
     } catch (err) { console.warn(err); usual('Ultra didn’t start here, so this is the usual picture.'); }
