@@ -15,7 +15,7 @@ const write = (x) => { try { if (Object.keys(x).length) localStorage.setItem(KEP
 
 // room: { size: { x, y, z }, clear(x, z): can he stand there }. thud(speed, weight) on a knock, back(labels) when something came back by itself
 export function createThings({ size, clear, thud = () => {}, back = () => {} }) {
-  let world = null; let loose = []; let hard = []; let foot = null; let hand = null; let link = null; let held = null; let far = 2; let acc = 0; let upright = false; let live = null; let flying = null;
+  let world = null; let loose = []; let hard = []; let foot = null; let hand = null; let link = null; let held = null; let far = 2; let acc = 0; let pose = null; let poseAz = 0; let turning = false; let before = 0; let live = null; let flying = null;
   const v3 = new C.Vec3(); const p = new T.Vector3(); const q = new T.Quaternion(); const s = new T.Vector3(); const m = new T.Matrix4();
 
   // Only what's moving is compared with the rest, so a room at rest costs nothing
@@ -31,7 +31,7 @@ export function createThings({ size, clear, thud = () => {}, back = () => {} }) 
   const isHome = (t) => t.body.position.distanceTo(t.home[0]) < 0.03 && Math.abs(t.body.quaternion.x * t.home[1].x + t.body.quaternion.y * t.home[1].y + t.body.quaternion.z * t.home[1].z + t.body.quaternion.w * t.home[1].w) > 0.9995;
 
   function build(room) {
-    held = null; link = null; flying = null; live = room.live; const saved = read(); world = new C.World({ gravity: new C.Vec3(0, -G, 0), allowSleep: true }); world.broadphase = pairs; world.solver.iterations = 18; world.defaultContactMaterial.friction = 0.42; world.defaultContactMaterial.restitution = 0.16; world.defaultContactMaterial.contactEquationRelaxation = 4;
+    held = null; link = null; flying = null; pose = null; turning = false; live = room.live; const saved = read(); world = new C.World({ gravity: new C.Vec3(0, -G, 0), allowSleep: true }); world.broadphase = pairs; world.solver.iterations = 18; world.defaultContactMaterial.friction = 0.42; world.defaultContactMaterial.restitution = 0.16; world.defaultContactMaterial.contactEquationRelaxation = 4;
     const solid = { mass: 0, collisionFilterGroup: HARD, collisionFilterMask: LOOSE | HELD }; const { x: X, y: Y, z: Z } = size;
     [[0, 0, 0, -Math.PI / 2, 0], [0, Y, 0, Math.PI / 2, 0], [0, 0, 0, 0, Math.PI / 2], [X, 0, 0, 0, -Math.PI / 2], [0, 0, 0, 0, 0], [0, 0, Z, 0, Math.PI]].forEach(([x, y, z, rx, ry]) => { const b = new C.Body(solid); b.addShape(new C.Plane()); b.position.set(x, y, z); b.quaternion.setFromEuler(rx, ry, 0); world.addBody(b); });
     hard = room.hard.map((h) => { const body = new C.Body(solid); body.addShape(shape(h.shape)); const one = { ...h, body }; setHard(one); world.addBody(body); return one; });
@@ -53,7 +53,7 @@ export function createThings({ size, clear, thud = () => {}, back = () => {} }) 
     link = new C.PointToPointConstraint(hand, new C.Vec3(), t.body, t.body.pointToLocalFrame(spot), Math.min(t.mass * 700, 900)); link.collideConnected = false; world.addConstraint(link); t.body.collisionFilterGroup = HELD; t.body.collisionFilterMask = HARD | LOOSE; t.body.angularDamping = 0.985; t.body.linearDamping = 0.3; t.body.allowSleep = false; return true;
   }
   const top = (v, most) => { const l = v.length(); if (l > most) v.scale(most / l, v); };
-  function drop() { if (!held) return null; const t = held; held = null; upright = false; world.removeConstraint(link); link = null; Object.assign(t.body, { collisionFilterGroup: LOOSE, collisionFilterMask: HARD | LOOSE | FOOT | HELD, angularDamping: 0.25, linearDamping: 0.05, allowSleep: true }); t.up = 0; top(t.body.velocity, 7); return t; }
+  function drop() { if (!held) return null; const t = held; held = null; pose = null; turning = false; world.removeConstraint(link); link = null; Object.assign(t.body, { collisionFilterGroup: LOOSE, collisionFilterMask: HARD | LOOSE | FOOT | HELD, angularDamping: 0.25, linearDamping: 0.05, allowSleep: true }); t.up = 0; top(t.body.velocity, 7); return t; }
   function toss(dir) {
     const local = link && link.pivotB.clone(); const t = drop(); if (!t) return; const speed = 12.5 / (1 + t.mass * 0.22); const r = t.body.vectorToWorldFrame(local); t.body.velocity.set(dir.x * speed, dir.y * speed + 1.6, dir.z * speed);
     const spin = new C.Vec3(dir.x, dir.y, dir.z).cross(r); spin.scale(7 / (0.3 + t.body.boundingRadius), spin); t.body.angularVelocity.set(spin.x + dir.z * 2.5, spin.y + 0.6, spin.z - dir.x * 2.5);      // it tumbles about the spot he held
@@ -65,7 +65,7 @@ export function createThings({ size, clear, thud = () => {}, back = () => {} }) 
     const tx = ctx.x; const tz = ctx.z; const gap = Math.hypot(tx - foot.position.x, tz - foot.position.z); if (!ctx.inside || gap > 1.2 || foot.position.y < 0) { foot.position.set(tx, ctx.inside ? 0.36 : -9, tz); foot.velocity.setZero(); } else foot.velocity.set((tx - foot.position.x) / total, 0, (tz - foot.position.z) / total); foot.aabbNeedsUpdate = true;
     if (gap > 0.001 && ctx.inside) near(foot, 0.02);
     for (; n > 0; n--) {
-      if (held) { v3.set(ctx.eye.x + ctx.dir.x * far - hand.position.x, ctx.eye.y + ctx.dir.y * far - hand.position.y, ctx.eye.z + ctx.dir.z * far - hand.position.z); v3.scale(14, v3); top(v3, 13); hand.velocity.copy(v3); if (upright) stand(held, h); }
+      if (held) { v3.set(ctx.eye.x + ctx.dir.x * far - hand.position.x, ctx.eye.y + ctx.dir.y * far - hand.position.y, ctx.eye.z + ctx.dir.z * far - hand.position.z); v3.scale(14, v3); top(v3, 13); hand.velocity.copy(v3); if (turning) link.pivotB.scale(Math.max(0, 1 - h * 9), link.pivotB); if (pose) steer(held, h, ctx.az || 0); }
       world.step(h); loose.forEach((t) => { if (t.body.sleepState !== C.Body.SLEEPING) { top(t.body.velocity, 15); top(t.body.angularVelocity, 22); } });
     }
     if (held && held.body.pointToWorldFrame(link.pivotB).distanceTo(hand.position) > 1.7) drop();                    // stuck behind something: it slips out of his hand
@@ -79,7 +79,16 @@ export function createThings({ size, clear, thud = () => {}, back = () => {} }) 
   }
   // Squeezed a little into the floor or a wall under a heavy heap: out again
   function settle(t) { const b = t.body; b.updateAABB(); const { lowerBound: l, upperBound: u } = b.aabb; const by = (lo, hi, most) => (lo < -0.01 ? -lo : hi > most + 0.01 ? most - hi : 0); const [x, y, z] = [by(l.x, u.x, size.x), by(l.y, u.y, size.y), by(l.z, u.z, size.z)]; if (!x && !y && !z) return; b.position.set(b.position.x + x, b.position.y + y, b.position.z + z); b.aabbNeedsUpdate = true; sync(t); }
-  function stand(t, h) { const up = t.body.vectorToWorldFrame(new C.Vec3(...t.top)); const axis = up.cross(new C.Vec3(0, 1, 0)); const sin = axis.length(); const angle = Math.atan2(sin, up.y); if (sin < 1e-4) { if (up.y < 0) t.body.angularVelocity.x += 3; return; } axis.scale((angle / sin) * 9, axis); const k = Math.min(1, h * 14); const w = t.body.angularVelocity; w.set(w.x + (axis.x - w.x) * k, w.y * (1 - k), w.z + (axis.z - w.z) * k); }
+  // Looking a thing over: it turns about its own middle, by the mouse, while the view stays where it is. The way he left it
+  // is how he carries it from then on, until he puts it down
+  const UP = new C.Vec3(0, 1, 0); const about = (axis, angle) => { const r = new C.Quaternion(); r.setFromAxisAngle(axis, angle); return r; };
+  const aimed = (az) => about(UP, az - poseAz).mult(pose);
+  function face(az) { if (!held) return false; pose = pose ? aimed(az) : held.body.quaternion.clone(); poseAz = az; return true; }
+  function look(on, az) { if (on === turning) return; if (on) { if (!face(az)) return; before = far; far = clamp(held.body.boundingRadius * 1.7 + 0.5, 0.85, 1.9); } else if (held) far = before; turning = on; }
+  function twist(dx, dy, az) { if (!turning || !face(az)) return; pose = about(new C.Vec3(Math.cos(az), 0, -Math.sin(az)), dy).mult(about(UP, dx)).mult(pose); pose.normalize(); }
+  // The right way up again
+  function right(az) { if (!face(az)) return; const up = pose.vmult(new C.Vec3(...held.top)); const axis = up.cross(UP); const sin = axis.length(); if (sin < 1e-4) { if (up.y < 0) pose = about(new C.Vec3(Math.cos(az), 0, -Math.sin(az)), Math.PI).mult(pose); return; } axis.scale(1 / sin, axis); pose = about(axis, Math.atan2(sin, up.y)).mult(pose); pose.normalize(); }
+  function steer(t, h, az) { const e = aimed(az).mult(t.body.quaternion.inverse()); const s1 = e.w < 0 ? -1 : 1; const l = Math.hypot(e.x, e.y, e.z); const speed = l < 1e-5 ? 0 : (Math.min(2 * Math.atan2(l, Math.abs(e.w)) * 18, 16) / l) * s1; const k = Math.min(1, h * 32); const w = t.body.angularVelocity; w.set(w.x + (e.x * speed - w.x) * k, w.y + (e.y * speed - w.y) * k, w.z + (e.z * speed - w.z) * k); }
   // Could he see and reach it from anywhere he can stand?
   function reachable(t) {
     const a = t.body.position; const from = new C.Vec3(); const hit = new C.RaycastResult(); if (t.body.aabbNeedsUpdate) t.body.updateAABB(); const high = t.body.aabb.upperBound.y - 0.02;
@@ -102,6 +111,6 @@ export function createThings({ size, clear, thud = () => {}, back = () => {} }) 
   return {
     build, follow, seen, step, take, drop, toss, tidy, stop() { world = null; loose = []; hard = []; held = null; },
     busy: () => Boolean(flying || held || loose.some((t) => t.body.sleepState !== C.Body.SLEEPING || t.still === false)), held: () => held && held.name, label: (name) => { const t = loose.find((x) => x.name === name); return t ? t.label : ''; }, at: (name) => { const t = loose.find((x) => x.name === name); return t && t.group.position; },
-    nearer: (by) => { far = clamp(far + by, 1, 3); }, upright: (on) => { upright = on && Boolean(held); }, untidy: () => loose.filter((t) => t === held || !isHome(t)).length, all: () => loose,
+    nearer: (by) => { if (held) far = clamp(far + by, turning ? Math.max(0.55, held.body.boundingRadius + 0.3) : 1, 3); }, look, twist, right, far: () => far, untidy: () => loose.filter((t) => t === held || !isHome(t)).length, all: () => loose,
   };
 }

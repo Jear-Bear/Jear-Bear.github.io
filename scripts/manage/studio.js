@@ -10,8 +10,9 @@ import { addDays, weekStart, floorFor } from './rules.js';
 import { ITEMS, CHECKS, PACK, brandKey, autoChecks, suggestVerdict, POINTS } from './game.js';
 import { quests } from './studio-quests.js?v=1';
 import { createComputer, THEMES, theme as osTheme, setTheme, worn } from './studio-os.js?v=2';
+import * as sound from './studio-sound.js?v=1';
 import { icon, arrowSheet } from './studio-os-art.js?v=2';
-import { W, H, draw as paint, ground, FRONT, EDGE } from './studio-art.js?v=7';
+import { W, H, draw as paint, ground, FRONT, EDGE } from './studio-art.js?v=8';
 import { refreshReviewCount, proposalCard } from './review.js?v=2';
 import { openDeal, openCompany, openVideo, openPayment } from './panels.js';
 import { fetchRange, itemsFor } from './cal-view.js';
@@ -63,29 +64,6 @@ let game = null; let review = null; let stop = null; let running = null;
 
 export const studioOff = () => { try { return localStorage.getItem('crm.studio') === 'off'; } catch { return false; } };
 export function setStudioOff(off) { try { if (off) localStorage.setItem('crm.studio', 'off'); else localStorage.removeItem('crm.studio'); } catch { /* storage blocked */ } }
-
-// Three small sounds, off until he turns them on
-const soundOn = () => { try { return localStorage.getItem('crm.sound') === 'on'; } catch { return false; } };
-const setSound = (on) => { try { if (on) localStorage.setItem('crm.sound', 'on'); else localStorage.removeItem('crm.sound'); } catch { /* storage blocked */ } };
-let audio = null;
-function chime(kind) {
-  if (!soundOn() || !window.AudioContext) return;
-  try {
-    audio = audio || new AudioContext(); const at = audio.currentTime;
-    ({ coin: [[988, 0], [1319, 0.07]], send: [[523, 0], [659, 0.06], [880, 0.12]], tap: [[660, 0]], level: [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3]] }[kind] || []).forEach(([hz, wait]) => {
-      const o = audio.createOscillator(); const g = audio.createGain(); o.type = 'square'; o.frequency.value = hz; o.connect(g); g.connect(audio.destination);
-      g.gain.setValueAtTime(0.03, at + wait); g.gain.exponentialRampToValueAtTime(0.0001, at + wait + 0.16); o.start(at + wait); o.stop(at + wait + 0.17);
-    });
-  } catch { /* no sound here */ }
-}
-
-// Something landed: a dull knock, lower and louder the heavier it is
-function thud(speed, weight) {
-  if (!soundOn() || !window.AudioContext) return;
-  try {
-    audio = audio || new AudioContext(); const at = audio.currentTime; const o = audio.createOscillator(); const g = audio.createGain(); const loud = Math.min(0.16, 0.012 * speed * (0.6 + weight * 0.25)); o.type = 'triangle'; o.frequency.setValueAtTime(260 / (1 + weight * 0.5), at); o.frequency.exponentialRampToValueAtTime(46, at + 0.09); o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.13); o.start(at); o.stop(at + 0.14);
-  } catch { /* no sound here */ }
-}
 
 // --- What each place has waiting -------------------------------------------------------------------
 const inbound = (p) => { const d = p.proposed.deal || {}; return d.stage !== 'Researching' || d.quoted != null || d.paid_amount != null; };
@@ -184,8 +162,8 @@ export function studioView(root, params) {
   root.replaceChildren(h('div', { class: 'stu' }, h('h1', { class: 'stu-title' }, 'Studio'), above, hud,
     h('div', { class: 'stu-row' }, h('div', { class: 'stu-screen' }, canvas, tip, hint, float, edge, ways1, mode), side), phone.el, around,
     h('p', { class: 'stu-foot crm-muted' }, h('span', { class: 'stu-keys' }, 'Walk with the arrow keys or WASD, press E to open what you’re next to, and Esc to step away. Your quests are on the computer. '), 'The tabs above hold the same things in full. ',
-      h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }), ' ', h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setSound(!soundOn()); foot(); chime('coin'); } }), window.studioApp ? null : ' ', window.studioApp ? null : h('a', { class: 'crm-link-btn', href: '#/settings' }, 'Get the app for Mac or Windows 11'))));
-  const foot = () => { const [a, b] = root.querySelectorAll('.stu-foot button'); a.textContent = studioOff() ? 'Open the desk here' : 'Open the desk on the dashboard instead'; b.textContent = soundOn() ? 'Turn sounds off' : 'Turn sounds on'; };
+      h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { setStudioOff(!studioOff()); foot(); } }), ' ', h('button', { type: 'button', class: 'crm-link-btn', onclick: () => { sound.mute(sound.any()); foot(); sound.chime('coin'); } }), window.studioApp ? null : ' ', window.studioApp ? null : h('a', { class: 'crm-link-btn', href: '#/settings' }, 'Get the app for Mac or Windows 11'))));
+  const foot = () => { const [a, b] = root.querySelectorAll('.stu-foot button'); a.textContent = studioOff() ? 'Open the desk here' : 'Open the desk on the dashboard instead'; b.textContent = sound.any() ? 'Turn sounds off' : 'Turn sounds on'; };
   foot();
 
   // The picture
@@ -197,7 +175,7 @@ export function studioView(root, params) {
       stage: look ?? (game ? game.room.stage : 0), items: game ? game.items : [], papers: Math.min(12, Math.ceil(waiting().length / 6)), ring: turns().length > 0 && here !== 'phone', coin: d.toInvoice.length > 0,
       stamps: game ? game.stamps.filter((s) => s.on || s.month).length : 0, daruma: game ? game.recent.some((e) => e.kind === 'video') : false,
       rec: here === 'camera', done: Boolean(game) && !list.slice(0, 3).length, day: window.deskTheme ? window.deskTheme.now() === 'light' : false,
-      mail: pc ? 0 : news(), wear: worn(window.deskTheme ? window.deskTheme.now() === 'light' : false), think: thinking > 0, plane: plane === null ? null : (t - plane) / 22,
+      mail: pc ? 0 : news(), rain: sound.raining(), wear: worn(window.deskTheme ? window.deskTheme.now() === 'light' : false), think: thinking > 0, plane: plane === null ? null : (t - plane) / 22,
       me, near: near ? PLACES[near].box : null, t: calm() ? 0 : t, marks: goals.map((id) => ({ x: PLACES[id].mark[0], y: PLACES[id].mark[1] })), places: goals.map((id) => (id === 'pc' || AT_PC.has(id) ? 'mail' : id)),
     };
     hint.hidden = Boolean(session.at) || Boolean(pc) || !game || walked() || Boolean(deep && deep.inside());
@@ -223,8 +201,8 @@ export function studioView(root, params) {
     if (!on) { keepIt(false); const near = pc ? 'pc' : session.at || deep.near(); deep.stop(); deep = null; canvas.hidden = false; me.x = near && PLACES[near] ? PLACES[near].x : HOME; me.y = Math.max(FRONT, floorAt(me.x)); goal = me.x; arrive(); size(); drawMode(); return; }
     opening = true; drawMode();
     try {
-      const room = await import('./studio-3d.js?v=20'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
-      deep = room.openRoom(root.querySelector('.stu-screen'), { at: pc ? 'mail' : session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (pc) return; if (id || spot || session.at) go(id === 'mail' ? 'pc' : id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, thud, news: (text) => { dropped = text; toast(text); menu.again(); }, back: (names) => toast(names.length > 1 ? `${names.length} things went out of reach, so they’re back in their places.` : `${names[0]}: out of reach, so it’s back in its place.`), lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
+      const room = await import('./studio-3d.js?v=24'); if (!alive) return; if (!room.canShow()) throw new Error('no 3D here');
+      deep = room.openRoom(root.querySelector('.stu-screen'), { at: pc ? 'mail' : session.at, near: beside(), eyes, calm, pick: (id, spot, stay) => { if (pc) return; if (id || spot || session.at) go(id === 'mail' ? 'pc' : id, { spot, stay: Boolean(stay) }); }, esc: () => { if (free()) pause(true); }, thud: sound.thud, news: (text) => { dropped = text; toast(text); menu.again(); }, back: (names) => toast(names.length > 1 ? `${names.length} things went out of reach, so they’re back in their places.` : `${names[0]}: out of reach, so it’s back in its place.`), lost: () => { if (!deep) return; setDeep(false); toast('The 3D room stopped, so this is the flat one.', { kind: 'error' }); } });
       canvas.hidden = true; keepIt(true); if (pc) { if (os.glass.offsetParent) os.close(); pc = 'walk'; want = session.at; } drawRoom();
     } catch (err) {
       if (deep) { deep.stop(); deep = null; } canvas.hidden = false; if (!alive) return; console.warn(err); solid.title = `It didn’t open: ${err.message}`;
@@ -256,6 +234,12 @@ export function studioView(root, params) {
       ...gfx.PICKS.map((o) => [o.name, o.ultra && !ultra ? 'Only with Ultra' : o.usual && ultra ? 'Ultra always smooths' : o.of.map(([v, label]) => seg(label, now[o.id] === v, () => { change(o.id, v); redraw(); }))]),
       { head: 'Camera' }, ...gfx.SLIDES.map(slide), ['Frame rate', [seg('Show', shows, () => setRate('on')), seg('Hide', !shows, () => setRate('off'))]]];
   };
+  // One part of the sound: on or off, and how loud
+  function mix(id, name, redraw) {
+    const on = sound.plays(id); const { vol } = sound.part(id); const shown = h('output', {}, on ? `${vol}%` : 'Off'); const set = (to) => { sound.setPart(id, to); foot(); if (id === 'rain' && !deep) drawRoom(); if (id === 'fx') sound.chime('coin'); redraw(); };
+    return h('span', { class: 'pau-slide' }, h('button', { type: 'button', class: 'stu-switch', role: 'switch', 'aria-checked': String(on), 'aria-label': name, onclick: () => set(on ? { on: false } : { on: true, vol: vol || 50 }) }, on ? 'On' : 'Off'),
+      h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(on ? vol : 0), 'aria-label': `${name}, how loud`, oninput: (e) => { const v = Number(e.target.value); shown.textContent = v ? `${v}%` : 'Off'; if (v) sound.setPart(id, { on: true, vol: v }); else sound.setPart(id, { on: false }); }, onchange: () => { foot(); if (id === 'fx') sound.chime('coin'); redraw(); } }), shown);
+  }
   const menu = createPause({
     where: () => (game ? `Level ${game.level}, ${game.rank}. ${jobs().length ? `${jobs().length} ${jobs().length === 1 ? 'thing' : 'things'} for tonight.` : 'Nothing left tonight.'}` : 'Opening the studio…'),
     resume: () => { if (menu.title()) { begin(); return; } pause(false); if (deep && deep.inside()) deep.hold(); }, leave: () => { const on = !full; pause(false); play(on); }, full: () => full, tidy: () => (deep && deep.untidy() ? () => { menu.open(false); pause(false); deep.tidy(); if (deep.inside()) deep.hold(); } : null), quit: window.studioApp && window.studioApp.quit ? () => window.studioApp.quit() : null,
@@ -267,7 +251,7 @@ export function studioView(root, params) {
       return [
         ['Room', [seg('2D', !deep, () => then(setDeep(false))), seg('3D', deep && !deep.inside(), () => then(setDeep(true))), seg('First person', deep && deep.inside(), () => then(setDeep(true, { eyes: true })))]],
         ['Mouse speed', h('span', { class: 'pau-slide' }, pace, paced)], ['Field of view', h('span', { class: 'pau-slide' }, width, shown)], ...presets(redraw),
-        ['Sounds', [seg('On', soundOn(), () => { setSound(true); foot(); chime('coin'); redraw(); }), seg('Off', !soundOn(), () => { setSound(false); foot(); redraw(); })]],
+        ...sound.PARTS.map(([id, name]) => [name, mix(id, name, redraw)]), 'Rain also shows at the window. In the room, M turns all sound off and on.',
         ['Time of day', [seg('Night', now === 'dark', () => { if (now !== 'dark') window.deskTheme.set('dark'); redraw(); }), seg('Day', now === 'light', () => { if (now !== 'light') window.deskTheme.set('light'); redraw(); })]],
       ];
     },
@@ -277,15 +261,15 @@ export function studioView(root, params) {
   // The app opens on its title, with the room turning slowly behind it. Continue goes into the room the way he last played it
   let after = null;
   async function greet() { greeted = true; after = (() => { try { return localStorage.getItem('crm.3d') || 'eyes'; } catch { return 'eyes'; } })(); menu.open(true, true); root.querySelector('.stu').classList.add('is-title'); if (after !== 'off') await setDeep(true, { quiet: true, keep: false }); if (deep && menu.title()) { deep.show3(true); deep.aside(window.innerWidth > 900 ? -340 : 0); } }
-  async function begin() { menu.open(false); root.querySelector('.stu').classList.remove('is-title'); if (deep) deep.aside(0); render(true); chime('level'); if (deep) { deep.show3(false); if (after === 'eyes') await setDeep(true, { eyes: true }); else if (after === 'on') await setDeep(true); } root.querySelector('.stu').focus({ preventScroll: true }); if (deep && deep.inside()) deep.hold(); }
+  async function begin() { menu.open(false); root.querySelector('.stu').classList.remove('is-title'); if (deep) deep.aside(0); render(true); sound.chime('level'); if (deep) { deep.show3(false); if (after === 'eyes') await setDeep(true, { eyes: true }); else if (after === 'on') await setDeep(true); } root.querySelector('.stu').focus({ preventScroll: true }); if (deep && deep.inside()) deep.hold(); }
   // The phone: the side panel moves into its screen, and what he opens there leaves him where he stands
   function pull(on) {
     if (on === held1 || (on && (!game || busyNow || pc || menu.on()))) return; if (on && session.at) go(null, { stay: true }); letGo(); held1 = on; if (deep) { deep.letGo(); deep.phone(on); }
     if (!on) { session.at = null; session.said = ''; root.querySelector('.stu-row').append(side); } else phone.screen.append(side);
-    phone.open(on); chime('tap'); render(true); if (!on) root.querySelector('.stu').focus({ preventScroll: true });
+    phone.open(on); sound.chime('tap'); render(true); if (!on) root.querySelector('.stu').focus({ preventScroll: true });
   }
   // --- The computer (studio-os.js): he walks to the chair, sits down and leans in, and then it's his. Esc closes a window, and with none open he gets up ---
-  const os = createComputer({ side, go: (id) => go(id), leave: () => rise(), press: (...a) => press(...a), sound: chime, calm }); root.querySelector('.stu-screen').append(os.el);
+  const os = createComputer({ side, go: (id) => go(id), leave: () => rise(), press: (...a) => press(...a), sound: sound.chime, calm }); root.querySelector('.stu-screen').append(os.el);
   function sit(app = null, quick = false) {
     if (!game && !quick) return; letGo(); look = null; session.at = null; session.said = ''; want = app; pc = 'walk'; if (deep) { if (!quick) deep.go('mail'); } else if (!quick) { walk(PLACES.pc.x); session.x = PLACES.pc.x; }
     render(true);
@@ -301,7 +285,7 @@ export function studioView(root, params) {
   }
   function rise() {
     if (!pc) return; const on = pc === 'on'; pc = null; want = null; os.show(null); os.close(); fitted = ''; document.body.classList.remove('has-os'); session.at = null; session.said = ''; root.querySelector('.stu-row').append(side); if (deep) { deep.desk(false); deep.go(null); } else { goal = null; me.pose = 'idle'; session.x = me.x; session.y = me.y; }
-    if (on) chime('tap'); render(true); root.querySelector('.stu').focus({ preventScroll: true }); if (deep && deep.inside() && full) deep.hold();
+    if (on) sound.chime('tap'); render(true); root.querySelector('.stu').focus({ preventScroll: true }); if (deep && deep.inside() && full) deep.hold();
   }
   function drawMode() { flat.setAttribute('aria-pressed', String(!deep)); const mine = Boolean(deep) && deep.inside(); solid.setAttribute('aria-pressed', String(Boolean(deep) && !mine)); own.setAttribute('aria-pressed', String(mine)); own.disabled = opening; solid.textContent = opening ? 'Opening…' : '3D'; solid.disabled = opening; }
   // What he's next to while nothing is open, or null
@@ -315,7 +299,7 @@ export function studioView(root, params) {
   function tick(now) {
     if (!alive) return; raf = requestAnimationFrame(tick);
     if (!document.contains(canvas)) { stop(); return; }
-    if (document.hidden) return; let moved = false;
+    if (document.hidden) return; let moved = false; sound.hear({ ...(deep ? deep.ears() : { inside: false }), quiet: menu.on() && !menu.live() });
     if (held.size && !free()) letGo();
     if (menu.on()) { point(null); if (deep && menu.live()) deep.frame(now); return; } if (pc) lean();
     if (deep) { const arrow = (k) => (held.has(k) ? 1 : 0); deep.frame(now, ...ways(deep.inside()), arrow('ArrowRight') - arrow('ArrowLeft')); const near = beside(); deep.point(near === 'pc' ? 'mail' : near); tell(near, ...(near ? deep.label() : [0, 0])); const q = deep.inside() && !session.at && !pc && !held1 && look === null && game ? mains()[0] : null; const e = q && near !== (AT_PC.has(q.id) ? 'pc' : q.id) && deep.edge(AT_PC.has(q.id) ? 'mail' : q.id); point(e ? { ...e, id: q.id } : null); return; }
@@ -340,7 +324,7 @@ export function studioView(root, params) {
   const free = () => Boolean(game) && !session.at && !pc && !held1 && !menu.on() && !busyNow && !panelOpen();
   const inSight = () => { const r = (deep ? deep.el : canvas).getBoundingClientRect(); return r.bottom > 90 && r.top < window.innerHeight - 90; };
   const walked = () => { try { return localStorage.getItem('crm.walked') === '1'; } catch { return true; } };
-  function letGo() { if (!held.size) return; held.clear(); if (me.pose === 'walk' && goal === null) me.pose = 'idle'; session.x = me.x; session.y = me.y; }
+  function letGo() { if (deep) deep.inspect(false); if (!held.size) return; held.clear(); if (me.pose === 'walk' && goal === null) me.pose = 'idle'; session.x = me.x; session.y = me.y; }
   function ways(turns = false) { let dx = 0; let dy = 0; held.forEach(([a, b], k) => { if (turns && /^Arrow(Left|Right)$/.test(k)) return; dx += a; dy -= b; }); return [Math.sign(dx), Math.sign(dy)]; }      // right and up
   function stride(s) {
     let [dx, dy] = ways(); dy = -dy;
@@ -359,13 +343,14 @@ export function studioView(root, params) {
       try { localStorage.setItem('crm.walked', '1'); } catch { /* storage blocked */ }
       return true;
     }
-    if ((k === 'f' || k === 'r') && deep && deep.inside()) { e.preventDefault(); if (k === 'r') deep.stand(true); else if (!e.repeat && deep.grip()) chime('tap'); return true; }
+    if ((k === 'f' || k === 'r') && deep && deep.inside()) { e.preventDefault(); if (k === 'r') { if (!e.repeat) deep.inspect(true); } else if (!e.repeat && deep.grip()) sound.chime('tap'); return true; }
+    if (k === 'm') { e.preventDefault(); if (!e.repeat) { sound.mute(sound.any()); foot(); toast(sound.any() ? 'Sound on.' : 'Sound off. M turns it back on.'); } return true; }
     if (k === 'q' && !e.repeat) { e.preventDefault(); pull(true); return true; }
     const near = (k === 'e' || (e.key === 'Enter' && !/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) && !e.repeat ? beside() : null;
     if (near) { e.preventDefault(); letGo(); go(near, { stay: true }); }
     return Boolean(near);
   }
-  const keyUp = (e) => { if (deep && letter(e) === 'r') deep.stand(false); const k = e.code || letter(e); if (!held.has(k)) return; held.delete(k); if (!held.size) { me.pose = 'idle'; session.x = me.x; session.y = me.y; if (!deep) drawRoom(); } };
+  const keyUp = (e) => { if (deep && letter(e) === 'r') deep.inspect(false); const k = e.code || letter(e); if (!held.has(k)) return; held.delete(k); if (!held.size) { me.pose = 'idle'; session.x = me.x; session.y = me.y; if (!deep) drawRoom(); } };
 
   function go(id, opts = {}) {
     if (pc === 'on') { look = null; const to = id === 'pc' ? 'quests' : id; if (to) { session.at = to; os.show(to); } else { const next = session.at ? os.shut(session.at) : null; session.at = next; } session.said = ''; if ('brand' in opts) session.brand = opts.brand; render(true); return; }
@@ -376,7 +361,7 @@ export function studioView(root, params) {
     render(true);
   }
   // A paper plane out of the window for every email that goes
-  function fly() { if (pc === 'on') { os.fly(); chime('send'); return; } if (!calm()) { if (deep) deep.fly(); else plane = t; } chime('send'); }
+  function fly() { if (pc === 'on') { os.fly(); sound.chime('send'); return; } if (!calm()) { if (deep) deep.fly(); else plane = t; } sound.chime('send'); }
   function pop(text) { float.textContent = text; float.classList.remove('is-up'); void float.offsetWidth; float.classList.add('is-up'); }
 
   // --- Reading and writing ---
@@ -386,7 +371,7 @@ export function studioView(root, params) {
     if (g) game = g; if (r) review = r;
     if (!alive) return;
     if (before && g && g.total > before.total) {
-      pop(`+${g.total - before.total}`); chime(g.level > before.level ? 'level' : 'coin');
+      pop(`+${g.total - before.total}`); sound.chime(g.level > before.level ? 'level' : 'coin');
     }
     const had = before && new Set((before.shots || []).map((x) => x.key)); const shot = had && g && (g.shots || []).find((x) => !had.has(x.key) && !x.key.startsWith('me:')); if (shot) toast(`New selfie in your album: ${shot.label}.`, { kind: 'ok', ms: 7000 });
     if (before && g && g.total > before.total) {
@@ -458,8 +443,8 @@ export function studioView(root, params) {
   const tabsCard = () => [title('Desk tabs', 'The same things in full, as on the normal desk.'), h('div', { class: 'ost' }, TABS.map(([id, name]) => h('a', { href: `#/${id}` }, h('i', { 'aria-hidden': 'true' }), name)))];
   function lookCard() {
     const now = window.deskTheme ? window.deskTheme.now() : 'dark'; const pick = (list) => h('div', { class: 'stu-tweaks' }, list.map(([name, on, fn]) => press(name, fn, { on, main: on })));
-    return [title('Settings'), h('h3', {}, 'Colors'), pick(THEMES.map(([id, name]) => [name, osTheme() === id, () => { setTheme(id); chime('tap'); render(); }])),
-      h('h3', {}, 'Sounds'), pick([['On', soundOn(), () => { setSound(true); foot(); chime('coin'); render(); }], ['Off', !soundOn(), () => { setSound(false); foot(); render(); }]]),
+    return [title('Settings'), h('h3', {}, 'Colors'), pick(THEMES.map(([id, name]) => [name, osTheme() === id, () => { setTheme(id); sound.chime('tap'); render(); }])),
+      h('h3', {}, 'Sound'), sound.PARTS.map(([id, name]) => h('div', { class: 'ost-mix' }, h('span', {}, name), mix(id, name, () => render()))),
       window.deskTheme ? [h('h3', {}, 'Outside it’s'), pick([['Night', now === 'dark', () => { window.deskTheme.set('dark'); render(); }], ['Day', now === 'light', () => { window.deskTheme.set('light'); render(); }]])] : null,
       h('p', { class: 'crm-muted' }, 'The mouse, the 3D picture and the rest are in the pause menu: stand up and press Esc.')];
   }
@@ -573,8 +558,8 @@ export function studioView(root, params) {
   let studio2 = null;
   const album = createAlbum({
     press, acts, title, date: (d) => fmtDate(d, { year: true }), again: () => render(true),
-    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=20'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
-    take: async () => { let shot = null; await act(async () => { shot = await request('POST', 'game/selfie'); }, { state: false }); if (shot) chime('coin'); return shot; },
+    draw: async (shot) => { try { if (deep) return deep.selfie(shot); if (!studio2) { const room = await import('./studio-3d.js?v=24'); if (!room.canShow()) return null; const box = h('div', { class: 'alb-dark' }); root.querySelector('.stu').append(box); studio2 = room.openRoom(box, { calm, pick() {}, lost() { studio2 = null; } }); studio2.box = box; studio2.show({ stage: 0, items: [], papers: 0, stamps: 0, mail: 0, places: [], day: false }); } return studio2.selfie(shot); } catch (err) { console.warn(err); return null; } },
+    take: async () => { let shot = null; await act(async () => { shot = await request('POST', 'game/selfie'); }, { state: false }); if (shot) sound.chime('coin'); return shot; },
     drop: (shot) => act(() => request('POST', 'game/selfie-drop', { key: shot.key }), { state: false }),
   });
   const statsCard = () => {
@@ -675,7 +660,8 @@ export function studioView(root, params) {
   const theme = () => drawRoom();
   document.addEventListener('keydown', keys); document.addEventListener('keyup', keyUp); window.addEventListener('blur', letGo); window.addEventListener('desk-theme', theme);
   const ro = window.ResizeObserver ? new ResizeObserver(size) : null; if (ro) ro.observe(canvas);
-  stop = () => { alive = false; document.body.classList.remove('is-game', 'has-os'); os.stop(); if (studio2) studio2.stop(); cancelAnimationFrame(raf); if (deep) { deep.stop(); deep = null; } unhook(); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); window.removeEventListener('blur', letGo); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
+  sound.begin();
+  stop = () => { alive = false; sound.end(); document.body.classList.remove('is-game', 'has-os'); os.stop(); if (studio2) studio2.stop(); cancelAnimationFrame(raf); if (deep) { deep.stop(); deep = null; } unhook(); if (ro) ro.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); window.removeEventListener('blur', letGo); window.removeEventListener('desk-theme', theme); stop = null; running = null; };
   const unhook = whenNet((what) => { if (alive && what !== 'keep') render(what === 'done' && session.at === 'out'); });
   const greet1 = Boolean(window.studioApp) && playing() && !greeted && !ask; if (playing()) play(true, { save: false }); if (greet1) greet(); if (atPc) sit(first === 'pc' ? null : first, true); drawMode(); size(); render(); load(); raf = requestAnimationFrame(tick);
   if (!greet1) try { const was = localStorage.getItem('crm.3d'); if (was === 'on' || was === 'eyes') setDeep(true, { quiet: true, eyes: was === 'eyes' }); } catch { /* storage blocked */ }
